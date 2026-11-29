@@ -120,10 +120,10 @@ Deliberate non-features, so nobody adds them assuming they were missed.
 - **No frontend bundle and no LiveView JS hooks.** Tailwind/daisyUI classes are
   emitted by the renderer; the host's `app.css` gets an `@source` for
   `phoenix_kit_publishing` from `css_sources/0`.
-- **No migrations that create or reshape its tables.** This module owns its 7
+- **No migrations that create or reshape its tables.** This module owns its 8
   tables' *future* shape through its own versioned chain,
   `PhoenixKitPublishing.Migrations` (`migration_module/0`) — but core's chain
-  still *creates* all 7 on every install (V135 baseline for
+  still *creates* 7 of them on every install (V135 baseline for
   groups/posts/versions/contents, V159 for categories/post_categories/
   post_views, V164 rebuilds one index). V1 of this chain is a pure adoption
   of that current shape, V2 only adds two expression indexes, V3 one
@@ -139,9 +139,10 @@ Deliberate non-features, so nobody adds them assuming they were missed.
   cross-repo change in the comments module first.
 - **No file access control of its own.** A protected post's files are
   guarded through core's file access guard (`Publishing.file_access_guard/2`
-  → `PostAccess.FileGuard`, the optional `PhoenixKit.Module` callback, no
-  `@impl` so an older core still compiles it); on a core without the guard
-  they are served to anyone holding their URL.
+  → `PostAccess.FileGuard`, the optional `PhoenixKit.Module` callback of
+  core 3.10+; its `@impl` is set only when the loaded core declares the
+  callback, so every core in range compiles it without a warning); on a core
+  without the guard (below 3.10) they are served to anyone holding their URL.
 - **No media folders unless the host opts in.** Group media folders
   (`MediaFolders`) exist only once the host configures
   `:attachments_parent_folder`; post folders inside them only with
@@ -609,7 +610,7 @@ lib/phoenix_kit_publishing/
 ├── listing_cache.ex (+ cache_sync, lock_table_owner), group_slugs.ex, renderer.ex
 ├── post_access.ex (+ post_access/viewer, grants, rate_limit)   # per-post access control
 ├── page_builder.ex (+ parser, renderer, components/)
-├── schemas/               # 7 Ecto schemas
+├── schemas/               # 7 Ecto schemas (post_views has none)
 └── web/                   # admin LiveViews, public Controller (+ 9 submodules), HTML
 ```
 
@@ -790,7 +791,7 @@ posts. Two sub-permissions, checked by the module itself through
 
 | Key | Allows | Checked in |
 |-----|--------|------------|
-| `publishing.manage` | Create, edit, trash, restore and permanently delete groups | `Web.New` and `Web.Edit` at mount and on submit; `Web.Index` on `trash_group` / `restore_group` / `delete_group`; the `upsert_groups`, `trash_groups` and `restore_groups` API tools (`permission:`) |
+| `publishing.manage` | Create, edit, trash, restore and permanently delete groups; a group's default access rules | `Web.New` and `Web.Edit` at mount and on submit; `AccessPanel` on every event for a group owner; `Web.Index` on `trash_group` / `restore_group` / `delete_group`; the `upsert_groups`, `trash_groups` and `restore_groups` API tools (`permission:`) |
 | `publishing.settings` | The settings page and every event on it | `Web.Settings` at mount and in its single `handle_event/3` |
 
 Buttons for a right the viewer lacks are hidden (`@can_manage_groups`), but
@@ -889,9 +890,18 @@ feature existed (re-record only for a deliberate change to a public page:
   controller's own `handle_not_found(conn, :not_found)`: byte-for-byte the
   missing-post answer, with no access headers. `access_control_test.exs`
   compares the two responses.
+- **A post that is not live answers as missing, rules or not.** A draft, a
+  post scheduled ahead or a version nobody may browse never shows the
+  password form or the sign-in redirect (`PostRendering`'s `live?/1`): the
+  form would confirm a post before it is published, and could not unlock it.
 - **Every path that can name a post checks it:** the post, versioned and
-  date-only URLs (`AccessGate.check/2` in `PostRendering`), the old-slug 301
-  (`SlugResolution.resolve_url_slug/4`'s `:openable?`), the smart fallback's
+  date-only URLs (`AccessGate.check/2` in `PostRendering`), the old date URL
+  of a group converted to slug mode (`converted_group_url/5` in
+  `Web.Controller`: nil, so an empty-date answer, for a reader who could
+  never get in), the old-slug 301
+  (`SlugResolution.resolve_url_slug/4`'s `:access` option: only for a reader
+  who may open the post or carries a valid secret link, so a link shared
+  before a rename still redeems), the smart fallback's
   sibling-language/time targets (`Fallback.openable?/1`, reader kept in the
   process dictionary for the duration of `handle_not_found/2`), the comment
   POST (`comment_target/4`), `[[post:…]]` link targets
@@ -903,14 +913,20 @@ feature existed (re-record only for a deliberate change to a public page:
   names that action. Failure text is generic; attempts are counted before the
   Bcrypt check.
 - **Secret links** store only `sha256(key)`; the key is shown once in the
-  panel. `?access_token=` is redeemed into the cookie and the reader is 302'd to the
+  panel, inside the post's public URL (no link is offered while the post has
+  none). A reader already let in whose request carries the key is 302'd to
+  the clean URL too (`respond/4`'s `:clean_url`). `?access_token=` is redeemed into the cookie and the reader is 302'd to the
   same URL without it (`Referrer-Policy: no-referrer`). `Viewer` accepts only
   a url-safe base64 key of 40–64 characters, so nothing else reaches the
   digest compare.
 - **Editors bypass** (`Scope.can?(scope, "publishing")`); `?pk_preview=anonymous`
   drops scope and cookie for that request.
 - **Group defaults** are rule rows with `group_uuid`; `Posts.create_post/2`
-  copies them (never tokens) before the listing rebuild. The group's
+  copies them (never tokens) before the listing rebuild.
+  `apply_group_defaults/2` refuses (`:no_defaults`) a group with no default
+  gate, which would otherwise strip every post's own rules, and takes the
+  group and post row locks the other rule writes take. The group panel's
+  events need `publishing.manage`; a post panel's need `publishing`. The group's
   `settings` row also carries `list_protected` (list protected posts to the
   readers who may open them, off by default).
 - **Every write rebuilds the group's listing cache** (it carries the
@@ -951,10 +967,13 @@ feature existed (re-record only for a deliberate change to a public page:
   `featured_image_uuid` / `featured_image_id` / `og.image_uuid`, body
   `file_uuid="…"` and `/file/<uuid>/` refs; minus those a public post's LIVE
   version shows) lives in `:persistent_term` for 60 s and is dropped by every
-  `ListingCache.regenerate/2` — on every node after a write
-  (`FileGuard.invalidate_everywhere/0` broadcasts `{:file_guard_invalidated,
-  origin}` on the cache-invalidation topic, `CacheSync` drops the peers'
-  copies), the 60 s lifetime being the backstop; a file outside it is `:allow` after a map
+  `ListingCache.regenerate/2` after a write (never a cold refill with
+  `broadcast: false`, which changed nothing) and by `ListingCache.invalidate/1`
+  — on every node (`FileGuard.invalidate_everywhere/0` broadcasts
+  `{:file_guard_invalidated, origin}` on the cache-invalidation topic and
+  `CacheSync` drops the peers' copies, also on `{:cache_invalidated, _}`),
+  the 60 s lifetime being the backstop. A build that raises is not caught,
+  so core denies the file (fail-closed); a file outside it is `:allow` after a map
   lookup. Inside it: `:private` for `publishing` / `media` holders and for a
   reader `authorize_view/2` admits to one of the posts, `:deny` otherwise. A
   protected post renders its files as signed kit URLs
@@ -962,8 +981,8 @@ feature existed (re-record only for a deliberate change to a public page:
   `PageBuilder.Components.Image.signed_src/1`, `featured_image_url/2` and the
   OG image on the post's `:access_protected` flag). The guard applies to kit
   routes. A private bucket is required to protect the storage origin. Residual (accepted): a file another module
-  shows publicly while a protected post also uses it is guarded too. `post_access/file_guard_test.exs` (its
-  end-to-end case is tagged `:needs_unreleased_core`).
+  shows publicly while a protected post also uses it is guarded too. `post_access/file_guard_test.exs`
+  (its end-to-end case runs core's own `AccessGuard`, in core since 3.10).
 
 ## Database & migrations
 
@@ -971,7 +990,8 @@ Core's `V135` squash baseline still **creates** the group/post/version/content
 four tables on every existing/fresh install, `V159` creates
 categories/post_categories/post_views, and `V164` rebuilds
 `idx_publishing_posts_group_slug` as a partial unique index. This module now
-owns all 7 tables' **future shape** through its own versioned chain,
+owns all 8 tables' **future shape** (core creates 7 of them; V4 creates
+the eighth) through its own versioned chain,
 `PhoenixKitPublishing.Migrations` (`migration_module/0`), which
 `mix phoenix_kit.update` discovers and drives the same way it drives core's
 own chain. V1 is a pure **adoption** (Phase 0): it changes nothing except
@@ -992,7 +1012,7 @@ renamed host is recognised, not duplicated, and the canonical name is only
 the first candidate — a host whose `idx_publishing_*_media_folder` name is
 already taken by ANOTHER expression gets the shape under `<name>_v2`,
 `_v3`, … (the first free name), never a silent `IF NOT EXISTS` no-op that
-stamps V2 over a missing index. `down/1` never drops any of the 7 tables,
+stamps V2 over a missing index. `down/1` never drops any of the 8 tables,
 for any target — below V2 it removes exactly those two indexes by the same
 shape match, whatever name they landed under, leaving a same-named index on
 a different expression alone, then re-stamps or clears the marker. V3
@@ -1020,7 +1040,7 @@ core's next baseline squash must not drop; under core's plan that squash
 leaves module-owned tables out altogether. Phase
 2 (a future core baseline
 squash that drops these tables from core) is already covered: the chain
-alone builds the complete shape of all 7 tables from nothing, so a fresh
+alone builds the complete shape of all 8 tables from nothing, so a fresh
 install still gets a working schema even without core's chain
 (`migrations_catalog_parity_test.exs` proves it, catalog row for row).
 
@@ -1173,7 +1193,7 @@ newest-created release as Latest and demotes the current one.
   `phoenix_kit_publishing_contents (version_uuid/group, language, url_slug)` for
   non-trashed rows, so a duplicate becomes impossible at the source instead of
   something the read path's auto-renamer cleans up. This is a shape change, so it
-  is V4 of `PhoenixKitPublishing.Migrations`; core needs nothing for a new
+  is V5 of `PhoenixKitPublishing.Migrations` (V4 is the access-rules table); core needs nothing for a new
   index (see Database & migrations).
 - **Unify the two base→dialect resolvers.** `new_translation_request?/2` (against
   `post.available_languages`) and `Posts.resolve_language_to_dialect/1` (against

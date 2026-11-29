@@ -237,6 +237,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessControlTest do
       assert response(attempt.(6, "open sesame"), 429) =~ "Too many attempts"
     end
 
+    test "an unpublished post with a password answers as missing", %{
+      conn: conn,
+      slug: slug
+    } do
+      {:ok, draft} = Posts.create_post(slug, %{title: "Draft memo", slug: "draft-memo"})
+      {:ok, _} = PostAccess.set_password({:post, draft.uuid}, "draft pw")
+
+      denied = get(conn, "/#{slug}/draft-memo")
+      assert {denied.status, redirected_to(denied)} == missing_answer(conn, slug)
+      refute denied.resp_body =~ "pk-access-password"
+    end
+
     test "an unlock for a post of another group is a 404", %{conn: conn, post: post} do
       {:ok, other} = Groups.add_group("other-#{System.unique_integer([:positive])}", mode: "slug")
 
@@ -302,6 +314,50 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessControlTest do
         Phoenix.Logger.filter_values(%{Viewer.key_param() => "the-key"}, ["password", "token"])
 
       assert filtered == %{Viewer.key_param() => "[FILTERED]"}
+    end
+
+    test "a reader already let in is sent to the URL without the key", %{
+      conn: conn,
+      path: path,
+      key: key
+    } do
+      redeemed = get(conn, path <> "?access_token=" <> key)
+      again = redeemed |> recycle() |> get(path <> "?utm=x&access_token=" <> key)
+
+      assert redirected_to(again) == path <> "?utm=x"
+      assert protected_headers?(again)
+    end
+
+    test "a link shared before a slug rename still opens the post", %{
+      conn: conn,
+      slug: slug,
+      post: post,
+      key: key
+    } do
+      {:ok, read} = Publishing.read_post_by_uuid(post.uuid, "en", 1)
+      {:ok, _} = Posts.update_post(slug, read, %{"slug" => "weekly-renamed"}, %{})
+
+      moved = get(conn, "/#{slug}/weekly?access_token=" <> key)
+      assert redirected_to(moved, 301) == "/#{slug}/weekly-renamed?access_token=" <> key
+      assert protected_headers?(moved)
+
+      # Without the key the old slug names nothing.
+      refute get(conn, "/#{slug}/weekly").status == 301
+    end
+
+    test "the unlock POST answers a link-only post as an unknown one", %{
+      conn: conn,
+      path: path,
+      post: post
+    } do
+      conn =
+        post(conn, path, %{
+          "pk_access" => "unlock",
+          "post_uuid" => post.uuid,
+          "password" => "anything"
+        })
+
+      assert conn.status == 404
     end
 
     test "a wrong key is a missing post", %{conn: conn, path: path, slug: slug} do

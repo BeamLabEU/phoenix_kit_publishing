@@ -132,6 +132,60 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessUrlShapesTest do
     end
   end
 
+  describe "a date with several protected posts only" do
+    test "the date-only redirect to one of them is uncacheable", %{
+      conn: conn,
+      slug: slug,
+      date: date,
+      day: day
+    } do
+      for {title, minute} <- [{"Minutes A", 0}, {"Minutes B", 30}] do
+        post = post_at(slug, date, title, 11, minute)
+        {:ok, _} = PostAccess.set_password({:post, post[:uuid]}, "minutes pw")
+      end
+
+      conn = get(conn, "/#{slug}/#{day}")
+      assert redirected_to(conn) =~ "/#{slug}/#{day}/11:00"
+      assert get_resp_header(conn, "cache-control") == ["private, no-store"]
+    end
+  end
+
+  describe "an old date URL of a group converted to readable URLs" do
+    test "names a protected post only to a reader who could get in", %{
+      conn: conn,
+      slug: slug,
+      date: date,
+      day: day
+    } do
+      secret = post_at(slug, date, "Secret plans", 9, 5)
+      {:ok, _, _} = PostAccess.create_link({:post, secret[:uuid]})
+      walled = post_at(slug, Date.add(date, -1), "Walled notes", 9, 5)
+      {:ok, _} = PostAccess.set_password({:post, walled[:uuid]}, "notes pw")
+      open = post_at(slug, Date.add(date, -2), "Open notes", 9, 5)
+      _ = open
+
+      {:ok, _} = Publishing.convert_to_slug_mode(slug)
+      empty = get(conn, "/#{slug}/#{Date.to_iso8601(Date.add(date, -10))}")
+
+      # A secret-link post: exactly an empty date, its new slug never named.
+      for path <- ["/#{slug}/#{day}", "/#{slug}/#{day}/09:05"] do
+        hidden = get(conn, path)
+        assert {hidden.status, redirected_to(hidden)} == {empty.status, redirected_to(empty)}
+        refute redirected_to(hidden) =~ "secret-plans"
+      end
+
+      # A password post: the reader could get in, so the 301 goes out, uncacheable.
+      moved = get(conn, "/#{slug}/#{Date.to_iso8601(Date.add(date, -1))}")
+      assert redirected_to(moved, 301) =~ "walled-notes"
+      assert get_resp_header(moved, "cache-control") == ["private, no-store"]
+
+      # A public post: the plain 301, as before.
+      plain = get(conn, "/#{slug}/#{Date.to_iso8601(Date.add(date, -2))}")
+      assert redirected_to(plain, 301) =~ "open-notes"
+      assert get_resp_header(plain, "x-robots-tag") == []
+    end
+  end
+
   describe "the language segment" do
     test "a language only a protected post has is no language to a stranger", %{
       slug: slug,

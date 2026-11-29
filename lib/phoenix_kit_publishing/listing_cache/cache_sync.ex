@@ -53,6 +53,8 @@ defmodule PhoenixKit.Modules.Publishing.ListingCache.CacheSync do
   def handle_info({:cache_invalidated, group_slug}, state) do
     # erase_local, never invalidate/1 — that would re-broadcast in a loop.
     ListingCache.erase_local(group_slug)
+    # The origin dropped its file index with the erase (`invalidate/1`).
+    FileGuard.invalidate()
     {:noreply, state}
   end
 

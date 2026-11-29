@@ -82,12 +82,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
 
   @impl true
   def handle_event(event, params, socket) do
-    if Scope.can?(socket.assigns.scope, "publishing") do
+    if Scope.can?(socket.assigns.scope, required_permission(socket.assigns.owner)) do
       do_event(event, params, socket)
     else
       {:noreply, assign(socket, :message, {:error, gettext("You can't change access.")})}
     end
   end
+
+  # A post's rules are post writing (`publishing`). A group's defaults, its
+  # "list protected posts" switch and "apply to existing posts" (which
+  # rewrites the rules of every post in the group) are group management,
+  # the right `Web.Edit` itself requires.
+  defp required_permission({:group, _}), do: "publishing.manage"
+  defp required_permission(_owner), do: "publishing"
 
   defp do_event("start_add", %{"kind" => kind}, socket),
     do: {:noreply, assign(socket, adding: kind, new_link: nil, message: nil)}
@@ -137,19 +144,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   end
 
   defp do_event("set_match", %{"match" => match}, socket) do
-    {:ok, _} = PostAccess.put_settings(socket.assigns.owner, %{"match" => match}, opts(socket))
-    {:noreply, load(socket)}
+    socket.assigns.owner
+    |> PostAccess.put_settings(%{"match" => match}, opts(socket))
+    |> reload_or_error(socket)
   end
 
   defp do_event("toggle_list_protected", _params, socket) do
-    {:ok, _} =
-      PostAccess.put_settings(
-        socket.assigns.owner,
-        %{"list_protected" => not socket.assigns.list_protected},
-        opts(socket)
-      )
-
-    {:noreply, load(socket)}
+    socket.assigns.owner
+    |> PostAccess.put_settings(
+      %{"list_protected" => not socket.assigns.list_protected},
+      opts(socket)
+    )
+    |> reload_or_error(socket)
   end
 
   defp do_event("make_public", _params, socket) do
@@ -170,18 +176,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   end
 
   defp do_event("apply_defaults", _params, %{assigns: %{owner: {:group, group_uuid}}} = socket) do
-    {:ok, count} =
-      PostAccess.apply_group_defaults(
-        group_uuid,
-        Keyword.put(opts(socket), :keep_custom, socket.assigns.keep_custom)
-      )
+    case PostAccess.apply_group_defaults(
+           group_uuid,
+           Keyword.put(opts(socket), :keep_custom, socket.assigns.keep_custom)
+         ) do
+      {:ok, count} ->
+        {:noreply,
+         assign(socket,
+           apply_preview: nil,
+           message:
+             {:info, ngettext("Applied to %{count} post.", "Applied to %{count} posts.", count)}
+         )}
 
-    {:noreply,
-     assign(socket,
-       apply_preview: nil,
-       message:
-         {:info, ngettext("Applied to %{count} post.", "Applied to %{count} posts.", count)}
-     )}
+      {:error, reason} ->
+        {:noreply, assign(socket, apply_preview: nil, message: {:error, error_message(reason)})}
+    end
   end
 
   defp do_event(_event, _params, socket), do: {:noreply, socket}
@@ -189,12 +198,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   # A rule uuid comes from the page; it must belong to this panel's owner.
   defp with_own_rule(socket, uuid, fun) do
     if Enum.any?(socket.assigns.rules, &(&1.uuid == uuid)) do
-      fun.()
-      {:noreply, socket |> load() |> assign(:message, nil)}
+      case fun.() do
+        {:ok, _rule} -> {:noreply, socket |> load() |> assign(:message, nil)}
+        {:error, reason} -> {:noreply, socket |> load() |> error(reason)}
+      end
     else
       {:noreply, socket}
     end
   end
+
+  # A failed write (the owner row gone, the database down) shows a message;
+  # it never crashes the editor the panel sits in.
+  defp reload_or_error({:ok, _rule}, socket), do: {:noreply, load(socket)}
+  defp reload_or_error({:error, reason}, socket), do: {:noreply, error(socket, reason)}
+
+  defp error(socket, reason), do: assign(socket, :message, {:error, error_message(reason)})
+
+  # The key is shown once, inside the link: with no public URL yet (an
+  # unpublished post, or a draft version open) there is nothing to put it
+  # on, and a bare `?access_token=…` would be useless.
+  defp create_link(%{assigns: %{public_url: url}}, _params) when url in [nil, ""],
+    do: {:error, :no_public_url}
 
   defp create_link(%{assigns: %{owner: {:post, _} = owner}} = socket, params),
     do: PostAccess.create_link(owner, params, opts(socket))
@@ -202,7 +226,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   defp create_link(_socket, _params), do: {:error, :links_are_per_post}
 
   # "user" rules are typed as e-mail addresses; each must be an account.
-  defp resolve_users(%{"kind" => "user", "emails" => emails} = params) do
+  defp resolve_users(%{"kind" => "user", "emails" => emails} = params) when is_binary(emails) do
     found =
       emails
       |> String.split([",", " ", "\n", ";"], trim: true)
@@ -215,6 +239,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
     end
   end
 
+  defp resolve_users(%{"kind" => "user"} = params), do: Map.put(params, "user_uuids", [])
   defp resolve_users(params), do: params
 
   defp opts(socket), do: [actor_uuid: Scope.user_uuid(socket.assigns.scope)]
@@ -227,6 +252,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
 
   defp error_message(:password_too_short),
     do: gettext("The password needs at least 4 characters.")
+
+  defp error_message(:password_too_long),
+    do: gettext("The password can have at most 72 bytes (about 72 letters).")
+
+  defp error_message(:no_public_url),
+    do:
+      gettext(
+        "A secret link needs the post's public address: publish the post (or open its live version) first."
+      )
+
+  defp error_message(:no_defaults),
+    do:
+      gettext(
+        "This group has no default rules yet: add one first. Applying none would make every post public."
+      )
 
   defp error_message(:empty_rule),
     do: gettext("Choose at least one role, or name accounts that exist.")
@@ -321,7 +361,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
 
         <div :if={is_nil(@adding)} class="flex flex-wrap gap-1">
           <button
-            :for={{kind, label} <- add_choices(@owner)}
+            :for={{kind, label} <- add_choices(@owner, @public_url)}
             type="button"
             phx-click="start_add"
             phx-value-kind={kind}
@@ -404,7 +444,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
         </label>
 
         <form
-          :if={group?(@owner)}
+          :if={group?(@owner) and @gates != []}
           id={"#{@id}-apply"}
           phx-change="preview_apply"
           phx-submit="apply_defaults"
@@ -444,7 +484,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   defp group?({:group, _}), do: true
   defp group?(_), do: false
 
-  defp add_choices(owner) do
+  defp add_choices(owner, public_url) do
     base = [
       {"signed_in", gettext("Signed-in readers")},
       {"role", gettext("Roles")},
@@ -452,7 +492,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
       {"password", gettext("Password")}
     ]
 
-    if group?(owner), do: base, else: base ++ [{"token", gettext("Secret link")}]
+    # Links are per post, and only once the post has a public URL to carry
+    # the key (`create_link/2`).
+    if group?(owner) or public_url in [nil, ""],
+      do: base,
+      else: base ++ [{"token", gettext("Secret link")}]
   end
 
   defp rule_label(%{kind: "signed_in"}, _names), do: gettext("Signed-in readers")

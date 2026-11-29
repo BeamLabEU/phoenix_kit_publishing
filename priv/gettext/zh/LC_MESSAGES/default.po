@@ -176,12 +176,12 @@ msgstr "另一位用户正在编辑此帖子。您可以查看，但无法进行
 msgid "Applies to all languages in this version."
 msgstr "适用于此版本中的所有语言。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3742
+#: lib/phoenix_kit_publishing/web/html.ex:3763
 #, elixir-autogen, elixir-format
 msgid "Apr"
 msgstr "4月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3725
+#: lib/phoenix_kit_publishing/web/html.ex:3746
 #, elixir-autogen, elixir-format
 msgid "April"
 msgstr "4月"
@@ -198,12 +198,12 @@ msgstr "4月"
 msgid "Archived"
 msgstr "已归档"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3749
+#: lib/phoenix_kit_publishing/web/html.ex:3770
 #, elixir-autogen, elixir-format
 msgid "Aug"
 msgstr "8月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3729
+#: lib/phoenix_kit_publishing/web/html.ex:3750
 #, elixir-autogen, elixir-format
 msgid "August"
 msgstr "8月"
@@ -266,7 +266,7 @@ msgstr "缓存的列表数据可加快列表页面的加载。帖子变更时缓
 msgid "Cached rendered HTML for published posts. Uses content-hash keys so edits auto-invalidate."
 msgstr "已发布帖子的渲染 HTML 缓存。使用内容哈希作为键，因此编辑后会自动失效。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:389
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:429
 #: lib/phoenix_kit_publishing/web/editor.ex:4939
 #: lib/phoenix_kit_publishing/web/editor.ex:5000
 #, elixir-autogen, elixir-format
@@ -580,12 +580,12 @@ msgstr "数据库更新失败"
 msgid "Date"
 msgstr "日期"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3753
+#: lib/phoenix_kit_publishing/web/html.ex:3774
 #, elixir-autogen, elixir-format
 msgid "Dec"
 msgstr "12月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3733
+#: lib/phoenix_kit_publishing/web/html.ex:3754
 #, elixir-autogen, elixir-format
 msgid "December"
 msgstr "12月"
@@ -711,7 +711,7 @@ msgstr "正在加入队列…"
 msgid "Entries Cached"
 msgstr "缓存条目数"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1113
+#: lib/phoenix_kit_publishing/renderer.ex:1142
 #, elixir-autogen, elixir-format
 msgid "Error rendering markdown"
 msgstr "渲染 Markdown 时出错"
@@ -767,12 +767,12 @@ msgstr "已清除特色图片"
 msgid "Featured image selected"
 msgstr "已选择特色图片"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3740
+#: lib/phoenix_kit_publishing/web/html.ex:3761
 #, elixir-autogen, elixir-format
 msgid "Feb"
 msgstr "2月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3723
+#: lib/phoenix_kit_publishing/web/html.ex:3744
 #, elixir-autogen, elixir-format
 msgid "February"
 msgstr "2月"
@@ -994,32 +994,32 @@ msgstr "条目命名"
 msgid "Items called \"%{plural}\"."
 msgstr "条目称为“%{plural}”。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3739
+#: lib/phoenix_kit_publishing/web/html.ex:3760
 #, elixir-autogen, elixir-format
 msgid "Jan"
 msgstr "1月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3722
+#: lib/phoenix_kit_publishing/web/html.ex:3743
 #, elixir-autogen, elixir-format
 msgid "January"
 msgstr "1月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3748
+#: lib/phoenix_kit_publishing/web/html.ex:3769
 #, elixir-autogen, elixir-format
 msgid "Jul"
 msgstr "7月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3728
+#: lib/phoenix_kit_publishing/web/html.ex:3749
 #, elixir-autogen, elixir-format
 msgid "July"
 msgstr "7月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3747
+#: lib/phoenix_kit_publishing/web/html.ex:3768
 #, elixir-autogen, elixir-format
 msgid "Jun"
 msgstr "6月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3727
+#: lib/phoenix_kit_publishing/web/html.ex:3748
 #, elixir-autogen, elixir-format
 msgid "June"
 msgstr "6月"
@@ -1085,17 +1085,17 @@ msgstr "管理提示词"
 msgid "Manage caching and performance settings for the publishing module."
 msgstr "管理发布模块的缓存和性能设置。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3741
+#: lib/phoenix_kit_publishing/web/html.ex:3762
 #, elixir-autogen, elixir-format
 msgid "Mar"
 msgstr "3月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3724
+#: lib/phoenix_kit_publishing/web/html.ex:3745
 #, elixir-autogen, elixir-format
 msgid "March"
 msgstr "3月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3726
+#: lib/phoenix_kit_publishing/web/html.ex:3747
 #, elixir-autogen, elixir-format
 msgid "May"
 msgstr "5月"
@@ -1228,12 +1228,12 @@ msgstr "未找到"
 msgid "Not published"
 msgstr "未发布"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3752
+#: lib/phoenix_kit_publishing/web/html.ex:3773
 #, elixir-autogen, elixir-format
 msgid "Nov"
 msgstr "11月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3732
+#: lib/phoenix_kit_publishing/web/html.ex:3753
 #, elixir-autogen, elixir-format
 msgid "November"
 msgstr "11月"
@@ -1283,12 +1283,12 @@ msgstr "确定"
 msgid "ON — primary language URLs are prefixless (e.g. /blog/post). Managed on the Languages page."
 msgstr "开启——主要语言的 URL 不带前缀（例如 /blog/post）。在“语言”页面中管理。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3751
+#: lib/phoenix_kit_publishing/web/html.ex:3772
 #, elixir-autogen, elixir-format
 msgid "Oct"
 msgstr "10月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3731
+#: lib/phoenix_kit_publishing/web/html.ex:3752
 #, elixir-autogen, elixir-format
 msgid "October"
 msgstr "10月"
@@ -1489,8 +1489,8 @@ msgstr "已发布"
 msgid "Published (Live)"
 msgstr "已发布（线上）"
 
-#: lib/phoenix_kit_publishing/publishing.ex:640
-#: lib/phoenix_kit_publishing/publishing.ex:672
+#: lib/phoenix_kit_publishing/publishing.ex:641
+#: lib/phoenix_kit_publishing/publishing.ex:673
 #: lib/phoenix_kit_publishing/web/categories_live.ex:41
 #: lib/phoenix_kit_publishing/web/edit.ex:83
 #: lib/phoenix_kit_publishing/web/editor.ex:172
@@ -1559,7 +1559,7 @@ msgstr "重新生成会扫描所有帖子并重建缓存。"
 msgid "Regenerating…"
 msgstr "正在重新生成…"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:302
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:342
 #: lib/phoenix_kit_publishing/web/editor.ex:4275
 #: lib/phoenix_kit_publishing/web/editor.ex:4304
 #: lib/phoenix_kit_publishing/web/editor.ex:4714
@@ -1691,12 +1691,12 @@ msgstr "选择端点…"
 msgid "Semantic URLs ideal for evergreen content."
 msgstr "语义化 URL，非常适合长期有效的内容。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3750
+#: lib/phoenix_kit_publishing/web/html.ex:3771
 #, elixir-autogen, elixir-format
 msgid "Sep"
 msgstr "9月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3730
+#: lib/phoenix_kit_publishing/web/html.ex:3751
 #, elixir-autogen, elixir-format
 msgid "September"
 msgstr "9月"
@@ -3485,7 +3485,7 @@ msgstr "设置已更新"
 msgid "This post was saved somewhere else. Your unsaved changes are still here — saving will overwrite that copy."
 msgstr "此帖子已在其他地方保存。您未保存的更改仍在此处——保存将覆盖该副本。"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1015
+#: lib/phoenix_kit_publishing/renderer.ex:1044
 #, elixir-autogen, elixir-format
 msgid "Back to text"
 msgstr "返回正文"
@@ -3495,7 +3495,7 @@ msgstr "返回正文"
 msgid "No posts in this language yet. Showing closest match."
 msgstr "此语言尚无帖子。正在显示最接近的匹配项。"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1028
+#: lib/phoenix_kit_publishing/renderer.ex:1057
 #, elixir-autogen, elixir-format
 msgid "Notes"
 msgstr "注释"
@@ -3756,7 +3756,7 @@ msgstr "%{field} %{message}"
 msgid "(untitled)"
 msgstr "（无标题）"
 
-#: lib/phoenix_kit_publishing/publishing.ex:641
+#: lib/phoenix_kit_publishing/publishing.ex:642
 #, elixir-autogen, elixir-format
 msgid "Activity on posts you wrote"
 msgstr "您撰写的帖子上的动态"
@@ -3766,7 +3766,7 @@ msgstr "您撰写的帖子上的动态"
 msgid "Cache rendered HTML for published posts (24-hour TTL)"
 msgstr "缓存已发布帖子的渲染 HTML（TTL 为 24 小时）"
 
-#: lib/phoenix_kit_publishing/publishing.ex:695
+#: lib/phoenix_kit_publishing/publishing.ex:696
 #, elixir-autogen, elixir-format
 msgid "Change the module's settings"
 msgstr "更改模块设置"
@@ -3782,7 +3782,7 @@ msgstr[0] "已清除 %{group} 的 %{count} 篇缓存帖子"
 msgid "Comments are not available"
 msgstr "评论不可用"
 
-#: lib/phoenix_kit_publishing/publishing.ex:650
+#: lib/phoenix_kit_publishing/publishing.ex:651
 #, elixir-autogen, elixir-format
 msgid "Comments on your posts"
 msgstr "您帖子上的评论"
@@ -3797,17 +3797,17 @@ msgstr "无法将内容复制到新版本"
 msgid "Couldn't save this setting. Please try again."
 msgstr "无法保存此设置。请重试。"
 
-#: lib/phoenix_kit_publishing/publishing.ex:689
+#: lib/phoenix_kit_publishing/publishing.ex:690
 #, elixir-autogen, elixir-format
 msgid "Create, edit, trash, restore and permanently delete publishing groups with all their posts"
 msgstr "创建、编辑、移至回收站、恢复和永久删除发布分组及其所有帖子"
 
-#: lib/phoenix_kit_publishing/publishing.ex:674
+#: lib/phoenix_kit_publishing/publishing.ex:675
 #, elixir-autogen, elixir-format
 msgid "Database-backed CMS pages and multi-language content"
 msgstr "基于数据库的 CMS 页面和多语言内容"
 
-#: lib/phoenix_kit_publishing/web/controller.ex:1430
+#: lib/phoenix_kit_publishing/web/controller.ex:1455
 #, elixir-autogen, elixir-format
 msgid "Edit categories"
 msgstr "编辑分类"
@@ -3824,37 +3824,37 @@ msgstr "编辑分组"
 msgid "Edit post"
 msgstr "编辑帖子"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1419
+#: lib/phoenix_kit_publishing/renderer.ex:1448
 #, elixir-autogen, elixir-format
 msgid "Error rendering audio"
 msgstr "渲染音频时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1778
+#: lib/phoenix_kit_publishing/renderer.ex:1807
 #, elixir-autogen, elixir-format
 msgid "Error rendering component"
 msgstr "渲染组件时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1440
+#: lib/phoenix_kit_publishing/renderer.ex:1469
 #, elixir-autogen, elixir-format
 msgid "Error rendering embed"
 msgstr "渲染嵌入内容时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1463
+#: lib/phoenix_kit_publishing/renderer.ex:1492
 #, elixir-autogen, elixir-format
 msgid "Error rendering entity form"
 msgstr "渲染实体表单时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1377
+#: lib/phoenix_kit_publishing/renderer.ex:1406
 #, elixir-autogen, elixir-format
 msgid "Error rendering image"
 msgstr "渲染图片时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1845
+#: lib/phoenix_kit_publishing/renderer.ex:1874
 #, elixir-autogen, elixir-format
 msgid "Error rendering showcase"
 msgstr "渲染展示横幅时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1398
+#: lib/phoenix_kit_publishing/renderer.ex:1427
 #, elixir-autogen, elixir-format
 msgid "Error rendering video"
 msgstr "渲染视频时出错"
@@ -3864,12 +3864,12 @@ msgstr "渲染视频时出错"
 msgid "Group is in the trash"
 msgstr "分组位于回收站中"
 
-#: lib/phoenix_kit_publishing/publishing.ex:687
+#: lib/phoenix_kit_publishing/publishing.ex:688
 #, elixir-autogen, elixir-format
 msgid "Manage groups"
 msgstr "管理分组"
 
-#: lib/phoenix_kit_publishing/publishing.ex:697
+#: lib/phoenix_kit_publishing/publishing.ex:698
 #, elixir-autogen, elixir-format
 msgid "Open the Publishing settings page and change settings and caches there"
 msgstr "打开发布设置页面，并在其中更改设置和缓存"
@@ -3901,7 +3901,7 @@ msgstr[0] "已重新生成 %{count} / %{total} 个缓存；其余失败"
 msgid "Render cache stores pre-rendered HTML for published posts. Cache keys include content hashes, so edits automatically use fresh renders. TTL: 24 hours."
 msgstr "渲染缓存存储已发布帖子的预渲染 HTML。缓存键包含内容哈希，因此编辑后会自动使用新的渲染结果。TTL：24 小时。"
 
-#: lib/phoenix_kit_publishing/publishing.ex:657
+#: lib/phoenix_kit_publishing/publishing.ex:658
 #, elixir-autogen, elixir-format
 msgid "Replies to your comments"
 msgstr "对您评论的回复"
@@ -3911,12 +3911,12 @@ msgstr "对您评论的回复"
 msgid "Save the post before viewing the public page"
 msgstr "请先保存帖子，再查看公开页面"
 
-#: lib/phoenix_kit_publishing/publishing.ex:651
+#: lib/phoenix_kit_publishing/publishing.ex:652
 #, elixir-autogen, elixir-format
 msgid "Someone commented on a post you wrote"
 msgstr "有人评论了您撰写的帖子"
 
-#: lib/phoenix_kit_publishing/publishing.ex:658
+#: lib/phoenix_kit_publishing/publishing.ex:659
 #, elixir-autogen, elixir-format
 msgid "Someone replied to a comment you left"
 msgstr "有人回复了您留下的评论"
@@ -3963,7 +3963,7 @@ msgstr "该 URL slug 是另一篇帖子以前的地址"
 msgid "View this post on the public site"
 msgstr "在公开网站上查看此帖子"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3746
+#: lib/phoenix_kit_publishing/web/html.ex:3767
 #, elixir-autogen, elixir-format
 msgctxt "month abbreviation"
 msgid "May"
@@ -4170,7 +4170,7 @@ msgstr "在卡片上显示分类"
 msgid "The group's categories above the listing; readers can pick one or several."
 msgstr "在列表上方显示该组的分类；读者可以选择一个或多个。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:391
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:431
 #: lib/phoenix_kit_publishing/web/editor.ex:4497
 #, elixir-autogen, elixir-format
 msgid "Add"
@@ -4370,56 +4370,56 @@ msgstr "此文章已发布：保存后其 URL 将从 %{old} 变为 %{new}。旧 
 msgid "Translations keep their own URL slugs."
 msgstr "翻译保留各自的 URL slug。"
 
-#: lib/phoenix_kit_publishing/post_access.ex:855
+#: lib/phoenix_kit_publishing/post_access.ex:910
 #, elixir-autogen, elixir-format
 msgid "%{count} chosen user"
 msgid_plural "%{count} chosen users"
 msgstr[0] "%{count} 位指定用户"
 
-#: lib/phoenix_kit_publishing/post_access.ex:861
+#: lib/phoenix_kit_publishing/post_access.ex:916
 #, elixir-autogen, elixir-format
 msgid "%{count} secret link"
 msgid_plural "%{count} secret links"
 msgstr[0] "%{count} 个秘密链接"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:471
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:515
 #, elixir-autogen, elixir-format
 msgid "%{count} user"
 msgid_plural "%{count} users"
 msgstr[0] "%{count} 位用户"
 
-#: lib/phoenix_kit_publishing/post_access.ex:871
+#: lib/phoenix_kit_publishing/post_access.ex:926
 #, elixir-autogen, elixir-format
 msgid "(until %{date})"
 msgstr "（截至 %{date}）"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:248
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:288
 #, elixir-autogen, elixir-format
 msgid "Access"
 msgstr "访问权限"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:124
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:131
 #, elixir-autogen, elixir-format
 msgid "Access updated."
 msgstr "访问权限已更新。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:317
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:357
 #, elixir-autogen, elixir-format
 msgid "Any one rule is enough"
 msgstr "满足任一规则即可"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:161
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:167
 #, elixir-autogen, elixir-format
 msgid "Anyone can open it now."
 msgstr "现在任何人都可以打开。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:183
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:188
 #, elixir-autogen, elixir-format
 msgid "Applied to %{count} post."
 msgid_plural "Applied to %{count} posts."
 msgstr[0] "已应用到 %{count} 篇文章。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:421
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:461
 #, elixir-autogen, elixir-format
 msgid "Apply to existing posts…"
 msgstr "应用到现有文章…"
@@ -4429,38 +4429,38 @@ msgstr "应用到现有文章…"
 msgid "Ask whoever shared it with you to give your account access."
 msgstr "请联系与您分享此页面的人，为您的账户开通访问权限。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:424
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:464
 #, elixir-autogen, elixir-format
 msgid "Change %{count} post"
 msgid_plural "Change %{count} posts"
 msgstr[0] "更改 %{count} 篇文章"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:232
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:272
 #, elixir-autogen, elixir-format
 msgid "Choose at least one role, or name accounts that exist."
 msgstr "请至少选择一个角色，或填写已存在的账户。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:248
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:288
 #, elixir-autogen, elixir-format
 msgid "Default access for new posts"
 msgstr "新文章的默认访问权限"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:271
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:311
 #, elixir-autogen, elixir-format
 msgid "Done"
 msgstr "完成"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:353
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:393
 #, elixir-autogen, elixir-format
 msgid "E-mail addresses of the accounts, one per line"
 msgstr "账户的电子邮件地址，每行一个"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:374
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:414
 #, elixir-autogen, elixir-format
 msgid "Ends on"
 msgstr "截止日期"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:385
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:425
 #, elixir-autogen, elixir-format
 msgid "No end date (remove the current one)"
 msgstr "无结束日期（移除当前日期）"
@@ -4470,7 +4470,7 @@ msgstr "无结束日期（移除当前日期）"
 msgid "Enter the password you were given to open it."
 msgstr "请输入您获得的密码以打开此页面。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:318
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:358
 #, elixir-autogen, elixir-format
 msgid "Every kind of rule must pass"
 msgstr "每种规则都必须满足"
@@ -4480,37 +4480,37 @@ msgstr "每种规则都必须满足"
 msgid "Have an account? Sign in instead"
 msgstr "已有账户？请登录"
 
-#: lib/phoenix_kit_publishing/post_access.ex:840
+#: lib/phoenix_kit_publishing/post_access.ex:888
 #, elixir-autogen, elixir-format
 msgid "Hidden — every rule has expired or was revoked"
 msgstr "已隐藏——所有规则均已过期或被撤销"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:417
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:457
 #, elixir-autogen, elixir-format
 msgid "Keep posts that have rules of their own"
 msgstr "保留已有自身规则的文章"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:403
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:443
 #, elixir-autogen, elixir-format
 msgid "List protected posts to the readers who may open them"
 msgstr "向有权打开的读者列出受保护的文章"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:437
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:477
 #, elixir-autogen, elixir-format
 msgid "Make public"
 msgstr "设为公开"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:361
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:401
 #, elixir-autogen, elixir-format
 msgid "New password"
 msgstr "新密码"
 
-#: lib/phoenix_kit_publishing/web/controller/access_gate.ex:100
+#: lib/phoenix_kit_publishing/web/controller/access_gate.ex:110
 #, elixir-autogen, elixir-format
 msgid "Not available"
 msgstr "不可用"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:369
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:409
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "备注（可选）"
@@ -4520,19 +4520,19 @@ msgstr "备注（可选）"
 msgid "Only some readers can open this post"
 msgstr "只有部分读者可以打开这篇文章"
 
-#: lib/phoenix_kit_publishing/post_access.ex:841
+#: lib/phoenix_kit_publishing/post_access.ex:896
 #, elixir-autogen, elixir-format
 msgid "Only: %{who}"
 msgstr "仅限：%{who}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:452
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:474
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:492
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:518
 #: lib/phoenix_kit_publishing/web/html.ex:2506
 #, elixir-autogen, elixir-format
 msgid "Password"
 msgstr "密码"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:257
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:297
 #, elixir-autogen, elixir-format
 msgid "Preview as anonymous"
 msgstr "以匿名身份预览"
@@ -4542,7 +4542,7 @@ msgstr "以匿名身份预览"
 msgid "Protected"
 msgstr "受保护"
 
-#: lib/phoenix_kit_publishing/web/controller/access_gate.ex:180
+#: lib/phoenix_kit_publishing/web/controller/access_gate.ex:209
 #, elixir-autogen, elixir-format
 msgid "Protected page"
 msgstr "受保护的页面"
@@ -4552,64 +4552,64 @@ msgstr "受保护的页面"
 msgid "Protected posts only"
 msgstr "仅受保护的文章"
 
-#: lib/phoenix_kit_publishing/post_access.ex:824
+#: lib/phoenix_kit_publishing/post_access.ex:869
 #, elixir-autogen, elixir-format
 msgid "Public — anyone can open this post"
 msgstr "公开——任何人都可以打开这篇文章"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:434
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:474
 #, elixir-autogen, elixir-format
 msgid "Remove every rule and secret link? Anyone will be able to open this post."
 msgstr "要删除所有规则和秘密链接吗？之后任何人都可以打开这篇文章。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:294
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:334
 #, elixir-autogen, elixir-format
 msgid "Revoke"
 msgstr "撤销"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:450
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:490
 #, elixir-autogen, elixir-format
 msgid "Roles"
 msgstr "角色"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:466
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:510
 #, elixir-autogen, elixir-format
 msgid "Roles: %{roles}"
 msgstr "角色：%{roles}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:464
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:508
 #, elixir-autogen, elixir-format
 msgid "a deleted role"
 msgstr "已删除的角色"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:455
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:475
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:499
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:519
 #, elixir-autogen, elixir-format
 msgid "Secret link"
 msgstr "秘密链接"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:268
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:308
 #, elixir-autogen, elixir-format
 msgid "Secret link created. Copy it now — it is not shown again."
 msgstr "秘密链接已创建。请立即复制——它不会再次显示。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:449
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:458
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:489
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:502
 #, elixir-autogen, elixir-format
 msgid "Signed-in readers"
 msgstr "已登录的读者"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:234
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:274
 #, elixir-autogen, elixir-format
 msgid "That didn't save. Please check the values and try again."
 msgstr "未能保存。请检查输入后重试。"
 
-#: lib/phoenix_kit_publishing/web/controller/access_gate.ex:158
+#: lib/phoenix_kit_publishing/web/controller/access_gate.ex:177
 #, elixir-autogen, elixir-format
 msgid "That password didn't work."
 msgstr "密码不正确。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:229
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:254
 #, elixir-autogen, elixir-format
 msgid "The password needs at least 4 characters."
 msgstr "密码至少需要 4 个字符。"
@@ -4619,17 +4619,17 @@ msgstr "密码至少需要 4 个字符。"
 msgid "This page is protected"
 msgstr "此页面受保护"
 
-#: lib/phoenix_kit_publishing/web/controller/access_gate.ex:133
+#: lib/phoenix_kit_publishing/web/controller/access_gate.ex:147
 #, elixir-autogen, elixir-format
 msgid "Too many attempts. Please wait a minute and try again."
 msgstr "尝试次数过多。请稍等一分钟后重试。"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:451
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:491
 #, elixir-autogen, elixir-format
 msgid "Users"
 msgstr "用户"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:369
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:409
 #, elixir-autogen, elixir-format
 msgid "Who is it for? (e.g. ACME Ltd)"
 msgstr "给谁使用？（例如 ACME 公司）"
@@ -4644,37 +4644,37 @@ msgstr "您无法更改访问权限。"
 msgid "You don't have access to this page"
 msgstr "您无权访问此页面"
 
-#: lib/phoenix_kit_publishing/post_access.ex:836
+#: lib/phoenix_kit_publishing/post_access.ex:883
 #, elixir-autogen, elixir-format
 msgid "and"
 msgstr "且"
 
-#: lib/phoenix_kit_publishing/post_access.ex:858
+#: lib/phoenix_kit_publishing/post_access.ex:913
 #, elixir-autogen, elixir-format
 msgid "anyone with the password"
 msgstr "知道密码的任何人"
 
-#: lib/phoenix_kit_publishing/post_access.ex:837
+#: lib/phoenix_kit_publishing/post_access.ex:884
 #, elixir-autogen, elixir-format
 msgid "or"
 msgstr "或"
 
-#: lib/phoenix_kit_publishing/post_access.ex:850
+#: lib/phoenix_kit_publishing/post_access.ex:905
 #, elixir-autogen, elixir-format
 msgid "readers with the role %{roles}"
 msgstr "拥有角色 %{roles} 的读者"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:283
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:323
 #, elixir-autogen, elixir-format
 msgid "revoked"
 msgstr "已撤销"
 
-#: lib/phoenix_kit_publishing/post_access.ex:846
+#: lib/phoenix_kit_publishing/post_access.ex:901
 #, elixir-autogen, elixir-format
 msgid "signed-in readers"
 msgstr "已登录的读者"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:281
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:321
 #, elixir-autogen, elixir-format
 msgid "until %{date}"
 msgstr "截至 %{date}"
@@ -4714,3 +4714,23 @@ msgstr "与不存在的文章相同的响应"
 #, elixir-autogen, elixir-format
 msgid "“Not found” does not even tell them the post exists."
 msgstr "“未找到”甚至不会透露这篇文章存在。"
+
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:261
+#, elixir-autogen, elixir-format
+msgid "A secret link needs the post's public address: publish the post (or open its live version) first."
+msgstr "秘密链接需要文章的公开地址：请先发布文章（或打开其已发布版本）。"
+
+#: lib/phoenix_kit_publishing/post_access.ex:893
+#, elixir-autogen, elixir-format
+msgid "Hidden — every kind of rule must pass and one has expired or was revoked"
+msgstr "已隐藏 — 每种规则都必须满足，而其中一种已过期或被撤销"
+
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:257
+#, elixir-autogen, elixir-format
+msgid "The password can have at most 72 bytes (about 72 letters)."
+msgstr "密码最多可包含 72 个字节（约 72 个字母）。"
+
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:267
+#, elixir-autogen, elixir-format
+msgid "This group has no default rules yet: add one first. Applying none would make every post public."
+msgstr "该组还没有默认规则：请先添加一条。不应用任何规则会让每篇文章都公开。"

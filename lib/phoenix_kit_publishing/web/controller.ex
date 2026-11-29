@@ -471,14 +471,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
     do: handle_post(conn, group_slug, {:slug, post_slug}, language)
 
   defp dispatch_parsed_path(conn, {:timestamp_post, group_slug, date, time}, language) do
-    case converted_group_url(group_slug, date, time, language) do
+    case converted_group_url(conn, group_slug, date, time, language) do
       nil -> handle_post(conn, group_slug, {:timestamp, date, time}, language)
       url -> redirect_301(conn, url)
     end
   end
 
   defp dispatch_parsed_path(conn, {:date_only_post, group_slug, date}, language) do
-    case converted_group_url(group_slug, date, nil, language) do
+    case converted_group_url(conn, group_slug, date, nil, language) do
       nil -> handle_date_only_url(conn, group_slug, date, language)
       url -> redirect_301(conn, url)
     end
@@ -867,6 +867,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
         |> assign_post_comments(Map.get(assigns, :group, %{}), assigns.post)
         |> render(:show)
 
+      {:redirect, {:protected, url}} ->
+        conn |> AccessGate.protect() |> redirect(to: with_query_string(conn, url))
+
       {:redirect, url} ->
         redirect(conn, to: with_query_string(conn, url))
 
@@ -959,14 +962,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
   # still carries the date and time it was published under, so the old URL
   # finds it and answers with a 301 to its slug URL. nil (the usual path)
   # for a timestamp group, or no post at that date.
-  defp converted_group_url(group_slug, date, time, language) do
+  #
+  # A protected post is asked first: one the reader could never open
+  # (`:not_found` / `:forbidden`) answers nil, the same as an empty date, so
+  # walking dates cannot reveal it or its title-derived slug. One the reader
+  # may open or could be admitted to (password, sign-in, a secret link in the
+  # query, which the 301 carries along) gets the redirect with the protected
+  # headers, uncacheable.
+  defp converted_group_url(conn, group_slug, date, time, language) do
     with "slug" <- Groups.get_group_mode(group_slug),
          {:ok, date} <- Date.from_iso8601(date),
          {:ok, time} <- parse_url_time(time),
          # only a live post: a draft's old URL must not reveal its new one
-         %{slug: slug, active_version_uuid: live} when is_binary(slug) and not is_nil(live) <-
+         %{slug: slug, active_version_uuid: live} = post
+         when is_binary(slug) and not is_nil(live) <-
            DBStorage.get_post_by_datetime(group_slug, date, time) do
-      PublishingHTML.build_post_url(group_slug, %{mode: "slug", slug: slug}, language)
+      url = PublishingHTML.build_post_url(group_slug, %{mode: "slug", slug: slug}, language)
+
+      case AccessGate.check(conn, post) do
+        :public -> url
+        {:error, denial} when denial in [:not_found, :forbidden] -> nil
+        _admissible -> {:protected, url}
+      end
     else
       _ -> nil
     end

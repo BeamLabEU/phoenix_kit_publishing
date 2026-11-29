@@ -303,7 +303,7 @@ post, not to a version):
 | Roles | readers holding one of the chosen core roles |
 | Users | the chosen accounts (typed as e-mail addresses) |
 | Password | anyone who types it (set again to rotate: every earlier reader is locked out) |
-| Secret link | whoever opens the link; one link per recipient, each with a note, an end date and a Revoke button. The link is shown once, when it is made |
+| Secret link | whoever opens the link; one link per recipient, each with a note, an end date and a Revoke button. The link is shown once, when it is made, and can be made once the post has a public URL (it is published). A link keeps working after the post's slug changes |
 
 Any one rule is enough by default; "Every kind of rule must pass" asks for
 all of them (a role *and* the password). Every rule can end on a date. Editors
@@ -341,7 +341,10 @@ listing is then sent with `Cache-Control: private, no-store`.
 **Group defaults.** The same panel on a group's edit page holds the rules
 every NEW post of the group starts with (no secret links — those are per
 recipient). "Apply to existing posts…" shows how many posts it would change,
-optionally keeping posts that have rules of their own, before it changes them.
+optionally keeping posts that have rules of their own, before it changes them;
+it is offered (and accepted) only once the group has a default rule, since
+applying none would make every post public. Group defaults need the
+`publishing.manage` permission, as the rest of the group's page does.
 
 **From code** (`PhoenixKit.Modules.Publishing.PostAccess`):
 

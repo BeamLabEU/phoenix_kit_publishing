@@ -140,9 +140,12 @@ defmodule PhoenixKit.Modules.Publishing.ListingCache do
   def regenerate(group_slug, opts \\ []) do
     broadcast? = Keyword.get(opts, :broadcast, true)
     # Every post and access-rule write lands here: the files guarded for
-    # protected posts may have changed too (`PostAccess.FileGuard`). A
-    # write's rebuild tells every node; a cold-cache refill only this one.
-    if broadcast?, do: FileGuard.invalidate_everywhere(), else: FileGuard.invalidate()
+    # protected posts may have changed too (`PostAccess.FileGuard`), so a
+    # write's rebuild drops the index on every node. A cold-cache refill
+    # (`broadcast: false`) changed nothing and keeps it: with the listing
+    # cache off every page view is one, and each drop costs a global
+    # `:persistent_term` GC plus a rebuild on the next file request.
+    if broadcast?, do: FileGuard.invalidate_everywhere()
     # A sequence number, not a clock: it is taken BEFORE the DB read, and the
     # install step compares it against the sequence of the latest erase or
     # install (see `install_snapshot/4`). `:started_seq` is a test seam only:
@@ -528,6 +531,10 @@ defmodule PhoenixKit.Modules.Publishing.ListingCache do
   @spec invalidate(String.t()) :: :ok
   def invalidate(group_slug) do
     erase_local(group_slug)
+    # The mutations that erase rather than rebuild (a group trashed, a post
+    # auto-trashed, a mode conversion) can change which files are guarded
+    # too; peers drop theirs on `{:cache_invalidated, _}` (`CacheSync`).
+    FileGuard.invalidate()
     PublishingPubSub.broadcast_cache_invalidated(group_slug)
     Logger.debug("[ListingCache] Invalidated cache for #{group_slug}")
     :ok

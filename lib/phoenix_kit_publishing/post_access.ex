@@ -50,6 +50,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   @gate_kinds Rule.gate_kinds()
   @login_kinds ~w(signed_in role user)
   @key_bytes 32
+  @max_password_bytes 72
 
   @type denial :: :not_found | :login | :password | :forbidden
   @type decision :: :ok | {:redeem, Rule.t()} | {:error, denial()}
@@ -544,14 +545,21 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   def set_password(owner, password, attrs \\ %{}, opts \\ [])
 
   def set_password(owner, password, attrs, opts) when is_binary(password) do
-    if String.length(String.trim(password)) < 4 do
-      {:error, :password_too_short}
-    else
-      hash = Bcrypt.hash_pwd_salt(password)
+    cond do
+      String.length(String.trim(password)) < 4 ->
+        {:error, :password_too_short}
 
-      write_owner_rule(owner, opts, fn ->
-        save_password(owner, hash, attrs, opts)
-      end)
+      # Bcrypt reads only the first 72 bytes: two longer passphrases that
+      # share them would be the same password.
+      byte_size(password) > @max_password_bytes ->
+        {:error, :password_too_long}
+
+      true ->
+        hash = Bcrypt.hash_pwd_salt(password)
+
+        write_owner_rule(owner, opts, fn ->
+          save_password(owner, hash, attrs, opts)
+        end)
     end
   end
 
@@ -611,6 +619,9 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   @spec revoke_link(String.t(), keyword()) :: {:ok, Rule.t()} | {:error, term()}
   def revoke_link(rule_uuid, opts \\ []) do
     case get_rule(rule_uuid) do
+      %Rule{kind: "token", revoked_at: %DateTime{}} = rule ->
+        {:ok, rule}
+
       %Rule{kind: "token"} = rule ->
         rule
         |> Rule.changeset(%{revoked_at: DateTime.truncate(DateTime.utc_now(), :second)})
@@ -752,14 +763,30 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   Pushes a group's default rules onto its existing posts (`keep_custom:
   true` skips posts that already have rules). A post's own non-link rules are
   replaced; its secret links stay. Returns the number of posts changed.
-  """
-  @spec apply_group_defaults(String.t(), keyword()) :: {:ok, non_neg_integer()}
-  def apply_group_defaults(group_uuid, opts \\ []) do
-    posts = target_posts(group_uuid, opts)
-    defaults = defaults_to_copy(group_uuid)
 
-    {:ok, count} =
+  Refused with `{:error, :no_defaults}` while the group has no default gate:
+  replacing every post's own rules with nothing would make them all public.
+  The group row and the target post rows are locked for the write, the same
+  locks `set_password/4` and `put_settings/3` take, so a concurrent rule save
+  cannot land between the delete and the copy.
+  """
+  @spec apply_group_defaults(String.t(), keyword()) ::
+          {:ok, non_neg_integer()} | {:error, :no_defaults | :not_found | term()}
+  def apply_group_defaults(group_uuid, opts \\ []) do
+    owner = {:group, group_uuid}
+
+    result =
       repo().transaction(fn ->
+        if lock_rows(PublishingGroup, [group_uuid]) == [], do: repo().rollback(:not_found)
+
+        defaults = defaults_to_copy(group_uuid)
+
+        if not Enum.any?(defaults, &(&1.kind in @gate_kinds)),
+          do: repo().rollback(:no_defaults)
+
+        posts = target_posts(group_uuid, opts)
+        lock_rows(PublishingPost, posts)
+
         Enum.each(posts, fn post_uuid ->
           repo().delete_all(
             from(r in Rule, where: r.post_uuid == ^post_uuid and r.kind != "token")
@@ -771,10 +798,32 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
         length(posts)
       end)
 
-    if count > 0,
-      do: after_change({:group, group_uuid}, "defaults_applied", opts, %{"posts" => count})
+    case result do
+      {:ok, count} ->
+        if count > 0,
+          do: after_change(owner, "defaults_applied", opts, %{"posts" => count})
 
-    {:ok, count}
+        {:ok, count}
+
+      {:error, reason} = error ->
+        log_failed_change(owner, "defaults_applied", reason, opts)
+        error
+    end
+  end
+
+  # FOR UPDATE in uuid order, so two writers locking overlapping sets
+  # cannot deadlock.
+  defp lock_rows(_schema, []), do: []
+
+  defp lock_rows(schema, uuids) do
+    repo().all(
+      from(row in schema,
+        where: row.uuid in ^uuids,
+        order_by: row.uuid,
+        select: row.uuid,
+        lock: "FOR UPDATE"
+      )
+    )
   end
 
   defp target_posts(group_uuid, opts) do
@@ -820,21 +869,31 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
         gettext("Public — anyone can open this post")
 
       gates ->
+        active = Enum.filter(gates, &active?(&1, now))
+        match = match_of(rules)
+
         parts =
-          gates
-          |> Enum.filter(&active?(&1, now))
+          active
           |> Enum.group_by(& &1.kind)
           |> Enum.map(fn {kind, rules} -> summary_part(kind, rules) end)
           |> Enum.sort()
 
         joiner =
-          if match_of(rules) == "all",
+          if match == "all",
             do: " " <> gettext("and") <> " ",
             else: " " <> gettext("or") <> " "
 
-        case parts do
-          [] -> gettext("Hidden — every rule has expired or was revoked")
-          parts -> gettext("Only: %{who}", who: Enum.join(parts, joiner))
+        cond do
+          parts == [] ->
+            gettext("Hidden — every rule has expired or was revoked")
+
+          # The resolver's rule: under "all" a kind with no live rule left
+          # can never be met, so nobody gets in (`dead_kind?/2`).
+          match == "all" and dead_kind?(gates, active) ->
+            gettext("Hidden — every kind of rule must pass and one has expired or was revoked")
+
+          true ->
+            gettext("Only: %{who}", who: Enum.join(parts, joiner))
         end
     end
   end
@@ -902,7 +961,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
 
     case result do
       {:ok, {rule, action}} -> after_write({:ok, rule}, owner, action, opts)
-      error -> error
+      error -> after_write(error, owner, "write", opts)
     end
   end
 
@@ -926,7 +985,27 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
     ok
   end
 
+  defp after_write({:error, reason} = error, owner, what, opts) do
+    log_failed_change(owner, what, reason, opts)
+    error
+  end
+
   defp after_write(error, _owner, _what, _opts), do: error
+
+  # A failed or rolled-back access change stays auditable (`db_pending`).
+  # The reason is an atom or "changeset_error", never a submitted value.
+  defp log_failed_change({kind, uuid}, what, reason, opts) do
+    resource_type = if kind == :post, do: "publishing_post", else: "publishing_group"
+
+    ActivityLog.log_failed_mutation(
+      "publishing.access.changed",
+      ActivityLog.actor_uuid(opts),
+      resource_type,
+      uuid,
+      %{"change" => what, "reason" => ActivityLog.reason_string(reason)},
+      opts
+    )
+  end
 
   # The listing cache carries each post's protected flag, so every change
   # rebuilds the group's listing; a change can add or remove a public URL,

@@ -384,6 +384,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccessTest do
       owner: owner
     } do
       {:ok, _} = PostAccess.set_password(owner, "post's own")
+      {:ok, _} = PostAccess.add_rule({:group, group["uuid"]}, %{"kind" => "signed_in"})
 
       # A default row the changeset refuses (written around it): its copy
       # fails after the post's own rules were deleted.
@@ -418,6 +419,25 @@ defmodule PhoenixKit.Modules.Publishing.PostAccessTest do
       assert PostAccess.match_of(rules) == "all"
       # The listing flag is the group's, not the post's.
       refute PostAccess.list_protected?(rules)
+    end
+
+    test "apply refuses a group without a default gate, leaving every post as it was", %{
+      group: group,
+      post: post,
+      owner: owner
+    } do
+      {:ok, _} = PostAccess.set_password(owner, "post's own")
+      # A settings row is not a gate: applying it alone would clear every post.
+      {:ok, _} = PostAccess.put_settings({:group, group["uuid"]}, %{"match" => "all"})
+
+      assert PostAccess.apply_group_defaults(group["uuid"]) == {:error, :no_defaults}
+      assert PostAccess.protected?(post.uuid)
+      assert {:ok, _} = PostAccess.check_password(access(owner), "post's own")
+
+      assert_activity_logged("publishing.access.changed",
+        resource_uuid: group["uuid"],
+        metadata_has: %{"change" => "defaults_applied", "db_pending" => true}
+      )
     end
 
     test "apply to existing posts, with a preview count", %{group: group, post: post} do
@@ -469,6 +489,36 @@ defmodule PhoenixKit.Modules.Publishing.PostAccessTest do
     assert summary =~ "password"
     assert summary =~ "2030-06-30"
     assert summary =~ " or "
+  end
+
+  test "the summary of an \"all\" post with a dead kind says nobody gets in", %{
+    owner: owner,
+    role: role
+  } do
+    past = DateTime.add(DateTime.utc_now(), -60, :second)
+    {:ok, _} = PostAccess.add_rule(owner, %{"kind" => "role", "role_uuids" => [role.uuid]})
+    {:ok, _} = PostAccess.set_password(owner, "pass word", %{"expires_at" => past})
+    {:ok, _} = PostAccess.put_settings(owner, %{"match" => "all"})
+
+    assert PostAccess.authorize_view(access(owner), signed_in([role.name])) ==
+             {:error, :not_found}
+
+    assert PostAccess.summary(PostAccess.list_rules(owner)) =~ "Hidden"
+  end
+
+  test "a password longer than Bcrypt reads is refused", %{owner: owner, post: post} do
+    assert PostAccess.set_password(owner, String.duplicate("a", 73)) ==
+             {:error, :password_too_long}
+
+    assert {:ok, _} = PostAccess.set_password(owner, String.duplicate("a", 72))
+    assert PostAccess.protected?(post.uuid)
+  end
+
+  test "revoking a revoked link changes nothing", %{owner: owner} do
+    {:ok, rule, _key} = PostAccess.create_link(owner)
+    {:ok, revoked} = PostAccess.revoke_link(rule.uuid)
+    assert {:ok, again} = PostAccess.revoke_link(rule.uuid)
+    assert again.revoked_at == revoked.revoked_at
   end
 
   test "the listing cache marks protected posts, and only them", %{group: group, owner: owner} do

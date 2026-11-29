@@ -893,10 +893,15 @@ defmodule PhoenixKit.Modules.Publishing do
   def api_tools, do: API.tools()
 
   # Core's file access guard (`PhoenixKit.Modules.Storage.AccessGuard`, an
-  # optional `PhoenixKit.Module` callback): a file only protected posts use is
-  # served to the readers who may open one of them (`PostAccess.FileGuard`).
-  # No `@impl`: a core without the callback still compiles this module, and
-  # simply never asks.
+  # optional `PhoenixKit.Module` callback since core 3.10): a file only
+  # protected posts use is served to the readers who may open one of them
+  # (`PostAccess.FileGuard`). `@impl` only when the loaded core declares the
+  # callback: an unconditional one warns on an older core (no such callback),
+  # none at all warns on a newer one. An older core simply never asks.
+  if {:file_access_guard, 2} in PhoenixKit.Module.behaviour_info(:callbacks) do
+    @impl PhoenixKit.Module
+  end
+
   @doc false
   @spec file_access_guard(map(), Plug.Conn.t()) :: :allow | :private | :deny
   def file_access_guard(file, conn),

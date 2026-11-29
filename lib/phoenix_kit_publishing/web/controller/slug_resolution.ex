@@ -64,24 +64,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.SlugResolution do
   def resolve_url_slug(_group_slug, _identifier, _language, _opts), do: :passthrough
 
   # A protected post the reader may not open gets no redirect: the 301 would
-  # name its current URL. `:passthrough` lets the read fail like any unknown
-  # slug. The `:access` option is the reader's decision for the post
-  # (`AccessGate.check/2`'s `:public | :protected | denial`); a protected
-  # post the reader may open is redirected as `{:protected, url}`, so the
-  # controller sends it uncacheable (a shared cache must not replay its
-  # Location to anyone else). Callers without the option (none on the public
-  # path) get the plain redirect as before.
+  # name its current URL, a slug derived from its title, to someone who
+  # knows only the old one (a password form or a sign-in included).
+  # `:passthrough` lets the read fail like any unknown slug. The `:access`
+  # option is the reader's decision for the post (`AccessGate.check/2`'s
+  # `:public | :protected | denial`). A post the reader may open, and a
+  # valid secret link in the query (its holder is let in anyway), are
+  # redirected as `{:protected, url}`: the controller sends it uncacheable
+  # (a shared cache must not replay its Location to anyone else) and keeps
+  # the query string, so a link shared before a slug rename still redeems
+  # at the new URL. Callers without the option (none on the public path)
+  # get the plain redirect as before.
   defp redirect_to_current_slug(group_slug, cached_post, language, db_language, opts) do
     access = Keyword.get(opts, :access, fn _post -> :public end)
 
     case access.(cached_post) do
-      outcome when outcome in [:public, :protected] ->
-        redirect_url =
-          current_slug_url(group_slug, cached_post, language, db_language)
+      :public ->
+        {:redirect, current_slug_url(group_slug, cached_post, language, db_language)}
 
-        if outcome == :protected,
-          do: {:redirect, {:protected, redirect_url}},
-          else: {:redirect, redirect_url}
+      outcome when outcome == :protected or elem(outcome, 0) == :redeem ->
+        {:redirect,
+         {:protected, current_slug_url(group_slug, cached_post, language, db_language)}}
 
       _denied ->
         :passthrough

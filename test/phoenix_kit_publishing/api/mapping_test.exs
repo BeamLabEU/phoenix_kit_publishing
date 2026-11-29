@@ -158,7 +158,8 @@ defmodule PhoenixKit.Modules.Publishing.API.MappingTest do
         # tool calls `PostAccess`, so none of them can reach `Common`.
         @error_atoms ++
           ~w(group_not_active wrong_group no_translated_name not_configured other_library miss comments_unavailable)a ++
-          ~w(password login forbidden invalid_kind empty_rule password_too_short rate_limited)a
+          ~w(password login forbidden invalid_kind empty_rule password_too_short rate_limited)a ++
+          ~w(password_too_long no_defaults)a
       )
 
     atoms =

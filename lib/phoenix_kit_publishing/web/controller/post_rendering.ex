@@ -76,22 +76,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
     case PostFetching.fetch_post(group_slug, identifier, language) do
       {:ok, post} ->
         # Access first: a post the reader may not open answers the same way
-        # whatever else is true of it (draft, stub, fallback language), so
-        # the answer tells nothing about the post. A post without rules is
+        # whatever else is true of it (stub, fallback language), so the
+        # answer tells nothing about the post. A post without rules is
         # `:public` and takes the path below unchanged.
-        case AccessGate.check(conn, post) do
-          :public ->
-            render_live_post(conn, group_slug, identifier, language, post)
-
-          :protected ->
-            # The flag rides on the post: its own URLs keep their time
-            # segment, and its files render as kit URLs the file guard sees.
-            post = Map.put(post, :access_protected, true)
-            conn |> render_live_post(group_slug, identifier, language, post) |> mark_protected()
-
-          denial ->
-            {:access, denial, post}
-        end
+        gated(
+          conn,
+          post,
+          &live?/1,
+          &render_live_post(conn, group_slug, identifier, language, &1),
+          fn -> not_live(conn, group_slug, identifier, language) end
+        )
 
       {:error, reason} ->
         log_404(conn, group_slug, identifier, language, reason)
@@ -113,11 +107,49 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
 
   def mark_protected(other), do: other
 
+  # The access decision around a render. `render` gets the post (flagged
+  # `:access_protected` when it has rules: its own URLs keep their time
+  # segment, its files render as kit URLs the file guard sees). A denial on
+  # a post `live?` rejects (a draft, a post scheduled ahead, a version
+  # nobody may browse) answers `missing`: a password form or a sign-in
+  # redirect would confirm it before it is published, and the form could
+  # never unlock it.
+  defp gated(conn, post, live?, render, missing) do
+    case AccessGate.check(conn, post) do
+      :public ->
+        render.(post)
+
+      :protected ->
+        conn |> key_in_url?() |> render_protected(Map.put(post, :access_protected, true), render)
+
+      {:error, _denial} = denial ->
+        if live?.(post), do: {:access, denial, post}, else: missing.()
+
+      denial ->
+        {:access, denial, post}
+    end
+  end
+
+  defp render_protected(true = _key_in_url, post, _render), do: {:access, :clean_url, post}
+  defp render_protected(false, post, render), do: post |> render.() |> mark_protected()
+
+  # A reader already let in (a grant, an editor) who opens a secret link
+  # again: the key leaves the address bar the same way a first redemption
+  # does, instead of staying in history and in a copied link.
+  defp key_in_url?(conn), do: is_binary(AccessGate.viewer(conn).key)
+
+  defp live?(post),
+    do: Constants.published?(post.metadata.status) and not Constants.scheduled_ahead?(post)
+
+  defp not_live(conn, group_slug, identifier, language) do
+    log_404(conn, group_slug, identifier, language, :unpublished)
+    {:error, :unpublished}
+  end
+
   defp render_live_post(conn, group_slug, identifier, language, post) do
     cond do
-      not Constants.published?(post.metadata.status) or Constants.scheduled_ahead?(post) ->
-        log_404(conn, group_slug, identifier, language, :unpublished)
-        {:error, :unpublished}
+      not live?(post) ->
+        not_live(conn, group_slug, identifier, language)
 
       # The editor's "Add language" writes {title: "Untitled", content: ""}
       # onto the ACTIVE version — instantly public. An untranslated stub
@@ -252,20 +284,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
   defp render_browsable_version(conn, group_slug, internal_slug, version, language) do
     case Publishing.read_post(group_slug, internal_slug, language, version) do
       {:ok, post} ->
-        case AccessGate.check(conn, post) do
-          :public ->
-            render_version_if_browsable(conn, group_slug, internal_slug, version, language, post)
-
-          :protected ->
-            post = Map.put(post, :access_protected, true)
-
-            conn
-            |> render_version_if_browsable(group_slug, internal_slug, version, language, post)
-            |> mark_protected()
-
-          denial ->
-            {:access, denial, post}
-        end
+        gated(
+          conn,
+          post,
+          &publicly_browsable_version?(group_slug, &1, version),
+          &render_version_if_browsable(conn, group_slug, internal_slug, version, language, &1),
+          fn -> not_live(conn, group_slug, {:slug, internal_slug, version}, language) end
+        )
 
       {:error, reason} ->
         log_404(conn, group_slug, {:slug, internal_slug, version}, language, reason)
@@ -378,7 +403,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
   If multiple posts exist, redirect to the first one with time in URL.
   """
   @spec handle_date_only_url(Plug.Conn.t(), String.t(), String.t(), String.t()) ::
-          render_result() | {:redirect, String.t()}
+          render_result() | {:redirect, String.t() | {:protected, String.t()}}
   def handle_date_only_url(conn, group_slug, date, language) do
     case Listing.fetch_group(group_slug) do
       {:ok, _group} ->
@@ -391,16 +416,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
 
   defp handle_date_posts(conn, group_slug, date, language) do
     case date_only_times(conn, group_slug, date) do
-      [] ->
+      {_kind, []} ->
         render_post(conn, group_slug, {:slug, date}, language)
 
-      [single_time] ->
+      {_kind, [single_time]} ->
         render_post(conn, group_slug, {:timestamp, date, single_time}, language)
 
-      [first_time | _rest] ->
+      {kind, [first_time | _rest]} ->
         canonical_language = Language.get_canonical_url_language(language)
         redirect_url = build_timestamp_url(group_slug, date, first_time, canonical_language)
-        {:redirect, redirect_url}
+
+        # A redirect naming a protected post goes out uncacheable, like
+        # every other response about one.
+        if kind == :protected,
+          do: {:redirect, {:protected, redirect_url}},
+          else: {:redirect, redirect_url}
     end
   end
 
@@ -414,17 +444,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
   defp date_only_times(conn, group_slug, date) do
     case Publishing.list_public_times_on_date(group_slug, date) do
       [] ->
-        group_slug
-        |> Publishing.list_protected_posts_on_date(date)
-        |> Enum.filter(
-          &(AccessGate.check(conn, &1) not in [{:error, :not_found}, {:error, :forbidden}])
-        )
-        |> Enum.map(&(Time.to_string(&1.post_time) |> String.slice(0, 5)))
-        |> Enum.uniq()
-        |> Enum.sort()
+        times =
+          group_slug
+          |> Publishing.list_protected_posts_on_date(date)
+          |> Enum.filter(
+            &(AccessGate.check(conn, &1) not in [{:error, :not_found}, {:error, :forbidden}])
+          )
+          |> Enum.map(&(Time.to_string(&1.post_time) |> String.slice(0, 5)))
+          |> Enum.uniq()
+          |> Enum.sort()
+
+        {:protected, times}
 
       times ->
-        times
+        {:public, times}
     end
   end
 

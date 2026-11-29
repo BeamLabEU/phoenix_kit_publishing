@@ -391,11 +391,21 @@ defmodule PhoenixKit.Modules.Publishing.API.ListPostsTest do
   test "a page of a timestamp group issues the same number of queries in a 30-post and a 60-post group" do
     count_queries = fn n ->
       g = Fx.group!(mode: "timestamp")
+      posts = for i <- 1..n, do: Fx.post!(g["slug"], %{title: "P#{i}"})
 
-      for i <- 1..n do
-        post = Fx.post!(g["slug"], %{title: "P#{i}"})
-        Fx.publish!(g["slug"], post[:uuid])
-      end
+      # Same-minute posts take the free minutes before "now", but never
+      # across midnight: shortly after 00:00 the rest land AHEAD of now and
+      # list as scheduled (no public paths, so fewer queries). A day back,
+      # every post is in the past whatever the clock says.
+      Repo.update_all(
+        from(p in PublishingPost,
+          where: p.group_uuid == ^g["uuid"],
+          update: [set: [post_date: fragment("? - 1", p.post_date)]]
+        ),
+        []
+      )
+
+      for post <- posts, do: Fx.publish!(g["slug"], post[:uuid])
 
       queries(fn ->
         assert {:ok, %{"posts" => posts}} =

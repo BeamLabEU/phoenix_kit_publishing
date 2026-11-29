@@ -157,6 +157,24 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess.FileGuardTest do
     assert FileGuard.check(image, anon_conn()) == :deny
   end
 
+  test "a cold listing refill keeps the index; an erasing mutation drops it", %{
+    slug: slug,
+    image: image
+  } do
+    assert FileGuard.check(image, anon_conn()) == :deny
+    built = FileGuard.current_generation()
+
+    # A read that found the listing cache cold (or the cache off: every read).
+    PublishingPubSub.subscribe_to_cache_invalidations()
+    ListingCache.regenerate(slug, broadcast: false)
+    assert FileGuard.current_generation() == built
+    refute_received {:file_guard_invalidated, _}
+
+    # A mutation that erases instead of rebuilding (a group trashed, …).
+    ListingCache.invalidate(slug)
+    refute FileGuard.current_generation() == built
+  end
+
   test "a write's listing rebuild tells every node to drop its index", %{slug: slug} do
     PublishingPubSub.subscribe_to_cache_invalidations()
     ListingCache.regenerate(slug)
@@ -217,7 +235,6 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess.FileGuardTest do
     assert body =~ "/file/#{inline.uuid}/"
   end
 
-  @tag :needs_unreleased_core
   test "core's AccessGuard asks Publishing and combines the answer", %{image: image} do
     guard = Module.concat([PhoenixKit, Modules, Storage, AccessGuard])
     assert guard.check(image, anon_conn()) == :deny

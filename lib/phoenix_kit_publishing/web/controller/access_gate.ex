@@ -9,6 +9,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessGate do
       * a secret link → the grant goes into the access cookie and the reader
         is redirected to the clean URL (no `?access_token=` in history, logs after
         this hop, or the `Referer` of the page's links);
+      * `:clean_url` → a reader already let in whose request still carries
+        a key is redirected to the clean URL the same way;
       * `:password` → a generic password form (no title, description or
         image of the post), status 401;
       * `:login` → the sign-in page, returning here afterwards;
@@ -78,6 +80,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessGate do
     |> redirect(to: clean_path(conn))
   end
 
+  # The reader may open the post but the request still carries the key.
+  def respond(conn, :clean_url, _post, _not_found) do
+    conn
+    |> protect()
+    |> redirect(to: clean_path(conn))
+  end
+
   def respond(conn, {:error, :password}, post, _not_found) do
     render_password_form(conn, post, nil, 401)
   end
@@ -125,7 +134,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessGate do
   def unlock(conn, params) do
     with true <- Publishing.enabled?(),
          %PublishingPost{} = post <- unlock_target(params),
-         access when not is_nil(access) <- PostAccess.access_for_post(post.uuid) do
+         access when not is_nil(access) <- PostAccess.access_for_post(post.uuid),
+         # Only a post a password can open: for any other protected post
+         # the POST answers as for an unknown one, so it is no "is this
+         # post protected?" check.
+         true <- password_gate?(access) do
       case RateLimit.check(conn, post.uuid) do
         {:error, :rate_limited} ->
           render_password_form(
@@ -145,6 +158,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessGate do
         |> put_view(html: PhoenixKitWeb.ErrorHTML)
         |> render(:"404")
     end
+  end
+
+  defp password_gate?(%{rules: rules}) do
+    now = DateTime.utc_now()
+    Enum.any?(rules, &(&1.kind == "password" and PostAccess.active?(&1, now)))
   end
 
   defp try_password(conn, post, access, password) do

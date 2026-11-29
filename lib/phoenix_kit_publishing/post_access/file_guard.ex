@@ -124,7 +124,18 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess.FileGuard do
   the posts that use them.
   """
   @spec index() :: %{optional(String.t()) => [String.t()]}
-  def index do
+  def index, do: index(1)
+
+  # `retries`: a write that lands during the build moves the generation; the
+  # index is built again once, then served as built (that write's own
+  # invalidation makes the next request rebuild anyway). Unbounded, constant
+  # writes could keep one file request rebuilding.
+  #
+  # A build that raises is not caught: core then denies the file. Serving
+  # the last index instead would keep every file working through a failing
+  # build, but would also serve the files of a post protected since that
+  # index was built, so this stays fail-closed.
+  defp index(retries) do
     now = System.monotonic_time(:millisecond)
 
     generation = current_generation()
@@ -136,7 +147,10 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess.FileGuard do
       _ ->
         index = if PostAccess.rules_table?(), do: build(), else: %{}
         store_index(generation, index, now + @ttl_ms)
-        if current_generation() == generation, do: index, else: index()
+
+        if current_generation() == generation or retries == 0,
+          do: index,
+          else: index(retries - 1)
     end
   end
 

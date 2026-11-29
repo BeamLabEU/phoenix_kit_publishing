@@ -38,6 +38,7 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Image do
   alias Phoenix.HTML.Safe
   alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Shared.Components.Image, as: CoreImage
+  alias PhoenixKit.Modules.Shared.RenderCache
   alias PhoenixKit.Modules.Storage
   alias PhoenixKit.Modules.Storage.URLSigner
   alias PhoenixKit.ThemeConfig
@@ -214,14 +215,20 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Image do
     end
   rescue
     # Never fall back to core's lookup, which may hand out the public
-    # bucket's URL: no file reference, so core renders its placeholder.
-    _ -> Map.drop(attributes, ["file_uuid", "src"])
+    # bucket's URL: no file reference, so core renders its placeholder. The
+    # lookup is marked failed, so the render cache does not keep that
+    # placeholder for the post's whole TTL (the next request tries again).
+    _ ->
+      RenderCache.lookup_failed()
+      Map.drop(attributes, ["file_uuid", "src"])
   end
 
   defp storage_alt(uuid) do
     Storage.translated_alt_by_uuid(uuid, Multilang.current_locale()) || ""
   rescue
-    _ -> ""
+    _ ->
+      RenderCache.lookup_failed()
+      ""
   end
 
   defp dark_attributes(attributes) do

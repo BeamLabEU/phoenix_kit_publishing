@@ -102,7 +102,36 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
     refute html =~ "Roles: ?"
   end
 
+  test "a post without a public URL offers no secret link", %{
+    conn: conn,
+    group: group,
+    post: post
+  } do
+    # Unpublished: the key is shown once, inside the link, and there is no
+    # URL to put it on yet.
+    view = editor(conn, group, post)
+    refute has_element?(view, "#post-access-panel button[phx-value-kind=token]")
+    assert has_element?(view, "#post-access-panel button[phx-value-kind=password]")
+  end
+
+  test "group defaults need publishing.manage, whatever the page let through", %{group: group} do
+    socket = %Phoenix.LiveView.Socket{
+      assigns: %{
+        __changed__: %{},
+        owner: {:group, group["uuid"]},
+        scope: fake_scope(permissions: ["publishing"], roles: ["Editor"])
+      }
+    }
+
+    {:noreply, socket} =
+      AccessPanel.handle_event("set_match", %{"match" => "all"}, socket)
+
+    assert {:error, _} = socket.assigns.message
+    assert PostAccess.list_rules({:group, group["uuid"]}) == []
+  end
+
   test "a secret link is shown once, with its key", %{conn: conn, group: group, post: post} do
+    :ok = Versions.publish_version(group["slug"], post.uuid, 1)
     view = editor(conn, group, post)
 
     view |> element("#post-access-panel button[phx-value-kind=token]") |> render_click()
