@@ -2,7 +2,7 @@ defmodule PhoenixKit.Modules.Publishing.API do
   @moduledoc """
   The publishing module's part of the machine API (`/api/admin/v1`, `/mcp/admin`).
 
-  `tools/1` is what `PhoenixKit.Modules.Publishing.api_tools/0` hands to core. Twenty admin
+  `tools/1` is what the facade's `api_tools/0` (`c:PhoenixKit.Module.api_tools/0`) hands to core. Twenty admin
   tools: reads of groups, posts and categories; drafting and editing posts, versions and
   translations (by hand and by AI); publish, unpublish and schedule; trash and restore;
   categories and group settings. Anything that changes what a visitor sees needs a

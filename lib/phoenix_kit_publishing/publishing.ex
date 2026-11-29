@@ -869,7 +869,7 @@ defmodule PhoenixKit.Modules.Publishing do
 
   @doc """
   The manifest of this module's tables, for `mix phoenix_kit.repair` and
-  `mix phoenix_kit.doctor`; see `PhoenixKit.Modules.Publishing.ExpectedSchema`.
+  `mix phoenix_kit.doctor`: the generated `ExpectedSchema` module.
   """
   @impl PhoenixKit.Module
   def expected_schema, do: PhoenixKit.Modules.Publishing.ExpectedSchema

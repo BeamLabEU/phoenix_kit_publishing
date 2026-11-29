@@ -1,8 +1,8 @@
 defmodule PhoenixKit.Modules.Publishing.PostAccess.FileGuard do
   @moduledoc """
   Publishing's answer to core's file access guard
-  (`PhoenixKit.Modules.Storage.AccessGuard`, through
-  `PhoenixKit.Modules.Publishing.file_access_guard/2`): a stored file that
+  (`PhoenixKit.Modules.Storage.AccessGuard`, through the facade's
+  `c:PhoenixKit.Module.file_access_guard/2`): a stored file that
   only protected posts use is served to the readers who may open one of
   those posts, and to nobody else.
 
