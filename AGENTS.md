@@ -372,19 +372,33 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   a `Leaf.Collab.Room` for it (`Leaf.Collab.join/2`); the room holds the
   body, places concurrent operations and writes the body through
   `Posts.write_live_body/5` — the `content` column (+ tags, listing,
-  `:post_updated`) and nothing else, with an optimistic check against the
-  body it last read or wrote: a row changed outside answers
-  `{:error, :conflict}`, nothing is overwritten, and the editor shows
-  "Load saved text / Keep this text" (`Collab.reload_body/1` /
-  `overwrite_body/1`). Rooms run under `Collab.children/0`'s
-  `DynamicSupervisor`, `restart: :transient`, stop themselves `idle_after`
-  ms after the last person leaves (flushing first), and are named through
-  `:global` so a cluster has one room per document (`rooms: :local` uses
-  the module's `Registry`; netsplit caveats in `Collab`'s moduledoc).
-  **A writer that replaces a body** calls `Collab.replace_body/4` after its
-  write — `Posts.update_post/4` does it for every save carrying
-  `"content"` (AI translation, the machine API, imports), and a cleared
-  translation tells its room through `Collab.document_removed/3`. **A save
+  `:post_updated`) and nothing else, with an optimistic check: the row must
+  hold a text the room itself has held since it last agreed with the row
+  (`Collab.Store` keeps their digests). A row changed outside answers
+  `{:error, :conflict}`, the body is not overwritten, the refused text is
+  kept on the row as a recoverable copy (`content.data["_live_stash"]`,
+  `Posts.live_stash/3`, kept by field saves, never lost when the room
+  stops), and the editor shows "Load saved text / Keep this text"
+  (`Collab.reload_body/1` / `overwrite_body/1`) and lists the kept copies
+  to put back or discard. Rooms run under `Collab.children/0`'s
+  `DynamicSupervisor`, `restart: :temporary` (never restarted; the next
+  editor starts a fresh one), stop themselves `idle_after` ms after the
+  last person leaves or after starting with nobody joining (flushing
+  first), and are named through `:global` so a cluster has one room per
+  document (`rooms: :local` uses the module's `Registry`; netsplit caveats
+  in `Collab`'s moduledoc). **A writer that replaces a body** calls
+  `Collab.replace_body/4` after its write — `Posts.update_post/4` does it
+  for every save carrying `"content"` (AI translation, the machine API,
+  imports): one document's notices run one at a time and adopt only a text
+  the row still holds, so a late notice never puts an older text back. A
+  cleared translation stops its room through `Collab.document_removed/3`.
+  `Web.Editor.Collaborative.guard/2`, a `handle_info` hook attached before
+  Leaf's, keeps edits of the document just left (a switch, until the
+  hand-over ref returns) out of the new room, refuses edits under
+  `translation_locked?`/`readonly?`, and does not adopt a freshly loaded
+  page's first `ready` (an untouched body is never rewritten by merely
+  opening it). Each editor whose typing a room's write carried records
+  itself as the post's editor (`Posts.record_live_body_edit/4`). **A save
   without `"content"`, `"title"` or `"slug"` leaves that column alone**
   (the row's, never the caller's possibly stale post map): the editor's
   field saves rely on it. The editor saves an existing post's changed
@@ -817,7 +831,7 @@ raw `Phoenix.PubSub` call.
 | `publishing:<group>:post:<slug>:versions` | `post_versions_topic/2` | version lifecycle for one post |
 | `publishing:<group>:post:<slug>:translations` | `post_translations_topic/2` | `:translation_created` / `:translation_deleted`, version scope as a STRING |
 | `publishing:post:<uuid>:fields` | `post_fields_topic/1` | `{:post_fields_saved, %{post_uuid, version, language, fields, by, source}}` after an editor's field save; the other editors of the post re-read |
-| `publishing_collab:<post uuid>:v<N>:<lang>` | `Collab.topic/1` | a live room's own traffic (`Leaf.Collab`), plus `{:publishing_body_saved, doc, revision}` from `Collab.Store` and `{:publishing_collab_removed, doc}` |
+| `publishing_collab:<post uuid>:v<N>:<lang>` | `Collab.topic/1` | a live room's own traffic (`Leaf.Collab`), plus `{:publishing_body_saved, doc, revision}` from `Collab.Store`, `{:publishing_live_stash, doc}` when the kept copies of refused text change, and `{:publishing_collab_removed, doc}` |
 | `publishing_post_editors:<uuid>` / `publishing_group_editors:<group>` | `PresenceHelpers.post_topic/1` / `group_topic/1` | Phoenix.Presence diffs: who edits which post, version and language |
 | `publishing:<group>:cache` | `cache_topic/1` | `{:cache_changed, slug}` after a mutation's regeneration; the admin Listing erases its node's copy |
 | `publishing:cache_invalidations` | `cache_invalidation_topic/0` | `{:cache_invalidated, slug}` (erase everywhere) and `{:cache_regenerated, slug, origin_node}` (erase everywhere but the origin); `CacheSync` subscribes |
