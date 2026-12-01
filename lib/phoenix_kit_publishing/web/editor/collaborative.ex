@@ -48,6 +48,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
   @editor_id "content-editor"
 
+  # One activity entry per person and document at most this often for live
+  # typing (a room writes after every pause).
+  @log_every_ms 10 * 60 * 1000
+
   # ============================================================================
   # State
   # ============================================================================
@@ -71,6 +75,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:collab_fresh_mount?, fresh_mount?(socket))
     |> assign(:collab_ready_seen?, false)
     |> assign(:body_contributed, MapSet.new())
+    |> assign(:body_logged, %{})
     |> assign(:live_stash, [])
     # Before `Leaf.Collab.join/2`'s own hook, which every join attaches
     # after it: hooks run in the order attached.
@@ -112,7 +117,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     body =
       if live?(socket), do: post[:content], else: socket.assigns[:content]
 
-    Forms.dirty?(post, form, body)
+    Forms.dirty?(post, unfocus_kept(socket, form), body)
+  end
+
+  @doc """
+  The fields a save of an existing post writes: those this editor changed
+  (`Forms.changed_fields/2`), less a field that only has focus and still
+  shows what it showed when a colleague's save landed (`blur/2` takes the
+  stored value for it): writing it would put the old value back.
+  """
+  @spec changed_fields(Phoenix.LiveView.Socket.t()) :: [String.t()]
+  def changed_fields(socket),
+    do: Forms.changed_fields(socket.assigns.post, unfocus_kept(socket, socket.assigns.form))
+
+  # The form with every focus-kept field that was not typed in set back to
+  # the stored value.
+  defp unfocus_kept(socket, form) do
+    stored = Forms.post_form(socket.assigns.post)
+
+    Enum.reduce(socket.assigns[:focus_kept] || %{}, form, fn {field, shown}, acc ->
+      if Map.get(acc, field) == shown, do: Map.put(acc, field, Map.get(stored, field)), else: acc
+    end)
   end
 
   @doc """
@@ -330,10 +355,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
             Map.put(entry, :digest, stash_digest(entry.content))
           end)
 
-        assign(socket, :live_stash, entries)
+        # The row's flag is the refusal as it stands: set by the refused
+        # write, cleared by the next one that goes through and by a room
+        # that loads the row. Leaf's own assign only hears the room it is
+        # in, so a flag left by an earlier room would otherwise never clear.
+        socket
+        |> assign(:live_stash, entries)
+        |> put_conflict(stash.conflict)
 
       _ ->
         assign(socket, :live_stash, [])
+    end
+  end
+
+  defp put_conflict(socket, conflict) do
+    case socket.assigns[:leaf_collab] do
+      %{} = state -> assign(socket, :leaf_collab, %{state | conflict: conflict})
+      _ -> socket
     end
   end
 
@@ -655,9 +693,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     state = socket.assigns.leaf_collab
     stored = Collab.Store.read(document_id)
 
-    {:ok, {post_uuid, version, language}} = Collab.parse_document_id(document_id)
-    stash = Posts.live_stash(post_uuid, version, language)
-
     saved_revision =
       case stored do
         {:ok, text} when text == state.content -> state.revision
@@ -666,7 +701,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
     socket
     |> assign(:body_saved_revision, saved_revision)
-    |> assign(:leaf_collab, %{state | conflict: state.conflict or stash.conflict})
     |> load_stash()
   end
 
@@ -749,14 +783,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
     with true <- MapSet.member?(contributed, document_id),
          {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
+      logged = socket.assigns[:body_logged] || %{}
+      now = System.monotonic_time(:millisecond)
+      log? = now - Map.get(logged, document_id, now - @log_every_ms) >= @log_every_ms
+
       Posts.record_live_body_edit(
         post_uuid,
         version,
         language,
-        Shared.actor_uuid_from_socket(socket)
+        Shared.actor_uuid_from_socket(socket),
+        log_activity: log?
       )
 
-      assign(socket, :body_contributed, MapSet.delete(contributed, document_id))
+      socket
+      |> assign(:body_contributed, MapSet.delete(contributed, document_id))
+      |> assign(:body_logged, if(log?, do: Map.put(logged, document_id, now), else: logged))
     else
       _ -> socket
     end

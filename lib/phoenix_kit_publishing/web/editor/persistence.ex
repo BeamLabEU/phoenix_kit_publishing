@@ -171,7 +171,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     if socket.assigns[:is_new_post] || socket.assigns[:is_new_translation] do
       @form_fields
     else
-      Forms.changed_fields(socket.assigns.post, socket.assigns.form)
+      Collaborative.changed_fields(socket)
     end
   end
 

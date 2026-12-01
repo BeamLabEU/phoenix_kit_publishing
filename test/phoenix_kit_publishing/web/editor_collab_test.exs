@@ -596,11 +596,99 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert %{conflict: true} = Posts.live_stash(ctx.uuid, 1, "en-US")
   end
 
+  test "a conflict left by a room that is gone raises no banner nothing can clear", ctx do
+    make_stale_conflict(ctx)
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    # The new room holds what the row holds: no conflict, the kept text stays.
+    html = render(ben)
+    refute html =~ "collab-conflict"
+    assert html =~ "collab-stash"
+    refute Posts.live_stash(ctx.uuid, 1, "en-US").conflict
+
+    _ = render_click(ben, "collab_load_saved", %{})
+    refute render(ben) =~ "collab-conflict"
+  end
+
+  test "typing and Keep this text leave no conflict behind", ctx do
+    make_stale_conflict(ctx)
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+    type(ben, 7, " B.")
+    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
+    _ = render_click(ben, "collab_keep_mine", %{})
+
+    refute Posts.live_stash(ctx.uuid, 1, "en-US").conflict
+    refute assigns_of(ben).leaf_collab.conflict
+    refute render(ben) =~ "collab-conflict"
+  end
+
+  test "the editor's banner follows the row's conflict flag", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Mine.")
+    version = DBStorage.get_version(ctx.uuid, 1)
+    row = DBStorage.get_content(version.uuid, "en-US")
+    {:ok, _} = DBStorage.update_content(row, %{content: "Theirs."})
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    {:error, :conflict} = Collab.flush(doc)
+    assert render(ann) =~ "collab-conflict"
+
+    # Somebody else resolves it.
+    :ok = Collab.reload_body(doc)
+    refute render(ann) =~ "collab-conflict"
+  end
+
   test "a new version does not copy the kept text or its conflict", ctx do
     make_stale_conflict(ctx)
     {:ok, _} = Publishing.create_version_from(ctx.slug, ctx.uuid, 1, %{}, %{})
 
     assert %{entries: [], conflict: false} = Posts.live_stash(ctx.uuid, 2, "en-US")
+  end
+
+  test "autosave while an untouched field still has focus keeps a colleague's save", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    render_change(ann, "update_meta", %{
+      "version_label" => "Ann label",
+      "_target" => ["version_label"]
+    })
+
+    render_click(ann, "field_focus", %{"field" => "title"})
+    render_change(ben, "update_meta", %{"title" => "Ben's title", "_target" => ["title"]})
+    _ = render_click(ben, "save", %{})
+    _ = render(ann)
+    send(ann.pid, :autosave)
+    _ = render(ann)
+
+    assert stored(ctx).metadata.title == "Ben's title"
+    assert stored(ctx).metadata.version_label == "Ann label"
+  end
+
+  test "an untouched focused field alone is no unsaved change", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    render_click(ann, "field_focus", %{"field" => "title"})
+    render_change(ben, "update_meta", %{"title" => "Ben's title", "_target" => ["title"]})
+    _ = render_click(ben, "save", %{})
+    _ = render(ann)
+
+    refute assigns_of(ann).has_pending_changes
+  end
+
+  test "live typing logs one activity entry per person and document, not one per write",
+       ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    before = length(list_activities())
+
+    for i <- 1..5 do
+      type(ann, 6, " #{i}")
+      :ok = Collab.flush(doc)
+      _ = render(ann)
+    end
+
+    assert length(list_activities()) - before == 1
   end
 
   test "HTML mode is not offered while the document is live", ctx do

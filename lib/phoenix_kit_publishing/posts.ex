@@ -871,10 +871,16 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   @doc """
   Records that `actor_uuid` edited the body of one language of a post live:
   the post's `updated_by_uuid` (what the post list's "last edited by"
-  reads) and a `publishing.post.updated` activity entry. Called by the
-  editor of each person whose typing a room's write carried; the write
-  itself (`write_live_body/5`) runs in the room, which does not know who
-  typed what.
+  reads) and, unless `log_activity: false`, a `publishing.post.updated`
+  activity entry (`via: "live_editing"`). Called by the editor of each
+  person whose typing a room's write carried; the write itself
+  (`write_live_body/5`) runs in the room, which does not know who typed
+  what.
+
+  Coalesced, since a room writes after every pause in the typing: the post
+  row is touched only when the editor changes or its last touch is a
+  minute old, and the editor logs at most one entry per person and
+  document every ten minutes (`Web.Editor.Collaborative`).
   """
   @spec record_live_body_edit(
           String.t(),
@@ -887,19 +893,28 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       when is_binary(post_uuid) do
     if is_binary(actor_uuid) do
       repo = PhoenixKit.RepoHelper.repo()
+      now = UtilsDate.utc_now()
+      stale = DateTime.add(now, -60, :second)
 
-      from(p in PublishingPost, where: p.uuid == ^post_uuid)
-      |> repo.update_all(set: [updated_by_uuid: actor_uuid, updated_at: UtilsDate.utc_now()])
+      from(p in PublishingPost,
+        where: p.uuid == ^post_uuid,
+        where:
+          is_nil(p.updated_by_uuid) or p.updated_by_uuid != ^actor_uuid or
+            p.updated_at < ^stale
+      )
+      |> repo.update_all(set: [updated_by_uuid: actor_uuid, updated_at: now])
     end
 
-    ActivityLog.log_manual(
-      "publishing.post.updated",
-      actor_uuid,
-      "publishing_post",
-      post_uuid,
-      %{"language" => language, "version" => version_number, "via" => "live_editing"},
-      opts
-    )
+    if Map.get(Map.new(opts), :log_activity, true) != false do
+      ActivityLog.log_manual(
+        "publishing.post.updated",
+        actor_uuid,
+        "publishing_post",
+        post_uuid,
+        %{"language" => language, "version" => version_number, "via" => "live_editing"},
+        opts
+      )
+    end
 
     :ok
   rescue
@@ -911,11 +926,14 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # ── The recoverable copy of live text the row refused ──────────────────
   #
   # `data["_live_stash"]` on the content row: `%{"conflict" => bool,
-  # "entries" => [%{"content", "at"}]}`, newest first. While a conflict
-  # lasts, every refused write replaces the newest entry (the room's text
-  # only grows from it); a new conflict starts a new entry. An entry leaves
-  # when exactly its text is saved, or when an editor discards it. Written
-  # without moving `updated_at`: it is not an edit of the post.
+  # "entries" => [%{"content", "at", "run"}]}`, newest first, at most
+  # @live_stash_limit. Within one run of a room (`Collab.Store`) every
+  # refused write replaces the entry that run made (the room's text only
+  # grows from it); another room, a later conflict or a text the room is
+  # about to replace (`keep_live_text/4`) starts a new entry. An entry
+  # leaves when exactly its text is saved, or when an editor discards it.
+  # Written without moving `updated_at`: it is not an edit of the post. Not
+  # copied to a new version (`DBStorage`).
 
   @live_stash_key "_live_stash"
   @live_stash_limit 10
@@ -1042,24 +1060,6 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     end
   end
 
-  # A write went through (or the row already held the text): the conflict
-  # is over, and a copy whose text is now the body is not needed any more.
-  defp settle_live_stash(repo, row, document) do
-    case (row.data || %{})[@live_stash_key] do
-      %{} = stash ->
-        entries = Enum.reject(stash["entries"] || [], &(&1["content"] == document))
-        new_stash = %{"conflict" => false, "entries" => entries}
-
-        if new_stash == stash do
-          false
-        else
-          put_live_stash(repo, row, new_stash)
-          true
-        end
-
-      _ ->
-        false
-    end
   @doc """
   Keeps `text` as a recoverable copy of a document's live text — a text the
   room is about to replace (a kept copy put back, an outside write) and
@@ -1119,6 +1119,24 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       :ok
   end
 
+  # A write went through (or the row already held the text): the conflict
+  # is over, and a copy whose text is now the body is not needed any more.
+  defp settle_live_stash(repo, row, document) do
+    case (row.data || %{})[@live_stash_key] do
+      %{} = stash ->
+        entries = Enum.reject(stash["entries"] || [], &(&1["content"] == document))
+        new_stash = %{"conflict" => false, "entries" => entries}
+
+        if new_stash == stash do
+          false
+        else
+          put_live_stash(repo, row, new_stash)
+          true
+        end
+
+      _ ->
+        false
+    end
   end
 
   defp put_live_stash(repo, row, %{"entries" => [], "conflict" => false}),
