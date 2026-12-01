@@ -11,6 +11,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
 
   use PhoenixKitPublishing.LiveCase, async: false
 
+  alias Leaf.Collab.Room
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.DBStorage
@@ -378,7 +379,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert :ok = Collab.flush(doc)
 
     assert stored(ctx).content == "Hello."
-    assert %{document: "Hello."} = Leaf.Collab.Room.snapshot(Collab.room(doc))
+    assert %{document: "Hello."} = Room.snapshot(Collab.room(doc))
   end
 
   test "an edit from the old document arriving after a language switch lands in the old one",
@@ -558,11 +559,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
 
     doc = Collab.document_id(ctx.uuid, 1, "de-DE")
     {:ok, room} = Collab.ensure_room(doc)
-    Leaf.Collab.Room.join(room, "s1", self(), %{name: "T"})
-    %{revision: revision} = Leaf.Collab.Room.snapshot(room)
+    Room.join(room, "s1", self(), %{name: "T"})
+    %{revision: revision} = Room.snapshot(room)
 
     %{applied: true} =
-      Leaf.Collab.Room.apply_operation(room, "s1", %{
+      Room.apply_operation(room, "s1", %{
         at: 0,
         remove: 0,
         insert: "abc",

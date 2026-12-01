@@ -949,18 +949,9 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
     result =
       repo.transaction(fn ->
-        locked = DBStorage.lock_post_row!(repo, post_uuid)
-        version = locked && DBStorage.get_version(post_uuid, version_number)
-        row = version && DBStorage.lock_content_row!(repo, version.uuid, language)
-        stash = row && (row.data || %{})[@live_stash_key]
-        entries = (stash && stash["entries"]) || []
-
-        case Enum.at(entries, index) do
-          %{"content" => ^content} ->
-            put_live_stash(repo, row, Map.put(stash, "entries", List.delete_at(entries, index)))
-
-          _ ->
-            repo.rollback(:not_found)
+        case lock_live_row(repo, post_uuid, version_number, language) do
+          nil -> repo.rollback(:not_found)
+          row -> drop_stash_entry(repo, row, index, content)
         end
       end)
 
@@ -971,6 +962,28 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
       {:error, _} ->
         {:error, :not_found}
+    end
+  end
+
+  defp lock_live_row(repo, post_uuid, version_number, language) do
+    with %{} <- DBStorage.lock_post_row!(repo, post_uuid),
+         %{uuid: version_uuid} <- DBStorage.get_version(post_uuid, version_number) do
+      DBStorage.lock_content_row!(repo, version_uuid, language)
+    else
+      _ -> nil
+    end
+  end
+
+  defp drop_stash_entry(repo, row, index, content) do
+    stash = (row.data || %{})[@live_stash_key] || %{}
+    entries = stash["entries"] || []
+
+    case Enum.at(entries, index) do
+      %{"content" => ^content} ->
+        put_live_stash(repo, row, Map.put(stash, "entries", List.delete_at(entries, index)))
+
+      _ ->
+        repo.rollback(:not_found)
     end
   end
 

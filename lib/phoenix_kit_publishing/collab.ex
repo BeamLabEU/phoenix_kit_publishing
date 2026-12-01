@@ -239,14 +239,8 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
              is_binary(content) do
     document_id = document_id(post_uuid, version, language)
 
-    if whereis(document_id) do
-      in_order(document_id, fn ->
-        case Store.read(document_id) do
-          {:ok, ^content} -> adopt(document_id, content)
-          _overtaken -> :ok
-        end
-      end)
-    end
+    if whereis(document_id),
+      do: in_order(document_id, fn -> adopt_current(document_id, content) end)
 
     :ok
   catch
@@ -397,6 +391,16 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
     :phoenix_kit_publishing
     |> Application.get_env(:live_editing, [])
     |> Keyword.get(key, Keyword.fetch!(@defaults, key))
+  end
+
+  # An outside write's text, adopted only while the row still holds it: a
+  # row that moved on was written by a later writer (which tells the room
+  # itself) or by the room.
+  defp adopt_current(document_id, content) do
+    case Store.read(document_id) do
+      {:ok, ^content} -> adopt(document_id, content)
+      _overtaken -> :ok
+    end
   end
 
   # The room takes `content` from outside. Run under `in_order/2`.

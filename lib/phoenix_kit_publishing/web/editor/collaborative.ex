@@ -841,42 +841,55 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
            assigns[:current_version]
          ) do
       {:ok, fresh} ->
-        fresh = %{fresh | group: assigns.group_slug}
-        old_base = Forms.post_form(post)
-        new_base = Forms.post_form(fresh)
-        form = assigns.form
-        focused = assigns[:focused_field]
-        changed = Forms.changed_fields(post, form)
-        kept = Enum.uniq(if(is_binary(focused), do: [focused | changed], else: changed))
-
-        merged = Map.merge(form, Map.drop(new_base, kept))
-        moved = Enum.filter(kept, &(Map.get(new_base, &1) != Map.get(old_base, &1)))
-
-        focus_kept =
-          if is_binary(focused) and focused not in changed and focused in moved,
-            do: Map.put_new(assigns[:focus_kept] || %{}, focused, Map.get(form, focused)),
-            else: assigns[:focus_kept] || %{}
-
-        hints =
-          Enum.reduce(moved, assigns[:field_hints] || %{}, fn field, acc ->
-            who = if field in fields, do: by, else: nil
-            Map.put(acc, field, who || gettext("someone"))
-          end)
-
-        socket
-        |> assign(:post, keep_body(fresh, post))
-        |> assign(:db_post_slug, fresh[:slug])
-        |> Forms.assign_form_with_tracking(merged)
-        |> assign(:available_languages, fresh.available_languages)
-        |> assign(:version_statuses, fresh[:version_statuses] || assigns[:version_statuses])
-        |> assign(:saved_status, Map.get(fresh.metadata, :status, assigns[:saved_status]))
-        |> assign(:field_hints, hints)
-        |> assign(:focus_kept, focus_kept)
-        |> then(&assign(&1, :has_pending_changes, pending?(&1, merged)))
+        take_fresh_fields(socket, %{fresh | group: assigns.group_slug}, fields, by)
 
       {:error, _} ->
         socket
     end
+  end
+
+  defp take_fresh_fields(socket, fresh, fields, by) do
+    assigns = socket.assigns
+    post = assigns.post
+    old_base = Forms.post_form(post)
+    new_base = Forms.post_form(fresh)
+    form = assigns.form
+    focused = assigns[:focused_field]
+    changed = Forms.changed_fields(post, form)
+    kept = Enum.uniq(if(is_binary(focused), do: [focused | changed], else: changed))
+
+    merged = Map.merge(form, Map.drop(new_base, kept))
+    moved = Enum.filter(kept, &(Map.get(new_base, &1) != Map.get(old_base, &1)))
+
+    socket
+    |> assign(:post, keep_body(fresh, post))
+    |> assign(:db_post_slug, fresh[:slug])
+    |> Forms.assign_form_with_tracking(merged)
+    |> assign(:available_languages, fresh.available_languages)
+    |> assign(:version_statuses, fresh[:version_statuses] || assigns[:version_statuses])
+    |> assign(:saved_status, Map.get(fresh.metadata, :status, assigns[:saved_status]))
+    |> assign(:field_hints, moved_hints(assigns[:field_hints] || %{}, moved, fields, by))
+    |> assign(:focus_kept, focus_kept(assigns, focused, changed, moved))
+    |> then(&assign(&1, :has_pending_changes, pending?(&1, merged)))
+  end
+
+  # A field only focused (nothing typed) that somebody else changed: the
+  # value it shows is remembered for `blur/2`.
+  defp focus_kept(assigns, focused, changed, moved) do
+    kept = assigns[:focus_kept] || %{}
+
+    if is_binary(focused) and focused not in changed and focused in moved,
+      do: Map.put_new(kept, focused, Map.get(assigns.form, focused)),
+      else: kept
+  end
+
+  # A hint on every kept field whose stored value moved: named after the
+  # saver when the notice announced it, else "someone".
+  defp moved_hints(hints, moved, fields, by) do
+    Enum.reduce(moved, hints, fn field, acc ->
+      who = if field in fields, do: by, else: nil
+      Map.put(acc, field, who || gettext("someone"))
+    end)
   end
 
   # The post map's body is only the baseline for the non-live path; keep
