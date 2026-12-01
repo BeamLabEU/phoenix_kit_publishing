@@ -19,6 +19,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   alias PhoenixKit.Modules.Publishing.Views
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
+  alias PhoenixKit.Modules.Publishing.Web.PostEditors
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKit.Utils.Routes
@@ -58,6 +59,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       )
       |> assign(:posts, filtered_posts)
       |> assign(:loading, false)
+      # Faces of whoever has a post open in the editor (presence).
+      |> PostEditors.attach(group_slug)
       |> assign(:endpoint_url, "")
       |> assign(:date_time_settings, load_date_time_settings())
       |> assign(:pending_post_updates, %{})
@@ -1227,6 +1230,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                           </.link>
                         <% end %>
                       </h3>
+                      <PostEditors.post_faces
+                        :if={@post_view_mode != "trashed"}
+                        editors={@post_editors}
+                        post_uuid={post.uuid}
+                        scope={@phoenix_kit_current_scope}
+                      />
                       <%= if Constants.published?(post_status) and @post_view_mode != "trashed" do %>
                         <p class="text-xs text-base-content/50">
                           <span class="font-medium text-base-content">
