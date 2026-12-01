@@ -1699,12 +1699,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         action.(socket)
 
       {:error, reason} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           body_not_saved_message(reason) <> " " <> gettext("So nothing was switched.")
-         )}
+        {:noreply, put_flash(socket, :error, body_not_written_message(reason))}
     end
   end
 
@@ -5055,6 +5050,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       gettext(
         "The fields were saved, but the text was not: it was changed somewhere else. Choose which text to keep."
       )
+
+  defp body_not_written_message(:conflict),
+    do:
+      gettext(
+        "The text was changed somewhere else and is not saved, so nothing was switched. Choose which text to keep, then try again."
+      )
+
+  defp body_not_written_message(_reason),
+    do: gettext("The text could not be saved yet, so nothing was switched. Please try again.")
 
   defp body_not_saved_message(_reason),
     do: gettext("The fields were saved, but the text was not. It is kept here; try again.")

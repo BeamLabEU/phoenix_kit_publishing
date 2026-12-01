@@ -169,7 +169,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   @spec guard(term(), Phoenix.LiveView.Socket.t()) ::
           {:cont | :halt, Phoenix.LiveView.Socket.t()}
   def guard(message, socket) do
+    socket = forget_left_room(socket)
     if live?(socket), do: guard_live(message, socket), else: {:cont, socket}
+  end
+
+  # The room just left matters only until the hand-over that followed the
+  # switch is done; a later hand-over (a reload of the same document) must
+  # not send edits back to it.
+  defp forget_left_room(socket) do
+    if socket.assigns[:collab_left] && not handing_over?(socket),
+      do: assign(socket, :collab_left, nil),
+      else: socket
   end
 
   defp guard_live({:leaf_operation, op}, socket) do
@@ -212,7 +222,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         keep_rooms_text(socket, markdown, ready[:revision])
 
       true ->
-        {:cont, contributed(socket, socket.assigns.collab_doc)}
+        {:cont, socket}
     end
   end
 
