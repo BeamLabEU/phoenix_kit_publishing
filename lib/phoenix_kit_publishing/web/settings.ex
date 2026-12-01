@@ -734,19 +734,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
       />
 
       <div class={@active_tab != "general" && "hidden"}>
-      <div class="card bg-base-100 shadow-xl border border-base-200">
+      <div class="card bg-base-100 shadow-sm border border-base-200">
         <div class="card-body space-y-4">
-          <div>
-            <h2 class="text-2xl font-semibold text-base-content">
-              <.icon name="hero-language" class="w-6 h-6 inline-block mr-2" />
-              {gettext("Public URL Language")}
-            </h2>
-            <p class="text-sm text-base-content/70">
-              {gettext(
-                "Control whether the default language keeps its locale segment in public URLs."
-              )}
-            </p>
-          </div>
+          <%!-- The tab names the card; no second heading. --%>
 
           <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
@@ -924,7 +914,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             />
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
               <.icon name="hero-link" class="w-5 h-5 text-base-content/70" />
               <div>
@@ -953,7 +943,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             </form>
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
               <.icon name="hero-ellipsis-horizontal" class="w-5 h-5 text-base-content/70" />
               <div>
@@ -984,6 +974,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
           <.number_setting
             field="publishing_access_grant_days"
+            icon="hero-key"
             value={@publishing_access_grant_days}
             label={gettext("Protected posts: days a password or secret link keeps a reader in")}
             hint={
@@ -995,7 +986,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             max="365"
           />
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
               <.icon name="hero-lock-closed" class="w-5 h-5 text-base-content/70" />
               <div>
@@ -1025,6 +1016,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
           <.number_setting
             field="publishing_posts_per_page"
+            icon="hero-queue-list"
             value={@publishing_posts_per_page}
             label={gettext("Posts per page")}
             hint={gettext("How many posts a listing page shows before paginating.")}
@@ -1034,6 +1026,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
           <.number_setting
             field="publishing_reading_wpm"
+            icon="hero-book-open"
             value={@publishing_reading_wpm}
             label={gettext("Reading speed (words per minute)")}
             hint={
@@ -1065,12 +1058,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
       <div class={@active_tab != "listing_cache" && "hidden"}>
       <%!-- Cache Management Section --%>
-      <div class="card bg-base-100 shadow-xl border border-base-200">
+      <div class="card bg-base-100 shadow-sm border border-base-200">
         <div class="card-body space-y-6">
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-semibold text-base-content">
-                <.icon name="hero-bolt" class="w-6 h-6 inline-block mr-2" />
+              <h2 class="text-lg font-semibold text-base-content flex items-center gap-2">
+                <.icon name="hero-bolt" class="w-5 h-5" />
                 {gettext("Listing Cache")}
               </h2>
               <p class="text-sm text-base-content/70">
@@ -1238,12 +1231,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
       <div class={@active_tab != "render_cache" && "hidden"}>
       <%!-- Render Cache Section --%>
-      <div class="card bg-base-100 shadow-xl border border-base-200">
+      <div class="card bg-base-100 shadow-sm border border-base-200">
         <div class="card-body space-y-4">
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <h2 class="text-2xl font-semibold text-base-content">
-                <.icon name="hero-document-text" class="w-6 h-6 inline-block mr-2" />
+              <h2 class="text-lg font-semibold text-base-content flex items-center gap-2">
+                <.icon name="hero-document-text" class="w-5 h-5" />
                 {gettext("Render Cache")}
               </h2>
               <p class="text-sm text-base-content/70">
@@ -1406,15 +1399,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
   attr :hint, :string, required: true
   attr :min, :string, required: true
   attr :max, :string, required: true
+  attr :icon, :string, default: "hero-adjustments-horizontal"
 
   # `phx-change` on the form rather than the input, and the field name travels
   # as a hidden value so one handler serves every number here.
   defp number_setting(assigns) do
     ~H"""
-    <div class="flex items-center justify-between gap-4 py-3 border-t border-base-200">
-      <div>
+    <%!-- The same row as the toggles and selects around it. --%>
+    <div class="flex items-center justify-between gap-4 p-4 bg-base-200 rounded-lg">
+      <div class="flex items-center gap-3">
+        <.icon name={@icon} class="w-5 h-5 text-base-content/70 shrink-0" />
+        <div>
         <p class="font-medium">{@label}</p>
         <p class="text-xs text-base-content/60">{@hint}</p>
+        </div>
       </div>
       <%!-- The id is required, not decorative: without one LiveView silently
             disables form recovery, so a reconnect mid-edit loses the value. --%>
