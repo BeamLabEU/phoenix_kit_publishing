@@ -38,6 +38,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.MediaFolders
+  alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SlugHelpers
@@ -919,6 +920,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # A live document's body was changed outside the room and the room's
   # write was refused (`@leaf_collab.conflict`): take the stored text…
+  def handle_event(event, _params, socket)
+      when event in ~w(collab_load_saved collab_keep_mine collab_restore_stash collab_discard_stash) and
+             (socket.assigns.readonly? or socket.assigns.translation_locked?) do
+    {:noreply,
+     put_flash(socket, :error, gettext("The text can't be changed while the editor is locked."))}
+  end
+
   def handle_event("collab_load_saved", _params, socket) do
     case socket.assigns[:collab_doc] && Collab.reload_body(socket.assigns.collab_doc) do
       :ok -> {:noreply, put_flash(socket, :info, gettext("Loaded the saved text."))}
@@ -931,6 +939,33 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     case socket.assigns[:collab_doc] && Collab.overwrite_body(socket.assigns.collab_doc) do
       :ok -> {:noreply, put_flash(socket, :info, gettext("Saved this text over the other copy."))}
       _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't save this text."))}
+    end
+  end
+
+  # A kept copy of text the row refused (`Posts.live_stash/3`): put it back
+  # in the document, for everyone…
+  def handle_event("collab_restore_stash", %{"index" => index, "digest" => digest}, socket) do
+    with %{content: content} <- Collaborative.stash_entry(socket, index, digest),
+         doc when is_binary(doc) <- socket.assigns[:collab_doc],
+         :ok <- Collab.restore_body(doc, content) do
+      {:noreply,
+       socket
+       |> Collaborative.load_stash()
+       |> put_flash(:info, gettext("The kept text is back in the document."))}
+    else
+      _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't put the kept text back."))}
+    end
+  end
+
+  # …or let it go.
+  def handle_event("collab_discard_stash", %{"index" => index, "digest" => digest}, socket) do
+    with %{content: content, index: index} <- Collaborative.stash_entry(socket, index, digest),
+         {:ok, {post_uuid, version, language}} <-
+           Collab.parse_document_id(socket.assigns[:collab_doc]),
+         :ok <- Posts.discard_live_stash(post_uuid, version, language, index, content) do
+      {:noreply, Collaborative.load_stash(socket)}
+    else
+      _ -> {:noreply, Collaborative.load_stash(socket)}
     end
   end
 
@@ -974,9 +1009,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   def handle_event("save", _params, socket) do
-    # Save now: a live document's room writes the body at once too.
-    Collaborative.flush_body(socket)
-    Persistence.perform_save(socket)
+    # Save now: a live document's room writes the body at once too. The
+    # fields are saved either way; a body the room could not write is said
+    # so instead of "Post saved".
+    body = Collaborative.flush_body(socket)
+    {:noreply, socket} = Persistence.perform_save(socket)
+
+    case body do
+      :ok ->
+        {:noreply, socket}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> clear_flash(:info)
+         |> put_flash(:error, body_not_saved_message(reason))}
+    end
   rescue
     e ->
       Logger.error("Editor save failed: #{Exception.message(e)}")
@@ -1638,12 +1686,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         {:collab_settled, ref},
         %{assigns: %{pending_after_flush: {ref, action}}} = socket
       ) do
-    Collaborative.flush_body(socket)
+    socket =
+      socket
+      |> assign(:pending_after_flush, nil)
+      |> assign(:flush_slow?, false)
 
-    socket
-    |> assign(:pending_after_flush, nil)
-    |> assign(:flush_slow?, false)
-    |> action.()
+    # The body must be written before the editor moves on: a click that
+    # left with the room's write refused would leave the text behind
+    # unsaved (kept on the row, but out of sight).
+    case Collaborative.flush_body(socket) do
+      :ok ->
+        action.(socket)
+
+      {:error, reason} ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           body_not_saved_message(reason) <> " " <> gettext("So nothing was switched.")
+         )}
+    end
   end
 
   def handle_info({:collab_settled, _}, socket), do: {:noreply, socket}
@@ -1938,6 +2000,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # The room wrote the body (`Collab.Store`): the Saved indicator follows.
   def handle_info({:publishing_body_saved, document_id, revision}, socket) do
     {:noreply, Collaborative.body_saved(socket, document_id, revision)}
+  end
+
+  # The document's kept copies of refused text changed.
+  def handle_info({:publishing_live_stash, document_id}, socket) do
+    if socket.assigns[:collab_doc] == document_id,
+      do: {:noreply, Collaborative.load_stash(socket)},
+      else: {:noreply, socket}
   end
 
   # The document was removed under the editor (its translation cleared).
@@ -3421,7 +3490,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         <span class="font-medium">{gettext("The text changed somewhere else.")}</span>
         <span>
           {gettext(
-            "What is on screen has not been saved over it. Load the saved text, or keep this one and save it over the other copy."
+            "What is on screen has not been saved over it, and is kept below either way. Load the saved text, or keep this one and save it over the other copy."
           )}
         </span>
       </div>
@@ -3433,6 +3502,63 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           {gettext("Keep this text")}
         </.button>
       </div>
+    </div>
+
+    <%!-- Text a live write could not save (the row had changed elsewhere),
+          kept on the row so it is never lost (`Posts.live_stash/3`). --%>
+    <div
+      :if={@live_stash != []}
+      class="alert alert-info shadow-sm flex-col items-stretch"
+      id="collab-stash"
+    >
+      <div class="flex items-center gap-2">
+        <.icon name="hero-archive-box" class="w-5 h-5" />
+        <span class="font-medium">
+          {ngettext(
+            "Text that could not be saved has been kept.",
+            "%{count} texts that could not be saved have been kept.",
+            length(@live_stash)
+          )}
+        </span>
+      </div>
+      <details :for={{entry, index} <- Enum.with_index(@live_stash)} class="w-full">
+        <summary class="cursor-pointer text-sm">
+          {gettext("Kept text")}
+          <span :if={entry.at} class="text-base-content/60">
+            ({stash_time(entry.at)})
+          </span>
+        </summary>
+        <textarea
+          readonly
+          class="textarea textarea-bordered w-full mt-2 font-mono text-xs"
+          rows="6"
+          aria-label={gettext("Kept text")}
+        >{entry.content}</textarea>
+        <div class="flex gap-2 mt-2">
+          <.button
+            type="button"
+            size="sm"
+            variant="outline"
+            phx-click="collab_restore_stash"
+            phx-value-index={index}
+            phx-value-digest={entry.digest}
+            data-confirm={gettext("Replace the document's text with this kept text, for everyone?")}
+          >
+            {gettext("Use this text")}
+          </.button>
+          <.button
+            type="button"
+            size="sm"
+            variant="ghost"
+            phx-click="collab_discard_stash"
+            phx-value-index={index}
+            phx-value-digest={entry.digest}
+            data-confirm={gettext("Discard this kept text? It can't be recovered afterwards.")}
+          >
+            {gettext("Discard")}
+          </.button>
+        </div>
+      </details>
     </div>
 
     <%!-- A version deleted under the editor: nothing left to save into. --%>
@@ -4923,4 +5049,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       if has_changes, do: schedule_autosave(socket), else: socket
     end
   end
+
+  defp body_not_saved_message(:conflict),
+    do:
+      gettext(
+        "The fields were saved, but the text was not: it was changed somewhere else. Choose which text to keep."
+      )
+
+  defp body_not_saved_message(_reason),
+    do: gettext("The fields were saved, but the text was not. It is kept here; try again.")
+
+  defp stash_time(at) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, dt, _} -> Calendar.strftime(dt, "%Y-%m-%d %H:%M UTC")
+      _ -> at
+    end
+  end
+
+  defp stash_time(_at), do: ""
 end

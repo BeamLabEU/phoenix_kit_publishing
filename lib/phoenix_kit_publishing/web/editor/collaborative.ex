@@ -38,8 +38,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   alias Leaf.Collab.Room
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Collab
+  alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.PresenceHelpers
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
+  alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
 
   require Logger
@@ -65,6 +67,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:focused_field, nil)
     |> assign(:focus_kept, %{})
     |> assign(:field_rev, 0)
+    |> assign(:collab_left, nil)
+    |> assign(:collab_fresh_mount?, fresh_mount?(socket))
+    |> assign(:collab_ready_seen?, false)
+    |> assign(:body_contributed, MapSet.new())
+    |> assign(:live_stash, [])
+    # Before `Leaf.Collab.join/2`'s own hook, which every join attaches
+    # after it: hooks run in the order attached.
+    |> Phoenix.LiveView.attach_hook(:publishing_collab_guard, :handle_info, &guard/2)
+  end
+
+  # A page the browser has just loaded, as opposed to a socket that came
+  # back (LiveView counts the mounts of a view in `_mounts`).
+  defp fresh_mount?(socket) do
+    if Phoenix.LiveView.connected?(socket) do
+      (Phoenix.LiveView.get_connect_params(socket) || %{})["_mounts"] in [nil, 0]
+    else
+      true
+    end
   end
 
   @doc "Whether the editor is in a live document right now."
@@ -122,6 +142,210 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   @doc false
   @spec enabled?() :: boolean()
   def enabled?, do: Collab.option(:enabled) != false
+
+  # ============================================================================
+  # The guard in front of Leaf.Collab's hook
+  # ============================================================================
+
+  @doc false
+  # What reaches `Leaf.Collab`'s hook from the browser is checked here first.
+  #
+  #   * After a switch, until the browser confirms it holds the new document
+  #     (`awaiting_buffer_ref`, see `Helpers.set_editor_content/2`), what the
+  #     surface sends is about the document it is leaving: an edit typed
+  #     just before the switch goes to the room it was typed for, a change
+  #     or ready event is dropped. Handed to the new room they would be
+  #     refused, reconciled, and the old text adopted over the new one.
+  #   * While the editor may not write (a running AI translation, a deleted
+  #     version) edits are refused and the surface is put back.
+  #   * A page that has just loaded holds nothing the room has not seen, so
+  #     its first `ready` never rewrites the document: Leaf's own serialisation
+  #     of an untouched body (list markers, spacing) is not an edit. The
+  #     body takes that form with the first real edit. A socket that comes
+  #     back is left to Leaf, which adopts what the surface holds — possibly
+  #     the only copy of what was typed while it was away.
+  #   * Edits that go through are remembered, so the body's save can name
+  #     who typed it (`body_saved/3`).
+  @spec guard(term(), Phoenix.LiveView.Socket.t()) ::
+          {:cont | :halt, Phoenix.LiveView.Socket.t()}
+  def guard(message, socket) do
+    if live?(socket), do: guard_live(message, socket), else: {:cont, socket}
+  end
+
+  defp guard_live({:leaf_operation, op}, socket) do
+    cond do
+      handing_over?(socket) ->
+        {:halt, to_previous_room(socket, op)}
+
+      may_not_write?(socket) ->
+        {:halt, put_back(socket, op)}
+
+      true ->
+        {:cont, contributed(socket, socket.assigns.collab_doc)}
+    end
+  end
+
+  defp guard_live({:leaf_changed, _payload}, socket) do
+    cond do
+      handing_over?(socket) or may_not_write?(socket) ->
+        {:halt, socket}
+
+      socket.assigns.leaf_collab.reconcile ->
+        {:cont, contributed(socket, socket.assigns.collab_doc)}
+
+      true ->
+        {:cont, socket}
+    end
+  end
+
+  defp guard_live({:leaf_ready, %{markdown: markdown} = ready}, socket) do
+    first_on_fresh_page? =
+      socket.assigns[:collab_fresh_mount?] and not socket.assigns[:collab_ready_seen?]
+
+    socket = assign(socket, :collab_ready_seen?, true)
+
+    cond do
+      handing_over?(socket) ->
+        {:halt, socket}
+
+      first_on_fresh_page? or may_not_write?(socket) ->
+        keep_rooms_text(socket, markdown, ready[:revision])
+
+      true ->
+        {:cont, contributed(socket, socket.assigns.collab_doc)}
+    end
+  end
+
+  defp guard_live(_message, socket), do: {:cont, socket}
+
+  defp handing_over?(socket), do: is_binary(socket.assigns[:awaiting_buffer_ref])
+
+  defp may_not_write?(socket),
+    do: socket.assigns[:readonly?] == true or socket.assigns[:translation_locked?] == true
+
+  # A `ready` that would be adopted is dropped; a room that moved on since
+  # the page was drawn is still handed to it (Leaf's resync).
+  defp keep_rooms_text(socket, markdown, revision) do
+    %{room: room} = socket.assigns.leaf_collab
+    snapshot = Room.snapshot(room)
+
+    if markdown != snapshot.document and
+         snapshot.revision <= ((is_integer(revision) && revision) || 0) do
+      {:halt, socket}
+    else
+      {:cont, socket}
+    end
+  catch
+    :exit, _reason -> {:cont, socket}
+  end
+
+  # An edit typed into the document this editor has just left.
+  defp to_previous_room(socket, op) do
+    case socket.assigns[:collab_left] do
+      %{room: room, session_id: session, pubsub: pubsub, topic: topic, document_id: doc} ->
+        case Room.apply_operation(room, session, op) do
+          %{applied: true} = result ->
+            Phoenix.PubSub.broadcast(pubsub, topic, {:leaf_collab_changed, result})
+            contributed(socket, doc)
+
+          _refused ->
+            Logger.warning(
+              "[Publishing.Editor] an edit typed before a switch could not be placed"
+            )
+
+            socket
+        end
+
+      _ ->
+        socket
+    end
+  catch
+    :exit, _reason -> socket
+  end
+
+  # Settles the refused edit for the surface and hands it the room's text.
+  defp put_back(socket, op) do
+    %{room: room, editor_id: editor_id} = socket.assigns.leaf_collab
+    snapshot = Room.snapshot(room)
+
+    Phoenix.LiveView.send_update(Leaf,
+      id: editor_id,
+      action: :revision,
+      revision: snapshot.revision,
+      seq: Map.get(op, :seq)
+    )
+
+    Phoenix.LiveView.send_update(Leaf,
+      id: editor_id,
+      action: :apply_operation,
+      content: snapshot.document,
+      op: %{
+        at: 0,
+        remove: 0,
+        insert: "",
+        rendered: nil,
+        resync: true,
+        revision: snapshot.revision
+      }
+    )
+
+    socket
+  catch
+    :exit, _reason -> socket
+  end
+
+  defp contributed(socket, document_id) when is_binary(document_id),
+    do:
+      assign(
+        socket,
+        :body_contributed,
+        MapSet.put(socket.assigns[:body_contributed] || MapSet.new(), document_id)
+      )
+
+  defp contributed(socket, _document_id), do: socket
+
+  # ============================================================================
+  # Text the row refused — recoverable copies (`Posts.live_stash/3`)
+  # ============================================================================
+
+  @doc "Re-reads the document's recoverable copies of refused live text."
+  @spec load_stash(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def load_stash(socket) do
+    case socket.assigns[:collab_doc] && Collab.parse_document_id(socket.assigns.collab_doc) do
+      {:ok, {post_uuid, version, language}} ->
+        stash = Posts.live_stash(post_uuid, version, language)
+
+        entries =
+          Enum.map(stash.entries, fn entry ->
+            Map.put(entry, :digest, stash_digest(entry.content))
+          end)
+
+        assign(socket, :live_stash, entries)
+
+      _ ->
+        assign(socket, :live_stash, [])
+    end
+  end
+
+  @doc "A copy's id in the page: a digest of its text."
+  @spec stash_digest(String.t()) :: String.t()
+  def stash_digest(content),
+    do: Base.url_encode64(Collab.Store.digest(content), padding: false)
+
+  @doc """
+  The recoverable copy at `index` when it still carries `digest` (the list
+  may have moved since the page was drawn), else nil.
+  """
+  @spec stash_entry(Phoenix.LiveView.Socket.t(), term(), term()) :: map() | nil
+  def stash_entry(socket, index, digest) do
+    with index when is_binary(index) <- index,
+         {index, ""} <- Integer.parse(index),
+         %{digest: ^digest} = entry <- Enum.at(socket.assigns[:live_stash] || [], index) do
+      Map.put(entry, :index, index)
+    else
+      _ -> nil
+    end
+  end
 
   # ============================================================================
   # Sync — presence, subscriptions and the room, from what is loaded
@@ -357,7 +581,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   defp join(socket, document_id) do
     case Collab.ensure_room(document_id) do
       {:ok, room} ->
-        do_join(socket, document_id, room, 1)
+        do_join(socket, document_id, room, Collab.whereis(document_id))
 
       {:error, reason} ->
         Logger.warning(
@@ -368,7 +592,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
-  defp do_join(socket, document_id, room, attempts_left) do
+  defp do_join(socket, document_id, room, pid, retry? \\ true) do
     user = socket.assigns[:phoenix_kit_current_user]
 
     identity =
@@ -392,28 +616,64 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
     socket
     |> assign(:collab_doc, document_id)
-    |> assign(:body_saved_revision, state.revision)
+    |> assign(:collab_ready_seen?, false)
     |> assign(:content, state.content)
+    |> catch_up(document_id)
   catch
-    # The room idled out between `ensure_room/1` and the join. `join/2`
-    # subscribes before it calls the room, so the subscription is undone
-    # before the second attempt.
-    :exit, _reason when attempts_left > 0 ->
-      Phoenix.PubSub.unsubscribe(Collab.pubsub(), Collab.topic(document_id))
-
-      case Collab.ensure_room(document_id) do
-        {:ok, room} -> do_join(socket, document_id, room, attempts_left - 1)
-        _ -> socket
-      end
-
+    # The room idled out between `ensure_room/1` and the join: one more try
+    # in a fresh room. `join/2` subscribes before it calls the room, so the
+    # subscription is undone first. A room that is still there (a slow
+    # call) is not joined again under a second session: that would leave
+    # the first one behind as a ghost pinning the room open.
     :exit, _reason ->
       Phoenix.PubSub.unsubscribe(Collab.pubsub(), Collab.topic(document_id))
-      socket
+
+      with true <- retry?,
+           false <- is_pid(pid) and Collab.whereis(document_id) == pid,
+           {:ok, room} <- Collab.ensure_room(document_id) do
+        do_join(socket, document_id, room, Collab.whereis(document_id), false)
+      else
+        _ -> socket
+      end
+  end
+
+  # Somebody may have been in the room before this editor: Leaf announces a
+  # refused write once, and the room does not say whether its text is
+  # written. Both are read from the row — the refusal is recorded there with
+  # the recoverable copy, and the text is written when the row holds it.
+  defp catch_up(socket, document_id) do
+    state = socket.assigns.leaf_collab
+    stored = Collab.Store.read(document_id)
+
+    {:ok, {post_uuid, version, language}} = Collab.parse_document_id(document_id)
+    stash = Posts.live_stash(post_uuid, version, language)
+
+    saved_revision =
+      case stored do
+        {:ok, text} when text == state.content -> state.revision
+        _ -> state.revision - 1
+      end
+
+    socket
+    |> assign(:body_saved_revision, saved_revision)
+    |> assign(:leaf_collab, %{state | conflict: state.conflict or stash.conflict})
+    |> load_stash()
   end
 
   @doc "Leaves the room (a switch to a document that is not live)."
   @spec leave(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def leave(socket) do
+    left =
+      case {socket.assigns[:leaf_collab], socket.assigns[:collab_doc]} do
+        {%{} = state, doc} when is_binary(doc) ->
+          state
+          |> Map.take([:room, :session_id, :pubsub, :topic])
+          |> Map.put(:document_id, doc)
+
+        _ ->
+          nil
+      end
+
     socket =
       try do
         Leaf.Collab.leave(socket)
@@ -436,6 +696,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     socket
     |> assign(:collab_doc, nil)
     |> assign(:leaf_collab, nil)
+    |> assign(:collab_left, left)
+    |> assign(:live_stash, [])
   end
 
   defp send_revision(revision) do
@@ -451,10 +713,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
-  @doc "Notes the body revision the room just wrote."
+  @doc """
+  Notes the body revision the room just wrote, and — when this editor typed
+  in it since its last write — records who edited the post
+  (`Posts.record_live_body_edit/4`).
+  """
   @spec body_saved(Phoenix.LiveView.Socket.t(), String.t(), integer()) ::
           Phoenix.LiveView.Socket.t()
   def body_saved(socket, document_id, revision) do
+    socket = attribute(socket, document_id)
+
     if socket.assigns[:collab_doc] == document_id do
       assign(
         socket,
@@ -463,6 +731,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
       )
     else
       socket
+    end
+  end
+
+  defp attribute(socket, document_id) do
+    contributed = socket.assigns[:body_contributed] || MapSet.new()
+
+    with true <- MapSet.member?(contributed, document_id),
+         {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
+      Posts.record_live_body_edit(
+        post_uuid,
+        version,
+        language,
+        Shared.actor_uuid_from_socket(socket)
+      )
+
+      assign(socket, :body_contributed, MapSet.delete(contributed, document_id))
+    else
+      _ -> socket
     end
   end
 

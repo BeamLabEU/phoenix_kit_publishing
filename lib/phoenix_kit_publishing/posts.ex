@@ -32,6 +32,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.PostAccess
   alias PhoenixKit.Modules.Publishing.PublishingContent
+  alias PhoenixKit.Modules.Publishing.PublishingPost
   alias PhoenixKit.Modules.Publishing.PublishingVersion
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
@@ -860,6 +861,39 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     else
       {:error, reason} -> repo.rollback(reason)
     end
+  end
+
+  @doc """
+  Records that `actor_uuid` edited the body of one language of a post live:
+  the post's `updated_by_uuid` (what the post list's "last edited by"
+  reads) and a `publishing.post.updated` activity entry. Called by the
+  editor of each person whose typing a room's write carried; the write
+  itself (`write_live_body/5`) runs in the room, which does not know who
+  typed what.
+  """
+  @spec record_live_body_edit(String.t(), pos_integer(), String.t(), String.t() | nil) :: :ok
+  def record_live_body_edit(post_uuid, version_number, language, actor_uuid)
+      when is_binary(post_uuid) do
+    if is_binary(actor_uuid) do
+      repo = PhoenixKit.RepoHelper.repo()
+
+      from(p in PublishingPost, where: p.uuid == ^post_uuid)
+      |> repo.update_all(set: [updated_by_uuid: actor_uuid, updated_at: UtilsDate.utc_now()])
+    end
+
+    ActivityLog.log_manual(
+      "publishing.post.updated",
+      actor_uuid,
+      "publishing_post",
+      post_uuid,
+      %{"language" => language, "version" => version_number, "via" => "live_editing"}
+    )
+
+    :ok
+  rescue
+    e ->
+      Logger.warning("[Publishing] record_live_body_edit failed: #{Exception.message(e)}")
+      :ok
   end
 
   # ── The recoverable copy of live text the row refused ──────────────────

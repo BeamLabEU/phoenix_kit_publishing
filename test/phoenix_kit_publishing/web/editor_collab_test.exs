@@ -16,6 +16,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
   alias PhoenixKit.Settings
   alias PhoenixKitPublishing.Test.Repo, as: TestRepo
 
@@ -87,6 +88,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
   end
 
   defp assigns_of(view), do: :sys.get_state(view.pid).socket.assigns
+
+  defp digest(text), do: Base.url_encode64(Collab.Store.digest(text), padding: false)
 
   # What Leaf sends for a keystroke: a splice against the revision it holds.
   defp type(view, at, insert) do
@@ -357,6 +360,186 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     _ = render_click(ann, "collab_keep_mine", %{})
     assert stored(ctx).content == "Hello. Mine."
     refute render(ann) =~ "collab-conflict"
+  end
+
+  test "opening a document never rewrites its body, even when Leaf serialises it differently",
+       ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+
+    # What leaf.js announces on mount when its serialisation differs.
+    send(
+      ann.pid,
+      {:leaf_ready,
+       %{editor_id: "content-editor", markdown: "Hello.\n\n<!-- normalised -->", revision: 0}}
+    )
+
+    _ = render(ann)
+    assert :ok = Collab.flush(doc)
+
+    assert stored(ctx).content == "Hello."
+    assert %{document: "Hello."} = Leaf.Collab.Room.snapshot(Collab.room(doc))
+  end
+
+  test "an edit from the old document arriving after a language switch lands in the old one",
+       ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    %{revision: revision} = assigns_of(ann).leaf_collab
+
+    render_patch(ann, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=de-DE&v=1")
+    assert assigns_of(ann).collab_doc == Collab.document_id(ctx.uuid, 1, "de-DE")
+
+    # Typed into the English text just before the switch reached the browser.
+    send(
+      ann.pid,
+      {:leaf_operation,
+       %{
+         editor_id: "content-editor",
+         at: 6,
+         remove: 0,
+         insert: " Late.",
+         rendered: nil,
+         revision: revision,
+         seq: 1,
+         base_length: 6
+       }}
+    )
+
+    # Leaf's debounced change event, still about the English text.
+    send(
+      ann.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: "Hello. Late.", dirty: true}}
+    )
+
+    _ = render(ann)
+
+    assert assigns_of(ann).leaf_collab.content == "Hallo."
+    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "de-DE"))
+    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
+    assert stored(ctx, "de-DE").content == "Hallo."
+    assert stored(ctx, "en-US").content == "Hello. Late."
+
+    # Once the browser holds the German text, typing goes to the German room.
+    ref = assigns_of(ann).awaiting_buffer_ref
+
+    send(
+      ann.pid,
+      {:leaf_flushed, %{editor_id: "content-editor", ref: ref, markdown: "Hallo.", dirty: false}}
+    )
+
+    type(ann, 6, " Neu.")
+    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "de-DE"))
+    assert stored(ctx, "de-DE").content == "Hallo. Neu."
+  end
+
+  test "edits are refused while a translation writes the document", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+
+    send(ann.pid, {:translation_started, ctx.slug, ctx.uuid, ["en-US"], "1"})
+    _ = render(ann)
+    assert assigns_of(ann).translation_locked?
+
+    type(ann, 6, " Under the lock.")
+    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
+    assert stored(ctx).content == "Hello."
+
+    # Nor can the conflict choices write.
+    _ = render_click(ann, "collab_keep_mine", %{})
+    _ = render_click(ann, "collab_load_saved", %{})
+    assert stored(ctx).content == "Hello."
+  end
+
+  test "Save with a refused body says the text was not saved", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Mine.")
+
+    version = DBStorage.get_version(ctx.uuid, 1)
+    row = DBStorage.get_content(version.uuid, "en-US")
+    {:ok, _} = DBStorage.update_content(row, %{content: "Theirs."})
+
+    html = render_click(ann, "save", %{})
+    refute html =~ "Post saved"
+    assert html =~ "the text was not"
+  end
+
+  test "a switch waits while the body cannot be written", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Mine.")
+
+    version = DBStorage.get_version(ctx.uuid, 1)
+    row = DBStorage.get_content(version.uuid, "en-US")
+    {:ok, _} = DBStorage.update_content(row, %{content: "Theirs."})
+
+    action = fn socket -> {:noreply, Phoenix.Component.assign(socket, :switched?, true)} end
+    ref = "test-ref"
+
+    :sys.replace_state(ann.pid, fn state ->
+      put_in(state.socket.assigns[:pending_after_flush], {ref, action})
+    end)
+
+    send(ann.pid, {:collab_settled, ref})
+    html = render(ann)
+
+    refute assigns_of(ann)[:switched?]
+    assert html =~ "nothing was switched"
+  end
+
+  test "someone who opens a document mid-conflict sees the conflict and the kept text", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Mine.")
+
+    version = DBStorage.get_version(ctx.uuid, 1)
+    row = DBStorage.get_content(version.uuid, "en-US")
+    {:ok, _} = DBStorage.update_content(row, %{content: "Theirs."})
+    {:error, :conflict} = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
+
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+    html = render(ben)
+
+    assert assigns_of(ben).leaf_collab.conflict
+    assert html =~ "collab-conflict"
+    assert html =~ "collab-stash"
+    # Ben's screen holds text that is not written: not "Saved".
+    assert Collaborative.body_pending?(assigns_of(ben))
+  end
+
+  test "a kept text can be put back or discarded from the editor", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Mine.")
+
+    version = DBStorage.get_version(ctx.uuid, 1)
+    row = DBStorage.get_content(version.uuid, "en-US")
+    {:ok, _} = DBStorage.update_content(row, %{content: "Theirs."})
+    _ = render_click(ann, "save", %{})
+    _ = render_click(ann, "collab_load_saved", %{})
+    assert stored(ctx).content == "Theirs."
+
+    html = render(ann)
+    refute html =~ "collab-conflict"
+    assert html =~ "collab-stash"
+
+    _ =
+      render_click(ann, "collab_restore_stash", %{
+        "index" => "0",
+        "digest" => digest("Hello. Mine.")
+      })
+
+    assert stored(ctx).content == "Hello. Mine."
+    refute render(ann) =~ "collab-stash"
+  end
+
+  test "a live body write names who typed it", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    render_change(ben, "update_meta", %{"title" => "Ben T", "_target" => ["title"]})
+    _ = render_click(ben, "save", %{})
+
+    type(ann, 6, " Ann typed.")
+    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
+    _ = render(ann)
+
+    assert %{editor_uuid: @ann} = DBStorage.post_activity([ctx.uuid])[ctx.uuid]
   end
 
   test "clearing a translation stops its room, so a re-added one starts empty", ctx do
