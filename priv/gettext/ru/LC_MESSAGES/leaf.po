@@ -383,3 +383,18 @@ msgstr "результатов"
 
 msgid "stretch"
 msgstr "растяжение"
+
+msgid "{count} char"
+msgstr "{count} симв."
+
+msgid "{count} chars"
+msgstr "{count} симв."
+
+msgid "{count} min read"
+msgstr "{count} мин чтения"
+
+msgid "{count} word"
+msgstr "{count} сл."
+
+msgid "{count} words"
+msgstr "{count} сл."

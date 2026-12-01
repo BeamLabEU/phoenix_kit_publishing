@@ -12,17 +12,17 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1238
+#: lib/phoenix_kit_publishing/web/settings.ex:1224
 #, elixir-autogen, elixir-format
 msgid "\"In Memory\" means the cache is loaded into :persistent_term for sub-microsecond reads."
 msgstr "“内存中”表示缓存已加载到 :persistent_term 中，读取耗时不到一微秒。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3840
+#: lib/phoenix_kit_publishing/web/editor.ex:3707
 #, elixir-autogen, elixir-format
 msgid "\"Translate Missing\" will only create translations for languages that don't have one yet."
 msgstr "“仅翻译缺失项”只会为尚无翻译的语言创建翻译。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3834
+#: lib/phoenix_kit_publishing/web/editor.ex:3701
 #, elixir-autogen, elixir-format
 msgid "\"Translate to All\" will create or overwrite translations for all enabled languages."
 msgstr "“翻译为所有语言”将为所有已启用的语言创建或覆盖翻译。"
@@ -37,7 +37,7 @@ msgstr "“翻译为所有语言”将为所有已启用的语言创建或覆盖
 msgid "%B %-d, %Y"
 msgstr "%Y年%-m月%-d日"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1876
+#: lib/phoenix_kit_publishing/web/editor.ex:1836
 #: lib/phoenix_kit_publishing/web/html.ex:837
 #: lib/phoenix_kit_publishing/web/html.ex:955
 #, elixir-autogen, elixir-format
@@ -45,7 +45,7 @@ msgid "%{count} post"
 msgid_plural "%{count} posts"
 msgstr[0] "%{count} 篇帖子"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1201
+#: lib/phoenix_kit_publishing/web/listing.ex:1204
 #, elixir-autogen, elixir-format
 msgid "%{count} version"
 msgid_plural "%{count} versions"
@@ -54,43 +54,28 @@ msgstr[0] "%{count} 个版本"
 #: lib/phoenix_kit_publishing/web/html.ex:2848
 #: lib/phoenix_kit_publishing/web/html.ex:2856
 #: lib/phoenix_kit_publishing/web/html.ex:3180
-#: lib/phoenix_kit_publishing/web/listing.ex:785
-#: lib/phoenix_kit_publishing/web/listing.ex:810
+#: lib/phoenix_kit_publishing/web/listing.ex:788
+#: lib/phoenix_kit_publishing/web/listing.ex:813
 #, elixir-autogen, elixir-format
 msgid "%{date} at %{time}"
 msgstr "%{date} %{time}"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3560
-#, elixir-autogen, elixir-format
-msgid "%{email} is currently editing this post. You can view but not make changes."
-msgstr "%{email} 正在编辑此帖子。您可以查看，但无法进行更改。"
-
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:564
-#, elixir-autogen, elixir-format
-msgid "%{language} (source) is currently being edited by %{user}. They will be locked out during translation."
-msgstr "%{language}（源语言）正在由 %{user} 编辑。翻译期间该用户将被锁定。"
-
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:457
-#, elixir-autogen, elixir-format
-msgid "%{language} is currently being edited by %{user}. They will be locked out and unsaved changes will be discarded."
-msgstr "%{language} 正在由 %{user} 编辑。该用户将被锁定，未保存的更改将被丢弃。"
-
-#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:156
+#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:168
 #, elixir-autogen, elixir-format
 msgid "(live)"
 msgstr "（线上）"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:2187
+#: lib/phoenix_kit_publishing/web/editor.ex:2088
 #, elixir-autogen, elixir-format
 msgid "A new version was created by another editor"
 msgstr "其他编辑者创建了一个新版本"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3523
+#: lib/phoenix_kit_publishing/web/editor.ex:3270
 #, elixir-autogen, elixir-format
 msgid "AI Translate"
 msgstr "AI 翻译"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3628
+#: lib/phoenix_kit_publishing/web/editor.ex:3495
 #, elixir-autogen, elixir-format
 msgid "AI Translation"
 msgstr "AI 翻译"
@@ -120,18 +105,18 @@ msgstr "AI 请求失败：%{reason}"
 msgid "AI translation failed: %{reason}"
 msgstr "AI 翻译失败：%{reason}"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:629
+#: lib/phoenix_kit_publishing/web/settings.ex:628
 #, elixir-autogen, elixir-format
 msgid "ASCII only"
 msgstr "仅 ASCII"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:951
+#: lib/phoenix_kit_publishing/web/settings.ex:950
 #, elixir-autogen, elixir-format
 msgid "ASCII only — strip"
 msgstr "仅 ASCII — 删除其他字符"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1169
-#: lib/phoenix_kit_publishing/web/settings.ex:1355
+#: lib/phoenix_kit_publishing/web/settings.ex:1155
+#: lib/phoenix_kit_publishing/web/settings.ex:1341
 #, elixir-autogen, elixir-format
 msgid "Actions"
 msgstr "操作"
@@ -141,12 +126,12 @@ msgstr "操作"
 msgid "Active"
 msgstr "活跃"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4334
+#: lib/phoenix_kit_publishing/web/editor.ex:4240
 #, elixir-autogen, elixir-format
 msgid "Advanced: Manual Media ID"
 msgstr "高级：手动输入媒体 ID"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1193
+#: lib/phoenix_kit_publishing/web/editor.ex:1138
 #, elixir-autogen, elixir-format
 msgid "All languages already have translations"
 msgstr "所有语言均已有翻译"
@@ -161,17 +146,12 @@ msgstr "此帖子的所有版本均已被删除。请离开此页面。"
 msgid "Already exists"
 msgstr "已存在"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4972
+#: lib/phoenix_kit_publishing/web/editor.ex:4831
 #, elixir-autogen, elixir-format
 msgid "Another post"
 msgstr "另一篇帖子"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3565
-#, elixir-autogen, elixir-format
-msgid "Another user is currently editing this post. You can view but not make changes."
-msgstr "另一位用户正在编辑此帖子。您可以查看，但无法进行更改。"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:4788
+#: lib/phoenix_kit_publishing/web/editor.ex:3974
 #, elixir-autogen, elixir-format
 msgid "Applies to all languages in this version."
 msgstr "适用于此版本中的所有语言。"
@@ -186,13 +166,13 @@ msgstr "4月"
 msgid "April"
 msgstr "4月"
 
-#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:221
-#: lib/phoenix_kit_publishing/web/editor.ex:2302
-#: lib/phoenix_kit_publishing/web/editor.ex:3034
-#: lib/phoenix_kit_publishing/web/editor.ex:3040
-#: lib/phoenix_kit_publishing/web/listing.ex:961
-#: lib/phoenix_kit_publishing/web/listing.ex:1055
-#: lib/phoenix_kit_publishing/web/listing.ex:1287
+#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:233
+#: lib/phoenix_kit_publishing/web/editor.ex:2190
+#: lib/phoenix_kit_publishing/web/editor.ex:2822
+#: lib/phoenix_kit_publishing/web/editor.ex:2828
+#: lib/phoenix_kit_publishing/web/listing.ex:964
+#: lib/phoenix_kit_publishing/web/listing.ex:1058
+#: lib/phoenix_kit_publishing/web/listing.ex:1296
 #: lib/phoenix_kit_publishing/web/post_show.ex:160
 #, elixir-autogen, elixir-format
 msgid "Archived"
@@ -208,17 +188,16 @@ msgstr "8月"
 msgid "August"
 msgstr "8月"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3633
+#: lib/phoenix_kit_publishing/web/editor.ex:3500
 #, elixir-autogen, elixir-format
 msgid "Automatically translate this post to other languages using AI. Each translation runs as a background job — you can keep editing while it finishes, or safely leave this page."
 msgstr "使用 AI 自动将此帖子翻译为其他语言。每个翻译都作为后台任务运行——您可以在其完成期间继续编辑，也可以放心离开此页面。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1589
+#: lib/phoenix_kit_publishing/web/editor.ex:1530
 #, elixir-autogen, elixir-format
 msgid "Autosave failed — click Save to retry"
 msgstr "自动保存失败——点击“保存”重试"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3417
 #: lib/phoenix_kit_publishing/web/html.ex:2142
 #: lib/phoenix_kit_publishing/web/html.ex:2463
 #: lib/phoenix_kit_publishing/web/preview.ex:333
@@ -231,12 +210,12 @@ msgstr "返回 %{group}"
 msgid "Back to Editor"
 msgstr "返回编辑器"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1320
+#: lib/phoenix_kit_publishing/web/settings.ex:1306
 #, elixir-autogen, elixir-format
 msgid "Cache Hits"
 msgstr "缓存命中"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1324
+#: lib/phoenix_kit_publishing/web/settings.ex:1310
 #, elixir-autogen, elixir-format
 msgid "Cache Misses"
 msgstr "缓存未命中"
@@ -256,19 +235,19 @@ msgstr "缓存未命中"
 msgid "Cache regenerated for %{group}"
 msgstr "已重新生成 %{group} 的缓存"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1091
+#: lib/phoenix_kit_publishing/web/settings.ex:1077
 #, elixir-autogen, elixir-format
 msgid "Cached listing data speeds up listing pages. Cache is automatically updated when posts change."
 msgstr "缓存的列表数据可加快列表页面的加载。帖子变更时缓存会自动更新。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1264
+#: lib/phoenix_kit_publishing/web/settings.ex:1250
 #, elixir-autogen, elixir-format
 msgid "Cached rendered HTML for published posts. Uses content-hash keys so edits auto-invalidate."
 msgstr "已发布帖子的渲染 HTML 缓存。使用内容哈希作为键，因此编辑后会自动失效。"
 
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:429
-#: lib/phoenix_kit_publishing/web/editor.ex:4939
-#: lib/phoenix_kit_publishing/web/editor.ex:5000
+#: lib/phoenix_kit_publishing/web/editor.ex:4798
+#: lib/phoenix_kit_publishing/web/editor.ex:4859
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "取消"
@@ -288,41 +267,35 @@ msgstr "无法删除最后一个版本"
 msgid "Cannot delete the live version"
 msgstr "无法删除线上版本"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1408
+#: lib/phoenix_kit_publishing/web/editor.ex:1351
 #, elixir-autogen, elixir-format
 msgid "Cannot remove the last language from a post"
 msgstr "无法从帖子中移除最后一种语言"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1014
-#, elixir-autogen, elixir-format
-msgid "Cannot save - you are spectating"
-msgstr "无法保存——您正在以旁观者身份查看"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:1018
-#: lib/phoenix_kit_publishing/web/editor.ex:1027
-#: lib/phoenix_kit_publishing/web/editor.ex:2863
+#: lib/phoenix_kit_publishing/web/editor.ex:973
+#: lib/phoenix_kit_publishing/web/editor.ex:2655
 #, elixir-autogen, elixir-format
 msgid "Cannot save while translation is in progress"
 msgstr "翻译进行中，无法保存"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4263
-#: lib/phoenix_kit_publishing/web/editor.ex:4292
-#: lib/phoenix_kit_publishing/web/editor.ex:4702
+#: lib/phoenix_kit_publishing/web/editor.ex:4169
+#: lib/phoenix_kit_publishing/web/editor.ex:4198
+#: lib/phoenix_kit_publishing/web/editor.ex:4615
 #, elixir-autogen, elixir-format
 msgid "Change"
 msgstr "更改"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4735
+#: lib/phoenix_kit_publishing/web/editor.ex:4648
 #, elixir-autogen, elixir-format
 msgid "Choose OG image"
 msgstr "选择 OG 图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4986
+#: lib/phoenix_kit_publishing/web/editor.ex:4845
 #, elixir-autogen, elixir-format
 msgid "Choose a different URL slug for this post, or change the other post's slug."
 msgstr "请为此帖子选择其他 URL slug，或更改另一篇帖子的 slug。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4881
+#: lib/phoenix_kit_publishing/web/editor.ex:4740
 #, elixir-autogen, elixir-format
 msgid "Choose how to create the new version:"
 msgstr "选择创建新版本的方式："
@@ -332,57 +305,57 @@ msgstr "选择创建新版本的方式："
 msgid "Chronological URLs ideal for news and updates."
 msgstr "按时间顺序排列的 URL，非常适合新闻和动态。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1284
+#: lib/phoenix_kit_publishing/web/settings.ex:1270
 #, elixir-autogen, elixir-format
 msgid "Clear All"
 msgstr "全部清除"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1278
+#: lib/phoenix_kit_publishing/web/settings.ex:1264
 #, elixir-autogen, elixir-format
 msgid "Clear all cached rendered posts? They will be re-rendered on next view."
 msgstr "清除所有已缓存的渲染帖子？它们将在下次浏览时重新渲染。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1205
-#: lib/phoenix_kit_publishing/web/settings.ex:1209
+#: lib/phoenix_kit_publishing/web/settings.ex:1191
+#: lib/phoenix_kit_publishing/web/settings.ex:1195
 #, elixir-autogen, elixir-format
 msgid "Clear cache"
 msgstr "清除缓存"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1385
-#: lib/phoenix_kit_publishing/web/settings.ex:1389
+#: lib/phoenix_kit_publishing/web/settings.ex:1371
+#: lib/phoenix_kit_publishing/web/settings.ex:1375
 #, elixir-autogen, elixir-format
 msgid "Clear cache for this group"
 msgstr "清除此分组的缓存"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4842
+#: lib/phoenix_kit_publishing/web/editor.ex:4701
 #, elixir-autogen, elixir-format
 msgid "Clear the %{language} translation content? You can always add a new translation for this language later."
 msgstr "清除 %{language} 翻译内容？您以后随时可以为该语言添加新的翻译。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4849
+#: lib/phoenix_kit_publishing/web/editor.ex:4708
 #, elixir-autogen, elixir-format
 msgid "Clear translation"
 msgstr "清除翻译"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4836
-#: lib/phoenix_kit_publishing/web/settings.ex:1203
-#: lib/phoenix_kit_publishing/web/settings.ex:1275
-#: lib/phoenix_kit_publishing/web/settings.ex:1383
+#: lib/phoenix_kit_publishing/web/editor.ex:4695
+#: lib/phoenix_kit_publishing/web/settings.ex:1189
+#: lib/phoenix_kit_publishing/web/settings.ex:1261
+#: lib/phoenix_kit_publishing/web/settings.ex:1369
 #, elixir-autogen, elixir-format
 msgid "Clearing…"
 msgstr "正在清除…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4324
+#: lib/phoenix_kit_publishing/web/editor.ex:4230
 #, elixir-autogen, elixir-format
 msgid "Click to choose from media library"
 msgstr "点击从媒体库中选择"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3733
+#: lib/phoenix_kit_publishing/web/editor.ex:3600
 #, elixir-autogen, elixir-format
 msgid "Complete"
 msgstr "已完成"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4995
+#: lib/phoenix_kit_publishing/web/editor.ex:4854
 #, elixir-autogen, elixir-format
 msgid "Confirm Translation"
 msgstr "确认翻译"
@@ -398,47 +371,42 @@ msgstr "内容类型"
 msgid "Content type determines default item naming and may affect how content is displayed."
 msgstr "内容类型决定默认的条目命名，并可能影响内容的显示方式。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:746
+#: lib/phoenix_kit_publishing/web/settings.ex:745
 #, elixir-autogen, elixir-format
 msgid "Control whether the default language keeps its locale segment in public URLs."
 msgstr "控制默认语言在公开 URL 中是否保留其语言段。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4918
+#: lib/phoenix_kit_publishing/web/editor.ex:4777
 #, elixir-autogen, elixir-format
 msgid "Copy from v%{version}"
 msgstr "从 v%{version} 复制"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1127
-#, elixir-autogen, elixir-format
-msgid "Could not reload post - it may have been moved or deleted"
-msgstr "无法重新加载帖子——它可能已被移动或删除"
-
-#: lib/phoenix_kit_publishing/web/settings.ex:525
+#: lib/phoenix_kit_publishing/web/settings.ex:524
 #, elixir-autogen, elixir-format
 msgid "Couldn't clear the cache for this group."
 msgstr "无法清除此分组的缓存。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1415
+#: lib/phoenix_kit_publishing/web/editor.ex:1358
 #, elixir-autogen, elixir-format
 msgid "Couldn't clear this translation."
 msgstr "无法清除此翻译。"
 
-#: lib/phoenix_kit_publishing/web/editor/versions.ex:154
+#: lib/phoenix_kit_publishing/web/editor/versions.ex:153
 #, elixir-autogen, elixir-format
 msgid "Couldn't create a new version."
 msgstr "无法创建新版本。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1144
+#: lib/phoenix_kit_publishing/web/editor.ex:1089
 #, elixir-autogen, elixir-format
 msgid "Couldn't create the default translation prompt."
 msgstr "无法创建默认翻译提示词。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:450
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:500
 #, elixir-autogen, elixir-format
 msgid "Couldn't create this post."
 msgstr "无法创建此帖子。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:499
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:549
 #, elixir-autogen, elixir-format
 msgid "Couldn't create this translation."
 msgstr "无法创建此翻译。"
@@ -454,7 +422,7 @@ msgstr "无法删除此分组。"
 msgid "Couldn't move this group to trash."
 msgstr "无法将此分组移至回收站。"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:180
+#: lib/phoenix_kit_publishing/web/listing.ex:183
 #, elixir-autogen, elixir-format
 msgid "Couldn't move this post to trash."
 msgstr "无法将此帖子移至回收站。"
@@ -469,38 +437,38 @@ msgstr "无法重新生成此分组的缓存。"
 msgid "Couldn't restore this group."
 msgstr "无法恢复此分组。"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:215
+#: lib/phoenix_kit_publishing/web/listing.ex:218
 #, elixir-autogen, elixir-format
 msgid "Couldn't restore this post."
 msgstr "无法恢复此帖子。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:800
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:910
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:847
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:960
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this post."
 msgstr "无法保存此帖子。"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:381
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:382
 #, elixir-autogen, elixir-format
 msgid "Couldn't start the translation job."
 msgstr "无法启动翻译任务。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1166
+#: lib/phoenix_kit_publishing/web/editor.ex:1111
 #, elixir-autogen, elixir-format
 msgid "Couldn't update the default translation prompt."
 msgstr "无法更新默认翻译提示词。"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:905
+#: lib/phoenix_kit_publishing/web/listing.ex:908
 #, elixir-autogen, elixir-format
 msgid "Couldn't update the post status."
 msgstr "无法更新帖子状态。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4878
+#: lib/phoenix_kit_publishing/web/editor.ex:4737
 #, elixir-autogen, elixir-format
 msgid "Create New Version"
 msgstr "创建新版本"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1044
+#: lib/phoenix_kit_publishing/web/listing.ex:1047
 #, elixir-autogen, elixir-format
 msgid "Create Post"
 msgstr "创建帖子"
@@ -513,17 +481,17 @@ msgstr "创建帖子"
 msgid "Create Publishing Group"
 msgstr "创建发布分组"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4949
+#: lib/phoenix_kit_publishing/web/editor.ex:4808
 #, elixir-autogen, elixir-format
 msgid "Create Version"
 msgstr "创建版本"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1148
+#: lib/phoenix_kit_publishing/web/settings.ex:1134
 #, elixir-autogen, elixir-format
 msgid "Create a publishing group to manage its cache."
 msgstr "创建一个发布分组以管理其缓存。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4898
+#: lib/phoenix_kit_publishing/web/editor.ex:4757
 #, elixir-autogen, elixir-format
 msgid "Create an empty version with no content"
 msgstr "创建一个不含内容的空版本"
@@ -533,23 +501,23 @@ msgstr "创建一个不含内容的空版本"
 msgid "Create your first publishing group to start drafting posts."
 msgstr "创建您的第一个发布分组，开始撰写帖子草稿。"
 
-#: lib/phoenix_kit_publishing/web/editor/versions.ex:125
+#: lib/phoenix_kit_publishing/web/editor/versions.ex:124
 #, elixir-autogen, elixir-format
 msgid "Created new blank version %{version}"
 msgstr "已创建新的空白版本 %{version}"
 
-#: lib/phoenix_kit_publishing/web/editor/versions.ex:120
+#: lib/phoenix_kit_publishing/web/editor/versions.ex:119
 #, elixir-autogen, elixir-format
 msgid "Created new version %{version} from v%{source}"
 msgstr "已从 v%{source} 创建新版本 %{version}"
 
-#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:229
+#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:241
 #, elixir-autogen, elixir-format
 msgid "Created:"
 msgstr "创建于："
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4945
-#: lib/phoenix_kit_publishing/web/listing.ex:1042
+#: lib/phoenix_kit_publishing/web/editor.ex:4804
+#: lib/phoenix_kit_publishing/web/listing.ex:1045
 #: lib/phoenix_kit_publishing/web/new.ex:598
 #, elixir-autogen, elixir-format
 msgid "Creating…"
@@ -560,12 +528,12 @@ msgstr "正在创建…"
 msgid "Custom"
 msgstr "自定义"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:330
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:380
 #, elixir-autogen, elixir-format
 msgid "Custom URL slug '%{slug}' for %{language} was cleared because it conflicts with another post's post slug"
 msgstr "%{language} 的自定义 URL slug“%{slug}”已被清除，因为它与另一篇帖子的帖子 slug 冲突"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:322
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:372
 #, elixir-autogen, elixir-format
 msgid "Custom URL slug '%{slug}' was cleared from %{count} translations because it conflicts with another post's post slug"
 msgstr "自定义 URL slug“%{slug}”已从 %{count} 个翻译中清除，因为它与另一篇帖子的帖子 slug 冲突"
@@ -595,27 +563,27 @@ msgstr "12月"
 msgid "Default Language"
 msgstr "默认语言"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:756
+#: lib/phoenix_kit_publishing/web/settings.ex:755
 #, elixir-autogen, elixir-format
 msgid "Default Language Without Prefix"
 msgstr "默认语言不带前缀"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1137
+#: lib/phoenix_kit_publishing/web/editor.ex:1082
 #, elixir-autogen, elixir-format
 msgid "Default translation prompt created"
 msgstr "已创建默认翻译提示词"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1159
+#: lib/phoenix_kit_publishing/web/editor.ex:1104
 #, elixir-autogen, elixir-format
 msgid "Default translation prompt updated"
 msgstr "已更新默认翻译提示词"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4671
+#: lib/phoenix_kit_publishing/web/editor.ex:4584
 #, elixir-autogen, elixir-format
 msgid "Defaults to post description"
 msgstr "默认使用帖子描述"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4653
+#: lib/phoenix_kit_publishing/web/editor.ex:4562
 #, elixir-autogen, elixir-format
 msgid "Defaults to post title"
 msgstr "默认使用帖子标题"
@@ -653,36 +621,36 @@ msgstr "目标已存在"
 msgid "Details"
 msgstr "详情"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3591
+#: lib/phoenix_kit_publishing/web/editor.ex:3458
 #, elixir-autogen, elixir-format
 msgid "Disabled language:"
 msgstr "已停用的语言："
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4998
+#: lib/phoenix_kit_publishing/web/editor.ex:4857
 #, elixir-autogen, elixir-format
 msgid "Do you want to continue with the translation?"
 msgstr "是否继续翻译？"
 
-#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:220
-#: lib/phoenix_kit_publishing/web/editor.ex:2301
-#: lib/phoenix_kit_publishing/web/editor.ex:3038
-#: lib/phoenix_kit_publishing/web/listing.ex:959
-#: lib/phoenix_kit_publishing/web/listing.ex:1054
-#: lib/phoenix_kit_publishing/web/listing.ex:1281
+#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:232
+#: lib/phoenix_kit_publishing/web/editor.ex:2189
+#: lib/phoenix_kit_publishing/web/editor.ex:2826
+#: lib/phoenix_kit_publishing/web/listing.ex:962
+#: lib/phoenix_kit_publishing/web/listing.ex:1057
+#: lib/phoenix_kit_publishing/web/listing.ex:1290
 #: lib/phoenix_kit_publishing/web/post_show.ex:159
 #, elixir-autogen, elixir-format
 msgid "Draft"
 msgstr "草稿"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4928
+#: lib/phoenix_kit_publishing/web/editor.ex:4787
 #, elixir-autogen, elixir-format
 msgid "Duplicate all content and translations from version %{version}"
 msgstr "复制版本 %{version} 的所有内容和翻译"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:584
 #: lib/phoenix_kit_publishing/web/edit.ex:82
-#: lib/phoenix_kit_publishing/web/editor.ex:171
-#: lib/phoenix_kit_publishing/web/editor.ex:286
+#: lib/phoenix_kit_publishing/web/editor.ex:177
+#: lib/phoenix_kit_publishing/web/editor.ex:287
 #: lib/phoenix_kit_publishing/web/html.ex:844
 #: lib/phoenix_kit_publishing/web/html.ex:2241
 #: lib/phoenix_kit_publishing/web/post_show.ex:190
@@ -690,23 +658,23 @@ msgstr "复制版本 %{version} 的所有内容和翻译"
 msgid "Edit"
 msgstr "编辑"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3610
+#: lib/phoenix_kit_publishing/web/editor.ex:3477
 #, elixir-autogen, elixir-format
 msgid "Editing is paused while AI translates this content. It will unlock automatically when finished."
 msgstr "AI 翻译此内容期间，编辑已暂停。完成后将自动解锁。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1352
+#: lib/phoenix_kit_publishing/web/settings.ex:1338
 #, elixir-autogen, elixir-format
 msgid "Enabled"
 msgstr "已启用"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3779
-#: lib/phoenix_kit_publishing/web/editor.ex:3797
+#: lib/phoenix_kit_publishing/web/editor.ex:3646
+#: lib/phoenix_kit_publishing/web/editor.ex:3664
 #, elixir-autogen, elixir-format
 msgid "Enqueueing…"
 msgstr "正在加入队列…"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1330
+#: lib/phoenix_kit_publishing/web/settings.ex:1316
 #, elixir-autogen, elixir-format
 msgid "Entries Cached"
 msgstr "缓存条目数"
@@ -741,12 +709,12 @@ msgstr "读取源帖子失败：%{reason}"
 msgid "Failed to render preview."
 msgstr "预览渲染失败。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4233
+#: lib/phoenix_kit_publishing/web/editor.ex:4140
 #, elixir-autogen, elixir-format
 msgid "Featured Image"
 msgstr "特色图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4246
+#: lib/phoenix_kit_publishing/web/editor.ex:4152
 #: lib/phoenix_kit_publishing/web/html.ex:1192
 #: lib/phoenix_kit_publishing/web/html.ex:1203
 #: lib/phoenix_kit_publishing/web/html.ex:1364
@@ -757,12 +725,12 @@ msgstr "特色图片"
 msgid "Featured image"
 msgstr "特色图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1093
+#: lib/phoenix_kit_publishing/web/editor.ex:1038
 #, elixir-autogen, elixir-format
 msgid "Featured image cleared"
 msgstr "已清除特色图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3368
+#: lib/phoenix_kit_publishing/web/editor.ex:3142
 #, elixir-autogen, elixir-format
 msgid "Featured image selected"
 msgstr "已选择特色图片"
@@ -788,24 +756,23 @@ msgstr "格式"
 msgid "Frequently asked questions. Items called \"%{plural}\"."
 msgstr "常见问题。条目称为“%{plural}”。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3704
+#: lib/phoenix_kit_publishing/web/editor.ex:3571
 #, elixir-autogen, elixir-format
 msgid "Generate Default Prompt"
 msgstr "生成默认提示词"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4756
+#: lib/phoenix_kit_publishing/web/editor.ex:4669
 #, elixir-autogen, elixir-format
 msgid "Generated OG image"
 msgstr "生成的 OG 图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4768
+#: lib/phoenix_kit_publishing/web/editor.ex:4681
 #, elixir-autogen, elixir-format
 msgid "Generated OG image preview"
 msgstr "生成的 OG 图片预览"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3418
-#: lib/phoenix_kit_publishing/web/settings.ex:1156
-#: lib/phoenix_kit_publishing/web/settings.ex:1350
+#: lib/phoenix_kit_publishing/web/settings.ex:1142
+#: lib/phoenix_kit_publishing/web/settings.ex:1336
 #, elixir-autogen, elixir-format
 msgid "Group"
 msgstr "分组"
@@ -847,35 +814,35 @@ msgstr "分组已恢复"
 msgid "Group updated"
 msgstr "分组已更新"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1334
+#: lib/phoenix_kit_publishing/web/settings.ex:1320
 #, elixir-autogen, elixir-format
 msgid "Hit Rate"
 msgstr "命中率"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:934
+#: lib/phoenix_kit_publishing/web/settings.ex:933
 #, elixir-autogen, elixir-format
 msgid "How titles in non-Latin scripts (e.g. Cyrillic) are turned into URL slugs."
 msgstr "非拉丁文字（如西里尔字母）的标题如何转换为 URL slug。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3314
+#: lib/phoenix_kit_publishing/web/editor.ex:3094
 #, elixir-autogen, elixir-format
 msgid "Image component inserted"
 msgstr "已插入图片组件"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:827
-#: lib/phoenix_kit_publishing/web/settings.ex:837
+#: lib/phoenix_kit_publishing/web/settings.ex:826
+#: lib/phoenix_kit_publishing/web/settings.ex:836
 #, elixir-autogen, elixir-format
 msgid "In-Page Edit Button"
 msgstr "页面内编辑按钮"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:785
-#: lib/phoenix_kit_publishing/web/settings.ex:795
+#: lib/phoenix_kit_publishing/web/settings.ex:784
+#: lib/phoenix_kit_publishing/web/settings.ex:794
 #, elixir-autogen, elixir-format
 msgid "In-Page Language Switcher"
 msgstr "页内语言切换器"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:806
-#: lib/phoenix_kit_publishing/web/settings.ex:816
+#: lib/phoenix_kit_publishing/web/settings.ex:805
+#: lib/phoenix_kit_publishing/web/settings.ex:815
 #, elixir-autogen, elixir-format
 msgid "In-Page OpenGraph Tags"
 msgstr "页内 OpenGraph 标签"
@@ -962,9 +929,9 @@ msgstr "无效的 slug"
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-group-name)"
 msgstr "slug 格式无效。请仅使用小写字母、数字和连字符（例如 my-group-name）"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:771
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:872
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:948
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:818
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:922
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:998
 #, elixir-autogen, elixir-format
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-post-title)"
 msgstr "slug 格式无效。请仅使用小写字母、数字和连字符（例如 my-post-title）"
@@ -1024,15 +991,10 @@ msgstr "6月"
 msgid "June"
 msgstr "6月"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:5013
+#: lib/phoenix_kit_publishing/web/editor.ex:4872
 #, elixir-autogen, elixir-format
 msgid "Keep editing"
 msgstr "继续编辑"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:3921
-#, elixir-autogen, elixir-format
-msgid "Language:"
-msgstr "语言："
 
 #: lib/phoenix_kit_publishing/web/post_show.ex:231
 #, elixir-autogen, elixir-format
@@ -1049,7 +1011,7 @@ msgstr "已使用的语言"
 msgid "Last published"
 msgstr "最近发布"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:5012
+#: lib/phoenix_kit_publishing/web/editor.ex:4871
 #, elixir-autogen, elixir-format
 msgid "Leave"
 msgstr "离开"
@@ -1059,23 +1021,23 @@ msgstr "离开"
 msgid "Legal pages like terms and privacy policy. Items called \"%{plural}\"."
 msgstr "法律页面，例如服务条款和隐私政策。条目称为“%{plural}”。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:724
-#: lib/phoenix_kit_publishing/web/settings.ex:1088
+#: lib/phoenix_kit_publishing/web/settings.ex:723
+#: lib/phoenix_kit_publishing/web/settings.ex:1074
 #, elixir-autogen, elixir-format
 msgid "Listing Cache"
 msgstr "列表缓存"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:776
+#: lib/phoenix_kit_publishing/web/settings.ex:775
 #, elixir-autogen, elixir-format
 msgid "Manage"
 msgstr "管理"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3661
+#: lib/phoenix_kit_publishing/web/editor.ex:3528
 #, elixir-autogen, elixir-format
 msgid "Manage Endpoints"
 msgstr "管理端点"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3690
+#: lib/phoenix_kit_publishing/web/editor.ex:3557
 #, elixir-autogen, elixir-format
 msgid "Manage Prompts"
 msgstr "管理提示词"
@@ -1100,28 +1062,28 @@ msgstr "3月"
 msgid "May"
 msgstr "5月"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1164
+#: lib/phoenix_kit_publishing/web/settings.ex:1150
 #, elixir-autogen, elixir-format
 msgid "Memory"
 msgstr "内存"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1118
-#: lib/phoenix_kit_publishing/web/settings.ex:1126
+#: lib/phoenix_kit_publishing/web/settings.ex:1104
+#: lib/phoenix_kit_publishing/web/settings.ex:1112
 #, elixir-autogen, elixir-format
 msgid "Memory Cache"
 msgstr "内存缓存"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:637
+#: lib/phoenix_kit_publishing/web/settings.ex:636
 #, elixir-autogen, elixir-format
 msgid "Memory cache disabled"
 msgstr "内存缓存已停用"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:636
+#: lib/phoenix_kit_publishing/web/settings.ex:635
 #, elixir-autogen, elixir-format
 msgid "Memory cache enabled"
 msgstr "内存缓存已启用"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1138
+#: lib/phoenix_kit_publishing/web/settings.ex:1124
 #, elixir-autogen, elixir-format
 msgid "Memory cache is disabled. Listing pages will query the database on every request."
 msgstr "内存缓存已停用。列表页面在每次请求时都会查询数据库。"
@@ -1136,24 +1098,24 @@ msgstr "模式"
 msgid "Move this group to trash?"
 msgstr "将此分组移至回收站？"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1301
+#: lib/phoenix_kit_publishing/web/listing.ex:1310
 #, elixir-autogen, elixir-format
 msgid "Move this post to trash?"
 msgstr "将此帖子移至回收站？"
 
 #: lib/phoenix_kit_publishing/web/index.ex:637
 #: lib/phoenix_kit_publishing/web/index.ex:638
-#: lib/phoenix_kit_publishing/web/listing.ex:1302
+#: lib/phoenix_kit_publishing/web/listing.ex:1311
 #, elixir-autogen, elixir-format
 msgid "Move to trash"
 msgstr "移至回收站"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3984
+#: lib/phoenix_kit_publishing/web/editor.ex:3324
 #, elixir-autogen, elixir-format
 msgid "New"
 msgstr "新"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3511
+#: lib/phoenix_kit_publishing/web/editor.ex:3259
 #, elixir-autogen, elixir-format
 msgid "New Version"
 msgstr "新版本"
@@ -1163,7 +1125,7 @@ msgstr "新版本"
 msgid "No AI prompt selected"
 msgstr "未选择 AI 提示词"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4722
+#: lib/phoenix_kit_publishing/web/editor.ex:4635
 #, elixir-autogen, elixir-format
 msgid "No OG image set."
 msgstr "未设置 OG 图片。"
@@ -1173,7 +1135,7 @@ msgstr "未设置 OG 图片。"
 msgid "No UUID"
 msgstr "缺少 UUID"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1181
+#: lib/phoenix_kit_publishing/web/editor.ex:1126
 #, elixir-autogen, elixir-format
 msgid "No other languages enabled to translate to"
 msgstr "没有其他已启用的语言可供翻译"
@@ -1188,7 +1150,7 @@ msgstr "缺少帖子"
 msgid "No post specified"
 msgstr "未指定帖子"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1141
+#: lib/phoenix_kit_publishing/web/listing.ex:1144
 #, elixir-autogen, elixir-format
 msgid "No posts found"
 msgstr "未找到帖子"
@@ -1238,47 +1200,47 @@ msgstr "11月"
 msgid "November"
 msgstr "11月"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:763
+#: lib/phoenix_kit_publishing/web/settings.ex:762
 #, elixir-autogen, elixir-format
 msgid "OFF — primary language URLs include the locale prefix (e.g. /en/blog/post). Managed on the Languages page."
 msgstr "关闭——主要语言的 URL 包含语言前缀（例如 /en/blog/post）。在“语言”页面中管理。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4661
+#: lib/phoenix_kit_publishing/web/editor.ex:4574
 #, elixir-autogen, elixir-format
 msgid "OG description"
 msgstr "OG 描述"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4678
+#: lib/phoenix_kit_publishing/web/editor.ex:4591
 #, elixir-autogen, elixir-format
 msgid "OG image"
 msgstr "OG 图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1096
+#: lib/phoenix_kit_publishing/web/editor.ex:1041
 #, elixir-autogen, elixir-format
 msgid "OG image cleared"
 msgstr "已清除 OG 图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4686
+#: lib/phoenix_kit_publishing/web/editor.ex:4599
 #, elixir-autogen, elixir-format
 msgid "OG image preview"
 msgstr "OG 图片预览"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3366
+#: lib/phoenix_kit_publishing/web/editor.ex:3140
 #, elixir-autogen, elixir-format
 msgid "OG image selected"
 msgstr "已选择 OG 图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4646
+#: lib/phoenix_kit_publishing/web/editor.ex:4555
 #, elixir-autogen, elixir-format
 msgid "OG title"
 msgstr "OG 标题"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4959
+#: lib/phoenix_kit_publishing/web/editor.ex:4818
 #, elixir-autogen, elixir-format
 msgid "OK"
 msgstr "确定"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:759
+#: lib/phoenix_kit_publishing/web/settings.ex:758
 #, elixir-autogen, elixir-format
 msgid "ON — primary language URLs are prefixless (e.g. /blog/post). Managed on the Languages page."
 msgstr "开启——主要语言的 URL 不带前缀（例如 /blog/post）。在“语言”页面中管理。"
@@ -1306,7 +1268,7 @@ msgstr "仅允许使用小写字母（a-z）、数字（0-9）和连字符（-�
 msgid "Open"
 msgstr "打开"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4980
+#: lib/phoenix_kit_publishing/web/editor.ex:4839
 #, elixir-autogen, elixir-format
 msgid "Open that post"
 msgstr "打开该帖子"
@@ -1316,17 +1278,17 @@ msgstr "打开该帖子"
 msgid "Organizes posts by date/time in URLs. Great for news, updates, and chronological feeds."
 msgstr "按日期/时间在 URL 中组织帖子。非常适合新闻、动态和按时间顺序排列的 Feed。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4626
+#: lib/phoenix_kit_publishing/web/editor.ex:4531
 #, elixir-autogen, elixir-format
 msgid "Override how this post looks when shared on social media. Leave a field blank to use the post's own title, description, or featured image."
 msgstr "覆盖此帖子在社交媒体上分享时的显示方式。将字段留空则使用帖子自身的标题、描述或特色图片。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4348
+#: lib/phoenix_kit_publishing/web/editor.ex:4254
 #, elixir-autogen, elixir-format
 msgid "Paste a Phoenix Kit Media ID if you know it."
 msgstr "如果您知道 Phoenix Kit 媒体 ID，请将其粘贴到此处。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1071
+#: lib/phoenix_kit_publishing/web/settings.ex:1057
 #, elixir-autogen, elixir-format
 msgid "Per-translation URLs are always exposed on the conn under :phoenix_kit_publishing_translations — your host layout can read them whether the in-page switcher is enabled or not."
 msgstr "每个翻译的 URL 始终在 conn 的 :phoenix_kit_publishing_translations 下公开——无论页内切换器是否启用，您的宿主布局都可以读取它们。"
@@ -1346,20 +1308,20 @@ msgstr "请输入有效的名称"
 msgid "Please provide a valid group name."
 msgstr "请提供有效的分组名称。"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:241
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:682
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:242
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:671
 #, elixir-autogen, elixir-format
 msgid "Please save the post first before translating"
 msgstr "请先保存帖子，然后再进行翻译"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:246
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:687
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:247
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:676
 #, elixir-autogen, elixir-format
 msgid "Please select an AI endpoint"
 msgstr "请选择 AI 端点"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:250
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:691
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:251
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:680
 #, elixir-autogen, elixir-format
 msgid "Please select an AI prompt"
 msgstr "请选择 AI 提示词"
@@ -1369,8 +1331,8 @@ msgstr "请选择 AI 提示词"
 msgid "Plural"
 msgstr "复数"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:434
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:444
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:484
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:494
 #, elixir-autogen, elixir-format
 msgid "Post created and saved"
 msgstr "帖子已创建并保存"
@@ -1380,46 +1342,42 @@ msgstr "帖子已创建并保存"
 msgid "Post is trashed"
 msgstr "帖子位于回收站中"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:171
+#: lib/phoenix_kit_publishing/web/listing.ex:174
 #, elixir-autogen, elixir-format
 msgid "Post moved to trash"
 msgstr "帖子已移至回收站"
 
 #: lib/phoenix_kit_publishing/errors.ex:178
-#: lib/phoenix_kit_publishing/web/editor.ex:345
-#: lib/phoenix_kit_publishing/web/editor.ex:512
-#: lib/phoenix_kit_publishing/web/editor.ex:621
-#: lib/phoenix_kit_publishing/web/listing.ex:206
+#: lib/phoenix_kit_publishing/web/editor.ex:334
+#: lib/phoenix_kit_publishing/web/editor.ex:499
+#: lib/phoenix_kit_publishing/web/editor.ex:606
+#: lib/phoenix_kit_publishing/web/listing.ex:209
 #: lib/phoenix_kit_publishing/web/post_show.ex:83
 #: lib/phoenix_kit_publishing/web/preview.ex:121
 #, elixir-autogen, elixir-format
 msgid "Post not found"
 msgstr "未找到帖子"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:198
+#: lib/phoenix_kit_publishing/web/listing.ex:201
 #, elixir-autogen, elixir-format
 msgid "Post restored as draft"
 msgstr "帖子已恢复为草稿"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:715
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:105
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:753
 #, elixir-autogen, elixir-format
 msgid "Post saved"
 msgstr "帖子已保存"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4025
-#: lib/phoenix_kit_publishing/web/editor.ex:4026
+#: lib/phoenix_kit_publishing/web/editor.ex:3848
+#: lib/phoenix_kit_publishing/web/editor.ex:3849
 #, elixir-autogen, elixir-format
 msgid "Post title"
 msgstr "帖子标题"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1137
-#, elixir-autogen, elixir-format
-msgid "Post updated by another user"
-msgstr "帖子已被其他用户更新"
-
 #: lib/phoenix_kit_publishing/web/categories_live.ex:543
 #: lib/phoenix_kit_publishing/web/index.ex:524
-#: lib/phoenix_kit_publishing/web/settings.ex:1158
+#: lib/phoenix_kit_publishing/web/settings.ex:1144
 #, elixir-autogen, elixir-format
 msgid "Posts"
 msgstr "帖子"
@@ -1429,7 +1387,7 @@ msgstr "帖子"
 msgid "Posts, news articles, and updates. Items called \"%{plural}\"."
 msgstr "帖子、新闻文章和动态。条目称为“%{plural}”。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3436
+#: lib/phoenix_kit_publishing/web/editor.ex:3366
 #: lib/phoenix_kit_publishing/web/post_show.ex:197
 #: lib/phoenix_kit_publishing/web/preview.ex:33
 #, elixir-autogen, elixir-format
@@ -1452,50 +1410,50 @@ msgstr "预览模式"
 msgid "Public"
 msgstr "公开页面"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3470
-#: lib/phoenix_kit_publishing/web/listing.ex:999
-#: lib/phoenix_kit_publishing/web/listing.ex:1233
+#: lib/phoenix_kit_publishing/web/editor.ex:3400
+#: lib/phoenix_kit_publishing/web/listing.ex:1002
+#: lib/phoenix_kit_publishing/web/listing.ex:1242
 #: lib/phoenix_kit_publishing/web/new.ex:553
 #: lib/phoenix_kit_publishing/web/new.ex:578
 #, elixir-autogen, elixir-format
 msgid "Public URL"
 msgstr "公开 URL"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:743
+#: lib/phoenix_kit_publishing/web/settings.ex:742
 #, elixir-autogen, elixir-format
 msgid "Public URL Language"
 msgstr "公开 URL 语言"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4813
+#: lib/phoenix_kit_publishing/web/editor.ex:3997
 #, elixir-autogen, elixir-format
 msgid "Publication Date & Time (UTC)"
 msgstr "发布日期和时间（UTC）"
 
-#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:219
-#: lib/phoenix_kit_publishing/web/editor.ex:2300
-#: lib/phoenix_kit_publishing/web/editor.ex:3034
-#: lib/phoenix_kit_publishing/web/editor.ex:3039
+#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:231
+#: lib/phoenix_kit_publishing/web/editor.ex:2188
+#: lib/phoenix_kit_publishing/web/editor.ex:2822
+#: lib/phoenix_kit_publishing/web/editor.ex:2827
 #: lib/phoenix_kit_publishing/web/index.ex:532
-#: lib/phoenix_kit_publishing/web/listing.ex:960
-#: lib/phoenix_kit_publishing/web/listing.ex:1053
-#: lib/phoenix_kit_publishing/web/listing.ex:1284
+#: lib/phoenix_kit_publishing/web/listing.ex:963
+#: lib/phoenix_kit_publishing/web/listing.ex:1056
+#: lib/phoenix_kit_publishing/web/listing.ex:1293
 #: lib/phoenix_kit_publishing/web/post_show.ex:158
 #, elixir-autogen, elixir-format
 msgid "Published"
 msgstr "已发布"
 
-#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:218
+#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:230
 #, elixir-autogen, elixir-format
 msgid "Published (Live)"
 msgstr "已发布（线上）"
 
-#: lib/phoenix_kit_publishing/publishing.ex:641
-#: lib/phoenix_kit_publishing/publishing.ex:673
+#: lib/phoenix_kit_publishing/publishing.ex:642
+#: lib/phoenix_kit_publishing/publishing.ex:674
 #: lib/phoenix_kit_publishing/web/categories_live.ex:41
 #: lib/phoenix_kit_publishing/web/edit.ex:83
-#: lib/phoenix_kit_publishing/web/editor.ex:172
+#: lib/phoenix_kit_publishing/web/editor.ex:178
 #: lib/phoenix_kit_publishing/web/index.ex:75
-#: lib/phoenix_kit_publishing/web/listing.ex:44
+#: lib/phoenix_kit_publishing/web/listing.ex:45
 #: lib/phoenix_kit_publishing/web/new.ex:42
 #: lib/phoenix_kit_publishing/web/post_show.ex:53
 #: lib/phoenix_kit_publishing/web/preview.ex:34
@@ -1517,108 +1475,108 @@ msgstr "发布分组“%{name}”已创建"
 msgid "Read More →"
 msgstr "阅读更多 →"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3666
+#: lib/phoenix_kit_publishing/web/editor.ex:3533
 #, elixir-autogen, elixir-format
 msgid "Reasoning (\"thinking\") models are slower and may return unstructured output — a standard model is recommended for translation."
 msgstr "推理（“思考”）模型速度较慢，且可能返回非结构化输出——建议使用标准模型进行翻译。"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1019
+#: lib/phoenix_kit_publishing/web/listing.ex:1022
 #, elixir-autogen, elixir-format
 msgid "Refresh"
 msgstr "刷新"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1017
+#: lib/phoenix_kit_publishing/web/listing.ex:1020
 #, elixir-autogen, elixir-format
 msgid "Refreshing…"
 msgstr "正在刷新…"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1106
+#: lib/phoenix_kit_publishing/web/settings.ex:1092
 #, elixir-autogen, elixir-format
 msgid "Regenerate All"
 msgstr "全部重新生成"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3720
+#: lib/phoenix_kit_publishing/web/editor.ex:3587
 #, elixir-autogen, elixir-format
 msgid "Regenerate Default Prompt"
 msgstr "重新生成默认提示词"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1221
-#: lib/phoenix_kit_publishing/web/settings.ex:1225
+#: lib/phoenix_kit_publishing/web/settings.ex:1207
+#: lib/phoenix_kit_publishing/web/settings.ex:1211
 #, elixir-autogen, elixir-format
 msgid "Regenerate cache"
 msgstr "重新生成缓存"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1244
+#: lib/phoenix_kit_publishing/web/settings.ex:1230
 #, elixir-autogen, elixir-format
 msgid "Regenerate scans all posts and rebuilds the cache."
 msgstr "重新生成会扫描所有帖子并重建缓存。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1102
-#: lib/phoenix_kit_publishing/web/settings.ex:1219
+#: lib/phoenix_kit_publishing/web/settings.ex:1088
+#: lib/phoenix_kit_publishing/web/settings.ex:1205
 #, elixir-autogen, elixir-format
 msgid "Regenerating…"
 msgstr "正在重新生成…"
 
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:342
-#: lib/phoenix_kit_publishing/web/editor.ex:4275
-#: lib/phoenix_kit_publishing/web/editor.ex:4304
-#: lib/phoenix_kit_publishing/web/editor.ex:4714
+#: lib/phoenix_kit_publishing/web/editor.ex:4181
+#: lib/phoenix_kit_publishing/web/editor.ex:4210
+#: lib/phoenix_kit_publishing/web/editor.ex:4627
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr "移除"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4269
-#: lib/phoenix_kit_publishing/web/editor.ex:4298
-#: lib/phoenix_kit_publishing/web/editor.ex:4598
-#: lib/phoenix_kit_publishing/web/editor.ex:4708
+#: lib/phoenix_kit_publishing/web/editor.ex:4175
+#: lib/phoenix_kit_publishing/web/editor.ex:4204
+#: lib/phoenix_kit_publishing/web/editor.ex:4503
+#: lib/phoenix_kit_publishing/web/editor.ex:4621
 #, elixir-autogen, elixir-format
 msgid "Removing…"
 msgstr "正在移除…"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:730
-#: lib/phoenix_kit_publishing/web/settings.ex:1261
-#: lib/phoenix_kit_publishing/web/settings.ex:1294
-#: lib/phoenix_kit_publishing/web/settings.ex:1302
+#: lib/phoenix_kit_publishing/web/settings.ex:729
+#: lib/phoenix_kit_publishing/web/settings.ex:1247
+#: lib/phoenix_kit_publishing/web/settings.ex:1280
+#: lib/phoenix_kit_publishing/web/settings.ex:1288
 #, elixir-autogen, elixir-format
 msgid "Render Cache"
 msgstr "渲染缓存"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:808
+#: lib/phoenix_kit_publishing/web/settings.ex:807
 #, elixir-autogen, elixir-format
 msgid "Render OpenGraph + Twitter Card meta tags on listing + post pages so link previews work out of the box. Disable when your host layout renders the forwarded :og assign in <head>."
 msgstr "在列表和帖子页面上渲染 OpenGraph + Twitter Card meta 标签，使链接预览开箱即用。如果您的宿主布局在 <head> 中渲染转发的 :og assign，请停用此项。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:501
+#: lib/phoenix_kit_publishing/web/settings.ex:500
 #, elixir-autogen, elixir-format
 msgid "Render cache cleared"
 msgstr "渲染缓存已清除"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:640
+#: lib/phoenix_kit_publishing/web/settings.ex:639
 #, elixir-autogen, elixir-format
 msgid "Render cache disabled"
 msgstr "渲染缓存已停用"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:639
+#: lib/phoenix_kit_publishing/web/settings.ex:638
 #, elixir-autogen, elixir-format
 msgid "Render cache enabled"
 msgstr "渲染缓存已启用"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:646
+#: lib/phoenix_kit_publishing/web/settings.ex:645
 #, elixir-autogen, elixir-format
 msgid "Render cache for %{group} disabled"
 msgstr "%{group} 的渲染缓存已停用"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:643
+#: lib/phoenix_kit_publishing/web/settings.ex:642
 #, elixir-autogen, elixir-format
 msgid "Render cache for %{group} enabled"
 msgstr "%{group} 的渲染缓存已启用"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1313
+#: lib/phoenix_kit_publishing/web/settings.ex:1299
 #, elixir-autogen, elixir-format
 msgid "Render cache is disabled. Posts will be rendered on every request."
 msgstr "渲染缓存已停用。每次请求时都会渲染帖子。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:787
+#: lib/phoenix_kit_publishing/web/settings.ex:786
 #, elixir-autogen, elixir-format
 msgid "Render the language switcher on listing + post pages. Disable when your host layout already provides one."
 msgstr "在列表和帖子页面上渲染语言切换器。如果您的宿主布局已提供语言切换器，请停用此项。"
@@ -1630,58 +1588,59 @@ msgstr "未找到资源"
 
 #: lib/phoenix_kit_publishing/web/index.ex:649
 #: lib/phoenix_kit_publishing/web/index.ex:655
-#: lib/phoenix_kit_publishing/web/listing.ex:1319
-#: lib/phoenix_kit_publishing/web/listing.ex:1322
+#: lib/phoenix_kit_publishing/web/listing.ex:1328
+#: lib/phoenix_kit_publishing/web/listing.ex:1331
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "恢复"
 
 #: lib/phoenix_kit_publishing/web/index.ex:648
-#: lib/phoenix_kit_publishing/web/listing.ex:1311
+#: lib/phoenix_kit_publishing/web/listing.ex:1320
 #, elixir-autogen, elixir-format
 msgid "Restoring…"
 msgstr "正在恢复…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4009
+#: lib/phoenix_kit_publishing/web/editor.ex:3349
 #, elixir-autogen, elixir-format
 msgid "Save now"
 msgstr "立即保存"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1323
+#: lib/phoenix_kit_publishing/web/editor.ex:1268
 #, elixir-autogen, elixir-format
 msgid "Save the post to enable language switching"
 msgstr "保存帖子后即可切换语言"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3988
+#: lib/phoenix_kit_publishing/web/editor.ex:3328
 #, elixir-autogen, elixir-format
 msgid "Saved"
 msgstr "已保存"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3969
-#: lib/phoenix_kit_publishing/web/editor.ex:4006
+#: lib/phoenix_kit_publishing/web/editor.ex:3304
+#: lib/phoenix_kit_publishing/web/editor.ex:3321
+#: lib/phoenix_kit_publishing/web/editor.ex:3346
 #, elixir-autogen, elixir-format
 msgid "Saving..."
 msgstr "正在保存…"
 
 #: lib/phoenix_kit_publishing/web/edit.ex:836
-#: lib/phoenix_kit_publishing/web/editor.ex:3995
+#: lib/phoenix_kit_publishing/web/editor.ex:3335
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr "正在保存…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4321
+#: lib/phoenix_kit_publishing/web/editor.ex:4227
 #, elixir-autogen, elixir-format
 msgid "Select Featured Image"
 msgstr "选择特色图片"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3680
-#: lib/phoenix_kit_publishing/web/editor.ex:3681
+#: lib/phoenix_kit_publishing/web/editor.ex:3547
+#: lib/phoenix_kit_publishing/web/editor.ex:3548
 #, elixir-autogen, elixir-format
 msgid "Select a prompt..."
 msgstr "选择提示词…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3652
-#: lib/phoenix_kit_publishing/web/editor.ex:3653
+#: lib/phoenix_kit_publishing/web/editor.ex:3519
+#: lib/phoenix_kit_publishing/web/editor.ex:3520
 #, elixir-autogen, elixir-format
 msgid "Select an endpoint..."
 msgstr "选择端点…"
@@ -1701,20 +1660,15 @@ msgstr "9月"
 msgid "September"
 msgstr "9月"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3538
-#, elixir-autogen, elixir-format
-msgid "Session paused:"
-msgstr "会话已暂停："
-
 #: lib/phoenix_kit_publishing/web/index.ex:581
 #: lib/phoenix_kit_publishing/web/index.ex:587
-#: lib/phoenix_kit_publishing/web/listing.ex:1036
+#: lib/phoenix_kit_publishing/web/listing.ex:1039
 #: lib/phoenix_kit_publishing/web/settings.ex:74
 #, elixir-autogen, elixir-format
 msgid "Settings"
 msgstr "设置"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:829
+#: lib/phoenix_kit_publishing/web/settings.ex:828
 #, elixir-autogen, elixir-format
 msgid "Show an Edit button on listing + post pages for admins with Publishing access. Off by default; turn it on if your layout does not show the Edit entry itself (for example in the account menu)."
 msgstr "为拥有 Publishing 访问权限的管理员在列表页和文章页显示编辑按钮。默认关闭；如果您的布局本身不显示编辑入口（例如在账户菜单中），请开启。"
@@ -1727,15 +1681,15 @@ msgstr "单数"
 #: lib/phoenix_kit_publishing/web/categories_live.ex:541
 #: lib/phoenix_kit_publishing/web/categories_live.ex:642
 #: lib/phoenix_kit_publishing/web/edit.ex:484
-#: lib/phoenix_kit_publishing/web/editor.ex:4137
+#: lib/phoenix_kit_publishing/web/editor.ex:4031
 #: lib/phoenix_kit_publishing/web/index.ex:501
 #: lib/phoenix_kit_publishing/web/post_show.ex:181
 #, elixir-autogen, elixir-format
 msgid "Slug"
 msgstr "Slug"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:932
-#: lib/phoenix_kit_publishing/web/settings.ex:947
+#: lib/phoenix_kit_publishing/web/settings.ex:931
+#: lib/phoenix_kit_publishing/web/settings.ex:946
 #, elixir-autogen, elixir-format
 msgid "Slug Style"
 msgstr "Slug 样式"
@@ -1755,7 +1709,7 @@ msgstr "Slug 与保留的语言代码冲突"
 msgid "Slug conflicts with a reserved route word"
 msgstr "Slug 与保留的路由词冲突"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:52
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:51
 #, elixir-autogen, elixir-format
 msgid "Slug is required. Enter a title to auto-generate one, or type a slug manually."
 msgstr "Slug 为必填项。输入标题即可自动生成，或手动输入 slug。"
@@ -1777,7 +1731,7 @@ msgstr "Slug 已被占用"
 msgid "Slug-based"
 msgstr "基于 slug"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4620
+#: lib/phoenix_kit_publishing/web/editor.ex:4525
 #, elixir-autogen, elixir-format
 msgid "Social / OpenGraph"
 msgstr "社交 / OpenGraph"
@@ -1792,17 +1746,17 @@ msgstr "部分字段无效。请检查后重试。"
 msgid "Something went wrong while saving this group."
 msgstr "保存此分组时出错。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1039
+#: lib/phoenix_kit_publishing/web/editor.ex:987
 #, elixir-autogen, elixir-format
 msgid "Something went wrong while saving this post."
 msgstr "保存此帖子时出错。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4896
+#: lib/phoenix_kit_publishing/web/editor.ex:4755
 #, elixir-autogen, elixir-format
 msgid "Start blank"
 msgstr "从空白开始"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3749
+#: lib/phoenix_kit_publishing/web/editor.ex:3616
 #, elixir-autogen, elixir-format
 msgid "Starting..."
 msgstr "正在启动…"
@@ -1812,18 +1766,18 @@ msgstr "正在启动…"
 msgid "Stats"
 msgstr "统计"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4781
-#: lib/phoenix_kit_publishing/web/listing.ex:1279
+#: lib/phoenix_kit_publishing/web/editor.ex:3964
+#: lib/phoenix_kit_publishing/web/listing.ex:1288
 #, elixir-autogen, elixir-format
 msgid "Status"
 msgstr "状态"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:896
+#: lib/phoenix_kit_publishing/web/listing.ex:899
 #, elixir-autogen, elixir-format
 msgid "Status updated to %{status}"
 msgstr "状态已更新为 %{status}"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1120
+#: lib/phoenix_kit_publishing/web/settings.ex:1106
 #, elixir-autogen, elixir-format
 msgid "Store in :persistent_term for sub-microsecond reads"
 msgstr "存储在 :persistent_term 中，读取耗时不到一微秒"
@@ -1833,17 +1787,17 @@ msgstr "存储在 :persistent_term 中，读取耗时不到一微秒"
 msgid "That publishing group already exists"
 msgstr "该发布分组已存在"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:921
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:971
 #, elixir-autogen, elixir-format
 msgid "That slug is already used by another post in this group. Please choose a different one."
 msgstr "此分组中的另一篇帖子已使用该 slug。请选择其他 slug。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4636
+#: lib/phoenix_kit_publishing/web/editor.ex:4541
 #, elixir-autogen, elixir-format
 msgid "The OpenGraph plugin is enabled — the final image is generated from a template. Values you set below feed into that template (title, description, image) in place of the post's own; leave a field blank to use the post default."
 msgstr "OpenGraph 插件已启用——最终图片由模板生成。您在下方设置的值（标题、描述、图片）将代替帖子自身的值填入该模板；将字段留空则使用帖子的默认值。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4965
+#: lib/phoenix_kit_publishing/web/editor.ex:4824
 #, elixir-autogen, elixir-format
 msgid "The URL slug %{slug} is already used by another post in this group:"
 msgstr "此分组中的另一篇帖子已使用 URL slug %{slug}："
@@ -1859,7 +1813,7 @@ msgstr "未找到您请求的页面。正在显示最接近的匹配项。"
 msgid "The requested group could not be found."
 msgstr "找不到请求的分组。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:925
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:975
 #, elixir-autogen, elixir-format
 msgid "The slug \"%{slug}\" is already used by another post in this group. Choose a different slug or change the title."
 msgstr "此分组中的另一篇帖子已使用 slug“%{slug}”。请选择其他 slug 或更改标题。"
@@ -1869,17 +1823,17 @@ msgstr "此分组中的另一篇帖子已使用 slug“%{slug}”。请选择其
 msgid "The slug is used in URLs for this group's public pages."
 msgstr "该 slug 用于此分组公开页面的 URL。"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:414
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:415
 #, elixir-autogen, elixir-format
 msgid "The source has no body content — only the title will be translated."
 msgstr "源内容没有正文——只会翻译标题。"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:407
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:408
 #, elixir-autogen, elixir-format
 msgid "The source has no title or content — the translations will be empty."
 msgstr "源内容没有标题和正文——翻译将为空。"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:421
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:422
 #, elixir-autogen, elixir-format
 msgid "The source has no title — only the body content will be translated."
 msgstr "源内容没有标题——只会翻译正文。"
@@ -1889,12 +1843,12 @@ msgstr "源内容没有标题——只会翻译正文。"
 msgid "The title was too long for a URL, so the slug was shortened. Edit it manually if you'd like a different one."
 msgstr "标题过长，不适合用作 URL，因此 slug 已被缩短。如需其他 slug，请手动编辑。"
 
-#: lib/phoenix_kit_publishing/web/editor/versions.ex:206
+#: lib/phoenix_kit_publishing/web/editor/versions.ex:205
 #, elixir-autogen, elixir-format
 msgid "The version you were editing was deleted and no other versions are available."
 msgstr "您正在编辑的版本已被删除，且没有其他可用版本。"
 
-#: lib/phoenix_kit_publishing/web/editor/versions.ex:270
+#: lib/phoenix_kit_publishing/web/editor/versions.ex:266
 #, elixir-autogen, elixir-format
 msgid "The version you were editing was deleted. Switched to version %{version}."
 msgstr "您正在编辑的版本已被删除。已切换到版本 %{version}。"
@@ -1904,43 +1858,43 @@ msgstr "您正在编辑的版本已被删除。已切换到版本 %{version}。"
 msgid "This is how the post will appear to visitors"
 msgstr "帖子将以此样式向访客显示"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4762
+#: lib/phoenix_kit_publishing/web/editor.ex:4675
 #, elixir-autogen, elixir-format
 msgid "This is the image the OG plugin will show on social shares for this post — rendered from the assigned template using the values set above."
 msgstr "这是 OG 插件在社交分享此帖子时显示的图片——使用上方设置的值，从指定的模板渲染而成。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3585
+#: lib/phoenix_kit_publishing/web/editor.ex:3452
 #, elixir-autogen, elixir-format
 msgid "This language (%{code}) doesn't match a recognized language code. The publishing status will still be respected."
 msgstr "此语言（%{code}）与任何可识别的语言代码都不匹配。发布状态仍会生效。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3593
+#: lib/phoenix_kit_publishing/web/editor.ex:3460
 #, elixir-autogen, elixir-format
 msgid "This language (%{code}) is no longer enabled in the Languages module. The publishing status will still be respected for legacy content."
 msgstr "此语言（%{code}）已不再在“语言”模块中启用。对于旧内容，发布状态仍会生效。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3715
+#: lib/phoenix_kit_publishing/web/editor.ex:3582
 #, elixir-autogen, elixir-format
 msgid "This prompt predates the current format and may mistranslate. Click to update it."
 msgstr "此提示词早于当前格式，可能导致翻译错误。点击以更新。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:782
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:883
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:829
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:933
 #, elixir-autogen, elixir-format
 msgid "This slug is reserved because it's a language code (like 'en', 'es', 'fr'). Please choose a different slug to avoid routing conflicts."
 msgstr "此 slug 为保留值，因为它是语言代码（如“en”、“es”、“fr”）。请选择其他 slug 以避免路由冲突。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1059
+#: lib/phoenix_kit_publishing/web/editor.ex:1004
 #, elixir-autogen, elixir-format
 msgid "This translation is currently locked by another editor"
 msgstr "此翻译当前已被另一位编辑者锁定"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:438
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:439
 #, elixir-autogen, elixir-format
 msgid "This will overwrite existing content in: %{languages}"
 msgstr "这将覆盖以下语言中的现有内容：%{languages}"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3847
+#: lib/phoenix_kit_publishing/web/editor.ex:3714
 #, elixir-autogen, elixir-format
 msgid "This will translate the %{source} content to %{target}, overwriting any existing content."
 msgstr "这会将 %{source} 内容翻译为 %{target}，并覆盖所有现有内容。"
@@ -1957,113 +1911,113 @@ msgstr "基于时间戳"
 msgid "Title is required to publish"
 msgstr "发布需要填写标题"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:2702
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:46
+#: lib/phoenix_kit_publishing/web/editor.ex:2499
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:45
 #, elixir-autogen, elixir-format
 msgid "Title is required to save."
 msgstr "保存需要填写标题。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:898
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:948
 #, elixir-autogen, elixir-format
 msgid "Title is required."
 msgstr "标题为必填项。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4999
+#: lib/phoenix_kit_publishing/web/editor.ex:4858
 #, elixir-autogen, elixir-format
 msgid "Translate"
 msgstr "翻译"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3806
+#: lib/phoenix_kit_publishing/web/editor.ex:3673
 #, elixir-autogen, elixir-format
 msgid "Translate Missing Only"
 msgstr "仅翻译缺失项"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3637
+#: lib/phoenix_kit_publishing/web/editor.ex:3504
 #, elixir-autogen, elixir-format
 msgid "Translate the %{source} post to %{target} using AI. It runs as a background job — you can keep editing while it finishes, or safely leave this page."
 msgstr "使用 AI 将 %{source} 帖子翻译为 %{target}。它作为后台任务运行——您可以在其完成期间继续编辑，也可以放心离开此页面。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3788
+#: lib/phoenix_kit_publishing/web/editor.ex:3655
 #, elixir-autogen, elixir-format
 msgid "Translate to All Languages"
 msgstr "翻译为所有语言"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3824
+#: lib/phoenix_kit_publishing/web/editor.ex:3691
 #, elixir-autogen, elixir-format
 msgid "Translate to This Language"
 msgstr "翻译为此语言"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3737
+#: lib/phoenix_kit_publishing/web/editor.ex:3604
 #, elixir-autogen, elixir-format
 msgid "Translating to %{languages}..."
 msgstr "正在翻译为 %{languages}…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3741
+#: lib/phoenix_kit_publishing/web/editor.ex:3608
 #, elixir-autogen, elixir-format
 msgid "Translating..."
 msgstr "正在翻译…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3815
+#: lib/phoenix_kit_publishing/web/editor.ex:3682
 #, elixir-autogen, elixir-format
 msgid "Translating…"
 msgstr "正在翻译…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1403
+#: lib/phoenix_kit_publishing/web/editor.ex:1346
 #, elixir-autogen, elixir-format
 msgid "Translation cleared"
 msgstr "翻译已清除"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:2499
+#: lib/phoenix_kit_publishing/web/editor.ex:2370
 #, elixir-autogen, elixir-format
 msgid "Translation completed with %{success} succeeded, %{failed} failed"
 msgstr "翻译完成：%{success} 个成功，%{failed} 个失败"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:478
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:489
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:528
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:539
 #, elixir-autogen, elixir-format
 msgid "Translation created and saved"
 msgstr "翻译已创建并保存"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3608
+#: lib/phoenix_kit_publishing/web/editor.ex:3475
 #, elixir-autogen, elixir-format
 msgid "Translation in progress"
 msgstr "正在翻译"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:370
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:371
 #, elixir-autogen, elixir-format
 msgid "Translation job enqueued for: %{languages}"
 msgstr "已为以下语言加入翻译任务队列：%{languages}"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:630
+#: lib/phoenix_kit_publishing/web/settings.ex:629
 #, elixir-autogen, elixir-format
 msgid "Transliterate"
 msgstr "音译"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:949
+#: lib/phoenix_kit_publishing/web/settings.ex:948
 #, elixir-autogen, elixir-format
 msgid "Transliterate — privet"
 msgstr "音译 — privet"
 
 #: lib/phoenix_kit_publishing/web/index.ex:454
-#: lib/phoenix_kit_publishing/web/listing.ex:1056
+#: lib/phoenix_kit_publishing/web/listing.ex:1059
 #, elixir-autogen, elixir-format
 msgid "Trash"
 msgstr "回收站"
 
 #: lib/phoenix_kit_publishing/web/index.ex:703
-#: lib/phoenix_kit_publishing/web/listing.ex:1137
+#: lib/phoenix_kit_publishing/web/listing.ex:1140
 #, elixir-autogen, elixir-format
 msgid "Trash is empty"
 msgstr "回收站为空"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:962
+#: lib/phoenix_kit_publishing/web/listing.ex:965
 #: lib/phoenix_kit_publishing/web/post_show.ex:161
 #, elixir-autogen, elixir-format
 msgid "Trashed"
 msgstr "已移至回收站"
 
 #: lib/phoenix_kit_publishing/web/index.ex:632
-#: lib/phoenix_kit_publishing/web/listing.ex:1299
+#: lib/phoenix_kit_publishing/web/listing.ex:1308
 #, elixir-autogen, elixir-format
 msgid "Trashing…"
 msgstr "正在移至回收站…"
@@ -2073,7 +2027,7 @@ msgstr "正在移至回收站…"
 msgid "URL Mode"
 msgstr "URL 模式"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4188
+#: lib/phoenix_kit_publishing/web/editor.ex:4088
 #, elixir-autogen, elixir-format
 msgid "URL Slug"
 msgstr "URL slug"
@@ -2083,17 +2037,17 @@ msgstr "URL slug"
 msgid "URL mode"
 msgstr "URL 模式"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4960
+#: lib/phoenix_kit_publishing/web/editor.ex:4819
 #, elixir-autogen, elixir-format
 msgid "URL slug already in use"
 msgstr "URL slug 已被使用"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:341
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:391
 #, elixir-autogen, elixir-format
 msgid "URL slug cannot be a language code"
 msgstr "URL slug 不能是语言代码"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:344
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:394
 #, elixir-autogen, elixir-format
 msgid "URL slug cannot be a reserved word (admin, api, assets, etc.)"
 msgstr "URL slug 不能是保留词（admin、api、assets 等）"
@@ -2103,12 +2057,12 @@ msgstr "URL slug 不能是保留词（admin、api、assets 等）"
 msgid "URL slug conflicts with another post"
 msgstr "URL slug 与另一篇帖子冲突"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:348
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:398
 #, elixir-autogen, elixir-format
 msgid "URL slug is a previous address of another post — using it would hijack that post's redirect"
 msgstr "该 URL slug 是另一篇帖子以前的地址——使用它会劫持该帖子的重定向"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:338
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:388
 #, elixir-autogen, elixir-format
 msgid "URL slug must be lowercase letters, numbers, and hyphens only"
 msgstr "URL slug 只能包含小写字母、数字和连字符"
@@ -2118,23 +2072,23 @@ msgstr "URL slug 只能包含小写字母、数字和连字符"
 msgid "Unexpected error: %{reason}"
 msgstr "意外错误：%{reason}"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:628
+#: lib/phoenix_kit_publishing/web/settings.ex:627
 #, elixir-autogen, elixir-format
 msgid "Unicode"
 msgstr "Unicode"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:950
+#: lib/phoenix_kit_publishing/web/settings.ex:949
 #, elixir-autogen, elixir-format
 msgid "Unicode — привет"
 msgstr "Unicode — привет"
 
-#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:222
-#: lib/phoenix_kit_publishing/web/editor.ex:2303
+#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:234
+#: lib/phoenix_kit_publishing/web/editor.ex:2191
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr "未知"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3583
+#: lib/phoenix_kit_publishing/web/editor.ex:3450
 #, elixir-autogen, elixir-format
 msgid "Unknown language:"
 msgstr "未知语言："
@@ -2144,39 +2098,39 @@ msgstr "未知语言："
 msgid "Unpublished"
 msgstr "未发布"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3980
-#: lib/phoenix_kit_publishing/web/editor.ex:5009
+#: lib/phoenix_kit_publishing/web/editor.ex:3315
+#: lib/phoenix_kit_publishing/web/editor.ex:4868
 #, elixir-autogen, elixir-format
 msgid "Unsaved changes"
 msgstr "未保存的更改"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:813
-#: lib/phoenix_kit_publishing/web/listing.ex:817
+#: lib/phoenix_kit_publishing/web/listing.ex:816
+#: lib/phoenix_kit_publishing/web/listing.ex:820
 #, elixir-autogen, elixir-format
 msgid "Unsaved draft"
 msgstr "未保存的草稿"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:280
-#: lib/phoenix_kit_publishing/web/editor.ex:2638
+#: lib/phoenix_kit_publishing/web/editor.ex:281
+#: lib/phoenix_kit_publishing/web/editor.ex:2449
 #: lib/phoenix_kit_publishing/web/post_show.ex:52
 #: lib/phoenix_kit_publishing/web/post_show.ex:75
 #, elixir-autogen, elixir-format
 msgid "Untitled"
 msgstr "无标题"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1212
-#: lib/phoenix_kit_publishing/web/listing.ex:1226
+#: lib/phoenix_kit_publishing/web/listing.ex:1215
+#: lib/phoenix_kit_publishing/web/listing.ex:1229
 #, elixir-autogen, elixir-format
 msgid "Untitled post"
 msgstr "无标题帖子"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4155
-#: lib/phoenix_kit_publishing/web/editor.ex:4200
+#: lib/phoenix_kit_publishing/web/editor.ex:4057
+#: lib/phoenix_kit_publishing/web/editor.ex:4109
 #, elixir-autogen, elixir-format
 msgid "Use lowercase letters, numbers, and hyphens only."
 msgstr "仅使用小写字母、数字和连字符。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4147
+#: lib/phoenix_kit_publishing/web/editor.ex:4049
 #, elixir-autogen, elixir-format
 msgid "Use lowercase letters, numbers, and hyphens only. No spaces or special characters."
 msgstr "仅使用小写字母、数字和连字符。不能包含空格或特殊字符。"
@@ -2202,20 +2156,15 @@ msgstr "使用语义化 URL 和可编辑的 slug。非常适合文档、指南�
 msgid "Valid examples"
 msgstr "有效示例"
 
-#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:225
+#: lib/phoenix_kit_publishing/web/components/version_switcher.ex:237
 #, elixir-autogen, elixir-format
 msgid "Version %{version} - %{status}"
 msgstr "版本 %{version} - %{status}"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:2231
+#: lib/phoenix_kit_publishing/web/editor.ex:2132
 #, elixir-autogen, elixir-format
 msgid "Version %{version} was published by another editor"
 msgstr "版本 %{version} 已被另一位编辑者发布"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:4125
-#, elixir-autogen, elixir-format
-msgid "Version Settings"
-msgstr "版本设置"
 
 #: lib/phoenix_kit_publishing/errors.ex:198
 #, elixir-autogen, elixir-format
@@ -2223,33 +2172,22 @@ msgid "Version access is disabled"
 msgstr "版本访问已停用"
 
 #: lib/phoenix_kit_publishing/errors.ex:199
-#: lib/phoenix_kit_publishing/web/editor.ex:1248
-#: lib/phoenix_kit_publishing/web/editor.ex:1254
-#: lib/phoenix_kit_publishing/web/editor.ex:2739
+#: lib/phoenix_kit_publishing/web/editor.ex:1193
+#: lib/phoenix_kit_publishing/web/editor.ex:1199
+#: lib/phoenix_kit_publishing/web/editor.ex:2531
 #, elixir-autogen, elixir-format
 msgid "Version not found"
 msgstr "未找到版本"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:3487
-#: lib/phoenix_kit_publishing/web/editor.ex:3498
-#, elixir-autogen, elixir-format
-msgid "Version:"
-msgstr "版本："
 
 #: lib/phoenix_kit_publishing/web/post_show.ex:206
 #, elixir-autogen, elixir-format
 msgid "Versions"
 msgstr "版本"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3460
+#: lib/phoenix_kit_publishing/web/editor.ex:3390
 #, elixir-autogen, elixir-format
 msgid "View Public"
 msgstr "查看公开页面"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:3557
-#, elixir-autogen, elixir-format
-msgid "View only mode:"
-msgstr "仅查看模式："
 
 #: lib/phoenix_kit_publishing/web/index.ex:600
 #, elixir-autogen, elixir-format
@@ -2261,37 +2199,27 @@ msgstr "查看公开站点"
 msgid "What do you call items in this publishing group? These names appear in the UI."
 msgstr "您如何称呼此发布分组中的条目？这些名称会显示在界面中。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1065
+#: lib/phoenix_kit_publishing/web/settings.ex:1051
 #, elixir-autogen, elixir-format
 msgid "When enabled, default-language public URLs become prefixless and prefixed default-language URLs redirect to the canonical prefixless version."
 msgstr "启用后，默认语言的公开 URL 将不带前缀，带前缀的默认语言 URL 会重定向到规范的无前缀版本。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4066
+#: lib/phoenix_kit_publishing/web/editor.ex:3901
 #, elixir-autogen, elixir-format
 msgid "Write your content here..."
 msgstr "在此处撰写内容…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1052
+#: lib/phoenix_kit_publishing/web/editor.ex:997
 #, elixir-autogen, elixir-format
 msgid "You don't have permission to clear translations"
 msgstr "您没有清除翻译的权限"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:5011
+#: lib/phoenix_kit_publishing/web/editor.ex:4870
 #, elixir-autogen, elixir-format
 msgid "You have unsaved changes. Leave without saving?"
 msgstr "您有未保存的更改。确定不保存就离开吗？"
 
-#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:636
-#, elixir-autogen, elixir-format
-msgid "Your editing lock was released due to inactivity. Click anywhere to reclaim it."
-msgstr "由于长时间未操作，您的编辑锁已被释放。点击任意位置即可重新获取。"
-
-#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:577
-#, elixir-autogen, elixir-format
-msgid "Your editing lock will expire in %{minutes} minutes due to inactivity"
-msgstr "由于长时间未操作，您的编辑锁将在 %{minutes} 分钟后过期"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:4145
+#: lib/phoenix_kit_publishing/web/editor.ex:4047
 #, elixir-autogen, elixir-format
 msgid "auto-generated from title"
 msgstr "根据标题自动生成"
@@ -2323,12 +2251,12 @@ msgstr "例如：product-updates"
 msgid "e.g. tutorials, recipes"
 msgstr "例如：教程、食谱"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4188
+#: lib/phoenix_kit_publishing/web/editor.ex:4088
 #, elixir-autogen, elixir-format
 msgid "optional"
 msgstr "可选"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1206
+#: lib/phoenix_kit_publishing/web/listing.ex:1209
 #, elixir-autogen, elixir-format
 msgid "showing"
 msgstr "正在显示"
@@ -2425,7 +2353,7 @@ msgstr "内容宽度"
 msgid "Default — the browser's native scrollbar"
 msgstr "默认——浏览器原生滚动条"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4381
+#: lib/phoenix_kit_publishing/web/editor.ex:4289
 #, elixir-autogen, elixir-format
 msgid "Feature this post"
 msgstr "设为精选帖子"
@@ -2512,7 +2440,7 @@ msgstr "本页内容"
 msgid "Only recolors the real scrollbar — keyboard and touch scrolling stay normal."
 msgstr "仅重新着色真实的滚动条——键盘和触摸滚动保持不变。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4385
+#: lib/phoenix_kit_publishing/web/editor.ex:4293
 #, elixir-autogen, elixir-format
 msgid "Pins this post to the top of its listing and shows it larger. The group's settings control whether featured posts appear and how they're displayed."
 msgstr "将此帖子固定在其列表顶部并以更大尺寸显示。分组的设置决定精选帖子是否显示以及如何显示。"
@@ -2728,7 +2656,7 @@ msgstr "所有帖子"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:39
 #: lib/phoenix_kit_publishing/web/components/categories_picker.ex:181
-#: lib/phoenix_kit_publishing/web/listing.ex:1027
+#: lib/phoenix_kit_publishing/web/listing.ex:1030
 #, elixir-autogen, elixir-format
 msgid "Categories"
 msgstr "分类"
@@ -2805,12 +2733,12 @@ msgstr "删除“%{name}”？其子分类将移至顶层，帖子将失去此�
 msgid "Edit category"
 msgstr "编辑分类"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:892
+#: lib/phoenix_kit_publishing/web/settings.ex:891
 #, elixir-autogen, elixir-format
 msgid "Emit a schema.org Article script on post pages for richer search results. Disable if your host builds its own structured data."
 msgstr "在帖子页面上输出 schema.org Article 脚本，以获得更丰富的搜索结果。如果您的宿主应用自行构建结构化数据，请停用此项。"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1082
+#: lib/phoenix_kit_publishing/web/listing.ex:1085
 #, elixir-autogen, elixir-format
 msgid "Filter posts…"
 msgstr "筛选帖子…"
@@ -2820,8 +2748,8 @@ msgstr "筛选帖子…"
 msgid "Grid — cards with images"
 msgstr "网格——带图片的卡片"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:890
-#: lib/phoenix_kit_publishing/web/settings.ex:900
+#: lib/phoenix_kit_publishing/web/settings.ex:889
+#: lib/phoenix_kit_publishing/web/settings.ex:899
 #, elixir-autogen, elixir-format
 msgid "JSON-LD Structured Data"
 msgstr "JSON-LD 结构化数据"
@@ -2875,7 +2803,7 @@ msgstr "新建分类"
 msgid "Newer"
 msgstr "较新"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1133
+#: lib/phoenix_kit_publishing/web/listing.ex:1136
 #, elixir-autogen, elixir-format
 msgid "No posts match your filter"
 msgstr "没有符合筛选条件的帖子"
@@ -2905,8 +2833,8 @@ msgstr "父级分类"
 msgid "Position"
 msgstr "位置"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:848
-#: lib/phoenix_kit_publishing/web/settings.ex:858
+#: lib/phoenix_kit_publishing/web/settings.ex:847
+#: lib/phoenix_kit_publishing/web/settings.ex:857
 #, elixir-autogen, elixir-format
 msgid "RSS Feeds"
 msgstr "RSS 订阅源"
@@ -2936,7 +2864,7 @@ msgstr "搜索"
 msgid "Search posts…"
 msgstr "搜索帖子…"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:850
+#: lib/phoenix_kit_publishing/web/settings.ex:849
 #, elixir-autogen, elixir-format
 msgid "Serve an RSS 2.0 feed for every group at /<group>/feed.xml (newest 50 published posts, per language)."
 msgstr "为每个分组在 /<group>/feed.xml 提供 RSS 2.0 订阅源（每种语言最新的 50 篇已发布帖子）。"
@@ -3014,7 +2942,7 @@ msgstr[0] "%{count} 条评论"
 msgid "A comment thread under each post. Requires the Comments module; logged-in readers can post."
 msgstr "每篇帖子下方的评论区。需要评论模块；已登录的读者可以发表评论。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4558
+#: lib/phoenix_kit_publishing/web/editor.ex:4465
 #, elixir-autogen, elixir-format
 msgid "Audio version"
 msgstr "音频版本"
@@ -3225,27 +3153,27 @@ msgstr "写下回复…"
 msgid "to comment on this note."
 msgstr "后即可评论此注释。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4609
+#: lib/phoenix_kit_publishing/web/editor.ex:4514
 #, elixir-autogen, elixir-format
 msgid "An audio file (e.g. a narration). Shows a player above the post and rides the RSS feed as a podcast enclosure."
 msgstr "音频文件（例如旁白朗读）。在帖子上方显示播放器，并作为播客附件随 RSS 订阅源发布。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3367
+#: lib/phoenix_kit_publishing/web/editor.ex:3141
 #, elixir-autogen, elixir-format
 msgid "Audio version selected"
 msgstr "已选择音频版本"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4589
+#: lib/phoenix_kit_publishing/web/editor.ex:4494
 #, elixir-autogen, elixir-format
 msgid "Choose"
 msgstr "选择"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4603
+#: lib/phoenix_kit_publishing/web/editor.ex:4508
 #, elixir-autogen, elixir-format
 msgid "Remove the audio version"
 msgstr "移除音频版本"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1089
+#: lib/phoenix_kit_publishing/web/editor.ex:1034
 #, elixir-autogen, elixir-format
 msgid "Audio version removed"
 msgstr "音频版本已移除"
@@ -3260,75 +3188,45 @@ msgstr "顺序未变——使用“移动到…”更改父级分类。"
 msgid "Thanks — your comment is awaiting review."
 msgstr "谢谢——您的评论正在等待审核。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3324
+#: lib/phoenix_kit_publishing/web/editor.ex:3104
 #, elixir-autogen, elixir-format
 msgid "That file isn't audio — pick an audio file."
 msgstr "该文件不是音频——请选择音频文件。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:146
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:155
 #, elixir-autogen, elixir-format
 msgid "That slug is taken — pick another to save."
 msgstr "该 slug 已被占用——请选择其他 slug 后保存。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4420
+#: lib/phoenix_kit_publishing/web/editor.ex:4328
 #, elixir-autogen, elixir-format
 msgid "Adds ?v=N access to this post's published versions. Off by default — only the live version is public."
 msgstr "允许通过 ?v=N 访问此帖子的已发布版本。默认关闭——只有线上版本是公开的。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4172
+#: lib/phoenix_kit_publishing/web/editor.ex:4074
 #, elixir-autogen, elixir-format
 msgid "From title"
 msgstr "根据标题"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4416
+#: lib/phoenix_kit_publishing/web/editor.ex:4324
 #, elixir-autogen, elixir-format
 msgid "Let readers browse older versions"
 msgstr "允许读者浏览旧版本"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4169
+#: lib/phoenix_kit_publishing/web/editor.ex:4071
 #, elixir-autogen, elixir-format
 msgid "Re-derive the slug from the current title"
 msgstr "根据当前标题重新生成 slug"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4165
+#: lib/phoenix_kit_publishing/web/editor.ex:4067
 #, elixir-autogen, elixir-format
 msgid "Working…"
 msgstr "正在处理…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3554
-#, elixir-autogen, elixir-format
-msgid "Resume editing"
-msgstr "恢复编辑"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:3548
-#, elixir-autogen, elixir-format
-msgid "Resuming…"
-msgstr "正在恢复…"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:2703
+#: lib/phoenix_kit_publishing/web/editor.ex:2500
 #, elixir-autogen, elixir-format
 msgid "Slug is required to save."
 msgstr "保存需要填写 slug。"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:968
-#, elixir-autogen, elixir-format
-msgid "Someone else is editing this post now — you can still watch."
-msgstr "其他人正在编辑此帖子——您仍可以旁观。"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:971
-#, elixir-autogen, elixir-format
-msgid "You're editing again."
-msgstr "您已重新开始编辑。"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:3540
-#, elixir-autogen, elixir-format
-msgid "Your editing lock expired due to inactivity."
-msgstr "由于长时间未操作，您的编辑锁已过期。"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:2542
-#, elixir-autogen, elixir-format
-msgid "You're the editor now. The previous editor's unsaved changes were kept."
-msgstr "您现在是编辑者。上一位编辑者未保存的更改已保留。"
 
 #: lib/phoenix_kit_publishing/web/components/categories_picker.ex:235
 #, elixir-autogen, elixir-format
@@ -3355,82 +3253,77 @@ msgstr "搜索分类…"
 msgid "Searching…"
 msgstr "正在搜索…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3181
-#, elixir-autogen, elixir-format
-msgid "Someone else is editing this post — nothing was changed."
-msgstr "其他人正在编辑此帖子——未做任何更改。"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:3090
+#: lib/phoenix_kit_publishing/web/editor.ex:2878
 #, elixir-autogen, elixir-format
 msgid "Author note"
 msgstr "作者注释"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3095
+#: lib/phoenix_kit_publishing/web/editor.ex:2883
 #, elixir-autogen, elixir-format
 msgid "Call to action"
 msgstr "行动号召"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3123
+#: lib/phoenix_kit_publishing/web/editor.ex:2911
 #, elixir-autogen, elixir-format
 msgid "Heading"
 msgstr "标题"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3070
+#: lib/phoenix_kit_publishing/web/editor.ex:2858
 #, elixir-autogen, elixir-format
 msgid "Headline (wide)"
 msgstr "大标题（宽）"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3114
+#: lib/phoenix_kit_publishing/web/editor.ex:2902
 #, elixir-autogen, elixir-format
 msgid "Headline text"
 msgstr "大标题文本"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3075
+#: lib/phoenix_kit_publishing/web/editor.ex:2863
 #, elixir-autogen, elixir-format
 msgid "Showcase band"
 msgstr "展示横幅"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3142
+#: lib/phoenix_kit_publishing/web/editor.ex:2930
 #, elixir-autogen, elixir-format
 msgid "What should the reader do next?"
 msgstr "读者接下来应该做什么？"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3119
+#: lib/phoenix_kit_publishing/web/editor.ex:2907
 #, elixir-autogen, elixir-format
 msgid "Words beside the picture."
 msgstr "图片旁边的文字。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3135
+#: lib/phoenix_kit_publishing/web/editor.ex:2923
 #, elixir-autogen, elixir-format
 msgid "Your note here"
 msgstr "在此处填写注释"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3134
+#: lib/phoenix_kit_publishing/web/editor.ex:2922
 #, elixir-autogen, elixir-format
 msgid "the phrase"
 msgstr "这段文字"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3085
+#: lib/phoenix_kit_publishing/web/editor.ex:2873
 #, elixir-autogen, elixir-format
 msgid "Audio player"
 msgstr "音频播放器"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3288
+#: lib/phoenix_kit_publishing/web/editor.ex:3068
 #, elixir-autogen, elixir-format
 msgid "Audio player inserted"
 msgstr "已插入音频播放器"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3080
+#: lib/phoenix_kit_publishing/web/editor.ex:2868
 #, elixir-autogen, elixir-format
 msgid "Gallery (helix)"
 msgstr "图库（螺旋）"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3300
+#: lib/phoenix_kit_publishing/web/editor.ex:3080
 #, elixir-autogen, elixir-format
 msgid "Gallery inserted"
 msgstr "已插入图库"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4800
+#: lib/phoenix_kit_publishing/web/editor.ex:3987
 #, elixir-autogen, elixir-format
 msgid "Saving will publish this version and archive v%{version}, which is live now."
 msgstr "保存将发布此版本，并归档当前线上的 v%{version}。"
@@ -3445,45 +3338,30 @@ msgstr "您的帖子有新评论"
 msgid "Someone replied to your comment"
 msgstr "有人回复了您的评论"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1041
+#: lib/phoenix_kit_publishing/web/settings.ex:1040
 #, elixir-autogen, elixir-format
 msgid "Drives the \"min read\" estimate. 200 suits English prose; lower it for dense or technical writing."
 msgstr "用于估算“分钟阅读”时间。200 适合英文文本；对于密集或技术性文字，请调低此值。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1052
-#, elixir-autogen, elixir-format
-msgid "Editing lock timeout (minutes)"
-msgstr "编辑锁超时（分钟）"
-
-#: lib/phoenix_kit_publishing/web/settings.ex:1054
-#, elixir-autogen, elixir-format
-msgid "How long an idle editor keeps a post before it is released for someone else. A warning appears five minutes before."
-msgstr "闲置的编辑者保留帖子多长时间后释放给其他人。释放前五分钟会显示警告。"
-
-#: lib/phoenix_kit_publishing/web/settings.ex:1031
+#: lib/phoenix_kit_publishing/web/settings.ex:1030
 #, elixir-autogen, elixir-format
 msgid "How many posts a listing page shows before paginating."
 msgstr "列表页面在分页前显示的帖子数量。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1030
+#: lib/phoenix_kit_publishing/web/settings.ex:1029
 #, elixir-autogen, elixir-format
 msgid "Posts per page"
 msgstr "每页帖子数"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1039
+#: lib/phoenix_kit_publishing/web/settings.ex:1038
 #, elixir-autogen, elixir-format
 msgid "Reading speed (words per minute)"
 msgstr "阅读速度（每分钟字数）"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:486
+#: lib/phoenix_kit_publishing/web/settings.ex:485
 #, elixir-autogen, elixir-format
 msgid "Setting updated"
 msgstr "设置已更新"
-
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1088
-#, elixir-autogen, elixir-format
-msgid "This post was saved somewhere else. Your unsaved changes are still here — saving will overwrite that copy."
-msgstr "此帖子已在其他地方保存。您未保存的更改仍在此处——保存将覆盖该副本。"
 
 #: lib/phoenix_kit_publishing/renderer.ex:1044
 #, elixir-autogen, elixir-format
@@ -3536,12 +3414,12 @@ msgstr "父级分类属于另一个分组"
 msgid "Parent category not found"
 msgstr "未找到父级分类"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:634
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:684
 #, elixir-autogen, elixir-format
 msgid "Post saved as a draft, but it can't be published: the primary language needs a title."
 msgstr "帖子已保存为草稿，但无法发布：主要语言需要标题。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:639
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:689
 #, elixir-autogen, elixir-format
 msgid "Post saved, but publishing failed."
 msgstr "帖子已保存，但发布失败。"
@@ -3556,7 +3434,7 @@ msgstr "请在新版本上保存更改——创建新版本不会应用这些更
 msgid "That slug is already used by another group."
 msgstr "另一个分组已使用该 slug。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:592
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:642
 #, elixir-autogen, elixir-format
 msgid "The live version stays published — to take it offline, use Unpublish on the group page."
 msgstr "线上版本仍保持发布状态——如需下线，请在分组页面上使用“取消发布”。"
@@ -3566,12 +3444,12 @@ msgstr "线上版本仍保持发布状态——如需下线，请在分组页面
 msgid "The primary language's content anchors the post and can't be deleted — edit it instead"
 msgstr "主要语言的内容是帖子的基础，无法删除——请改为编辑它"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:718
+#: lib/phoenix_kit_publishing/web/settings.ex:717
 #, elixir-autogen, elixir-format
 msgid "General"
 msgstr "常规"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4826
+#: lib/phoenix_kit_publishing/web/editor.ex:4019
 #, elixir-autogen, elixir-format
 msgid "Displays as:"
 msgstr "显示为："
@@ -3581,22 +3459,22 @@ msgstr "显示为："
 msgid "Interactive demo"
 msgstr "交互式演示"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4111
+#: lib/phoenix_kit_publishing/web/editor.ex:3946
 #, elixir-autogen, elixir-format
 msgid "Link a publication"
 msgstr "链接到帖子"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3100
+#: lib/phoenix_kit_publishing/web/editor.ex:2888
 #, elixir-autogen, elixir-format
 msgid "Live demo (iframe)"
 msgstr "实时演示（iframe）"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1952
+#: lib/phoenix_kit_publishing/web/editor.ex:1912
 #, elixir-autogen, elixir-format
 msgid "That publication no longer exists."
 msgstr "该帖子已不存在。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3147
+#: lib/phoenix_kit_publishing/web/editor.ex:2935
 #, elixir-autogen, elixir-format
 msgid "Try it"
 msgstr "试一试"
@@ -3611,7 +3489,7 @@ msgstr "该父级分类已不存在。"
 msgid "New group"
 msgstr "新建分组"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:276
+#: lib/phoenix_kit_publishing/web/editor.ex:277
 #, elixir-autogen, elixir-format
 msgid "New post"
 msgstr "新建帖子"
@@ -3662,17 +3540,17 @@ msgstr "请在项目的“模块与功能”面板中，将分组 slug 粘贴到
 msgid "Showing %{shown} of %{total} — the full list lives in the Publishing admin."
 msgstr "正在显示 %{shown} / %{total} 项——完整列表位于发布模块管理后台。"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1355
+#: lib/phoenix_kit_publishing/web/listing.ex:1364
 #, elixir-autogen, elixir-format
 msgid "posts"
 msgstr "帖子"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3964
+#: lib/phoenix_kit_publishing/web/editor.ex:3294
 #, elixir-autogen, elixir-format
 msgid "Collecting your edits…"
 msgstr "正在收集您的编辑…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4473
+#: lib/phoenix_kit_publishing/web/editor.ex:4356
 #, elixir-autogen, elixir-format
 msgid "Exclude from the sitemap"
 msgstr "从站点地图中排除"
@@ -3682,7 +3560,7 @@ msgstr "从站点地图中排除"
 msgid "Exclude this group from the sitemap"
 msgstr "从站点地图中排除此分组"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4477
+#: lib/phoenix_kit_publishing/web/editor.ex:4360
 #, elixir-autogen, elixir-format
 msgid "Leaves this post out of the site's sitemap. The post stays public at its URL."
 msgstr "将此帖子排除在网站的站点地图之外。帖子在其 URL 上仍保持公开。"
@@ -3692,13 +3570,13 @@ msgstr "将此帖子排除在网站的站点地图之外。帖子在其 URL 上�
 msgid "Neither the listing nor any post in this group is listed in the sitemap."
 msgstr "此分组的列表页面和所有帖子都不会列入站点地图。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:1711
+#: lib/phoenix_kit_publishing/web/editor.ex:1676
 #, elixir-autogen, elixir-format
 msgid "The editor did not answer, so nothing was switched. Your last edits may not be saved yet — please try again."
 msgstr "编辑器没有响应，因此未进行切换。您最近的编辑可能尚未保存——请重试。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:911
-#: lib/phoenix_kit_publishing/web/settings.ex:921
+#: lib/phoenix_kit_publishing/web/settings.ex:910
+#: lib/phoenix_kit_publishing/web/settings.ex:920
 #, elixir-autogen, elixir-format
 msgid "Unique Views"
 msgstr "去重浏览量"
@@ -3713,7 +3591,7 @@ msgstr "去重浏览量已停用——每次打开页面都会计数"
 msgid "Unique views enabled — one view per visitor per post per day"
 msgstr "去重浏览量已启用——每位访客每篇帖子每天计一次浏览"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:913
+#: lib/phoenix_kit_publishing/web/settings.ex:912
 #, elixir-autogen, elixir-format
 msgid "On: count each visitor once per post per day — by session, else by a keyed hash of the address, so readers sharing one address count once until their browser keeps the marker. Off: count every time the page is opened."
 msgstr "开启：每位访客每篇帖子每天只计一次——依据会话，否则依据地址的带密钥哈希，因此共享同一地址的读者在其浏览器保留标记之前只计一次。关闭：每次打开页面都计数。"
@@ -3740,12 +3618,6 @@ msgstr "您没有更改发布设置的权限"
 msgid "You don't have permission to manage publishing groups"
 msgstr "您没有管理发布分组的权限"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3946
-#, elixir-autogen, elixir-format
-msgid "%{count} other viewing"
-msgid_plural "%{count} others viewing"
-msgstr[0] "另有 %{count} 人正在查看"
-
 #: lib/phoenix_kit_publishing/errors.ex:264
 #, elixir-autogen, elixir-format
 msgid "%{field} %{message}"
@@ -3756,22 +3628,22 @@ msgstr "%{field} %{message}"
 msgid "(untitled)"
 msgstr "（无标题）"
 
-#: lib/phoenix_kit_publishing/publishing.ex:642
+#: lib/phoenix_kit_publishing/publishing.ex:643
 #, elixir-autogen, elixir-format
 msgid "Activity on posts you wrote"
 msgstr "您撰写的帖子上的动态"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1296
+#: lib/phoenix_kit_publishing/web/settings.ex:1282
 #, elixir-autogen, elixir-format
 msgid "Cache rendered HTML for published posts (24-hour TTL)"
 msgstr "缓存已发布帖子的渲染 HTML（TTL 为 24 小时）"
 
-#: lib/phoenix_kit_publishing/publishing.ex:696
+#: lib/phoenix_kit_publishing/publishing.ex:697
 #, elixir-autogen, elixir-format
 msgid "Change the module's settings"
 msgstr "更改模块设置"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:512
+#: lib/phoenix_kit_publishing/web/settings.ex:511
 #, elixir-autogen, elixir-format
 msgid "Cleared %{count} cached post for %{group}"
 msgid_plural "Cleared %{count} cached posts for %{group}"
@@ -3782,7 +3654,7 @@ msgstr[0] "已清除 %{group} 的 %{count} 篇缓存帖子"
 msgid "Comments are not available"
 msgstr "评论不可用"
 
-#: lib/phoenix_kit_publishing/publishing.ex:651
+#: lib/phoenix_kit_publishing/publishing.ex:652
 #, elixir-autogen, elixir-format
 msgid "Comments on your posts"
 msgstr "您帖子上的评论"
@@ -3792,17 +3664,17 @@ msgstr "您帖子上的评论"
 msgid "Could not copy the content to the new version"
 msgstr "无法将内容复制到新版本"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:569
+#: lib/phoenix_kit_publishing/web/settings.ex:568
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this setting. Please try again."
 msgstr "无法保存此设置。请重试。"
 
-#: lib/phoenix_kit_publishing/publishing.ex:690
+#: lib/phoenix_kit_publishing/publishing.ex:691
 #, elixir-autogen, elixir-format
 msgid "Create, edit, trash, restore and permanently delete publishing groups with all their posts"
 msgstr "创建、编辑、移至回收站、恢复和永久删除发布分组及其所有帖子"
 
-#: lib/phoenix_kit_publishing/publishing.ex:675
+#: lib/phoenix_kit_publishing/publishing.ex:676
 #, elixir-autogen, elixir-format
 msgid "Database-backed CMS pages and multi-language content"
 msgstr "基于数据库的 CMS 页面和多语言内容"
@@ -3864,22 +3736,22 @@ msgstr "渲染视频时出错"
 msgid "Group is in the trash"
 msgstr "分组位于回收站中"
 
-#: lib/phoenix_kit_publishing/publishing.ex:688
+#: lib/phoenix_kit_publishing/publishing.ex:689
 #, elixir-autogen, elixir-format
 msgid "Manage groups"
 msgstr "管理分组"
 
-#: lib/phoenix_kit_publishing/publishing.ex:698
+#: lib/phoenix_kit_publishing/publishing.ex:699
 #, elixir-autogen, elixir-format
 msgid "Open the Publishing settings page and change settings and caches there"
 msgstr "打开发布设置页面，并在其中更改设置和缓存"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:197
+#: lib/phoenix_kit_publishing/web/listing.ex:200
 #, elixir-autogen, elixir-format
 msgid "Post restored and live again"
 msgstr "帖子已恢复并重新上线"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4218
+#: lib/phoenix_kit_publishing/web/editor.ex:4127
 #, elixir-autogen, elixir-format
 msgid "Preview: %{path}"
 msgstr "预览：%{path}"
@@ -3896,27 +3768,27 @@ msgid "Regenerated %{count} of %{total} caches; the others failed"
 msgid_plural "Regenerated %{count} of %{total} caches; the others failed"
 msgstr[0] "已重新生成 %{count} / %{total} 个缓存；其余失败"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1404
+#: lib/phoenix_kit_publishing/web/settings.ex:1390
 #, elixir-autogen, elixir-format
 msgid "Render cache stores pre-rendered HTML for published posts. Cache keys include content hashes, so edits automatically use fresh renders. TTL: 24 hours."
 msgstr "渲染缓存存储已发布帖子的预渲染 HTML。缓存键包含内容哈希，因此编辑后会自动使用新的渲染结果。TTL：24 小时。"
 
-#: lib/phoenix_kit_publishing/publishing.ex:658
+#: lib/phoenix_kit_publishing/publishing.ex:659
 #, elixir-autogen, elixir-format
 msgid "Replies to your comments"
 msgstr "对您评论的回复"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3454
+#: lib/phoenix_kit_publishing/web/editor.ex:3384
 #, elixir-autogen, elixir-format
 msgid "Save the post before viewing the public page"
 msgstr "请先保存帖子，再查看公开页面"
 
-#: lib/phoenix_kit_publishing/publishing.ex:652
+#: lib/phoenix_kit_publishing/publishing.ex:653
 #, elixir-autogen, elixir-format
 msgid "Someone commented on a post you wrote"
 msgstr "有人评论了您撰写的帖子"
 
-#: lib/phoenix_kit_publishing/publishing.ex:659
+#: lib/phoenix_kit_publishing/publishing.ex:660
 #, elixir-autogen, elixir-format
 msgid "Someone replied to a comment you left"
 msgstr "有人回复了您留下的评论"
@@ -3942,12 +3814,12 @@ msgstr "该帖子没有线上版本"
 msgid "The post has no version"
 msgstr "该帖子没有版本"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1314
+#: lib/phoenix_kit_publishing/web/listing.ex:1323
 #, elixir-autogen, elixir-format
 msgid "This post has a live version: restoring it puts it back on the public site. Restore?"
 msgstr "此帖子有线上版本：恢复后它将重新出现在公开网站上。确定恢复吗？"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:2490
+#: lib/phoenix_kit_publishing/web/editor.ex:2361
 #, elixir-autogen, elixir-format
 msgid "Translation completed successfully for %{count} language"
 msgid_plural "Translation completed successfully for %{count} languages"
@@ -3958,7 +3830,7 @@ msgstr[0] "已成功完成 %{count} 种语言的翻译"
 msgid "URL slug is a previous address of another post"
 msgstr "该 URL slug 是另一篇帖子以前的地址"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3455
+#: lib/phoenix_kit_publishing/web/editor.ex:3385
 #, elixir-autogen, elixir-format
 msgid "View this post on the public site"
 msgstr "在公开网站上查看此帖子"
@@ -3994,22 +3866,22 @@ msgstr "分页"
 msgid "Previous page"
 msgstr "上一页"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1372
+#: lib/phoenix_kit_publishing/web/settings.ex:1358
 #, elixir-autogen, elixir-format
 msgid "Render cache for %{group}"
 msgstr "%{group} 的渲染缓存"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:404
+#: lib/phoenix_kit_publishing/web/listing.ex:407
 #, elixir-autogen, elixir-format
 msgid "This group was renamed to %{slug}."
 msgstr "此分组已重命名为 %{slug}。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:2273
+#: lib/phoenix_kit_publishing/web/editor.ex:2161
 #, elixir-autogen, elixir-format
 msgid "This group was renamed to %{slug}. Your edits keep saving; reload the page to see collaborators' changes."
 msgstr "此分组已重命名为 %{slug}。您的修改仍会保存；刷新页面即可看到其他人的修改。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:979
+#: lib/phoenix_kit_publishing/web/settings.ex:978
 #, elixir-autogen, elixir-format
 msgid "Compact — Page 7 of 62, with a page box"
 msgstr "紧凑 — 第 7 页，共 62 页，带页码输入框"
@@ -4024,7 +3896,7 @@ msgstr "跳转"
 msgid "Go to page"
 msgstr "跳至页码"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:963
+#: lib/phoenix_kit_publishing/web/settings.ex:962
 #, elixir-autogen, elixir-format
 msgid "How a listing with more posts than fit on a page moves between pages."
 msgstr "当列表中的帖子超过一页时，如何在各页之间切换。"
@@ -4034,13 +3906,13 @@ msgstr "当列表中的帖子超过一页时，如何在各页之间切换。"
 msgid "Page %{page} of %{total}"
 msgstr "第 %{page} 页，共 %{total} 页"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:978
+#: lib/phoenix_kit_publishing/web/settings.ex:977
 #, elixir-autogen, elixir-format
 msgid "Page numbers — « 1 … 6 7 8 … 62 »"
 msgstr "页码 — « 1 … 6 7 8 … 62 »"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:961
-#: lib/phoenix_kit_publishing/web/settings.ex:976
+#: lib/phoenix_kit_publishing/web/settings.ex:960
+#: lib/phoenix_kit_publishing/web/settings.ex:975
 #, elixir-autogen, elixir-format
 msgid "Pagination Style"
 msgstr "分页样式"
@@ -4050,7 +3922,7 @@ msgstr "分页样式"
 msgid "Pagination style updated"
 msgstr "分页样式已更新"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:980
+#: lib/phoenix_kit_publishing/web/settings.ex:979
 #, elixir-autogen, elixir-format
 msgid "Previous and next only"
 msgstr "仅上一页和下一页"
@@ -4171,22 +4043,22 @@ msgid "The group's categories above the listing; readers can pick one or several
 msgstr "在列表上方显示该组的分类；读者可以选择一个或多个。"
 
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:431
-#: lib/phoenix_kit_publishing/web/editor.ex:4497
+#: lib/phoenix_kit_publishing/web/editor.ex:4406
 #, elixir-autogen, elixir-format
 msgid "Add"
 msgstr "添加"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4489
+#: lib/phoenix_kit_publishing/web/editor.ex:4399
 #, elixir-autogen, elixir-format
 msgid "Custom fields"
 msgstr "自定义字段"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4510
+#: lib/phoenix_kit_publishing/web/editor.ex:4419
 #, elixir-autogen, elixir-format
 msgid "Field name"
 msgstr "字段名称"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4520
+#: lib/phoenix_kit_publishing/web/editor.ex:4429
 #, elixir-autogen, elixir-format
 msgid "Field value"
 msgstr "字段值"
@@ -4203,22 +4075,22 @@ msgstr "较新的帖子"
 msgid "Older posts"
 msgstr "较早的帖子"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4529
+#: lib/phoenix_kit_publishing/web/editor.ex:4438
 #, elixir-autogen, elixir-format
 msgid "Remove field"
 msgstr "移除字段"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4536
+#: lib/phoenix_kit_publishing/web/editor.ex:4445
 #, elixir-autogen, elixir-format
 msgid "Your site's own values for this post (e.g. package, version), for templates and the API."
 msgstr "您网站为此帖子定义的值（例如软件包、版本），供模板和 API 使用。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4508
+#: lib/phoenix_kit_publishing/web/editor.ex:4417
 #, elixir-autogen, elixir-format
 msgid "name"
 msgstr "名称"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4518
+#: lib/phoenix_kit_publishing/web/editor.ex:4427
 #, elixir-autogen, elixir-format
 msgid "value"
 msgstr "值"
@@ -4284,13 +4156,13 @@ msgstr "此分组有已定时的文章；请先发布或取消定时"
 msgid "Publishing no longer asks for a sitemap regeneration"
 msgstr "Publishing 不再请求重新生成站点地图"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:871
+#: lib/phoenix_kit_publishing/web/settings.ex:870
 #, elixir-autogen, elixir-format
 msgid "Regenerate the sitemap about 30 seconds after a post goes live, leaves, or changes its address. Needs the Sitemap module with automatic regeneration on."
 msgstr "在文章发布、下线或更改地址约 30 秒后重新生成站点地图。需要启用站点地图模块及其自动重新生成。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:869
-#: lib/phoenix_kit_publishing/web/settings.ex:879
+#: lib/phoenix_kit_publishing/web/settings.ex:868
+#: lib/phoenix_kit_publishing/web/settings.ex:878
 #, elixir-autogen, elixir-format
 msgid "Sitemap refresh"
 msgstr "站点地图刷新"
@@ -4330,7 +4202,7 @@ msgstr "时间戳分组之后可以切换为可读的 slug 网址（在其设置
 msgid "Nothing published yet"
 msgstr "尚未发布任何内容"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4445
+#: lib/phoenix_kit_publishing/web/editor.ex:4387
 #, elixir-autogen, elixir-format
 msgid "Optional. Shown beside the version number in the public version menu, so a reader can find the version for their release."
 msgstr "可选。显示在公开版本菜单中的版本号旁，方便读者找到对应其发布版本的内容。"
@@ -4340,7 +4212,7 @@ msgstr "可选。显示在公开版本菜单中的版本号旁，方便读者找
 msgid "Rendered by"
 msgstr "渲染方"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4431
+#: lib/phoenix_kit_publishing/web/editor.ex:4370
 #, elixir-autogen, elixir-format
 msgid "Version label"
 msgstr "版本标签"
@@ -4350,22 +4222,22 @@ msgstr "版本标签"
 msgid "View public site (nothing published yet)"
 msgstr "查看公开站点（尚未发布任何内容）"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4440
+#: lib/phoenix_kit_publishing/web/editor.ex:4382
 #, elixir-autogen, elixir-format
 msgid "e.g. Billing 0.27"
 msgstr "例如 Billing 0.27"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4204
+#: lib/phoenix_kit_publishing/web/editor.ex:4113
 #, elixir-autogen, elixir-format
 msgid "Leave empty to generate it from this translation's title: %{slug}"
 msgstr "留空则根据此翻译的标题生成：%{slug}"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3385
+#: lib/phoenix_kit_publishing/web/editor.ex:3159
 #, elixir-autogen, elixir-format
 msgid "This post has been published: saving moves its URL from %{old} to %{new}. The old URL will redirect to the new one."
 msgstr "此文章已发布：保存后其 URL 将从 %{old} 变为 %{new}。旧 URL 将重定向到新 URL。"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:4156
+#: lib/phoenix_kit_publishing/web/editor.ex:4058
 #, elixir-autogen, elixir-format
 msgid "Translations keep their own URL slugs."
 msgstr "翻译保留各自的 URL slug。"
@@ -4515,7 +4387,7 @@ msgstr "不可用"
 msgid "Note (optional)"
 msgstr "备注（可选）"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1179
+#: lib/phoenix_kit_publishing/web/listing.ex:1182
 #, elixir-autogen, elixir-format
 msgid "Only some readers can open this post"
 msgstr "只有部分读者可以打开这篇文章"
@@ -4537,7 +4409,7 @@ msgstr "密码"
 msgid "Preview as anonymous"
 msgstr "以匿名身份预览"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1182
+#: lib/phoenix_kit_publishing/web/listing.ex:1185
 #, elixir-autogen, elixir-format
 msgid "Protected"
 msgstr "受保护"
@@ -4547,7 +4419,7 @@ msgstr "受保护"
 msgid "Protected page"
 msgstr "受保护的页面"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1094
+#: lib/phoenix_kit_publishing/web/listing.ex:1097
 #, elixir-autogen, elixir-format
 msgid "Protected posts only"
 msgstr "仅受保护的文章"
@@ -4679,7 +4551,7 @@ msgstr "已登录的读者"
 msgid "until %{date}"
 msgstr "截至 %{date}"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1021
+#: lib/phoenix_kit_publishing/web/settings.ex:1020
 #, elixir-autogen, elixir-format
 msgid "A “you don’t have access” page (403)"
 msgstr "“您无权访问”页面（403）"
@@ -4689,28 +4561,28 @@ msgstr "“您无权访问”页面（403）"
 msgid "Access setting updated"
 msgstr "访问设置已更新"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:991
+#: lib/phoenix_kit_publishing/web/settings.ex:990
 #, elixir-autogen, elixir-format
 msgid "After this, the reader types the password or opens the link again. Rotating a password or revoking a link ends it at once."
 msgstr "到期后，读者需要重新输入密码或再次打开链接。更换密码或撤销链接会立即终止访问。"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1003
-#: lib/phoenix_kit_publishing/web/settings.ex:1018
+#: lib/phoenix_kit_publishing/web/settings.ex:1002
+#: lib/phoenix_kit_publishing/web/settings.ex:1017
 #, elixir-autogen, elixir-format
 msgid "Protected posts: a signed-in reader without access sees"
 msgstr "受保护文章：无权访问的已登录读者会看到"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:989
+#: lib/phoenix_kit_publishing/web/settings.ex:988
 #, elixir-autogen, elixir-format
 msgid "Protected posts: days a password or secret link keeps a reader in"
 msgstr "受保护文章：密码或秘密链接的有效天数"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1020
+#: lib/phoenix_kit_publishing/web/settings.ex:1019
 #, elixir-autogen, elixir-format
 msgid "The same answer as a missing post"
 msgstr "与不存在的文章相同的响应"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1005
+#: lib/phoenix_kit_publishing/web/settings.ex:1004
 #, elixir-autogen, elixir-format
 msgid "“Not found” does not even tell them the post exists."
 msgstr "“未找到”甚至不会透露这篇文章存在。"
@@ -4734,3 +4606,108 @@ msgstr "密码最多可包含 72 个字节（约 72 个字母）。"
 #, elixir-autogen, elixir-format
 msgid "This group has no default rules yet: add one first. Applying none would make every post public."
 msgstr "该组还没有默认规则：请先添加一条。不应用任何规则会让每篇文章都公开。"
+
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:554
+#, elixir-autogen, elixir-format
+msgid "%{language} (source) is being edited by %{user} right now. Their editing pauses while the translation runs."
+msgstr "%{user} 正在编辑 %{language}（源语言）。翻译期间其编辑将暂停。"
+
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:458
+#, elixir-autogen, elixir-format
+msgid "%{language} is being edited by %{user} right now. Their editing pauses while the translation runs, and the translation replaces their text."
+msgstr "%{user} 正在编辑 %{language}。翻译期间其编辑将暂停，翻译结果会替换其文本。"
+
+#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:107
+#, elixir-autogen, elixir-format
+msgid "%{names} are editing"
+msgstr "%{names} 正在编辑"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3214
+#, elixir-autogen, elixir-format
+msgid "%{name} changed this too — your value is kept and will be saved."
+msgstr "%{name} 也修改了此项 —— 将保留并保存你的值。"
+
+#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:106
+#, elixir-autogen, elixir-format
+msgid "%{name} is editing"
+msgstr "%{name} 正在编辑"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:925
+#, elixir-autogen, elixir-format
+msgid "Couldn't load the saved text."
+msgstr "无法加载已保存的文本。"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:933
+#, elixir-autogen, elixir-format
+msgid "Couldn't save this text."
+msgstr "无法保存此文本。"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3814
+#, elixir-autogen, elixir-format
+msgid "Editing %{language}: %{names}"
+msgstr "正在编辑 %{language}：%{names}"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3433
+#, elixir-autogen, elixir-format
+msgid "Keep this text"
+msgstr "保留此文本"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3430
+#, elixir-autogen, elixir-format
+msgid "Load saved text"
+msgstr "加载已保存的文本"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:924
+#, elixir-autogen, elixir-format
+msgid "Loaded the saved text."
+msgstr "已加载保存的文本。"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:4264
+#, elixir-autogen, elixir-format
+msgid "Options"
+msgstr "选项"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:932
+#, elixir-autogen, elixir-format
+msgid "Saved this text over the other copy."
+msgstr "已用此文本覆盖另一份副本。"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3299
+#, elixir-autogen, elixir-format
+msgid "Text not saved"
+msgstr "文本未保存"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3421
+#, elixir-autogen, elixir-format
+msgid "The text changed somewhere else."
+msgstr "文本已在别处被修改。"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:1957
+#, elixir-autogen, elixir-format
+msgid "This translation was cleared by another editor."
+msgstr "此翻译已被其他编辑者清除。"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3441
+#, elixir-autogen, elixir-format
+msgid "This version no longer exists, so it can't be edited."
+msgstr "此版本已不存在，无法编辑。"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3423
+#, elixir-autogen, elixir-format
+msgid "What is on screen has not been saved over it. Load the saved text, or keep this one and save it over the other copy."
+msgstr "屏幕上的内容尚未覆盖保存。可加载已保存的文本，或保留此文本并覆盖另一份副本。"
+
+#: lib/phoenix_kit_publishing/web/editor.ex:3283
+#, elixir-autogen, elixir-format
+msgid "also editing"
+msgstr "也在编辑"
+
+#: lib/phoenix_kit_publishing/web/post_editors.ex:107
+#, elixir-autogen, elixir-format
+msgid "editing now"
+msgstr "正在编辑"
+
+#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:573
+#, elixir-autogen, elixir-format
+msgid "someone"
+msgstr "某人"

@@ -383,3 +383,18 @@ msgstr "Ergebnisse"
 
 msgid "stretch"
 msgstr "Streckung"
+
+msgid "{count} char"
+msgstr "{count} Zeichen"
+
+msgid "{count} chars"
+msgstr "{count} Zeichen"
+
+msgid "{count} min read"
+msgstr "{count} Min. Lesezeit"
+
+msgid "{count} word"
+msgstr "{count} Wort"
+
+msgid "{count} words"
+msgstr "{count} Wörter"

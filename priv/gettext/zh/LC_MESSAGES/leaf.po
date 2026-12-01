@@ -383,3 +383,18 @@ msgstr "条结果"
 
 msgid "stretch"
 msgstr "拉伸"
+
+msgid "{count} char"
+msgstr "{count} 个字符"
+
+msgid "{count} chars"
+msgstr "{count} 个字符"
+
+msgid "{count} min read"
+msgstr "阅读 {count} 分钟"
+
+msgid "{count} word"
+msgstr "{count} 个词"
+
+msgid "{count} words"
+msgstr "{count} 个词"
