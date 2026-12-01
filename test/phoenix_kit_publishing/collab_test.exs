@@ -39,6 +39,24 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
     {:ok, _} = DBStorage.update_content(content, %{content: text})
   end
 
+  defp eventually(fun, tries \\ 50) do
+    cond do
+      fun.() -> true
+      tries == 0 -> false
+      true -> Process.sleep(100) && eventually(fun, tries - 1)
+    end
+  end
+
+  defp failing_keeper(mode) do
+    Application.put_env(:phoenix_kit_publishing, :live_keeper, {__MODULE__.Keeper, mode})
+  end
+
+  defmodule Keeper do
+    @moduledoc false
+    def fail(_post_uuid, _version, _language, _text, _opts), do: {:error, :boom}
+    def raise(_post_uuid, _version, _language, _text, _opts), do: Kernel.raise("boom")
+  end
+
   defp stash_contents(post),
     do: Enum.map(Posts.live_stash(post.uuid, 1, post.language).entries, & &1.content)
 
@@ -734,6 +752,136 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
 
       :ok = Posts.discard_live_stash(post.uuid, 1, post.language, 0, text)
       assert %{conflict: false, entries: []} = Posts.live_stash(post.uuid, 1, post.language)
+    end
+  end
+
+  describe "round 4: keeps that fail, slow rooms, the lock's wait" do
+    setup do
+      on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :live_keeper) end)
+      :ok
+    end
+
+    test "an edit the hand-over cannot keep stops the adoption", %{doc: doc} do
+      {:ok, _} = Store.load(doc)
+      :ok = Store.save(doc, %{document: "Hello. typed", revision: 1})
+
+      failing_keeper(:fail)
+      assert {:error, _} = Store.prepare(doc, "New.", "Hello.")
+    end
+
+    test "an edit that could not be kept as the adoption landed is kept at the next write", %{
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Store.load(doc)
+      :ok = Store.prepare(doc, "New.", "Hello.")
+      :ok = Store.save(doc, %{document: "Hello. typed", revision: 1})
+
+      failing_keeper(:fail)
+      :ok = Store.save(doc, %{document: "New.", revision: 2})
+      assert stash_contents(post) == []
+
+      Application.delete_env(:phoenix_kit_publishing, :live_keeper)
+      _ = Store.flush(doc, %{document: "New.", revision: 2})
+      assert "Hello. typed" in stash_contents(post)
+    end
+
+    test "a keep that raises during an outside write fails neither the write nor the text", %{
+      group: group,
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      %{applied: true} = edit(doc, 6, " Mine.")
+      failing_keeper(:raise)
+
+      assert {:ok, _} = Posts.update_post(group, post, %{"content" => "Outside."}, publish: false)
+      assert body(post).content == "Outside."
+
+      # The room's text could not be kept, so it was not replaced.
+      assert %{document: "Hello. Mine."} = Room.snapshot(Collab.room(doc))
+    end
+
+    @tag timeout: 60_000
+    test "an adoption the room answers too late still reaches the editors", %{
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      pid = Collab.whereis(doc)
+      # Somebody is in the document, so the room does not idle out.
+      Room.join(Collab.room(doc), "s-in", self(), %{name: "T"})
+      Phoenix.PubSub.subscribe(Collab.pubsub(), Collab.topic(doc))
+
+      hook = fn
+        # Busy past the caller's 5 s call timeout, then adopts all the same.
+        :armed, {:in, {:"$gen_call", _, {:adopt, _, "Outside."}}}, _ ->
+          Process.sleep(5_500)
+          :done
+
+        st, _, _ ->
+          st
+      end
+
+      :ok = :sys.install(pid, {hook, :armed})
+      write_behind_the_rooms_back(post, "Outside.")
+      :ok = Collab.replace_body(post.uuid, 1, post.language, "Outside.")
+
+      assert_receive {:leaf_collab_adopted, %{document: "Outside."}}, 2_000
+    end
+
+    test "ending the run keeps the room's unwritten text", %{doc: doc, post: post} do
+      {:ok, _} = Collab.ensure_room(doc)
+      %{applied: true} = edit(doc, 6, " Unwritten.")
+
+      assert :ok = Collab.seal_run(doc)
+      assert "Hello. Unwritten." in stash_contents(post)
+    end
+
+    @tag timeout: 60_000
+    test "a busy lock delays a writer a few seconds at most, and the room catches up", %{
+      group: group,
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      %{applied: true} = edit(doc, 6, " Typed.")
+      test_pid = self()
+
+      holder =
+        spawn(fn ->
+          true = :global.set_lock({{Collab, doc}, self()}, [node()])
+          send(test_pid, :locked)
+
+          receive do
+            :release -> :global.del_lock({{Collab, doc}, self()}, [node()])
+          end
+        end)
+
+      assert_receive :locked
+      started = System.monotonic_time(:millisecond)
+      assert {:ok, _} = Posts.update_post(group, post, %{"content" => "Outside."}, publish: false)
+      assert System.monotonic_time(:millisecond) - started < 4_000
+      send(holder, :release)
+
+      assert eventually(fn -> Room.snapshot(Collab.room(doc)).document == "Outside." end)
+      assert body(post).content == "Outside."
+    end
+
+    test "kept copies stay within a byte budget, logged with the document", %{post: post} do
+      big = String.duplicate("x", 150_000)
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          for i <- 1..12,
+              do: :ok = Posts.keep_live_text(post.uuid, 1, post.language, "#{i} " <> big)
+        end)
+
+      entries = stash_contents(post)
+      assert length(entries) == 10
+      assert hd(entries) =~ ~r/^12 /
+      assert log =~ Collab.document_id(post.uuid, 1, post.language)
+      refute log =~ big
     end
   end
 

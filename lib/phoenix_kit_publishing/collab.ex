@@ -254,9 +254,21 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   # catches it); it never waits forever.
   defp locked_write(document_id, content, write) do
     case in_order(document_id, fn -> write_and_adopt(document_id, content, write) end) do
-      {:error, :busy} -> write.()
-      result -> result
+      {:error, :busy} ->
+        result = write.()
+        # The room is told once the document is free again, off the
+        # writer's path (it adopts only a text the row still holds).
+        if match?({:ok, _}, result), do: notify_later(document_id, content)
+        result
+
+      result ->
+        result
     end
+  end
+
+  defp notify_later(document_id, content) do
+    {:ok, {post_uuid, version, language}} = parse_document_id(document_id)
+    Task.start(fn -> replace_body(post_uuid, version, language, content) end)
   end
 
   defp write_and_adopt(document_id, content, write) do
@@ -378,9 +390,10 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
 
   @doc false
   # Before an editor's session replaces the room's text wholesale (Leaf's
-  # reconciliation): ends the room's run, so a later refusal keeps a new
-  # copy rather than replacing the one the run made (`Collab.Store`).
-  @spec seal_run(document_id()) :: :ok
+  # reconciliation): keeps the room's text unless the row holds it, and
+  # ends the room's run, so a later refusal keeps a new copy rather than
+  # replacing the one the run made (`Collab.Store`).
+  @spec seal_run(document_id()) :: :ok | {:error, term()}
   def seal_run(document_id) do
     in_room(document_id, fn -> Store.seal(document_id) end)
   end
@@ -529,8 +542,11 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
 
   defp keep(document_id, text, stored?) do
     with {:ok, {post_uuid, version, language}} <- parse_document_id(document_id) do
-      Posts.keep_live_text(post_uuid, version, language, text, stored: stored?)
+      {module, function} = Store.keeper()
+      apply(module, function, [post_uuid, version, language, text, [stored: stored?]])
     end
+  rescue
+    e -> {:error, {:keep_raised, Exception.message(e)}}
   end
 
   # Keeps the stored text a direct write is about to replace, unless it is
@@ -541,37 +557,82 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   # The room adopts `content` and every editor in it is handed it. The room
   # is told first (`Collab.Store.prepare/3`, inside the room), so the store
   # agrees on `content` the moment the adoption lands, ends the run, and
-  # keeps any edit that reached the room after `held` was taken.
+  # keeps any edit that reached the room after `held` was taken — and when
+  # that edit cannot be kept, nothing is adopted.
   defp hand_over(name, document_id, content, held) do
     with :ok <- in_room(document_id, fn -> Store.prepare(document_id, content, held) end) do
-      result = Room.adopt(name, @session, content)
+      before = Room.snapshot(name)
+      result = adopt_in_room(name, content)
 
-      # The shape `Leaf.Collab` hands every session in the room; not sent for
-      # a text the editors already hold (it would reset their carets).
-      if held != content,
+      # The shape `Leaf.Collab` hands every session in the room; not sent
+      # when the room held exactly this text already and nothing landed in
+      # between (it would only reset the editors' carets).
+      unchanged? =
+        before.document == content and
+          match?(%{revision: r} when r == before.revision + 1, result)
+
+      unless unchanged?,
         do: Phoenix.PubSub.broadcast(@pubsub, topic(document_id), {:leaf_collab_adopted, result})
 
       :ok
     end
   end
 
-  # Runs `fun` inside the room's process (its store state lives there).
-  # Touches only the process dictionary, never Leaf's own state.
+  # A slow room may answer the adoption after the call gave up. It adopted
+  # all the same when it holds the text now: the editors are handed it, or
+  # one still holding the old text would reconcile it back over the outside
+  # write.
+  defp adopt_in_room(name, content) do
+    Room.adopt(name, @session, content)
+  catch
+    :exit, _reason ->
+      case Room.snapshot(name) do
+        %{document: ^content} = snapshot ->
+          %{
+            document: content,
+            ops: snapshot.ops,
+            revision: snapshot.revision,
+            entry: %{session: @session, at: 0, remove: 0, insert: content, rendered: nil}
+          }
+
+        _ ->
+          exit(:adopt_failed)
+      end
+  end
+
+  # Runs `fun` inside the room's process (its store state lives there) and
+  # answers what it answers. Touches only the process dictionary, never
+  # Leaf's own state.
   defp in_room(document_id, fun) do
     case whereis(document_id) do
       nil ->
         {:error, :unavailable}
 
       pid ->
+        caller = self()
+        ref = make_ref()
+
         :sys.replace_state(pid, fn state ->
-          fun.()
+          send(caller, {ref, run_in_room(fun)})
           state
         end)
 
-        :ok
+        receive do
+          {^ref, result} -> result
+        after
+          1_000 -> {:error, :unavailable}
+        end
     end
   catch
     :exit, _reason -> {:error, :unavailable}
+  end
+
+  defp run_in_room(fun) do
+    fun.()
+  rescue
+    e -> {:error, {:callback_failed, Exception.message(e)}}
+  catch
+    kind, reason -> {:error, {:callback_failed, {kind, reason}}}
   end
 
   defp live_room?(document_id), do: not is_nil(whereis(document_id))
@@ -579,6 +640,13 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   # A writer's notification never fails its committed write.
   defp adopt_safely(document_id, content) do
     adopt(document_id, {:if_stored, content})
+  rescue
+    e ->
+      Logger.warning(
+        "[Publishing.Collab] #{document_id}: hand-over failed: #{Exception.message(e)}"
+      )
+
+      :ok
   catch
     :exit, _reason -> :ok
   end
@@ -591,20 +659,39 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   end
 
   # One document's outside writes, and the room's hand-overs, run one at a
-  # time across the cluster. Waiting is bounded: past it the answer is
-  # `{:error, :busy}` and the caller falls back to the room's own check
-  # (a refused write keeps the room's text), never to dropping text.
-  @lock_retries 6
+  # time across the cluster. Waiting is bounded in time: past
+  # @lock_wait_ms the answer is `{:error, :busy}` and the caller falls back
+  # to the room's own check (a refused write keeps the room's text), never
+  # to dropping text.
+  @lock_wait_ms 3_000
 
   defp in_order(document_id, fun) do
-    case :global.trans(
-           {{__MODULE__, document_id}, self()},
-           fun,
-           [node() | Node.list()],
-           @lock_retries
-         ) do
-      :aborted -> {:error, :busy}
-      result -> result
+    lock = {{__MODULE__, document_id}, self()}
+    nodes = [node() | Node.list()]
+    deadline = System.monotonic_time(:millisecond) + @lock_wait_ms
+
+    if acquire(lock, nodes, deadline) do
+      try do
+        fun.()
+      after
+        :global.del_lock(lock, nodes)
+      end
+    else
+      {:error, :busy}
+    end
+  end
+
+  defp acquire(lock, nodes, deadline) do
+    cond do
+      :global.set_lock(lock, nodes, 0) ->
+        true
+
+      System.monotonic_time(:millisecond) >= deadline ->
+        false
+
+      true ->
+        Process.sleep(20 + :rand.uniform(80))
+        acquire(lock, nodes, deadline)
     end
   end
 end

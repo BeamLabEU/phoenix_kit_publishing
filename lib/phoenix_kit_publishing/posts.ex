@@ -833,6 +833,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     do: Collab.Store.digest(stored) in digests
 
   defp after_live_body_write(result, post_uuid, version_number, language) do
+    log_evicted(Collab.document_id(post_uuid, version_number, language), match?({:ok, _}, result))
+
     case result do
       {:ok, {outcome, stash_changed?}} ->
         if stash_changed?,
@@ -942,6 +944,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   @live_stash_limit 10
   @live_stash_young_minutes 60
   @live_stash_hard_limit 50
+  @live_stash_byte_budget 1_000_000
+  @evicted_key {__MODULE__, :live_stash_evicted}
 
   @doc """
   The recoverable copies of live text the row refused (newest first) and
@@ -1071,21 +1075,58 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # At most @live_stash_limit copies — except that a copy younger than
   # @live_stash_young_minutes is never pushed out by newer ones (repeated
   # automated writes while somebody types must not evict their only copy),
-  # up to @live_stash_hard_limit. An evicted copy is logged.
+  # up to @live_stash_hard_limit copies and @live_stash_byte_budget bytes
+  # (beyond the @live_stash_limit newest, the oldest go first). Evicted
+  # copies are noted for `log_evicted/1`, which logs them after the commit.
   defp cap_entries(entries) do
     {kept, over} = Enum.split(entries, @live_stash_limit)
     young_since = DateTime.add(UtilsDate.utc_now(), -@live_stash_young_minutes * 60, :second)
     {young, old} = Enum.split_with(over, &younger_than?(&1, young_since))
     {kept_young, too_many} = Enum.split(young, @live_stash_hard_limit - length(kept))
+    {kept_young, over_budget} = within_budget(kept, kept_young)
 
-    for evicted <- old ++ too_many do
-      Logger.warning(
-        "[Publishing] a kept copy of live text (#{String.length(evicted["content"] || "")} characters, " <>
-          "from #{evicted["at"]}) was dropped: more than #{@live_stash_limit} copies"
-      )
+    note_evicted(old ++ too_many ++ over_budget)
+    kept ++ kept_young
+  end
+
+  # Drops the oldest of the extra copies until the whole list fits the
+  # byte budget; the newest @live_stash_limit are never dropped for it.
+  defp within_budget(kept, extra) do
+    budget = @live_stash_byte_budget - Enum.sum(Enum.map(kept, &entry_bytes/1))
+
+    {fits, _left} =
+      Enum.reduce(extra, {[], budget}, fn entry, {acc, left} ->
+        size = entry_bytes(entry)
+        if size <= left, do: {[entry | acc], left - size}, else: {acc, -1}
+      end)
+
+    fits = Enum.reverse(fits)
+    {fits, extra -- fits}
+  end
+
+  defp entry_bytes(entry), do: byte_size(entry["content"] || "")
+
+  defp note_evicted([]), do: :ok
+
+  defp note_evicted(evicted),
+    do: Process.put(@evicted_key, (Process.get(@evicted_key) || []) ++ evicted)
+
+  # Logs the copies a stash update pushed out (length and time, never the
+  # text), outside the transaction that dropped them.
+  defp log_evicted(document_id, committed?) do
+    evicted = Process.delete(@evicted_key) || []
+
+    if committed? do
+      for entry <- evicted do
+        Logger.warning(
+          "[Publishing] #{document_id}: a kept copy of live text " <>
+            "(#{String.length(entry["content"] || "")} characters, from #{entry["at"]}) " <>
+            "was dropped: too many or too large kept copies"
+        )
+      end
     end
 
-    kept ++ kept_young
+    :ok
   end
 
   defp younger_than?(%{"at" => at}, since) when is_binary(at) do
@@ -1147,6 +1188,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         end
       end)
 
+    log_evicted(Collab.document_id(post_uuid, version_number, language), match?({:ok, _}, result))
+
     case result do
       {:ok, true} ->
         Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
@@ -1160,6 +1203,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     end
   rescue
     e ->
+      Process.delete(@evicted_key)
       Logger.warning("[Publishing] live stash update failed: #{Exception.message(e)}")
       {:error, :stash_failed}
   end

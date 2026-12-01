@@ -746,6 +746,42 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert assigns_of(ann).focus_kept == %{}
   end
 
+  test "a ready that Leaf will not adopt leaves the room's run alone", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    pid = Collab.whereis(doc)
+    run = fn -> room_store(pid, doc).run end
+    before = run.()
+
+    # The page's first ready is handled apart; this is a later one, as after
+    # a reconnect, holding exactly the room's text.
+    :sys.replace_state(ann.pid, fn state ->
+      put_in(state.socket.assigns[:collab_ready_seen?], true)
+    end)
+
+    %{revision: revision} = Room.snapshot(Collab.room(doc))
+
+    send(
+      ann.pid,
+      {:leaf_ready, %{editor_id: "content-editor", markdown: "Hello.", revision: revision}}
+    )
+
+    _ = render(ann)
+    assert run.() == before
+  end
+
+  defp room_store(pid, doc) do
+    test = self()
+
+    :sys.replace_state(pid, fn state ->
+      send(test, {:store, Process.get({Collab.Store, doc})})
+      state
+    end)
+
+    assert_receive {:store, store}
+    store
+  end
+
   test "HTML mode is not offered while the document is live", ctx do
     {_ann, html} = open(ctx, @ann, "ann-live@example.com")
     assert html =~ ~s(data-deny-html-mode="true")

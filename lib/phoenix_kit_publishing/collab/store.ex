@@ -108,48 +108,71 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   # held before is not the text it holds now. An edit that reached the room
   # after the text being replaced was kept or written is kept now.
   defp adopted(document_id, document, %{adopt: adopt, held: held, last: last}) do
-    if is_binary(last) and digest(last) != held, do: keep(document_id, last)
-    Process.put(key(document_id), %{fresh(adopt) | text: document})
+    # A copy that cannot be written now is held here and written before the
+    # room's next write (`retry_unkept/1`) — never dropped.
+    unkept =
+      if is_binary(last) and digest(last) != held and keep(document_id, last) != :ok,
+        do: [last],
+        else: []
+
+    Process.put(key(document_id), %{
+      fresh(adopt)
+      | text: document,
+        unkept: unkept ++ unkept(document_id)
+    })
   end
 
   @doc false
   # Run inside the room (`Collab`, through `:sys.replace_state/2`) right
-  # before it adopts `text` from outside: `held` is the digest of the text
-  # being replaced that the caller has already written or kept. Ends the
-  # current run too.
-  @spec prepare(Collab.document_id(), String.t(), String.t()) :: :ok
+  # before it adopts `text` from outside: `held_text` is the text being
+  # replaced that the caller has already written or kept. Ends the current
+  # run too. `{:error, _}` when an edit it had to keep could not be kept:
+  # the caller must not adopt then.
+  @spec prepare(Collab.document_id(), String.t(), String.t()) :: :ok | {:error, term()}
   def prepare(document_id, text, held_text) do
     state = Process.get(key(document_id)) || fresh(nil)
 
-    # An edit that reached the room after the caller took `held_text`.
-    if is_binary(state.text) and state.text != held_text and state.text != text,
-      do: keep(document_id, state.text)
+    # An edit that reached the room after the caller took `held_text`: kept
+    # now, or the adoption does not happen (the caller is told).
+    result =
+      if is_binary(state.text) and state.text != held_text and state.text != text,
+        do: keep(document_id, state.text),
+        else: :ok
 
-    Process.put(key(document_id), %{
-      state
-      | run: new_run(),
-        pending: %{adopt: digest(text), held: digest(held_text), last: nil}
-    })
+    if result == :ok do
+      Process.put(key(document_id), %{
+        state
+        | run: new_run(),
+          pending: %{adopt: digest(text), held: digest(held_text), last: nil}
+      })
+    end
 
-    :ok
+    result
   end
 
   @doc false
   # Run inside the room before something replaces its text wholesale (an
-  # editor's reconciliation): a later refusal starts a new kept copy instead
-  # of replacing the one this run made.
-  @spec seal(Collab.document_id()) :: :ok
+  # editor's reconciliation): keeps the room's text unless the row holds it,
+  # and a later refusal starts a new kept copy instead of replacing the one
+  # this run made.
+  @spec seal(Collab.document_id()) :: :ok | {:error, term()}
   def seal(document_id) do
     case Process.get(key(document_id)) do
-      %{} = state -> Process.put(key(document_id), %{state | run: new_run()})
-      nil -> :ok
-    end
+      %{} = state ->
+        # The text about to be replaced, unless the row holds it: an editor's
+        # reconciliation drops whatever the others typed that it lacks.
+        result = if is_binary(state.text), do: keep(document_id, state.text), else: :ok
+        Process.put(key(document_id), %{state | run: new_run()})
+        result
 
-    :ok
+      nil ->
+        :ok
+    end
   end
 
   @impl true
   def flush(document_id, %{document: document} = snapshot) do
+    retry_unkept(document_id)
     state = Process.get(key(document_id))
 
     with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id),
@@ -199,15 +222,50 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   # it, and so does the run that tags this room's kept text — a later
   # refusal is a new episode and gets an entry of its own.
   defp agree(document_id, content),
-    do: Process.put(key(document_id), %{fresh(digest(content)) | text: content})
+    do:
+      Process.put(key(document_id), %{
+        fresh(digest(content))
+        | text: content,
+          unkept: unkept(document_id)
+      })
 
-  defp fresh(agreed), do: %{agreed: agreed, seen: [], run: new_run(), pending: nil, text: nil}
+  defp unkept(document_id) do
+    case Process.get(key(document_id)) do
+      %{unkept: unkept} -> unkept
+      _ -> []
+    end
+  end
+
+  defp fresh(agreed),
+    do: %{agreed: agreed, seen: [], run: new_run(), pending: nil, text: nil, unkept: []}
+
+  defp retry_unkept(document_id) do
+    case Process.get(key(document_id)) do
+      %{unkept: [_ | _] = unkept} = state ->
+        left = Enum.reject(unkept, &(keep(document_id, &1) == :ok))
+        Process.put(key(document_id), %{state | unkept: left})
+
+      _ ->
+        :ok
+    end
+  end
 
   defp keep(document_id, text) do
     with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
-      Posts.keep_live_text(post_uuid, version, language, text)
+      {module, function} = keeper()
+      apply(module, function, [post_uuid, version, language, text, []])
     end
+  rescue
+    e -> {:error, {:keep_raised, Exception.message(e)}}
   end
+
+  @doc false
+  # Who writes a kept copy (`Posts.keep_live_text/5`). Swappable for tests
+  # that need a keep to fail: `config :phoenix_kit_publishing, :live_keeper,
+  # {Module, :function}`.
+  @spec keeper() :: {module(), atom()}
+  def keeper,
+    do: Application.get_env(:phoenix_kit_publishing, :live_keeper, {Posts, :keep_live_text})
 
   # nil (never loaded: a store swapped in under a running room) skips the
   # check rather than stranding the document in memory.

@@ -250,13 +250,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         keep_rooms_text(socket, markdown, ready[:revision])
 
       true ->
-        # Leaf may adopt what the surface holds (a socket that came back).
-        Collab.seal_run(socket.assigns.collab_doc)
+        # A socket that came back: Leaf adopts what the surface holds when it
+        # differs and the room has not moved past it. Only then is the room's
+        # run ended (one call into the room, so not on every ready).
+        if leaf_will_adopt?(socket, markdown, ready[:revision]),
+          do: Collab.seal_run(socket.assigns.collab_doc)
+
         {:cont, socket}
     end
   end
 
   defp guard_live(_message, socket), do: {:cont, socket}
+
+  # Leaf.Collab's own test for adopting a `ready` (see its `leaf_ready`).
+  defp leaf_will_adopt?(socket, markdown, revision) do
+    %{room: room, deny: deny} = socket.assigns.leaf_collab
+    snapshot = Room.snapshot(room)
+
+    markdown != snapshot.document and markdown != Leaf.strip_denied(snapshot.document, deny) and
+      snapshot.revision <= ((is_integer(revision) && revision) || 0)
+  catch
+    :exit, _reason -> false
+  end
 
   defp handing_over?(socket), do: is_binary(socket.assigns[:awaiting_buffer_ref])
 
