@@ -379,8 +379,9 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   kept on the row as a recoverable copy (`content.data["_live_stash"]`,
   `Posts.live_stash/3`, kept by field saves, never lost when the room
   stops; tagged with the room's run so a later room or conflict adds an
-  entry instead of replacing one; never copied to a new version or into
-  the API's revision fingerprint), and the editor shows "Load saved text /
+  entry instead of replacing one; 10 copies, but a copy younger than an
+  hour is never pushed out (hard cap 50; an evicted copy is logged); never
+  copied to a new version or into the API's revision fingerprint), and the editor shows "Load saved text /
   Keep this text"
   (`Collab.reload_body/1` / `overwrite_body/1`) and lists the kept copies
   to put back or discard. Rooms run under `Collab.children/0`'s
@@ -389,15 +390,20 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   last person leaves or after starting with nobody joining (flushing
   first), and are named through `:global` so a cluster has one room per
   document (`rooms: :local` uses the module's `Registry`; netsplit caveats
-  in `Collab`'s moduledoc). **A writer that replaces a body** calls
-  `Collab.replace_body/4` after its write — `Posts.update_post/4` does it
-  for every save carrying `"content"` (AI translation, the machine API,
-  imports): one document's notices run one at a time, write the room's
-  pending text first, and adopt only a text the row still holds after
-  that, so a late notice never puts an older text back and a re-sent
-  unchanged body never wipes typing. A write inside the caller's own
-  transaction is not handed to the room (it may roll back); the room's
-  next write catches it as a conflict. A
+  in `Collab`'s moduledoc). **A writer that replaces a body** commits it
+  through `Collab.write_body/5` — `Posts.update_post/4` does it for every
+  save carrying `"content"` (AI translation, the machine API, imports):
+  under the document's cluster-wide lock (bounded wait) the write commits,
+  the room writes or keeps what it held, then adopts the new text and
+  expects exactly it on the row (`Collab.Store.prepare/3`, run inside the
+  room), so no second writer lands between those steps. A writer that
+  commits on its own calls `Collab.replace_body/4` afterwards (adopts only
+  a text the row still holds). A write inside the caller's own
+  transaction, or past the lock's wait, is not handed to the room; the
+  room's next write catches it as a conflict and keeps its text. Every
+  wholesale replacement of a room's text (an outside write, Load saved,
+  Use this text, an editor's reconciliation) ends the store's run, so it
+  never replaces an earlier kept copy. A
   cleared translation stops its room through `Collab.document_removed/3`.
   `Web.Editor.Collaborative.guard/2`, a `handle_info` hook attached before
   Leaf's, keeps edits of the document just left (a switch, until the
