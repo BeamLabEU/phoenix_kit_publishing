@@ -52,10 +52,16 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   translation, the machine API, an import, the stale fixer — calls
   `replace_body/4` after its write (`Posts.update_post/4` does it for every
   save that carries a body). The room adopts the new text and every editor
-  in it is handed the document. A writer that does not (or a write on
-  another database client) is caught by the store's optimistic check
-  instead: the room's next flush answers `{:error, :conflict}`, nothing is
-  overwritten, and the editor offers to load the saved text or keep its own.
+  in it is handed the document; typing that lands right after is written
+  on top of it (the store accepts any row text the room has held since it
+  last agreed with the row). Notifications of one document run one at a
+  time and adopt only a text the row still holds, so a late notice of an
+  older write never puts that older text back. A writer that does not
+  notify (or a write on another database client) is caught by the store's
+  check instead: the room's next flush answers `{:error, :conflict}`, the
+  body is not overwritten, the room's text is kept on the row as a
+  recoverable copy (`Posts.live_stash/3`), and the editor offers to load
+  the saved text, keep its own, or later put a kept copy back.
   """
 
   alias Leaf.Collab.Room
@@ -189,6 +195,16 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   The room adopts `content` and every editor in the document is handed it.
   Nothing happens when no room is open or the room already holds `content`.
   Never raises: a write that succeeded must not fail over its notification.
+
+  Writers are put in order: one document's notifications run one at a time
+  (a cluster-wide lock), and each adopts its text only while the row still
+  holds it. A writer whose notification arrives after a later writer's —
+  or after the room wrote the row itself — has been overtaken, and the
+  room is left alone rather than handed the older text.
+
+  Whatever the room held that it had not written yet is written first; the
+  row has moved under it, so that write is refused and the text is kept as
+  a recoverable copy on the row (`Posts.live_stash/3`) — never lost.
   """
   @spec replace_body(String.t(), pos_integer(), String.t(), String.t()) :: :ok
   def replace_body(post_uuid, version, language, content)
@@ -197,7 +213,12 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
     document_id = document_id(post_uuid, version, language)
 
     if whereis(document_id) do
-      adopt(document_id, content)
+      in_order(document_id, fn ->
+        case Store.read(document_id) do
+          {:ok, ^content} -> adopt(document_id, content)
+          _overtaken -> :ok
+        end
+      end)
     end
 
     :ok
@@ -209,18 +230,17 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
 
   @doc """
   Puts the stored body back into the room, for everyone — the editor's
-  "Load the saved text" after a conflict.
+  "Load the saved text" after a conflict. The text it replaces is kept as
+  a recoverable copy (see `replace_body/4`).
   """
   @spec reload_body(document_id()) :: :ok | {:error, term()}
   def reload_body(document_id) do
-    case Store.read(document_id) do
-      {:ok, content} ->
-        adopt(document_id, content)
-        :ok
-
-      :error ->
-        {:error, :not_found}
-    end
+    in_order(document_id, fn ->
+      case Store.read(document_id) do
+        {:ok, content} -> adopt(document_id, content)
+        :error -> {:error, :not_found}
+      end
+    end)
   catch
     :exit, _reason -> {:error, :unavailable}
   end
@@ -231,18 +251,59 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   """
   @spec overwrite_body(document_id()) :: :ok | {:error, term()}
   def overwrite_body(document_id) do
-    with {:ok, {post_uuid, version, language}} <- parse_document_id(document_id),
-         %{document: document} <- Room.snapshot(room(document_id)),
-         :ok <- Posts.write_live_body(post_uuid, version, language, document, nil) do
-      # The row now holds the room's text, so the room's own flush succeeds
-      # and clears the conflict for everyone.
-      flush(document_id)
-    else
-      :error -> {:error, :not_found}
-      {:error, reason} -> {:error, reason}
-    end
+    in_order(document_id, fn ->
+      name = room(document_id)
+
+      with {:ok, {post_uuid, version, language}} <- parse_document_id(document_id),
+           # Refused again, which puts the latest text in the recoverable
+           # copy: the write below then saves exactly it, and the copy goes.
+           _ <- Room.flush_now(name),
+           %{document: document} <- Room.snapshot(name),
+           :ok <- Posts.write_live_body(post_uuid, version, language, document, nil) do
+        # The row now holds the room's text, so the room's own flush succeeds
+        # and clears the conflict for everyone.
+        flush(document_id)
+      else
+        :error -> {:error, :not_found}
+        {:error, reason} -> {:error, reason}
+      end
+    end)
   catch
     :exit, _reason -> {:error, :unavailable}
+  end
+
+  @doc """
+  Puts a recoverable copy of live text (`Posts.live_stash/3`) into the
+  room, for everyone — the editor's "Use this text". The room writes it
+  like any edit.
+  """
+  @spec restore_body(document_id(), String.t()) :: :ok | {:error, term()}
+  def restore_body(document_id, content) when is_binary(content) do
+    in_order(document_id, fn ->
+      name = room(document_id)
+
+      case whereis(document_id) do
+        nil ->
+          {:error, :unavailable}
+
+        _pid ->
+          result = Room.adopt(name, @session, content)
+          Phoenix.PubSub.broadcast(@pubsub, topic(document_id), {:leaf_collab_adopted, result})
+          flush(document_id)
+      end
+    end)
+  catch
+    :exit, _reason -> {:error, :unavailable}
+  end
+
+  @doc """
+  Tells the editors in a document that its recoverable copies of live text
+  changed (`Posts.live_stash/3`), so they show them.
+  """
+  @spec live_stash_changed(document_id()) :: :ok
+  def live_stash_changed(document_id) do
+    Phoenix.PubSub.broadcast(@pubsub, topic(document_id), {:publishing_live_stash, document_id})
+    :ok
   end
 
   @doc "Writes the room's body now (Save now, a switch, a preview)."
@@ -300,8 +361,14 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
     |> Keyword.get(key, Keyword.fetch!(@defaults, key))
   end
 
+  # The room takes `content` from outside. Run under `in_order/2`.
   defp adopt(document_id, content) do
     name = room(document_id)
+    settle? = not in_transaction?()
+
+    # What the room holds and has not written: written now, or — the row
+    # having moved — kept as a recoverable copy by the refused write.
+    if settle?, do: Room.flush_now(name)
 
     case Room.snapshot(name) do
       %{document: ^content} ->
@@ -311,7 +378,27 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
         result = Room.adopt(name, @session, content)
         # The shape `Leaf.Collab` hands every session in the room.
         Phoenix.PubSub.broadcast(@pubsub, topic(document_id), {:leaf_collab_adopted, result})
-        :ok
     end
+
+    # The room and the row agree again: this ends a conflict at once rather
+    # than at the next pause in the typing.
+    if settle?, do: Room.flush_now(name)
+
+    :ok
+  end
+
+  # Inside a writer's transaction the room's own write would wait on the
+  # row lock that transaction holds: the room is only handed the text then,
+  # and writes it at its next flush.
+  defp in_transaction? do
+    PhoenixKit.RepoHelper.repo().in_transaction?()
+  rescue
+    _ -> false
+  end
+
+  # One document's outside writes reach its room one at a time, across the
+  # cluster.
+  defp in_order(document_id, fun) do
+    :global.trans({{__MODULE__, document_id}, self()}, fun, [node() | Node.list()])
   end
 end

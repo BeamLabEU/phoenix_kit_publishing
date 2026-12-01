@@ -10,6 +10,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   Content rows hold per-language title + body + url_slug.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   require Logger
 
   alias PhoenixKit.Modules.Languages.DialectMapper
@@ -29,6 +31,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.PostAccess
+  alias PhoenixKit.Modules.Publishing.PublishingContent
   alias PhoenixKit.Modules.Publishing.PublishingVersion
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
@@ -753,14 +756,24 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   `:post_updated` broadcast. Title, slug and every other field stay as the row
   has them; they are saved field by field by the editor.
 
-  `expected` is the body the writer last read or wrote. When the row holds
-  something else — an AI translation, the machine API or an import replaced
-  it outside the session — the answer is `{:error, :conflict}` and nothing is
-  written, so live editing never overwrites a body it did not see. A row that
-  already holds `document` answers `:ok` (an outside writer that replaced the
-  body and told the room). `expected: nil` skips the check.
+  `expected` is what the writer saw: `nil` skips the check, a string is the
+  body it last read, and a list holds the digests (`Collab.Store.digest/1`)
+  of every text the room has held since it last agreed with the row. When
+  the row holds something else — an AI translation, the machine API or an
+  import replaced it without the room seeing it — the answer is
+  `{:error, :conflict}` and the body is not written, so live editing never
+  overwrites a body it did not see. The refused text is kept on the row as
+  a recoverable copy instead (`live_stash/3`), so it is never lost, even
+  when the room stops right after. A row that already holds `document`
+  answers `:ok`.
   """
-  @spec write_live_body(String.t(), pos_integer(), String.t(), String.t(), String.t() | nil) ::
+  @spec write_live_body(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t() | [binary()] | nil
+        ) ::
           :ok | {:error, :conflict | :not_found | term()}
   def write_live_body(post_uuid, version_number, language, document, expected)
       when is_binary(post_uuid) and is_binary(language) and is_binary(document) do
@@ -768,7 +781,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
     repo
     |> write_live_body_tx(post_uuid, version_number, language, document, expected)
-    |> after_live_body_write(post_uuid)
+    |> after_live_body_write(post_uuid, version_number, language)
   rescue
     e ->
       if db_exception?(e) do
@@ -788,31 +801,51 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       row = version && DBStorage.lock_content_row!(repo, version.uuid, language)
 
       cond do
-        is_nil(row) -> repo.rollback(:not_found)
-        row.content == document -> :unchanged
-        is_binary(expected) and (row.content || "") != expected -> repo.rollback(:conflict)
-        true -> write_live_body_row(repo, row, version, document)
+        is_nil(row) ->
+          repo.rollback(:not_found)
+
+        row.content == document ->
+          {:unchanged, settle_live_stash(repo, row, document)}
+
+        not seen_by_writer?(row.content || "", expected) ->
+          {:conflict, stash_live_body(repo, row, document)}
+
+        true ->
+          {:written, group_slug} = write_live_body_row(repo, row, version, document)
+          {{:written, group_slug}, settle_live_stash(repo, row, document)}
       end
     end)
   end
 
-  defp after_live_body_write(result, post_uuid) do
+  defp seen_by_writer?(_stored, nil), do: true
+  defp seen_by_writer?(stored, expected) when is_binary(expected), do: stored == expected
+
+  defp seen_by_writer?(stored, digests) when is_list(digests),
+    do: Collab.Store.digest(stored) in digests
+
+  defp after_live_body_write(result, post_uuid, version_number, language) do
     case result do
-      {:ok, :unchanged} ->
-        :ok
+      {:ok, {outcome, stash_changed?}} ->
+        if stash_changed?,
+          do: Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
 
-      {:ok, {:written, group_slug}} when is_binary(group_slug) ->
-        ListingCache.regenerate(group_slug)
-        PublishingPubSub.broadcast_post_updated(group_slug, %{uuid: post_uuid})
-        :ok
-
-      {:ok, {:written, _no_group}} ->
-        :ok
+        live_body_outcome(outcome, post_uuid)
 
       {:error, reason} ->
         {:error, reason}
     end
   end
+
+  defp live_body_outcome(:unchanged, _post_uuid), do: :ok
+  defp live_body_outcome(:conflict, _post_uuid), do: {:error, :conflict}
+
+  defp live_body_outcome({:written, group_slug}, post_uuid) when is_binary(group_slug) do
+    ListingCache.regenerate(group_slug)
+    PublishingPubSub.broadcast_post_updated(group_slug, %{uuid: post_uuid})
+    :ok
+  end
+
+  defp live_body_outcome({:written, _no_group}, _post_uuid), do: :ok
 
   defp write_live_body_row(repo, row, version, document) do
     with {:ok, _} <- DBStorage.update_content(row, %{content: document}),
@@ -827,6 +860,140 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     else
       {:error, reason} -> repo.rollback(reason)
     end
+  end
+
+  # ── The recoverable copy of live text the row refused ──────────────────
+  #
+  # `data["_live_stash"]` on the content row: `%{"conflict" => bool,
+  # "entries" => [%{"content", "at"}]}`, newest first. While a conflict
+  # lasts, every refused write replaces the newest entry (the room's text
+  # only grows from it); a new conflict starts a new entry. An entry leaves
+  # when exactly its text is saved, or when an editor discards it. Written
+  # without moving `updated_at`: it is not an edit of the post.
+
+  @live_stash_key "_live_stash"
+  @live_stash_limit 5
+
+  @doc """
+  The recoverable copies of live text the row refused (newest first) and
+  whether the refusal still stands: `%{conflict: boolean, entries: [%{content:
+  String.t(), at: String.t()}]}`. Empty when there is none.
+  """
+  @spec live_stash(String.t(), pos_integer(), String.t()) :: %{
+          conflict: boolean(),
+          entries: [%{content: String.t(), at: String.t() | nil}]
+        }
+  def live_stash(post_uuid, version_number, language) do
+    with %{uuid: version_uuid} <- DBStorage.get_version(post_uuid, version_number),
+         %{data: data} <- DBStorage.get_content(version_uuid, language) do
+      stash = (data || %{})[@live_stash_key] || %{}
+
+      %{
+        conflict: stash["conflict"] == true,
+        entries: stash_entries(stash)
+      }
+    else
+      _ -> %{conflict: false, entries: []}
+    end
+  end
+
+  defp stash_entries(stash) do
+    for %{"content" => content} = entry <- stash["entries"] || [], is_binary(content) do
+      %{content: content, at: entry["at"]}
+    end
+  end
+
+  @doc """
+  Drops one recoverable copy (by its position in `live_stash/3`'s entries,
+  checked against its text so a list that moved meanwhile drops nothing).
+  """
+  @spec discard_live_stash(String.t(), pos_integer(), String.t(), non_neg_integer(), String.t()) ::
+          :ok | {:error, :not_found}
+  def discard_live_stash(post_uuid, version_number, language, index, content)
+      when is_integer(index) and is_binary(content) do
+    repo = PhoenixKit.RepoHelper.repo()
+
+    result =
+      repo.transaction(fn ->
+        locked = DBStorage.lock_post_row!(repo, post_uuid)
+        version = locked && DBStorage.get_version(post_uuid, version_number)
+        row = version && DBStorage.lock_content_row!(repo, version.uuid, language)
+        stash = row && (row.data || %{})[@live_stash_key]
+        entries = (stash && stash["entries"]) || []
+
+        case Enum.at(entries, index) do
+          %{"content" => ^content} ->
+            put_live_stash(repo, row, Map.put(stash, "entries", List.delete_at(entries, index)))
+
+          _ ->
+            repo.rollback(:not_found)
+        end
+      end)
+
+    case result do
+      {:ok, _} ->
+        Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
+        :ok
+
+      {:error, _} ->
+        {:error, :not_found}
+    end
+  end
+
+  defp stash_live_body(repo, row, document) do
+    stash = (row.data || %{})[@live_stash_key] || %{}
+    entries = stash["entries"] || []
+    entry = %{"content" => document, "at" => DateTime.to_iso8601(UtilsDate.utc_now())}
+
+    entries =
+      case {stash["conflict"], entries} do
+        {_, [%{"content" => ^document} | _]} -> entries
+        {true, [_open | older]} -> [entry | older]
+        _ -> Enum.take([entry | entries], @live_stash_limit)
+      end
+
+    new_stash = %{"conflict" => true, "entries" => entries}
+
+    if new_stash == stash do
+      false
+    else
+      put_live_stash(repo, row, new_stash)
+      true
+    end
+  end
+
+  # A write went through (or the row already held the text): the conflict
+  # is over, and a copy whose text is now the body is not needed any more.
+  defp settle_live_stash(repo, row, document) do
+    case (row.data || %{})[@live_stash_key] do
+      %{} = stash ->
+        entries = Enum.reject(stash["entries"] || [], &(&1["content"] == document))
+        new_stash = %{"conflict" => false, "entries" => entries}
+
+        if new_stash == stash do
+          false
+        else
+          put_live_stash(repo, row, new_stash)
+          true
+        end
+
+      _ ->
+        false
+    end
+  end
+
+  defp put_live_stash(repo, row, %{"entries" => [], "conflict" => false}),
+    do: write_content_data(repo, row, Map.delete(row.data || %{}, @live_stash_key))
+
+  defp put_live_stash(repo, row, stash),
+    do: write_content_data(repo, row, Map.put(row.data || %{}, @live_stash_key, stash))
+
+  defp write_content_data(repo, row, data) do
+    {1, _} =
+      from(c in PublishingContent, where: c.uuid == ^row.uuid)
+      |> repo.update_all(set: [data: data])
+
+    :ok
   end
 
   # Tags are the body's hashtags (see `resolve_tags/2`): a body write
@@ -1938,7 +2105,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # `_stale_fixer` is the merge-conflict recovery stash (StaleFixer's
   # discarded-body snapshots) — without it in the whitelist, the first edit
   # after a heal wiped the only copy of the discarded text.
-  @content_only_data_keys ~w(previous_url_slugs updated_by_uuid custom_css og _stale_fixer)
+  @content_only_data_keys ~w(previous_url_slugs updated_by_uuid custom_css og _stale_fixer _live_stash)
   @og_override_form_keys ~w(og_title og_description og_image_uuid)
   @legacy_promotable_keys ~w(description featured_image_uuid seo_title excerpt)
 
