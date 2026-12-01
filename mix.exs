@@ -118,10 +118,13 @@ defmodule PhoenixKitPublishing.MixProject do
       # what it renders and writes typed text back as text, and 0.10.1 is the
       # floor because of what that first cut got wrong here: `insert_markdown`,
       # which the component toolbar uses, could arrive backslash-escaped, and
-      # text typed after a `[[…]]` link was dropped on save.
+      # text typed after a `[[…]]` link was dropped on save. 0.13.7 is the floor
+      # for live editing: the editor joins a `Leaf.Collab.Room` per document
+      # (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`,
+      # `{:leaf_conflict, …}` and `flush_now/1` answering a store conflict).
       # Keep the ceiling open across later 0.x minors: a three-segment `~>`
       # would strand hosts resolving a newer Leaf alongside core.
-      {:leaf, ">= 0.10.1 and < 1.0.0"},
+      {:leaf, ">= 0.13.7 and < 1.0.0"},
 
       # LiveView for admin pages
       {:phoenix_live_view, "~> 1.0"},

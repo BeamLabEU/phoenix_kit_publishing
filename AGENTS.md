@@ -48,13 +48,15 @@ reorganizer's `ResourceSource`; `PublishingGroup.changeset/2` needs
 reading it as offset 0 — under an older core every timestamp post is stamped
 and syndicated on UTC while the editor shows the site clock. Don't lower it.
 
-The `leaf` requirement is `>= 0.10.1 and < 1.0.0`. The floor is load-bearing:
+The `leaf` requirement is `>= 0.13.7 and < 1.0.0`. The floor is load-bearing:
 the editor waits for correlated `{:leaf_flushed, …}` replies and needs
 `:set_content` to baseline dirty state (both 0.5.1), and passes `tag_previews`
 and `media_url` (0.9.0). 0.10.0 began escaping typed text and got it wrong in
 ways this editor hits: text from `insert_markdown`, which the component toolbar
 uses, could arrive backslash-escaped, and text typed after a `[[…]]` link was
-dropped on save. Both are fixed in 0.10.1. Keep the ceiling open through later
+dropped on save. Both are fixed in 0.10.1. 0.13.7 is the floor for live
+editing (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`
+and `{:leaf_conflict, …}`; see "Live editing" below). Keep the ceiling open through later
 0.x minors; a three-segment `~>` previously held publishing a release behind in
 hosts resolving a newer Leaf alongside core. Hosts must update their Leaf JS
 bundle with the dependency too.
