@@ -871,8 +871,14 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   itself (`write_live_body/5`) runs in the room, which does not know who
   typed what.
   """
-  @spec record_live_body_edit(String.t(), pos_integer(), String.t(), String.t() | nil) :: :ok
-  def record_live_body_edit(post_uuid, version_number, language, actor_uuid)
+  @spec record_live_body_edit(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          keyword() | map()
+        ) :: :ok
+  def record_live_body_edit(post_uuid, version_number, language, actor_uuid, opts \\ [])
       when is_binary(post_uuid) do
     if is_binary(actor_uuid) do
       repo = PhoenixKit.RepoHelper.repo()
@@ -886,7 +892,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       actor_uuid,
       "publishing_post",
       post_uuid,
-      %{"language" => language, "version" => version_number, "via" => "live_editing"}
+      %{"language" => language, "version" => version_number, "via" => "live_editing"},
+      opts
     )
 
     :ok

@@ -5051,6 +5051,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         "The fields were saved, but the text was not: it was changed somewhere else. Choose which text to keep."
       )
 
+  defp body_not_saved_message(_reason),
+    do: gettext("The fields were saved, but the text was not. It is kept here; try again.")
+
   defp body_not_written_message(:conflict),
     do:
       gettext(
@@ -5059,9 +5062,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defp body_not_written_message(_reason),
     do: gettext("The text could not be saved yet, so nothing was switched. Please try again.")
-
-  defp body_not_saved_message(_reason),
-    do: gettext("The fields were saved, but the text was not. It is kept here; try again.")
 
   defp stash_time(at) when is_binary(at) do
     case DateTime.from_iso8601(at) do
