@@ -10,6 +10,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Access
   alias PhoenixKit.Modules.Publishing.Constants
+  alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.ListingCache
@@ -21,6 +22,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
   alias PhoenixKit.Modules.Publishing.Web.PostEditors
   alias PhoenixKit.Settings
+  alias PhoenixKit.Users.Auth
+  alias PhoenixKit.Users.Auth.User
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKit.Utils.Routes
 
@@ -648,7 +651,34 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
         %{}
       end
 
-    assign(socket, :view_totals, totals)
+    socket
+    |> assign(:view_totals, totals)
+    |> assign_post_activity(posts)
+  end
+
+  # Last change and last editor per loaded post, for the row's meta line:
+  # two queries for the posts plus one for their editors, whatever the count.
+  defp assign_post_activity(socket, []), do: assign(socket, :post_activity, %{})
+
+  defp assign_post_activity(socket, posts) do
+    activity = posts |> Enum.map(& &1.uuid) |> DBStorage.post_activity()
+
+    editors =
+      activity
+      |> Map.values()
+      |> Enum.map(& &1.editor_uuid)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Auth.get_users_by_uuids()
+      |> Map.new(&{&1.uuid, &1})
+
+    assign(
+      socket,
+      :post_activity,
+      Map.new(activity, fn {uuid, entry} ->
+        {uuid, %{updated_at: entry.updated_at, editor: Map.get(editors, entry.editor_uuid)}}
+      end)
+    )
   end
 
   # Case-insensitive substring over the primary title, slug, and every
@@ -984,390 +1014,417 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     LanguageHelpers.build_post_languages(post, enabled_languages, primary_language)
   end
 
+  # The post's own date ("12 Mar 2026 at 10:00") when it has one; nil
+  # instead of `format_datetime/3`'s "Unsaved draft" stand-in, which read as
+  # a state on every saved slug-mode draft.
+  defp post_date_text(post, user, settings) do
+    case format_datetime(post, user, settings) do
+      text when is_binary(text) ->
+        if text == gettext("Unsaved draft"), do: nil, else: text
+
+      _ ->
+        nil
+    end
+  end
+
+  # The edit link of a row: published posts open pinned to the LIVE version
+  # (what readers see); drafts open the newest revision.
+  defp post_edit_url(group_slug, post, lang) do
+    Helpers.build_edit_url(group_slug, post, lang: lang, version: post[:live_version])
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
     <div class="container flex-col mx-auto px-4 py-6">
-    <%!-- Header Section --%>
-    <% group_slug = (@current_group && @current_group["slug"]) || @group_slug || "your-group" %>
-    <% public_url =
-      @endpoint_url <> PublishingHTML.group_listing_path(@default_url_language, group_slug) %>
-    <%!-- The group's name is the page title, which the admin layout's trail
-      already shows (with the way back to Publishing); no second heading. --%>
-    <.admin_page_header>
+      <% group_slug = (@current_group && @current_group["slug"]) || @group_slug || "your-group" %>
       <% has_published = Map.get(@post_status_counts, Constants.status_published(), 0) > 0 %>
-      <%= if has_published do %>
-        <div class="text-sm text-base-content/60 mt-0.5">
-          <p>
-            <span class="font-medium text-base-content">{gettext("Public URL")}: </span>
-            <a
-              href={public_url}
-              target="_blank"
-              class="link link-hover font-mono break-all text-xs"
-            >
-              {public_url}
-            </a>
-          </p>
-        </div>
-      <% end %>
-      <:actions>
-        <.button
-          type="button"
-          variant="outline"
-          size="sm"
-          class="shadow-none"
-          phx-click="refresh"
-          phx-disable-with={gettext("Refreshing…")}
-        >
-          <.icon name="hero-arrow-path" class="w-4 h-4 mr-1" /> {gettext("Refresh")}
-        </.button>
-        <.button
-          navigate={Routes.path("/admin/publishing/categories/#{group_slug}")}
-          variant="outline"
-          size="sm"
-          class="shadow-none"
-        >
-          <.icon name="hero-tag" class="w-4 h-4 mr-1" /> {gettext("Categories")}
-        </.button>
-        <.button
-          :if={@can_manage_groups}
-          navigate={Routes.path("/admin/publishing/edit-group/#{group_slug}")}
-          variant="outline"
-          size="sm"
-          class="shadow-none"
-        >
-          <.icon name="hero-cog-6-tooth" class="w-4 h-4 mr-1" /> {gettext("Settings")}
-        </.button>
-        <.button
-          type="button"
-          size="sm"
-          phx-click="create_post"
-          phx-disable-with={gettext("Creating…")}
-        >
-          <.icon name="hero-plus" class="w-4 h-4 mr-1" /> {gettext("Create Post")}
-        </.button>
-      </:actions>
-    </.admin_page_header>
-
-    <div class="space-y-4">
-      <div class="flex-1">
-        <%!-- Status Tabs — only show tabs that have posts, hide if only 1 tab --%>
-        <% all_tabs = [
-          {"published", gettext("Published")},
-          {"draft", gettext("Draft")},
-          {"archived", gettext("Archived")},
-          {"trashed", gettext("Trash")}
-        ] %>
-        <% visible_tabs =
-          for {mode, label} <- all_tabs,
-              count = Map.get(@post_status_counts, mode, 0),
-              count > 0 or @post_view_mode == mode do
-            %{id: mode, label: label, badge: if(count > 0, do: count)}
-          end %>
-        <%= if length(visible_tabs) > 1 do %>
-          <.nav_tabs
-            variant={:border}
-            active_tab={@post_view_mode}
-            on_change="switch_post_view"
-            tabs={visible_tabs}
-            class="mb-3"
-          />
-        <% end %>
-
+      <%!-- The group's name is the page title, which the admin layout's trail
+        already shows (with the way back to Publishing); no second heading.
+        The header row's left side carries the post filter instead. --%>
+      <.admin_page_header class="mb-3 sm:mb-4">
         <%!-- Admin post filter — in-memory over the already-loaded set (all
           posts live in assigns; visible_count only truncates display), so it
           matches across every language title + slug instantly. --%>
-        <.search_toolbar
-          :if={not @loading}
-          value={@post_search}
-          on_change="search_posts"
-          name="q"
-          placeholder={gettext("Filter posts…")}
-          debounce={200}
-          loading_indicator
-          class="mb-3 max-w-xs"
-        />
-        <label :if={not @loading} class="mb-3 flex items-center gap-2 text-sm" data-protected-filter>
-          <input
-            type="checkbox"
-            checked={@only_protected}
-            phx-click="toggle_only_protected"
-            class="checkbox checkbox-sm"
+        <div class="flex flex-wrap items-center gap-2" data-post-filters>
+          <.search_toolbar
+            id="post-search"
+            value={@post_search}
+            on_change="search_posts"
+            name="q"
+            placeholder={gettext("Filter posts…")}
+            debounce={200}
+            loading_indicator
+            class="w-full sm:w-72"
           />
-          <.icon name="hero-lock-closed" class="w-4 h-4" /> {gettext("Protected posts only")}
-        </label>
-
-        <%= if @loading do %>
-          <%!-- Skeleton placeholders matching post card layout.
-               Uses bg-base-200 instead of DaisyUI skeleton class because
-               skeleton depends on --color-base-300 which is white in some themes. --%>
-          <div class="grid gap-4 animate-pulse">
-            <%= for _i <- 1..3 do %>
-              <div class="card bg-base-100 shadow-sm border border-base-200 overflow-hidden">
-                <div class="card-body p-4 md:p-5 min-w-0 space-y-3">
-                  <div class="flex items-center gap-2">
-                    <div class="bg-base-200 h-3 w-32 rounded"></div>
-                    <div class="bg-base-200 h-4 w-16 rounded-full"></div>
-                  </div>
-                  <div class="bg-base-200 h-6 w-3/4 rounded"></div>
-                  <div class="border-t border-base-200 pt-3 mt-1">
-                    <div class="flex items-center gap-2">
-                      <div class="bg-base-200 h-8 w-28 rounded-lg"></div>
-                      <div class="bg-base-200 h-8 w-24 rounded-lg"></div>
-                    </div>
-                  </div>
-                  <div class="border-t border-base-200 pt-2 flex justify-end">
-                    <div class="bg-base-200 h-6 w-6 rounded"></div>
-                  </div>
-                </div>
-              </div>
-            <% end %>
-          </div>
-        <% else %>
-          <% filtered_posts =
-            @posts
-            |> filter_posts_by_search(@post_search)
-            |> filter_protected(@only_protected) %>
-          <%= if filtered_posts == [] do %>
-            <%= cond do %>
-              <% @post_search != "" and @posts != [] -> %>
-                <.empty_state
-                  icon="hero-magnifying-glass"
-                  title={gettext("No posts match your filter")}
-                  class="py-8"
-                />
-              <% @post_view_mode == "trashed" -> %>
-                <.empty_state icon="hero-trash" title={gettext("Trash is empty")} class="py-8" />
-              <% true -> %>
-                <.empty_state
-                  icon="hero-document-text"
-                  title={gettext("No posts found")}
-                  class="py-8"
-                />
-            <% end %>
-          <% else %>
-            <% date_counts = PublishingHTML.build_date_counts(@posts) %>
-            <% visible_posts = Enum.take(filtered_posts, @visible_count) %>
-            <div class="grid gap-4">
-              <%= for post <- visible_posts do %>
-                <% group_slug =
-                  post.group || (@current_group && @current_group["slug"]) || @group_slug ||
-                    "group" %>
-                <%!-- Use site default primary language base for public URL preview --%>
-                <% post_primary_lang = @default_url_language %>
-                <%!-- Build the public URL from the site primary URL language. --%>
-                <% public_url =
-                  PublishingHTML.build_post_url(
-                    group_slug,
-                    post,
-                    post_primary_lang,
-                    date_counts
-                  ) %>
-                <% full_public_url = @endpoint_url <> public_url %>
-                <%!-- Version info (only for slug-mode posts) --%>
-                <% version_count = length(Map.get(post, :available_versions) || []) %>
-                <% is_versioned = PhoenixKit.Modules.Publishing.Constants.slug_mode?(post.mode) %>
-                <% post_status = post.metadata.status %>
-                <div class="card bg-base-100 shadow-sm border border-base-200 overflow-hidden">
-                  <div class="card-body p-4 md:p-5 min-w-0">
-                    <%!-- Post info section --%>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2 text-xs uppercase tracking-wide text-base-content/60">
-                        <span>
-                          {format_datetime(post, @phoenix_kit_current_user, @date_time_settings)}
-                        </span>
-                        <span
-                          :if={post[:access_protected]}
-                          class="badge badge-xs badge-warning gap-1"
-                          title={gettext("Only some readers can open this post")}
-                          data-access-lock
-                        >
-                          <.icon name="hero-lock-closed" class="w-3 h-3" /> {gettext("Protected")}
-                        </span>
-                        <span :if={@view_totals[post.uuid]} class="inline-flex items-center gap-1">
-                          <.icon name="hero-eye" class="w-3 h-3" />
-                          {@view_totals[post.uuid]}
-                        </span>
-                        <%!-- Version info (show published version and count) --%>
-                        <%= if is_versioned do %>
-                          <% {display_version, display_status, _label} =
-                            get_display_version(post) %>
-                          <%!-- The colours of core's status_badge (draft warning,
-                            archived ghost), as on PostShow and in the editor. --%>
-                          <span class={[
-                            "badge badge-xs gap-1",
-                            Constants.published?(display_status) && "badge-success",
-                            display_status == "draft" && "badge-warning",
-                            display_status not in ["draft", "published"] && "badge-ghost"
-                          ]}>
-                            <%= if version_count > 1 do %>
-                              {ngettext("%{count} version", "%{count} versions", version_count,
-                                count: version_count
-                              )}
-                              <span class="opacity-50">|</span>
-                            <% end %>
-                            {gettext("showing")} v{display_version}
-                          </span>
-                        <% end %>
-                      </div>
-                      <h3 class="text-xl font-semibold text-base-content mt-1 truncate">
-                        <%= if @post_view_mode == "trashed" do %>
-                          {post.metadata.title || gettext("Untitled post")}
-                        <% else %>
-                          <%!-- Published posts open pinned to the LIVE version
-                            (what readers see); drafts open the newest revision.
-                            All versions stay editable (variant versioning). --%>
-                          <.link
-                            navigate={
-                              Helpers.build_edit_url(group_slug, post,
-                                lang: post_primary_lang,
-                                version: post[:live_version]
-                              )
-                            }
-                            class="hover:text-primary transition-colors"
-                          >
-                            {post.metadata.title || gettext("Untitled post")}
-                          </.link>
-                        <% end %>
-                      </h3>
-                      <PostEditors.post_faces
-                        :if={@post_view_mode != "trashed"}
-                        editors={@post_editors}
-                        post_uuid={post.uuid}
-                        scope={@phoenix_kit_current_scope}
-                      />
-                      <%= if Constants.published?(post_status) and @post_view_mode != "trashed" do %>
-                        <p class="text-xs text-base-content/50">
-                          <span class="font-medium text-base-content">
-                            {gettext("Public URL")}:
-                          </span>
-                          <a
-                            href={full_public_url}
-                            target="_blank"
-                            class="link link-hover font-mono break-all text-xs"
-                          >
-                            {full_public_url}
-                          </a>
-                        </p>
-                      <% end %>
-                    </div>
-                    <%!-- Languages section --%>
-                    <div class="border-t border-base-200 pt-3 mt-3 space-y-2">
-                      <%!-- Build all languages for display --%>
-                      <% all_languages =
-                        build_post_languages(
-                          post,
-                          @group_slug,
-                          @enabled_languages,
-                          @current_locale
-                        ) %>
-
-                      <%!-- Status control + actions --%>
-                      <div class="flex items-center gap-2">
-                        <%= if @post_view_mode != "trashed" do %>
-                          <form
-                            id={"status-#{post[:uuid]}-#{post_status}"}
-                            phx-change="change_status"
-                          >
-                            <input type="hidden" name="uuid" value={post[:uuid]} />
-                            <div class={[
-                              "inline-flex items-center h-[2.5em] rounded-lg border transition-colors",
-                              Constants.published?(post_status) &&
-                                "bg-success/10 border-success/20 hover:bg-success/20",
-                              post_status == "draft" &&
-                                "bg-warning/10 border-warning/20 hover:bg-warning/20",
-                              post_status == "archived" &&
-                                "bg-base-200/60 border-base-300 hover:bg-base-200"
-                            ]}>
-                              <label class={[
-                                "select text-xs font-medium min-h-0 h-full pl-2.5 pr-7 bg-transparent border-none focus:outline-none cursor-pointer w-auto",
-                                Constants.published?(post_status) && "text-success",
-                                post_status == "draft" && "text-warning",
-                                post_status == "archived" && "text-base-content/60"
-                              ]}>
-                                <select name="status" aria-label={gettext("Status")}>
-                                  <option value="draft" selected={post_status == "draft"}>
-                                    {gettext("Draft")}
-                                  </option>
-                                  <option value="published" selected={Constants.published?(post_status)}>
-                                    {gettext("Published")}
-                                  </option>
-                                  <option value="archived" selected={post_status == "archived"}>
-                                    {gettext("Archived")}
-                                  </option>
-                                </select>
-                              </label>
-                            </div>
-                          </form>
-                        <% end %>
-                        <%= if @post_view_mode != "trashed" do %>
-                          <button
-                            type="button"
-                            phx-click="trash_post"
-                            phx-value-uuid={post[:uuid]}
-                            phx-disable-with={gettext("Trashing…")}
-                            class="inline-flex items-center gap-1.5 px-2.5 h-[2.5em] rounded-lg border border-error/20 bg-error/5 hover:bg-error/15 text-error/60 hover:text-error transition-colors cursor-pointer"
-                            data-confirm={gettext("Move this post to trash?")}
-                            title={gettext("Move to trash")}
-                          >
-                            <.icon name="hero-trash" class="w-3.5 h-3.5" />
-                          </button>
-                        <% else %>
-                          <button
-                            type="button"
-                            phx-click="restore_post"
-                            phx-value-uuid={post[:uuid]}
-                            phx-disable-with={gettext("Restoring…")}
-                            data-confirm={
-                              post[:live_version] &&
-                                gettext(
-                                  "This post has a live version: restoring it puts it back on the public site. Restore?"
-                                )
-                            }
-                            class="inline-flex items-center gap-1.5 px-2.5 h-[2.5em] rounded-lg border border-success/30 bg-success/10 hover:bg-success/20 text-success font-medium transition-colors cursor-pointer"
-                            title={gettext("Restore")}
-                          >
-                            <.icon name="hero-arrow-uturn-left" class="w-3.5 h-3.5" />
-                            <span class="text-xs font-medium">{gettext("Restore")}</span>
-                          </button>
-                        <% end %>
-                      </div>
-
-                      <%!-- All languages shown equally --%>
-                      <%= if @post_view_mode == "trashed" do %>
-                        <div class="opacity-60 pointer-events-none">
-                          <.language_switcher
-                            languages={all_languages}
-                            show_status={true}
-                            show_add={false}
-                            size={:sm}
-                          />
-                        </div>
-                      <% else %>
-                        <.language_switcher
-                          languages={all_languages}
-                          show_status={true}
-                          show_add={true}
-                          on_click="language_action"
-                          size={:sm}
-                        />
-                      <% end %>
-                    </div>
-                  </div>
-                </div>
-              <% end %>
-            </div>
-            <.load_more
-              loaded={length(visible_posts)}
-              total={length(filtered_posts)}
-              on_load_more="load_more"
-              noun_plural={gettext("posts")}
+          <label
+            class={[
+              "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-field border text-xs font-medium cursor-pointer select-none transition-colors",
+              if(@only_protected,
+                do: "border-warning/50 bg-warning/10 text-warning",
+                else: "border-base-300 text-base-content/70 hover:bg-base-200"
+              )
+            ]}
+            title={gettext("Protected posts only")}
+            data-protected-filter
+          >
+            <input
+              type="checkbox"
+              checked={@only_protected}
+              phx-click="toggle_only_protected"
+              class="checkbox checkbox-xs"
             />
+            <.icon name="hero-lock-closed" class="w-3.5 h-3.5" />
+            <span>{gettext("Protected posts only")}</span>
+          </label>
+        </div>
+        <:actions>
+          <%!-- One wrapper: the header stretches each direct child to full
+            width on phones, so the secondary buttons share one row there
+            (icon-only) and Create Post takes its own. --%>
+          <div class="flex items-center gap-1">
+            <.button
+              :if={has_published}
+              href={@endpoint_url <> PublishingHTML.group_listing_path(@default_url_language, group_slug)}
+              target="_blank"
+              rel="noopener"
+              variant="ghost"
+              size="sm"
+              aria-label={gettext("View public site")}
+              title={gettext("View public site")}
+              data-group-public-link
+            >
+              <.icon name="hero-arrow-top-right-on-square" class="w-4 h-4" />
+              <span class="hidden lg:inline">{gettext("Public")}</span>
+            </.button>
+            <.button
+              type="button"
+              variant="ghost"
+              size="sm"
+              phx-click="refresh"
+              phx-disable-with={gettext("Refreshing…")}
+              aria-label={gettext("Refresh")}
+              title={gettext("Refresh")}
+            >
+              <.icon name="hero-arrow-path" class="w-4 h-4" />
+              <span class="hidden lg:inline">{gettext("Refresh")}</span>
+            </.button>
+            <.button
+              navigate={Routes.path("/admin/publishing/categories/#{group_slug}")}
+              variant="ghost"
+              size="sm"
+              aria-label={gettext("Categories")}
+              title={gettext("Categories")}
+            >
+              <.icon name="hero-tag" class="w-4 h-4" />
+              <span class="hidden sm:inline">{gettext("Categories")}</span>
+            </.button>
+            <.button
+              :if={@can_manage_groups}
+              navigate={Routes.path("/admin/publishing/edit-group/#{group_slug}")}
+              variant="ghost"
+              size="sm"
+              aria-label={gettext("Settings")}
+              title={gettext("Settings")}
+            >
+              <.icon name="hero-cog-6-tooth" class="w-4 h-4" />
+              <span class="hidden sm:inline">{gettext("Settings")}</span>
+            </.button>
+          </div>
+          <.button
+            type="button"
+            size="sm"
+            phx-click="create_post"
+            phx-disable-with={gettext("Creating…")}
+          >
+            <.icon name="hero-plus" class="w-4 h-4" /> {gettext("Create Post")}
+          </.button>
+        </:actions>
+      </.admin_page_header>
+
+      <%!-- Status Tabs — only show tabs that have posts, hide if only 1 tab --%>
+      <% all_tabs = [
+        {"published", gettext("Published")},
+        {"draft", gettext("Draft")},
+        {"archived", gettext("Archived")},
+        {"trashed", gettext("Trash")}
+      ] %>
+      <% visible_tabs =
+        for {mode, label} <- all_tabs,
+            count = Map.get(@post_status_counts, mode, 0),
+            count > 0 or @post_view_mode == mode do
+          %{id: mode, label: label, badge: if(count > 0, do: count)}
+        end %>
+      <.nav_tabs
+        :if={length(visible_tabs) > 1}
+        variant={:border}
+        active_tab={@post_view_mode}
+        on_change="switch_post_view"
+        tabs={visible_tabs}
+        class="mb-3"
+      />
+
+      <%= if @loading do %>
+        <%!-- Skeleton rows matching the post row layout. bg-base-200 rather
+          than daisyUI's skeleton, which depends on --color-base-300 (white
+          in some themes). --%>
+        <ul class="card bg-base-100 border border-base-200 divide-y divide-base-200 animate-pulse">
+          <li :for={_i <- 1..4} class="flex items-center gap-4 px-4 py-3">
+            <div class="flex-1 space-y-2">
+              <div class="bg-base-200 h-4 w-1/2 rounded"></div>
+              <div class="bg-base-200 h-3 w-1/3 rounded"></div>
+            </div>
+            <div class="bg-base-200 h-6 w-24 rounded-field"></div>
+            <div class="bg-base-200 h-6 w-6 rounded-field"></div>
+          </li>
+        </ul>
+      <% else %>
+        <% filtered_posts =
+          @posts
+          |> filter_posts_by_search(@post_search)
+          |> filter_protected(@only_protected) %>
+        <%= if filtered_posts == [] do %>
+          <%= cond do %>
+            <% (@post_search != "" or @only_protected) and @posts != [] -> %>
+              <.empty_state
+                icon="hero-magnifying-glass"
+                title={gettext("No posts match your filter")}
+                class="py-8"
+              />
+            <% @post_view_mode == "trashed" -> %>
+              <.empty_state icon="hero-trash" title={gettext("Trash is empty")} class="py-8" />
+            <% true -> %>
+              <.empty_state
+                icon="hero-document-text"
+                title={gettext("No posts found")}
+                class="py-8"
+              >
+                <.button
+                  type="button"
+                  size="sm"
+                  phx-click="create_post"
+                  phx-disable-with={gettext("Creating…")}
+                >
+                  <.icon name="hero-plus" class="w-4 h-4" /> {gettext("Create Post")}
+                </.button>
+              </.empty_state>
           <% end %>
+        <% else %>
+          <% date_counts = PublishingHTML.build_date_counts(@posts) %>
+          <% visible_posts = Enum.take(filtered_posts, @visible_count) %>
+          <ul
+            id="post-list"
+            class="card bg-base-100 border border-base-200 shadow-sm divide-y divide-base-200 overflow-hidden"
+          >
+            <%= for post <- visible_posts do %>
+              <% post_group =
+                post.group || (@current_group && @current_group["slug"]) || @group_slug ||
+                  "group" %>
+              <%!-- Public URLs and edit links use the site's primary URL language. --%>
+              <% public_path =
+                PublishingHTML.build_post_url(post_group, post, @default_url_language, date_counts) %>
+              <.post_row
+                post={post}
+                trashed={@post_view_mode == "trashed"}
+                edit_url={post_edit_url(post_group, post, @default_url_language)}
+                public_path={public_path}
+                public_url={@endpoint_url <> public_path}
+                date_text={
+                  post_date_text(post, @phoenix_kit_current_user, @date_time_settings)
+                }
+                activity={@post_activity[post.uuid]}
+                views={@view_totals[post.uuid]}
+                languages={
+                  build_post_languages(post, @group_slug, @enabled_languages, @current_locale)
+                }
+              >
+                <:presence :if={@post_view_mode != "trashed"}>
+                  <PostEditors.post_faces
+                    editors={@post_editors}
+                    post_uuid={post.uuid}
+                    scope={@phoenix_kit_current_scope}
+                  />
+                </:presence>
+              </.post_row>
+            <% end %>
+          </ul>
+          <.load_more
+            loaded={length(visible_posts)}
+            total={length(filtered_posts)}
+            on_load_more="load_more"
+            noun_plural={gettext("posts")}
+          />
+        <% end %>
+      <% end %>
+    </div>
+    """
+  end
+
+  @doc """
+  One post in the admin list: title, a meta line (version, date, last
+  change and editor, views, public address) and the row's controls
+  (languages, status, trash/restore). Every row of the list is this one
+  component; the `:presence` slot renders beside the title, for whoever
+  is in the post's editor.
+  """
+  attr :post, :map, required: true
+  attr :trashed, :boolean, default: false
+  attr :edit_url, :string, required: true
+  attr :public_path, :string, required: true
+  attr :public_url, :string, required: true
+  attr :date_text, :string, default: nil
+  attr :activity, :map, default: nil, doc: "`%{updated_at:, editor:}` or nil"
+  attr :views, :integer, default: nil
+  attr :languages, :list, default: []
+  slot :presence
+
+  def post_row(assigns) do
+    post = assigns.post
+
+    {display_version, _status, _label} =
+      if Constants.slug_mode?(post.mode), do: get_display_version(post), else: {nil, nil, nil}
+
+    assigns =
+      assigns
+      |> assign(:status, post.metadata.status)
+      |> assign(:title, post.metadata.title || gettext("Untitled post"))
+      |> assign(:display_version, display_version)
+      |> assign(:version_count, length(Map.get(post, :available_versions) || []))
+      |> assign(:editor, assigns.activity && assigns.activity[:editor])
+      |> assign(:updated_at, assigns.activity && assigns.activity[:updated_at])
+
+    ~H"""
+    <li
+      class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:gap-4 hover:bg-base-200/40 transition-colors"
+      data-post-row={@post.uuid}
+    >
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 min-w-0">
+          <%= if @trashed do %>
+            <span class="font-medium truncate text-base-content/70">{@title}</span>
+          <% else %>
+            <.link navigate={@edit_url} class="font-medium truncate hover:text-primary transition-colors">
+              {@title}
+            </.link>
+          <% end %>
+          <span
+            :if={@post[:access_protected]}
+            class="badge badge-xs badge-warning gap-1 shrink-0"
+            title={gettext("Only some readers can open this post")}
+            data-access-lock
+          >
+            <.icon name="hero-lock-closed" class="w-3 h-3" /> {gettext("Protected")}
+          </span>
+          {render_slot(@presence)}
+        </div>
+        <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/60">
+          <%!-- Slug-mode posts are versioned: the version on show (the live
+            one when there is one) and how many there are. --%>
+          <span :if={@display_version} class="inline-flex items-center gap-1" data-post-version>
+            <span class="font-mono">v{@display_version}</span>
+            <span :if={@version_count > 1} class="text-base-content/50">
+              ({ngettext("%{count} version", "%{count} versions", @version_count,
+                count: @version_count
+              )})
+            </span>
+          </span>
+          <span :if={@date_text} class="inline-flex items-center gap-1">
+            <.icon name="hero-calendar" class="w-3.5 h-3.5" /> {@date_text}
+          </span>
+          <span :if={@updated_at} class="inline-flex items-center gap-1" data-post-updated>
+            <.icon name="hero-clock" class="w-3.5 h-3.5" />
+            {gettext("Updated")} <.time_ago datetime={@updated_at} class="" />
+          </span>
+          <span
+            :if={@editor}
+            class="inline-flex items-center gap-1 min-w-0"
+            title={gettext("Last edited by %{name}", name: User.display_name(@editor))}
+            data-post-editor
+          >
+            <.user_avatar user={@editor} size="xs" />
+            <span class="truncate max-w-40">{User.display_name(@editor)}</span>
+          </span>
+          <span :if={@views} class="inline-flex items-center gap-1">
+            <.icon name="hero-eye" class="w-3.5 h-3.5" /> {@views}
+          </span>
+          <a
+            :if={Constants.published?(@status) and not @trashed}
+            href={@public_url}
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-1 min-w-0 link link-hover font-mono"
+            title={@public_url}
+            data-post-public-link
+          >
+            <.icon name="hero-arrow-top-right-on-square" class="w-3.5 h-3.5 shrink-0" />
+            <span class="truncate max-w-60">{@public_path}</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 md:flex-nowrap md:justify-end shrink-0">
+        <%= if @trashed do %>
+          <div class="opacity-60 pointer-events-none">
+            <.language_switcher languages={@languages} show_status={true} show_add={false} size={:xs} />
+          </div>
+          <button
+            type="button"
+            phx-click="restore_post"
+            phx-value-uuid={@post[:uuid]}
+            phx-disable-with={gettext("Restoring…")}
+            data-confirm={
+              @post[:live_version] &&
+                gettext(
+                  "This post has a live version: restoring it puts it back on the public site. Restore?"
+                )
+            }
+            class="btn btn-ghost btn-xs text-success gap-1"
+            title={gettext("Restore")}
+          >
+            <.icon name="hero-arrow-uturn-left" class="w-3.5 h-3.5" /> {gettext("Restore")}
+          </button>
+        <% else %>
+          <.language_switcher
+            languages={@languages}
+            show_status={true}
+            show_add={true}
+            on_click="language_action"
+            size={:xs}
+          />
+          <form id={"status-#{@post[:uuid]}-#{@status}"} phx-change="change_status">
+            <input type="hidden" name="uuid" value={@post[:uuid]} />
+            <select
+              name="status"
+              aria-label={gettext("Status")}
+              class={[
+                "select select-xs w-28 font-medium",
+                Constants.published?(@status) && "select-success text-success",
+                @status == "draft" && "select-warning text-warning",
+                @status == "archived" && "text-base-content/60"
+              ]}
+            >
+              <option value="draft" selected={@status == "draft"}>{gettext("Draft")}</option>
+              <option value="published" selected={Constants.published?(@status)}>
+                {gettext("Published")}
+              </option>
+              <option value="archived" selected={@status == "archived"}>{gettext("Archived")}</option>
+            </select>
+          </form>
+          <button
+            type="button"
+            phx-click="trash_post"
+            phx-value-uuid={@post[:uuid]}
+            phx-disable-with={gettext("Trashing…")}
+            class="btn btn-ghost btn-xs btn-square text-base-content/50 hover:text-error hover:bg-error/10"
+            data-confirm={gettext("Move this post to trash?")}
+            aria-label={gettext("Move to trash")}
+            title={gettext("Move to trash")}
+          >
+            <.icon name="hero-trash" class="w-4 h-4" />
+          </button>
         <% end %>
       </div>
-    </div>
-    </div>
+    </li>
     """
   end
 end
