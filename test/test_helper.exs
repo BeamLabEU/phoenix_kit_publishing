@@ -138,8 +138,7 @@ end
 
 # Phoenix.Presence-via-`use` (PhoenixKit.Modules.Publishing.Presence)
 # needs an actual Presence GenServer running, otherwise PresenceHelpers
-# functions raise on `Presence.list/1`. The Editor LV's collaborative
-# subsystem subscribes to this via PresenceHelpers.subscribe_to_editing/1.
+# functions raise on `Presence.list/1`. The Editor tracks itself there.
 # Phoenix.Presence-via-`use` exposes child_spec/1; start under a tiny
 # supervisor so the Presence registry is up before any test runs.
 # Reference: phoenix_kit_entities AGENTS.md notes the same trap for
@@ -149,6 +148,15 @@ end
     [PhoenixKit.Modules.Publishing.Presence],
     strategy: :one_for_one,
     name: PhoenixKitPublishing.Test.PresenceSupervisor
+  )
+
+# Live editing: the Registry and DynamicSupervisor `Publishing.Collab` starts
+# the per-document rooms under (part of `Publishing.children/0` in a host).
+{:ok, _pid} =
+  Supervisor.start_link(
+    PhoenixKit.Modules.Publishing.Collab.children(),
+    strategy: :one_for_one,
+    name: PhoenixKitPublishing.Test.CollabSupervisor
   )
 
 # Pin PhoenixKit's URL prefix to "/" so public URLs built by the module

@@ -1368,6 +1368,20 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     |> repo.one()
   end
 
+  @doc """
+  Row-locks one language row of a version (`FOR UPDATE`) inside the caller's
+  transaction and returns it fresh (or nil). The live-editing store takes it
+  so its optimistic check and its write see the same row.
+  """
+  @spec lock_content_row!(module(), String.t(), String.t()) :: PublishingContent.t() | nil
+  def lock_content_row!(repo, version_uuid, language) do
+    from(c in PublishingContent,
+      where: c.version_uuid == ^version_uuid and c.language == ^language,
+      lock: "FOR UPDATE"
+    )
+    |> repo.one()
+  end
+
   @doc "Gets a version by its uuid."
   @spec get_version_by_uuid(String.t()) :: PublishingVersion.t() | nil
   def get_version_by_uuid(version_uuid) do

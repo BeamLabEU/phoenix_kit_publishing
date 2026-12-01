@@ -48,6 +48,10 @@ config :phoenix_kit_publishing, PhoenixKitPublishing.Test.DispatchEndpoint,
   render_errors: [formats: [html: PhoenixKitPublishing.Test.Layouts]],
   live_view: [signing_salt: "publishing-dispatch-live-view-salt-123456"]
 
+# Live-editing rooms write a paused body sooner than in production, so the
+# tests watch the flush instead of sleeping through it.
+config :phoenix_kit_publishing, :live_editing, flush_after: 50, idle_after: 300
+
 config :phoenix, :json_library, Jason
 
 config :logger, level: :warning

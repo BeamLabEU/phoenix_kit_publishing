@@ -16,6 +16,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.ActivityLog
   alias PhoenixKit.Modules.Publishing.Categories
+  alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.Constants
 
   @status_published Constants.status_published()
@@ -706,6 +707,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       {:ok, updated_post} ->
         ListingCache.regenerate(group_slug)
         if sitemap_changed?(post, updated_post), do: SitemapRefresh.request()
+        notify_live_room(updated_post, post, params)
 
         unless Map.get(opts_map, :skip_broadcast, false) do
           PublishingPubSub.broadcast_post_updated(group_slug, updated_post)
@@ -741,6 +743,124 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
     maybe_publish_after_save(result, group_slug, post, params, opts_map, audit_meta)
   end
+
+  @doc """
+  Writes the body of one language of one version, and nothing else — the
+  live-editing store's flush (`Publishing.Collab.Store`).
+
+  Only the `content` column moves (with `updated_at`), plus what is derived
+  from the body: the version's tags, the group listing and the
+  `:post_updated` broadcast. Title, slug and every other field stay as the row
+  has them; they are saved field by field by the editor.
+
+  `expected` is the body the writer last read or wrote. When the row holds
+  something else — an AI translation, the machine API or an import replaced
+  it outside the session — the answer is `{:error, :conflict}` and nothing is
+  written, so live editing never overwrites a body it did not see. A row that
+  already holds `document` answers `:ok` (an outside writer that replaced the
+  body and told the room). `expected: nil` skips the check.
+  """
+  @spec write_live_body(String.t(), pos_integer(), String.t(), String.t(), String.t() | nil) ::
+          :ok | {:error, :conflict | :not_found | term()}
+  def write_live_body(post_uuid, version_number, language, document, expected)
+      when is_binary(post_uuid) and is_binary(language) and is_binary(document) do
+    repo = PhoenixKit.RepoHelper.repo()
+
+    repo
+    |> write_live_body_tx(post_uuid, version_number, language, document, expected)
+    |> after_live_body_write(post_uuid)
+  rescue
+    e ->
+      if db_exception?(e) do
+        Logger.warning("[Publishing] write_live_body DB error: #{inspect(e)}")
+        {:error, :db_update_failed}
+      else
+        reraise(e, __STACKTRACE__)
+      end
+  end
+
+  defp write_live_body_tx(repo, post_uuid, version_number, language, document, expected) do
+    repo.transaction(fn ->
+      # The same lock every save and publish takes, so the tags merge below
+      # cannot race a field save's version.data write.
+      locked = DBStorage.lock_post_row!(repo, post_uuid)
+      version = locked && DBStorage.get_version(post_uuid, version_number)
+      row = version && DBStorage.lock_content_row!(repo, version.uuid, language)
+
+      cond do
+        is_nil(row) -> repo.rollback(:not_found)
+        row.content == document -> :unchanged
+        is_binary(expected) and (row.content || "") != expected -> repo.rollback(:conflict)
+        true -> write_live_body_row(repo, row, version, document)
+      end
+    end)
+  end
+
+  defp after_live_body_write(result, post_uuid) do
+    case result do
+      {:ok, :unchanged} ->
+        :ok
+
+      {:ok, {:written, group_slug}} when is_binary(group_slug) ->
+        ListingCache.regenerate(group_slug)
+        PublishingPubSub.broadcast_post_updated(group_slug, %{uuid: post_uuid})
+        :ok
+
+      {:ok, {:written, _no_group}} ->
+        :ok
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp write_live_body_row(repo, row, version, document) do
+    with {:ok, _} <- DBStorage.update_content(row, %{content: document}),
+         :ok <- refresh_version_tags(version) do
+      group_slug =
+        case DBStorage.get_post_by_uuid(version.post_uuid, [:group]) do
+          %{group: %{slug: slug}} -> slug
+          _ -> nil
+        end
+
+      {:written, group_slug}
+    else
+      {:error, reason} -> repo.rollback(reason)
+    end
+  end
+
+  # Tags are the body's hashtags (see `resolve_tags/2`): a body write
+  # re-derives them across every language of the version.
+  defp refresh_version_tags(version) do
+    version = DBStorage.get_version_by_uuid(version.uuid) || version
+    tags = resolve_tags(version, %{"content" => ""})
+
+    if tags == (version.data || %{})["tags"] do
+      :ok
+    else
+      case DBStorage.update_version(version, %{data: Map.put(version.data || %{}, "tags", tags)}) do
+        {:ok, _} -> :ok
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  # A save that carried a body replaced it outside any live-editing room: an
+  # open room adopts it, so the editors in that document are handed the new
+  # text instead of flushing theirs over it (`Collab.replace_body/4`).
+  defp notify_live_room(updated_post, post, %{"content" => content}) when is_binary(content) do
+    post_uuid = updated_post[:uuid] || post[:uuid]
+    version = updated_post[:version] || post[:version] || 1
+    language = updated_post[:language] || post[:language]
+
+    if is_binary(post_uuid) and is_binary(language) and is_integer(version) do
+      Collab.replace_body(post_uuid, version, language, content)
+    end
+
+    :ok
+  end
+
+  defp notify_live_room(_updated_post, _post, _params), do: :ok
 
   # A save that moved or hid a public URL: the post's slug (shared by every
   # version, so it moves the live URL from any version's editor) on a post
@@ -1486,7 +1606,11 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         # the post to its new address. The UI reported a failed save while the
         # old URL had already stopped working, and the redirect that would have
         # covered it is recorded by the part that rolled back.
-        desired_slug = Map.get(params, "slug") || post[:slug] || db_post.slug
+        # Absent means "leave it": the stored slug, never the caller's copy of
+        # the post. An editor's map can predate a colleague's rename, and
+        # falling back to it renamed the post back on a save that never
+        # touched the slug.
+        desired_slug = Map.get(params, "slug") || db_post.slug
 
         do_update_post_in_db(
           db_post,
@@ -1595,7 +1719,10 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     if version do
       language = post[:language] || LanguageHelpers.get_primary_language()
       post_metadata = post[:metadata] || %{}
-      content = Map.get(params, "content", post[:content] || "")
+      # nil = the save carries no body: the row keeps the one it has
+      # (`upsert_post_content/6`). Live editing writes the body through its
+      # room, so a field save must not write the editor's copy over it.
+      content = Map.get(params, "content")
       new_title = resolve_post_title(params, post, content)
       new_status = Map.get(params, "status", post_metadata[:status] || "draft")
 
@@ -1753,10 +1880,18 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
   # Writes title + content + language + url_slug to the content row.
   # Content rows no longer carry status or featured_image_uuid — those live on the version.
+  # A save without "content" or "title" leaves that column as the row has it:
+  # partial saves (a status change from the listing, a field save from the
+  # editor, the machine API's metadata tools) must not write a stale copy of
+  # the body or title back over a newer one. A row that does not exist yet
+  # takes the caller's post as before.
   defp upsert_post_content(version, language, new_title, content, params, post) do
     existing_content = DBStorage.get_content(version.uuid, language)
     existing_url_slug = if existing_content, do: existing_content.url_slug
     existing_data = if existing_content, do: existing_content.data || %{}, else: %{}
+
+    content = kept_body(content, existing_content, post)
+    new_title = kept_title(new_title, existing_content, params)
 
     resolved_url_slug =
       case Map.fetch(params, "url_slug") do
@@ -1788,6 +1923,16 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       {:ok, _} -> :ok
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  defp kept_body(content, _existing, _post) when is_binary(content), do: content
+  defp kept_body(nil, %{content: content}, _post), do: content || ""
+  defp kept_body(nil, nil, post), do: post[:content] || ""
+
+  defp kept_title(new_title, nil, _params), do: new_title
+
+  defp kept_title(new_title, existing, params) do
+    if Map.has_key?(params, "title"), do: new_title, else: existing.title || new_title
   end
 
   # `_stale_fixer` is the merge-conflict recovery stash (StaleFixer's

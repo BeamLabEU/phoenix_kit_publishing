@@ -9,6 +9,7 @@ defmodule PhoenixKit.Modules.Publishing.TranslationManager do
 
   alias PhoenixKit.Modules.Languages.DialectMapper
   alias PhoenixKit.Modules.Publishing.ActivityLog
+  alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
@@ -316,6 +317,8 @@ defmodule PhoenixKit.Modules.Publishing.TranslationManager do
          :ok <- validate_not_primary_language(language_code),
          {:ok, :ok} <- delete_content_row_locked(repo, db_post, db_version, content) do
       ListingCache.regenerate(group_slug)
+      # Anyone typing in this language now types into a row that is gone.
+      Collab.document_removed(db_post.uuid, db_version.version_number, language_code)
 
       PublishingPubSub.broadcast_translation_deleted(
         group_slug,
@@ -451,6 +454,8 @@ defmodule PhoenixKit.Modules.Publishing.TranslationManager do
          :ok <- validate_not_primary_language(language_code),
          {:ok, :ok} <- delete_content_row_locked(repo, db_post, db_version, content) do
       ListingCache.regenerate(group_slug)
+      # Anyone typing in this language now types into a row that is gone.
+      Collab.document_removed(db_post.uuid, db_version.version_number, language_code)
 
       PublishingPubSub.broadcast_translation_deleted(
         group_slug,

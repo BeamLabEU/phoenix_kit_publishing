@@ -43,6 +43,7 @@ defmodule PhoenixKitPublishing.LiveCase do
   end
 
   alias Ecto.Adapters.SQL.Sandbox
+  alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKitPublishing.Test.Repo, as: TestRepo
 
   setup tags do
@@ -51,6 +52,26 @@ defmodule PhoenixKitPublishing.LiveCase do
     on_exit(fn ->
       Sandbox.stop_owner(pid)
     end)
+
+    # `@tag live_editing: false` runs a test with live editing off: the
+    # editor saves the body with the fields, the path a host gets with
+    # `config :phoenix_kit_publishing, :live_editing, enabled: false` and
+    # every new post or translation takes until its first save.
+    if tags[:live_editing] == false do
+      previous = Application.get_env(:phoenix_kit_publishing, :live_editing, [])
+
+      Application.put_env(
+        :phoenix_kit_publishing,
+        :live_editing,
+        Keyword.put(previous, :enabled, false)
+      )
+
+      on_exit(fn -> Application.put_env(:phoenix_kit_publishing, :live_editing, previous) end)
+    end
+
+    # Registered after the owner's exit callback, so it runs first: every
+    # live-editing room is stopped (and flushes) while the sandbox is still up.
+    on_exit(fn -> Collab.stop_all() end)
 
     # The admin pages check `publishing.manage` / `publishing.settings`
     # through `Scope.can?/2`, which also asks whether the module is on. Tag a
