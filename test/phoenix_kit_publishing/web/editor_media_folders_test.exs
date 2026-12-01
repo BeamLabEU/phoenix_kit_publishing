@@ -182,13 +182,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorMediaFoldersTest do
       assert reload(image).folder_uuid == nil
     end
 
+    # Read-only means a version deleted under the editor.
     test "a read-only session files nothing", %{conn: conn, slug: slug, post: post} do
       owner = open_editor(conn, slug, post)
       _ = render(owner)
       watcher = open_editor(build_conn(), slug, post)
       _ = render(watcher)
 
-      assert :sys.get_state(watcher.pid).socket.assigns[:readonly?] == true
+      :sys.replace_state(watcher.pid, fn state ->
+        update_in(state.socket.assigns, &Map.put(&1, :readonly?, true))
+      end)
 
       picked = file!()
       choose(watcher, [picked.uuid])

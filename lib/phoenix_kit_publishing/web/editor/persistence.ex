@@ -12,7 +12,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Errors
-  alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SlugHelpers
@@ -73,30 +72,40 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     end
   end
 
+  @form_fields ~w(status published_at slug featured_image_uuid featured category_uuids
+                   audio_uuid allow_version_access sitemap_exclude version_label url_slug
+                   title og_title og_description og_image_uuid custom_fields)
+
   defp do_perform_save_with_params(socket) do
+    fields = fields_to_save(socket)
+
     params =
       socket.assigns.form
-      |> Map.take([
-        "status",
-        "published_at",
-        "slug",
-        "featured_image_uuid",
-        "featured",
-        "category_uuids",
-        "audio_uuid",
-        "allow_version_access",
-        "sitemap_exclude",
-        "version_label",
-        "url_slug",
-        "title",
-        "og_title",
-        "og_description",
-        "og_image_uuid",
-        "custom_fields"
-      ])
-      |> Map.update("custom_fields", %{}, &Forms.custom_fields_map/1)
-      |> Map.put("content", socket.assigns.content)
+      |> Map.take(fields)
+      |> then(fn params ->
+        if Map.has_key?(params, "custom_fields"),
+          do: Map.update!(params, "custom_fields", &Forms.custom_fields_map/1),
+          else: params
+      end)
+      |> put_body(socket)
 
+    if params == %{} and not (socket.assigns[:is_new_post] || socket.assigns[:is_new_translation]) do
+      # Nothing of the form moved (a live body is the room's to write).
+      {:noreply, nothing_to_save(socket)}
+    else
+      save_params(socket, params)
+    end
+  end
+
+  defp nothing_to_save(socket) do
+    socket = Helpers.mark_clean(socket)
+
+    if socket.assigns[:is_autosaving],
+      do: socket,
+      else: Phoenix.LiveView.put_flash(socket, :info, gettext("Post saved"))
+  end
+
+  defp save_params(socket, params) do
     params =
       params
       |> normalize_typed_slug("slug")
@@ -152,6 +161,40 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     end
   end
 
+  # What a save writes. A new post or translation writes everything (its row
+  # is being made). An existing one writes only the fields this editor
+  # changed: several people edit a post at once, and writing the whole form
+  # put this editor's stale copy of every field over what the others saved
+  # since it loaded. The fields saved are remembered for the broadcast that
+  # tells the others (`Collaborative.broadcast_fields_saved/2`).
+  defp fields_to_save(socket) do
+    if socket.assigns[:is_new_post] || socket.assigns[:is_new_translation] do
+      @form_fields
+    else
+      Forms.changed_fields(socket.assigns.post, socket.assigns.form)
+    end
+  end
+
+  # The body rides the save only when the document is not live: a live
+  # document's body is written by its room (`Publishing.Collab`).
+  defp put_body(params, socket) do
+    content = socket.assigns.content
+
+    cond do
+      Collaborative.live?(socket) ->
+        params
+
+      socket.assigns[:is_new_post] || socket.assigns[:is_new_translation] ->
+        Map.put(params, "content", content)
+
+      content != socket.assigns.post[:content] ->
+        Map.put(params, "content", content)
+
+      true ->
+        params
+    end
+  end
+
   # The slug inputs save on a 500ms debounce, so a save routinely fires
   # mid-word — "dogs-" one keystroke away from "dogs-house". validate_slug
   # rejects a trailing hyphen (and uppercase, and doubled hyphens), which
@@ -193,7 +236,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
 
     if post_slug in [nil, ""] or socket.assigns[:is_primary_language],
       do: params,
-      else: Map.put(params, "url_slug", free_title_url_slug(socket, Map.get(params, "title")))
+      else:
+        Map.put(
+          params,
+          "url_slug",
+          # A field save may not carry the title (it did not change): the
+          # form's is the one the slug follows either way.
+          free_title_url_slug(socket, Map.get(params, "title") || socket.assigns.form["title"])
+        )
   end
 
   defp restore_default_url_slug(params, _socket), do: params
@@ -677,30 +727,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     end
   end
 
-  # A successful write: drop the listing cache for the group and tell the other
-  # tabs/users on this form key to reload.
-  defp broadcast_saved(socket, post) do
+  # A successful write: drop the render cache for the post and tell the
+  # other editors of the post which fields moved.
+  defp broadcast_saved(socket, post, fields) do
     invalidate_post_cache(socket.assigns.group_slug, post)
 
-    if socket.assigns[:form_key] do
-      Logger.debug(
-        "BROADCASTING editor_saved: " <>
-          "form_key=#{inspect(socket.assigns.form_key)}, source=#{inspect(socket.id)}"
-      )
-
-      PublishingPubSub.broadcast_editor_saved(
-        socket.assigns.form_key,
-        socket.id,
-        {socket.assigns.group_slug, get_in(socket.assigns, [:post, :uuid])}
-      )
-    end
-
-    :ok
+    Collaborative.broadcast_fields_saved(socket, fields)
   end
 
   defp handle_post_save_success(socket, post) do
     group_slug = socket.assigns.group_slug
-    broadcast_saved(socket, post)
+    saved_fields = fields_to_save(socket)
+    broadcast_saved(socket, post, saved_fields)
 
     # A save that WORKS must retract a previous failure. update_meta now
     # deliberately preserves :error across keystrokes (so an autosave failure
@@ -751,7 +789,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       |> Editor.assign_page_trail(refreshed_post)
       |> Phoenix.Component.assign(:db_post_slug, refreshed_post[:slug])
       |> Forms.assign_form_with_tracking(form)
-      |> Phoenix.Component.assign(:content, refreshed_post.content)
+      |> assign_saved_body(refreshed_post.content)
+      |> Collaborative.clear_hints(saved_fields)
       |> Helpers.mark_clean()
       |> Phoenix.Component.assign(:editing_published_version, is_published)
       |> Phoenix.Component.assign(:saved_status, new_saved_status)
@@ -761,6 +800,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
 
     {:noreply,
      if(flash_message, do: Phoenix.LiveView.put_flash(socket, :info, flash_message), else: socket)}
+  end
+
+  # The row's body is the baseline of the non-live path; a live document's
+  # editor keeps the room's text, which is newer than any row.
+  defp assign_saved_body(socket, content) do
+    if Collaborative.live?(socket),
+      do: socket,
+      else: Phoenix.Component.assign(socket, :content, content)
   end
 
   defp handle_post_in_place_error(socket, :invalid_format) do
@@ -804,7 +851,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   defp handle_post_update_result(socket, update_result, success_message, extra_assigns) do
     case update_result do
       {:ok, updated_post} ->
-        broadcast_saved(socket, updated_post)
+        broadcast_saved(socket, updated_post, @form_fields)
 
         flash_message =
           if socket.assigns.is_autosaving,
@@ -827,6 +874,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
           |> Phoenix.Component.assign(:available_languages, updated_post.available_languages)
           |> Helpers.mark_clean()
           |> Phoenix.Component.assign(extra_assigns)
+          # The row exists now: the document goes live, keeping what is on
+          # screen (a keystroke typed during the save included).
+          |> Collaborative.sync(same_scope: true)
           |> maybe_patch_edit_url(updated_post)
 
         {:noreply,
@@ -1035,7 +1085,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
         |> Forms.assign_form_with_tracking(form)
         |> Phoenix.Component.assign(:available_languages, updated_post.available_languages)
         |> Helpers.mark_clean()
-        |> Helpers.set_editor_content(updated_post.content)
+        |> hand_over_translated_body(updated_post.content)
         |> Phoenix.LiveView.put_flash(flash_level, flash_msg)
 
       {:error, _reason} ->
@@ -1064,76 +1114,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     end
   end
 
-  @doc """
-  Reload post when another tab/user saves (last-save-wins).
-
-  Unless this socket is holding work of its own. Two tabs open on the same
-  post are both owners when they belong to the same account — presence keys
-  on the user, not the socket — so saving in one told the other to reload,
-  and the reload overwrote whatever had been typed in the meantime and marked
-  it clean. Nothing warned, and there was nothing left to recover from.
-
-  A tab with unsaved changes keeps them and is told the row moved underneath
-  it, which is a conflict a person can resolve; the tab that has nothing
-  pending still reloads, which is what makes a reference tab follow along.
-  """
-  @spec reload_post(Phoenix.LiveView.Socket.t(), keyword()) :: Phoenix.LiveView.Socket.t()
-  def reload_post(socket, opts \\ []) do
-    # A spectator's "pending" copy is the owner's own work mirrored here; the
-    # owner just saved it, so the spectator follows instead of being warned.
-    if socket.assigns[:has_pending_changes] && !socket.assigns[:readonly?] do
-      Phoenix.LiveView.put_flash(
-        socket,
-        :warning,
-        gettext(
-          "This post was saved somewhere else. Your unsaved changes are still here — saving will overwrite that copy."
-        )
-      )
-    else
-      do_reload_post(socket, opts)
-    end
-  end
-
-  # `keep_buffer: true` — a save in ANOTHER language of this version (a sibling
-  # editor) changed the version-level fields and the language list, never this
-  # language's body. Handing Leaf the stored body anyway replaced its document
-  # wholesale (undo and caret reset) and dropped what was typed inside its
-  # debounce, on every pause of the other writer.
-  defp do_reload_post(socket, opts) do
-    keep_buffer? = Keyword.get(opts, :keep_buffer, false)
-    group_slug = socket.assigns.group_slug
-    current_language = socket.assigns[:current_language]
-    current_version = socket.assigns[:current_version]
-
-    case re_read_post(socket, current_language) do
-      {:ok, updated_post} ->
-        form = Forms.post_form_with_primary_status(group_slug, updated_post, current_version)
-
-        socket
-        |> Phoenix.Component.assign(:post, %{updated_post | group: group_slug})
-        |> Editor.assign_page_trail(updated_post)
-        |> Forms.assign_form_with_tracking(form)
-        |> Phoenix.Component.assign(:available_languages, updated_post.available_languages)
-        |> Helpers.mark_clean()
-        # This socket now matches the row again, so a later promotion should
-        # take the saved copy rather than re-adopting what it mirrored before.
-        |> Collaborative.clear_synced_from_owner()
-        |> maybe_hand_over_body(updated_post.content, keep_buffer?)
-
-      {:error, _reason} ->
-        socket
-        |> Phoenix.LiveView.put_flash(
-          :warning,
-          gettext("Could not reload post - it may have been moved or deleted")
-        )
-    end
-  end
-
-  defp maybe_hand_over_body(socket, _content, true = _keep_buffer?), do: socket
-
-  defp maybe_hand_over_body(socket, content, false) do
-    socket
-    |> Helpers.set_editor_content(content)
-    |> Phoenix.LiveView.put_flash(:info, gettext("Post updated by another user"))
+  # A live document was handed the translation by its room already
+  # (`Collab.replace_body/4`, from the translation's own save).
+  defp hand_over_translated_body(socket, content) do
+    if Collaborative.live?(socket),
+      do: socket,
+      else: Helpers.set_editor_content(socket, content)
   end
 end

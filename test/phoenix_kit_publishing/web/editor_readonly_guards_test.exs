@@ -1,12 +1,13 @@
 defmodule PhoenixKit.Modules.Publishing.Web.EditorReadonlyGuardsTest do
   @moduledoc """
-  Regression tests for H6 — read-only collaborative spectators must not be able
-  to drive any write path. Each handler below short-circuits on `readonly?: true`
-  and returns `{:noreply, socket}` without touching the DB. If a guard were
-  removed, the handler would fall through into its mutation path (perform_save /
-  enqueue_translation / create_version_from_source), which needs assigns + a DB
-  this bare socket doesn't have — so it would crash here rather than silently
-  letting a spectator clobber the lock owner's work.
+  A version deleted under the editor leaves it read-only (`readonly?: true`,
+  `Editor.Versions`), and a read-only editor must not drive any write path.
+  Each handler below short-circuits on `readonly?: true` and returns
+  `{:noreply, socket}` without touching the DB. If a guard were removed, the
+  handler would fall through into its mutation path (perform_save /
+  enqueue_translation / create_version_from_source), which needs assigns + a
+  DB this bare socket doesn't have — so it would crash here rather than
+  silently writing into a version that no longer exists.
   """
 
   use ExUnit.Case, async: true
@@ -20,7 +21,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorReadonlyGuardsTest do
     }
   end
 
-  test "autosave is a no-op for a read-only spectator with pending changes" do
+  test "autosave is a no-op on a deleted (read-only) version with pending changes" do
     socket =
       readonly_socket(%{
         has_pending_changes: true,
@@ -34,13 +35,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorReadonlyGuardsTest do
     refute result.assigns[:is_autosaving]
   end
 
-  test "editor_content_changed is ignored for a read-only spectator" do
+  test "editor_content_changed is ignored on a deleted (read-only) version" do
     socket = readonly_socket(%{has_pending_changes: false})
 
     assert {:noreply, result} =
              Editor.handle_info(
                {:leaf_changed,
-                %{editor_id: "content-editor", markdown: "spectator edit", html: ""}},
+                %{editor_id: "content-editor", markdown: "edit after the delete", html: ""}},
                socket
              )
 
@@ -48,21 +49,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorReadonlyGuardsTest do
     refute result.assigns[:has_pending_changes]
   end
 
-  test "translate_to_all_languages is a no-op for a read-only spectator" do
+  test "translate_to_all_languages is a no-op on a deleted (read-only) version" do
     assert {:noreply, _} =
              Editor.handle_event("translate_to_all_languages", %{}, readonly_socket())
   end
 
-  test "translate_missing_languages is a no-op for a read-only spectator" do
+  test "translate_missing_languages is a no-op on a deleted (read-only) version" do
     assert {:noreply, _} =
              Editor.handle_event("translate_missing_languages", %{}, readonly_socket())
   end
 
-  test "confirm_translation is a no-op for a read-only spectator" do
+  test "confirm_translation is a no-op on a deleted (read-only) version" do
     assert {:noreply, _} = Editor.handle_event("confirm_translation", %{}, readonly_socket())
   end
 
-  test "create_version_from_source is a no-op for a read-only spectator" do
+  test "create_version_from_source is a no-op on a deleted (read-only) version" do
     assert {:noreply, _} =
              Editor.handle_event("create_version_from_source", %{}, readonly_socket())
   end

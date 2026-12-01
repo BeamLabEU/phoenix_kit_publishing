@@ -139,10 +139,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorToolbarTest do
     refute_push_event(view, "leaf-command:content-editor", %{action: "insert_markdown"})
   end
 
+  # A document that is not live keeps its body on the client until a save.
+  @tag live_editing: false
   test "leaving with unsaved work is guarded again", %{html: html} do
     # Existed before the move to Leaf and was lost in it. Nothing else here
     # catches a tab close or a back button with edits outstanding.
     assert html =~ ~s(data-protect-navigation="true")
+  end
+
+  # A live document's room holds every keystroke and writes it on its own,
+  # so leaving loses nothing and asks nothing.
+  test "a live document does not guard leaving", %{html: html} do
+    assert html =~ ~s(data-protect-navigation="false")
   end
 
   test "Leaf's save badge stays off, because ours says more", %{html: html} do

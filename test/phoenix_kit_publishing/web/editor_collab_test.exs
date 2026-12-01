@@ -1,0 +1,352 @@
+defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
+  @moduledoc """
+  Several people in one post at once. Nobody is locked out: the body is
+  shared through the document's live-editing room, the other fields are
+  saved field by field, and everyone sees who else is where.
+
+  Leaf's client is not here, so what it would send is sent by hand: an edit
+  arrives at the LiveView as `{:leaf_operation, …}` (the Leaf component's
+  message), exactly as from the browser.
+  """
+
+  use PhoenixKitPublishing.LiveCase, async: false
+
+  alias PhoenixKit.Modules.Publishing
+  alias PhoenixKit.Modules.Publishing.Collab
+  alias PhoenixKit.Modules.Publishing.DBStorage
+  alias PhoenixKit.Modules.Publishing.Groups
+  alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Settings
+  alias PhoenixKitPublishing.Test.Repo, as: TestRepo
+
+  @ann "019cce93-0000-7000-8000-0000000c0aa1"
+  @ben "019cce93-0000-7000-8000-0000000c0bb2"
+
+  setup do
+    {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
+
+    {:ok, _} =
+      Settings.update_json_setting("languages_config", %{
+        "languages" => [
+          %{
+            "code" => "en-US",
+            "name" => "English",
+            "is_default" => true,
+            "is_enabled" => true,
+            "position" => 0
+          },
+          %{
+            "code" => "de-DE",
+            "name" => "German",
+            "is_default" => false,
+            "is_enabled" => true,
+            "position" => 1
+          }
+        ]
+      })
+
+    for {uuid, email} <- [{@ann, "ann-live@example.com"}, {@ben, "ben-live@example.com"}] do
+      TestRepo.query!(
+        """
+        INSERT INTO phoenix_kit_users (uuid, email, first_name, hashed_password, inserted_at, updated_at)
+        VALUES ($1::uuid, $2, $3, 'x', now(), now())
+        ON CONFLICT (email) DO NOTHING
+        """,
+        [Ecto.UUID.dump!(uuid), email, String.capitalize(hd(String.split(email, "-")))]
+      )
+    end
+
+    {:ok, group} = Groups.add_group("Live #{System.unique_integer([:positive])}", mode: "slug")
+    slug = group["slug"]
+    {:ok, post} = Posts.create_post(slug, %{title: "Shared", slug: "shared"})
+
+    {:ok, _} =
+      Publishing.update_post(slug, post, %{"content" => "Hello.", "status" => "draft"},
+        publish: false
+      )
+
+    {:ok, _} = Publishing.add_language_to_post(slug, post[:uuid], "de-DE", 1)
+    {:ok, german} = Publishing.read_post_by_uuid(post[:uuid], "de-DE", 1)
+
+    {:ok, _} =
+      Publishing.update_post(slug, german, %{"title" => "Geteilt", "content" => "Hallo."},
+        publish: false
+      )
+
+    %{slug: slug, uuid: post[:uuid]}
+  end
+
+  defp open(ctx, user_uuid, email, lang \\ "en-US") do
+    {:ok, view, html} =
+      build_conn()
+      |> put_test_scope(fake_scope(user_uuid: user_uuid, email: email))
+      |> live("/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=#{lang}&v=1")
+
+    _ = render(view)
+    {view, html}
+  end
+
+  defp assigns_of(view), do: :sys.get_state(view.pid).socket.assigns
+
+  # What Leaf sends for a keystroke: a splice against the revision it holds.
+  defp type(view, at, insert) do
+    %{revision: revision, content: content} = assigns_of(view).leaf_collab
+
+    send(
+      view.pid,
+      {:leaf_operation,
+       %{
+         editor_id: "content-editor",
+         at: at,
+         remove: 0,
+         insert: insert,
+         rendered: nil,
+         revision: revision,
+         seq: System.unique_integer([:positive]),
+         base_length: String.length(content)
+       }}
+    )
+
+    _ = render(view)
+  end
+
+  defp stored(ctx, lang \\ "en-US") do
+    {:ok, post} = Publishing.read_post_by_uuid(ctx.uuid, lang, 1)
+    post
+  end
+
+  test "two people open one document: both edit, nobody is read-only", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    for view <- [ann, ben] do
+      assigns = assigns_of(view)
+      refute assigns.readonly?
+      assert assigns.collab_doc == Collab.document_id(ctx.uuid, 1, "en-US")
+      assert assigns.leaf_collab.content == "Hello."
+    end
+
+    refute render(ben) =~ "View only"
+  end
+
+  test "each sees the other's face beside the document", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+    _ = render(ann)
+
+    assert has_element?(ann, "#editor-document-people")
+    assert has_element?(ben, "#editor-document-people")
+    assert Enum.any?(assigns_of(ann).post_editors, &(&1.user_uuid == @ben))
+  end
+
+  test "a person in another language shows beside that language", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {_ben, _} = open(ctx, @ben, "ben-live@example.com", "de-DE")
+
+    assert has_element?(ann, "#language-people-de-DE")
+    refute has_element?(ann, "#editor-document-people")
+  end
+
+  test "both type, and each one's typing reaches the other through the room", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    type(ann, 6, " From Ann.")
+    _ = render(ben)
+    assert assigns_of(ben).leaf_collab.content == "Hello. From Ann."
+
+    type(ben, 0, "Ben: ")
+    _ = render(ann)
+    assert assigns_of(ann).leaf_collab.content == "Ben: Hello. From Ann."
+
+    # The room writes the body on its own (a pause in the typing).
+    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
+    assert stored(ctx).content == "Ben: Hello. From Ann."
+  end
+
+  test "Save now writes the body at once and the indicator follows", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " More.")
+
+    _ = render_click(ann, "save", %{})
+    _ = render(ann)
+
+    assert stored(ctx).content == "Hello. More."
+    assigns = assigns_of(ann)
+    assert assigns.body_saved_revision >= assigns.leaf_collab.revision
+  end
+
+  test "a field save writes only that field and never the body", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    # Ben is typing in the body; Ann changes the version label.
+    type(ben, 6, " Ben's sentence.")
+
+    render_change(ann, "update_meta", %{
+      "version_label" => "Spring",
+      "_target" => ["version_label"]
+    })
+
+    _ = render_click(ann, "save", %{})
+
+    post = stored(ctx)
+    assert post.metadata.version_label == "Spring"
+    # Ann's save did not write her (older) copy of the body over Ben's.
+    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
+    assert stored(ctx).content == "Hello. Ben's sentence."
+  end
+
+  test "two people saving different fields keep both", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    render_change(ann, "update_meta", %{"title" => "Ann's title", "_target" => ["title"]})
+
+    render_change(ben, "update_meta", %{
+      "version_label" => "Ben's label",
+      "_target" => ["version_label"]
+    })
+
+    _ = render_click(ann, "save", %{})
+    _ = render_click(ben, "save", %{})
+
+    post = stored(ctx)
+    assert post.metadata.title == "Ann's title"
+    assert post.metadata.version_label == "Ben's label"
+
+    # And Ben's form follows Ann's title, which he never touched.
+    _ = render(ben)
+    assert assigns_of(ben).form["title"] == "Ann's title"
+  end
+
+  test "a stale value still on screen is not merged back by another field's change", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    render_change(ann, "update_meta", %{"title" => "New title", "_target" => ["title"]})
+    _ = render_click(ann, "save", %{})
+    _ = render(ben)
+
+    # Ben's browser still sends the old title with his label change.
+    render_change(ben, "update_meta", %{
+      "title" => "Shared",
+      "version_label" => "Label",
+      "_target" => ["version_label"]
+    })
+
+    _ = render_click(ben, "save", %{})
+
+    assert stored(ctx).metadata.title == "New title"
+  end
+
+  test "a field changed here keeps its value and shows who changed it", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    # Ben is focused in the title when Ann's title save lands.
+    render_click(ben, "field_focus", %{"field" => "title"})
+    render_change(ann, "update_meta", %{"title" => "Ann's", "_target" => ["title"]})
+    _ = render_click(ann, "save", %{})
+
+    html = render(ben)
+    assert assigns_of(ben).field_hints["title"] == "Test User"
+    assert html =~ ~s(data-field-hint="title")
+  end
+
+  test "a body replaced outside the room reaches every editor in it", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    # What an AI translation or the machine API does.
+    {:ok, post} = Publishing.read_post_by_uuid(ctx.uuid, "en-US", 1)
+    {:ok, _} = Publishing.update_post(ctx.slug, post, %{"content" => "Replaced."}, publish: false)
+
+    for view <- [ann, ben] do
+      _ = render(view)
+      assert assigns_of(view).leaf_collab.content == "Replaced."
+    end
+  end
+
+  test "a body changed behind the room's back is not overwritten; the editor offers a choice",
+       ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Mine.")
+
+    # Another database client, which told nobody.
+    version = DBStorage.get_version(ctx.uuid, 1)
+    row = DBStorage.get_content(version.uuid, "en-US")
+    {:ok, _} = DBStorage.update_content(row, %{content: "Theirs."})
+
+    _ = render_click(ann, "save", %{})
+    html = render(ann)
+
+    assert stored(ctx).content == "Theirs."
+    assert html =~ "collab-conflict"
+
+    _ = render_click(ann, "collab_keep_mine", %{})
+    assert stored(ctx).content == "Hello. Mine."
+    refute render(ann) =~ "collab-conflict"
+  end
+
+  test "HTML mode is not offered while the document is live", ctx do
+    {_ann, html} = open(ctx, @ann, "ann-live@example.com")
+    assert html =~ ~s(data-deny-html-mode="true")
+  end
+
+  @tag live_editing: false
+  test "with live editing off there is no room and HTML mode stays", ctx do
+    {ann, html} = open(ctx, @ann, "ann-live@example.com")
+    assert assigns_of(ann).collab_doc == nil
+    assert html =~ ~s(data-deny-html-mode="false")
+  end
+
+  test "a deleted version still leaves the editor read-only", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+
+    send(ann.pid, {:post_version_deleted, ctx.slug, ctx.uuid, 1})
+    html = render(ann)
+
+    assert assigns_of(ann).readonly?
+    assert html =~ "can&#39;t be edited"
+  end
+
+  test "a running translation still locks the editor", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+
+    send(ann.pid, {:translation_started, ctx.slug, ctx.uuid, ["de-DE"], "1"})
+    _ = render(ann)
+    assert assigns_of(ann).translation_locked?
+
+    render_change(ann, "update_meta", %{"title" => "Under the lock", "_target" => ["title"]})
+    assert assigns_of(ann).form["title"] == "Shared"
+  end
+
+  test "the room stops once everybody has left", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    room = Collab.whereis(Collab.document_id(ctx.uuid, 1, "en-US"))
+    assert is_pid(room)
+    ref = Process.monitor(room)
+
+    # Both tabs close. The LiveViews are linked to this test through their
+    # proxies, so their exits are trapped here.
+    Process.flag(:trap_exit, true)
+
+    for view <- [ann, ben], do: Process.exit(view.pid, :kill)
+
+    assert_receive {:DOWN, ^ref, :process, ^room, :normal}, 3_000
+  end
+
+  test "the group's post list shows who is editing each post", ctx do
+    {_ann, _} = open(ctx, @ann, "ann-live@example.com")
+
+    {:ok, list, _html} =
+      build_conn()
+      |> put_test_scope(fake_scope(user_uuid: @ben, email: "ben-live@example.com"))
+      |> live("/admin/publishing/#{ctx.slug}")
+
+    assert has_element?(list, ~s([data-post-editors="#{ctx.uuid}"]))
+  end
+end

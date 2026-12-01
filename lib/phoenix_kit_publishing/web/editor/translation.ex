@@ -9,6 +9,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
   alias PhoenixKit.Modules.Publishing.Web.Editor
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
   alias PhoenixKit.Modules.Publishing.Web.Editor.Persistence
   alias PhoenixKitWeb.Actor
 
@@ -455,7 +456,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
 
             {:warning,
              gettext(
-               "%{language} is currently being edited by %{user}. They will be locked out and unsaved changes will be discarded.",
+               "%{language} is being edited by %{user} right now. Their editing pauses while the translation runs, and the translation replaces their text.",
                language: lang_name,
                user: editor_email
              )}
@@ -473,17 +474,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
   end
 
   defp get_active_editors_for_languages(socket, target_languages) do
-    post = socket.assigns.post
-    group_slug = socket.assigns.group_slug
+    editors = other_editors(socket)
 
     Enum.flat_map(target_languages, fn lang_code ->
-      form_key =
-        PublishingPubSub.generate_form_key(group_slug, %{uuid: post.uuid, language: lang_code})
-
-      form_key
-      |> PresenceHelpers.get_lock_owner()
-      |> other_editor_for_language(socket, lang_code)
+      case Enum.find(editors, &(&1.language == lang_code)) do
+        nil -> []
+        entry -> [{lang_code, entry.user_name || entry.user_email}]
+      end
     end)
+  end
+
+  # Other people in this version of the post right now (presence), never the
+  # current user's own tabs.
+  defp other_editors(socket) do
+    current_uuid = Actor.uuid(socket)
+    version = socket.assigns[:current_version]
+
+    case socket.assigns.post do
+      %{uuid: post_uuid} when is_binary(post_uuid) ->
+        post_uuid
+        |> PresenceHelpers.list_post_editors()
+        |> Enum.filter(&(&1.version == version and &1.user_uuid != current_uuid))
+
+      _ ->
+        []
+    end
   end
 
   @doc """
@@ -523,53 +538,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
   end
 
   defp check_source_language_editor(socket, warnings) do
-    post = socket.assigns.post
-    group_slug = socket.assigns.group_slug
     source_language = source_language_for_translation(socket)
-    current_language = socket.assigns[:current_language]
 
-    # If we're currently on the source language, we are the editor — no warning needed
-    if current_language == source_language do
+    # On the source language this editor is the one writing it — no warning.
+    if socket.assigns[:current_language] == source_language do
       warnings
     else
-      form_key =
-        PublishingPubSub.generate_form_key(group_slug, %{
-          uuid: post.uuid,
-          language: source_language
-        })
+      case Enum.find(other_editors(socket), &(&1.language == source_language)) do
+        nil ->
+          warnings
 
-      form_key
-      |> PresenceHelpers.get_lock_owner()
-      |> source_editor_warning(socket, source_language, warnings)
-    end
-  end
-
-  defp other_editor_for_language(nil, _socket, _lang_code), do: []
-
-  defp other_editor_for_language(owner_meta, socket, lang_code) do
-    current_uuid = Actor.uuid(socket)
-    if owner_meta.user_uuid != current_uuid, do: [{lang_code, owner_meta.user_email}], else: []
-  end
-
-  defp source_editor_warning(nil, _socket, _source_language, warnings), do: warnings
-
-  defp source_editor_warning(owner_meta, socket, source_language, warnings) do
-    current_uuid = Actor.uuid(socket)
-
-    if owner_meta.user_uuid != current_uuid do
-      lang_name = get_language_display_name(source_language)
-
-      [
-        {:warning,
-         gettext(
-           "%{language} (source) is currently being edited by %{user}. They will be locked out during translation.",
-           language: lang_name,
-           user: owner_meta.user_email
-         )}
-        | warnings
-      ]
-    else
-      warnings
+        entry ->
+          [
+            {:warning,
+             gettext(
+               "%{language} (source) is being edited by %{user} right now. Their editing pauses while the translation runs.",
+               language: get_language_display_name(source_language),
+               user: entry.user_name || entry.user_email
+             )}
+            | warnings
+          ]
+      end
     end
   end
 
@@ -630,7 +619,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
     current_version = socket.assigns[:current_version]
 
     if socket.assigns[:current_language] == source_language do
-      {live_form_title(socket), socket.assigns.content || ""}
+      {live_form_title(socket), Collaborative.body(socket)}
     else
       case Publishing.read_post_by_uuid(post.uuid, source_language, current_version) do
         {:ok, source_post} ->

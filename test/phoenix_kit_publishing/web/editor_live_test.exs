@@ -110,6 +110,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       %{post: post}
     end
 
+    # Live editing off: a body edit reaches the LiveView itself (a live
+    # document's goes to its room — see editor_collab_test.exs).
+    @tag live_editing: false
     test "body edits from the Leaf editor reach the LiveView", %{
       conn: conn,
       group: group,
@@ -162,37 +165,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       # schedule_autosave/1, so the first cut left the field looking empty
       # while the audio stayed attached until some unrelated edit.
       assert :sys.get_state(view.pid).socket.assigns.autosave_timer
-    end
-
-    test "typing body text refreshes the collaborative lock's activity clock", %{
-      conn: conn,
-      group: group,
-      post: post
-    } do
-      {:ok, view, _} =
-        conn
-        |> put_test_scope(fake_scope())
-        |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
-
-      before = assigns_of(view)[:last_activity_at]
-
-      # The editor reports body edits as a process message, not a phx event.
-      # That handler used to skip touch_activity entirely, so a writer working
-      # only in the body never refreshed the lock: it lapsed mid-session, the
-      # handler then dropped every keystroke, and Save persisted the stale
-      # pre-lapse buffer.
-      send(
-        view.pid,
-        {:leaf_changed, %{editor_id: "content-editor", markdown: "Fresh prose.", html: ""}}
-      )
-
-      _ = render(view)
-
-      # last_activity_at is System.monotonic_time(:second) — an integer.
-      after_typing = assigns_of(view)[:last_activity_at]
-      assert is_integer(after_typing)
-      assert before == nil or after_typing >= before
-      assert assigns_of(view)[:content] == "Fresh prose."
     end
 
     test "a blank title says autosave is blocked instead of a bare 'Unsaved changes'", %{
@@ -617,6 +589,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       assert is_binary(html)
     end
 
+    @tag live_editing: false
     test "save event persists changes through the Persistence submodule",
          %{conn: conn, group: group, post: post} do
       # The save stamps updated_by_uuid, so the scope's user must actually

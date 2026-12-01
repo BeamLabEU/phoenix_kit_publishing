@@ -1,682 +1,611 @@
 defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   @moduledoc """
-  Collaborative editing functionality for the publishing editor.
+  Simultaneous editing in the post editor.
 
-  Handles presence tracking, lock management, spectator mode,
-  real-time form sync, and lock expiration.
+  Nobody is locked out: everyone with a post open edits it.
+
+    * **The body** is shared through a live-editing room per document (one
+      language of one version, `Publishing.Collab`). The editor joins it with
+      `Leaf.Collab.join/2`; Leaf sends every keystroke to the room, the room
+      places concurrent edits and writes the body back on its own (a pause in
+      the typing, or at most every 15 s), so the body never rides the form's
+      save. Carets and selections show in each writer's colour.
+    * **The other fields** (title, slug, status, featured image, categories,
+      …) are saved field by field — only what this editor changed — and every
+      other editor of the post re-reads them (`apply_remote_fields/2`). A
+      field this editor has changed and not saved yet, or is typing in, keeps
+      its value and shows who changed it meanwhile.
+    * **Presence** says who is where: the editor tracks itself on the post's
+      and the group's presence topics (`PresenceHelpers`), and draws faces
+      beside each language and version.
+
+  A document becomes live once it exists: a new post or a new translation is
+  saved with its body like before, and joins its room on that first save.
+  `config :phoenix_kit_publishing, :live_editing, enabled: false` turns the
+  rooms off; the body is then saved with the fields (one writer's save at a
+  time, never a lock).
+
+  HTML mode cannot take a collaborator's edit (Leaf applies remote edits to
+  the visual surface and the markdown source only), so it is denied while a
+  document is live; a site whose editor default is HTML opens live documents
+  in markdown.
   """
 
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
+  import Phoenix.Component, only: [assign: 3]
+
+  alias Leaf.Collab.Room
+  alias PhoenixKit.Modules.Publishing
+  alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.PresenceHelpers
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
-  alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
 
   require Logger
 
-  # How long an idle editor keeps the lock, in minutes. A setting because the
-  # right number is a fact about the team, not about the software: 30 minutes
-  # is generous for a newsroom passing a story around and impatient for
-  # someone drafting an essay over lunch. Whoever is waiting for the lock and
-  # whoever is thinking are the same person's colleagues.
-  @default_lock_timeout_minutes 30
-  # Always warn this long before it goes, so the notice is useful at any
-  # timeout rather than proportionally silly at short ones.
-  @lock_warning_lead_seconds 5 * 60
-  # Check every minute
-  @lock_check_interval_ms 60_000
+  @editor_id "content-editor"
 
   # ============================================================================
-  # Setup Functions
+  # State
   # ============================================================================
 
-  @doc """
-  Sets up collaborative editing for initial load.
-  old_form_key and old_post_slug should be captured BEFORE the socket is updated.
-  """
-  @spec setup_collaborative_editing(Phoenix.LiveView.Socket.t(), String.t() | nil, keyword()) ::
-          Phoenix.LiveView.Socket.t()
-  def setup_collaborative_editing(socket, form_key, opts) do
-    current_user = socket.assigns[:phoenix_kit_current_user]
-
-    if Phoenix.LiveView.connected?(socket) && form_key && current_user do
-      do_setup_collaborative_editing(socket, form_key, current_user, opts)
-    else
-      assign_default_editing_state(socket)
-    end
-  end
-
-  defp do_setup_collaborative_editing(socket, form_key, current_user, opts) do
-    old_form_key = Keyword.get(opts, :old_form_key)
-    old_post_slug = Keyword.get(opts, :old_post_slug)
-
-    try do
-      cleanup_old_presence(old_form_key, form_key, socket, old_post_slug)
-      setup_new_presence(socket, form_key, current_user)
-    rescue
-      ArgumentError ->
-        Logger.warning(
-          "Publishing Presence not available - collaborative editing disabled. " <>
-            "Ensure PhoenixKit.Supervisor starts before your Endpoint in application.ex"
-        )
-
-        assign_default_editing_state(socket)
-    end
-  end
-
-  @doc """
-  Used when we know the old form_key (e.g., when switching languages/versions).
-  """
-  @spec cleanup_and_setup_collaborative_editing(
-          Phoenix.LiveView.Socket.t(),
-          String.t() | nil,
-          String.t() | nil,
-          keyword()
-        ) :: Phoenix.LiveView.Socket.t()
-  def cleanup_and_setup_collaborative_editing(socket, old_form_key, new_form_key, opts) do
-    current_user = socket.assigns[:phoenix_kit_current_user]
-    old_post_slug = Keyword.get(opts, :old_post_slug)
-
-    if Phoenix.LiveView.connected?(socket) && new_form_key && current_user do
-      try do
-        cleanup_old_presence(old_form_key, new_form_key, socket, old_post_slug)
-        setup_new_presence(socket, new_form_key, current_user)
-      rescue
-        ArgumentError ->
-          assign_default_editing_state(socket)
-      end
-    else
-      assign_default_editing_state(socket)
-    end
-  end
-
-  # ============================================================================
-  # Cleanup Functions
-  # ============================================================================
-
-  defp cleanup_old_presence(old_form_key, form_key, socket, old_post_slug) do
-    if old_form_key && old_form_key != form_key do
-      PresenceHelpers.untrack_editing_session(old_form_key, socket)
-      PresenceHelpers.unsubscribe_from_editing(old_form_key)
-      PublishingPubSub.unsubscribe_from_editor_form(old_form_key)
-
-      # Unsubscribe from old post's translation and version topics using the OLD slug
-      group_slug = socket.assigns[:group_slug]
-
-      if group_slug && old_post_slug do
-        PublishingPubSub.unsubscribe_from_post_translations(group_slug, old_post_slug)
-        PublishingPubSub.unsubscribe_from_post_versions(group_slug, old_post_slug)
-      end
-
-      # Broadcast editor left to group listing for the OLD post
-      broadcast_editor_left_for_post(socket, old_post_slug)
-    end
-  end
-
-  defp setup_new_presence(socket, form_key, current_user) do
-    case PresenceHelpers.track_editing_session(form_key, socket, current_user) do
-      {:ok, _ref} -> :ok
-      {:error, {:already_tracked, _pid, _topic, _key}} -> :ok
-    end
-
-    socket = subscribe_once(socket, form_key)
-
-    # Cleared up front: switching language or version rebuilds this socket
-    # around a different row, so a synced-from-owner marker left over from the
-    # previous form key would make the next promotion adopt a buffer that
-    # belonged to different content.
+  @doc "The assigns this module owns, before anything is loaded."
+  @spec assign_defaults(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def assign_defaults(socket) do
     socket
-    |> clear_synced_from_owner()
-    |> assign_editing_role(form_key)
-    |> maybe_broadcast_editor_joined()
-    |> maybe_load_spectator_state(form_key)
-    |> maybe_start_lock_expiration_timer()
+    |> assign(:leaf_collab, nil)
+    |> assign(:collab_doc, nil)
+    |> assign(:body_saved_revision, 0)
+    |> assign(:presence_place, nil)
+    |> assign(:subscribed_post, nil)
+    |> assign(:post_editors, [])
+    |> assign(:people_users, %{})
+    |> assign(:field_hints, %{})
+    |> assign(:focused_field, nil)
+    |> assign(:field_rev, 0)
   end
 
-  # A version switch, a switch to a new translation and the first save of one
-  # assign the new form key and subscribe, then patch; `handle_params` comes back
-  # with that same key as the old one, so the cleanup is skipped and a second
-  # subscribe would deliver every message on these topics twice (an AI
-  # translation's completions counted double, the lock lifting at half the jobs).
-  # `Phoenix.PubSub.subscribe/2` is not idempotent, so the key already
-  # subscribed is remembered.
-  defp subscribe_once(socket, form_key) do
-    if socket.assigns[:collab_subscribed_key] == form_key do
-      socket
-    else
-      PresenceHelpers.subscribe_to_editing(form_key)
-      PublishingPubSub.subscribe_to_editor_form(form_key)
-      subscribe_to_post_translations(socket)
-      subscribe_to_post_versions(socket)
-      Phoenix.Component.assign(socket, :collab_subscribed_key, form_key)
+  @doc "Whether the editor is in a live document right now."
+  @spec live?(Phoenix.LiveView.Socket.t() | map()) :: boolean()
+  def live?(%Phoenix.LiveView.Socket{assigns: assigns}), do: live?(assigns)
+  def live?(assigns) when is_map(assigns), do: is_binary(assigns[:collab_doc])
+
+  @doc "The body as it stands: the room's text in a live document."
+  @spec body(Phoenix.LiveView.Socket.t()) :: String.t()
+  def body(socket) do
+    case socket.assigns[:leaf_collab] do
+      %{content: content} when is_binary(content) -> content
+      _ -> socket.assigns[:content] || ""
     end
   end
 
   @doc """
-  Broadcast editor left for a specific post slug (used when we've already switched posts).
+  Whether the form holds changes not saved yet. In a live document the body
+  is the room's business, so only the fields count.
   """
-  @spec broadcast_editor_left_for_post(Phoenix.LiveView.Socket.t(), String.t() | nil) :: term()
-  def broadcast_editor_left_for_post(socket, post_slug) do
-    group_slug = socket.assigns[:group_slug]
+  @spec pending?(Phoenix.LiveView.Socket.t(), map()) :: boolean()
+  def pending?(socket, form) do
+    post = socket.assigns.post
 
-    if group_slug && post_slug do
-      user_info = build_user_info(socket, nil)
-      PublishingPubSub.broadcast_editor_left(group_slug, post_slug, user_info)
+    body =
+      if live?(socket), do: post[:content], else: socket.assigns[:content]
+
+    Forms.dirty?(post, form, body)
+  end
+
+  @doc """
+  Whether the body has edits the room has not written yet. Drives the
+  Saved / Saving indicator next to the fields' own state.
+  """
+  @spec body_pending?(map()) :: boolean()
+  def body_pending?(assigns) do
+    case assigns[:leaf_collab] do
+      %{revision: revision} when is_integer(revision) ->
+        revision > (assigns[:body_saved_revision] || 0)
+
+      _ ->
+        false
     end
   end
+
+  @doc "The editor's Leaf `deny` list: no HTML mode while the document is live."
+  @spec deny(map()) :: [atom()]
+  def deny(assigns), do: if(live?(assigns), do: [:html_mode], else: [])
+
+  @doc "The mode the editor opens in: HTML is not available in a live document."
+  @spec editor_mode(atom(), map()) :: atom()
+  def editor_mode(:html, assigns), do: if(live?(assigns), do: :markdown, else: :html)
+  def editor_mode(mode, _assigns), do: mode
 
   @doc false
-  @spec current_post_id(Phoenix.LiveView.Socket.t()) :: String.t() | nil
-  # The broadcast id of the post this socket is editing, nil before a post is
-  # assigned. Captured BEFORE a switch assigns the new post, so the old post's
-  # presence and topics are torn down under the right id.
-  def current_post_id(socket) do
-    case socket.assigns[:post] do
-      nil -> nil
-      post -> PublishingPubSub.broadcast_id(post)
-    end
-  end
-
-  @doc """
-  Unsubscribe from current post's topics (used in terminate when LiveView closes).
-  """
-  @spec unsubscribe_from_old_post_topics(Phoenix.LiveView.Socket.t()) :: :ok | nil
-  def unsubscribe_from_old_post_topics(socket) do
-    group_slug = socket.assigns[:group_slug]
-    post_slug = current_post_id(socket)
-
-    if group_slug && post_slug do
-      PublishingPubSub.unsubscribe_from_post_translations(group_slug, post_slug)
-      PublishingPubSub.unsubscribe_from_post_versions(group_slug, post_slug)
-    end
-  end
+  @spec enabled?() :: boolean()
+  def enabled?, do: Collab.option(:enabled) != false
 
   # ============================================================================
-  # Tracking and Subscription
-  # ============================================================================
-
-  defp subscribe_to_post_translations(socket) do
-    case PublishingPubSub.broadcast_id(socket.assigns[:post]) do
-      id when is_binary(id) ->
-        PublishingPubSub.subscribe_to_post_translations(socket.assigns.group_slug, id)
-
-      _ ->
-        :ok
-    end
-  end
-
-  defp subscribe_to_post_versions(socket) do
-    case PublishingPubSub.broadcast_id(socket.assigns[:post]) do
-      id when is_binary(id) ->
-        PublishingPubSub.subscribe_to_post_versions(socket.assigns.group_slug, id)
-
-      _ ->
-        :ok
-    end
-  end
-
-  # ============================================================================
-  # Role Management
+  # Sync — presence, subscriptions and the room, from what is loaded
   # ============================================================================
 
   @doc """
-  Assigns the editing role (owner or spectator) based on presence.
+  Brings presence, subscriptions and the room in line with what the editor
+  has loaded now. Called after every load, switch and save; idempotent.
+
+  `:first_load` — the page's first load (the template renders the room's
+  text itself); otherwise a document joined in the same scope it had (a new
+  post or translation just saved) is reconciled with what is on screen.
   """
-  @spec assign_editing_role(Phoenix.LiveView.Socket.t(), String.t()) ::
-          Phoenix.LiveView.Socket.t()
-  def assign_editing_role(socket, form_key) do
-    current_user = socket.assigns[:phoenix_kit_current_user]
-
-    case PresenceHelpers.get_editing_role(form_key, socket.id, current_user.uuid) do
-      {:owner, _presences} ->
-        # I'm the owner - I can edit
-        socket
-        |> Phoenix.Component.assign(:lock_owner?, true)
-        |> Phoenix.Component.assign(:readonly?, false)
-        |> populate_presence_info(form_key)
-
-      {:spectator, _owner_meta, _presences} ->
-        # Different user is the owner - I'm read-only
-        socket
-        |> Phoenix.Component.assign(:lock_owner?, false)
-        |> Phoenix.Component.assign(:readonly?, true)
-        |> populate_presence_info(form_key)
-    end
-  end
-
-  @doc """
-  Assigns default editing state when collaborative editing is not available.
-  """
-  @spec assign_default_editing_state(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def assign_default_editing_state(socket) do
-    socket
-    |> Phoenix.Component.assign(:lock_owner?, true)
-    |> Phoenix.Component.assign(:readonly?, false)
-    |> Phoenix.Component.assign(:lock_owner_user, nil)
-    |> Phoenix.Component.assign(:spectators, [])
-    |> Phoenix.Component.assign(:other_viewers, [])
-    |> clear_synced_from_owner()
-  end
-
-  defp populate_presence_info(socket, form_key) do
-    presences = PresenceHelpers.get_sorted_presences(form_key)
-
-    my_user_uuid =
-      socket.assigns[:phoenix_kit_current_user] && socket.assigns.phoenix_kit_current_user.uuid
-
-    {lock_owner_user, spectators, other_viewers} =
-      case presences do
-        [] ->
-          {nil, [], []}
-
-        [{_owner_socket_id, owner_meta} | spectator_list] ->
-          spectators =
-            Enum.map(spectator_list, fn {_socket_id, meta} ->
-              %{
-                user: meta.user,
-                user_uuid: meta.user_uuid,
-                user_email: meta.user_email
-              }
-            end)
-
-          # Other viewers = all presences from OTHER users (not just other sockets)
-          other_viewers =
-            presences
-            |> Enum.reject(fn {_socket_id, meta} -> meta.user_uuid == my_user_uuid end)
-            |> Enum.map(fn {_socket_id, meta} ->
-              %{
-                user: meta.user,
-                user_uuid: meta.user_uuid,
-                user_email: meta.user_email
-              }
-            end)
-            |> Enum.uniq_by(& &1.user_uuid)
-
-          {owner_meta.user, spectators, other_viewers}
-      end
-
-    socket
-    |> Phoenix.Component.assign(:lock_owner_user, lock_owner_user)
-    |> Phoenix.Component.assign(:spectators, spectators)
-    |> Phoenix.Component.assign(:other_viewers, other_viewers)
-  end
-
-  defp maybe_load_spectator_state(socket, form_key) do
-    if socket.assigns.readonly?, do: load_spectator_state(socket, form_key), else: socket
-  end
-
-  defp load_spectator_state(socket, form_key) do
-    # Request current state from the owner so we see their unsaved changes.
-    # The owner handles :editor_sync_request and responds with form + content.
-    PublishingPubSub.broadcast_editor_sync_request(form_key, socket.id)
-    socket
-  end
-
-  # ============================================================================
-  # Broadcasting
-  # ============================================================================
-
-  @doc """
-  Only broadcast editor_joined if user is the owner (not a spectator).
-  """
-  @spec maybe_broadcast_editor_joined(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def maybe_broadcast_editor_joined(socket) do
-    if socket.assigns[:lock_owner?] do
-      broadcast_editor_activity(socket, :joined)
-    end
-
-    socket
-  end
-
-  @doc """
-  Broadcast editor activity to group listing (for showing who's editing).
-  """
-  @spec broadcast_editor_activity(Phoenix.LiveView.Socket.t(), :joined | :left, map() | nil) ::
-          term()
-  def broadcast_editor_activity(socket, action, user \\ nil) do
-    group_slug = socket.assigns[:group_slug]
-    post = socket.assigns[:post]
-
-    broadcast_id = post && post[:uuid]
-
-    if group_slug && broadcast_id do
-      user_info = build_user_info(socket, user)
-
-      case action do
-        :joined ->
-          PublishingPubSub.broadcast_editor_joined(group_slug, broadcast_id, user_info)
-
-        :left ->
-          PublishingPubSub.broadcast_editor_left(group_slug, broadcast_id, user_info)
-      end
-    end
-  end
-
-  @doc """
-  Broadcast form changes to spectators (only owners broadcast).
-  """
-  @spec broadcast_form_change(Phoenix.LiveView.Socket.t(), atom(), term()) :: term()
-  def broadcast_form_change(socket, type, payload) do
-    form_key = socket.assigns[:form_key]
-    is_owner = socket.assigns[:lock_owner?]
-
-    if form_key && is_owner do
-      PublishingPubSub.broadcast_editor_form_change(
-        form_key,
-        %{type: type, data: payload},
-        source: socket.id
-      )
-    end
-  end
-
-  @doc """
-  Build user info for broadcasts.
-  """
-  @spec build_user_info(Phoenix.LiveView.Socket.t(), map() | nil) :: map()
-  def build_user_info(socket, user) do
-    user = user || socket.assigns[:phoenix_kit_current_user]
-    # Include role to distinguish editors from spectators
-    role = if socket.assigns[:lock_owner?], do: :owner, else: :spectator
-
-    if user do
-      %{id: user.uuid, socket_id: socket.id, role: role}
-    else
-      %{socket_id: socket.id, role: role}
-    end
-  end
-
-  # ============================================================================
-  # Form Sync
-  # ============================================================================
-
-  @doc """
-  Apply remote form state (for spectators receiving initial sync).
-  """
-  @spec apply_remote_form_state(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
-  def apply_remote_form_state(socket, form_state) do
-    form = Map.get(form_state, :form) || Map.get(form_state, "form") || socket.assigns.form
-
-    content =
-      Map.get(form_state, :content) || Map.get(form_state, "content") || socket.assigns.content
-
-    # Unlike a live edit, this sync fires for every spectator the moment they
-    # arrive, whether or not the owner has touched anything. When the owner is
-    # simply sitting on the post, it carries exactly what this socket already
-    # read from the row — so calling that "unsaved changes" would badge a
-    # watcher who is looking at saved text, and would make a later promotion
-    # adopt-and-rewrite a paragraph nobody edited.
-    ahead? = content != socket.assigns.content or form != socket.assigns.form
-
-    socket
-    |> Phoenix.Component.assign(:form, form)
-    |> then(fn socket ->
-      if ahead? do
-        socket
-        |> Phoenix.Component.assign(:has_pending_changes, true)
-        |> mark_synced_from_owner()
-      else
-        socket
-      end
-    end)
-    |> Helpers.set_editor_content(content)
-  end
-
-  @doc """
-  Apply remote form changes (for spectators receiving updates).
-  """
-  @spec apply_remote_form_change(Phoenix.LiveView.Socket.t(), map()) ::
-          Phoenix.LiveView.Socket.t()
-  def apply_remote_form_change(socket, %{type: :meta, data: new_form}) do
-    # Status is version-level — all languages share the same status
-    new_status = new_form["status"]
-    available_langs = Map.get(socket.assigns.post, :available_languages, [])
-    updated_language_statuses = Map.new(available_langs, fn lang -> {lang, new_status} end)
-
-    updated_post =
-      socket.assigns.post
-      |> Map.put(:metadata, Map.merge(socket.assigns.post.metadata, %{status: new_status}))
-      |> Map.put(:language_statuses, updated_language_statuses)
-
-    socket
-    |> Phoenix.Component.assign(:form, new_form)
-    |> Phoenix.Component.assign(:post, updated_post)
-    |> mark_synced_from_owner()
-  end
-
-  def apply_remote_form_change(socket, %{type: :content, data: %{content: content, form: form}}) do
-    # The owner just typed. Unless this exactly matches the saved row, the
-    # copy here is unsaved work, and Leaf must not baseline it as saved — a
-    # spectator promoted later would then leave the page without a prompt.
-    ahead? =
-      case socket.assigns[:post] do
-        nil -> true
-        post -> Forms.dirty?(post, form, content)
-      end
-
-    socket
-    |> Phoenix.Component.assign(:form, form)
-    |> Phoenix.Component.assign(:has_pending_changes, ahead?)
-    |> mark_synced_from_owner()
-    |> Helpers.set_editor_content(content)
-  end
-
-  def apply_remote_form_change(socket, _payload) do
-    # Ignore unrecognized payload types
-    socket
-  end
-
-  @doc """
-  Records that this socket is holding the owner's unsaved buffer.
-
-  A spectator mirrors the owner keystroke by keystroke, so between the owner's
-  last autosave and their next one, this socket is the only place that text
-  exists outside the owner's browser. If presence then promotes this spectator
-  — the owner closed the tab, lost the network, crashed — the promotion path
-  must adopt what it is already showing instead of re-reading the older saved
-  row, which would silently delete the difference.
-
-  The flag means "the buffer I hold is ahead of the database". It is set for
-  exactly the window that matters — from the owner's keystroke until their
-  autosave lands — because anything that brings this socket back in line with
-  the row clears it: a reload after someone else's save, or a promotion that
-  chose the saved copy.
-  """
-  @spec mark_synced_from_owner(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def mark_synced_from_owner(socket) do
-    Phoenix.Component.assign(socket, :synced_from_owner?, true)
-  end
-
-  @doc """
-  Clears the ahead-of-database marker. See `mark_synced_from_owner/1`.
-  """
-  @spec clear_synced_from_owner(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def clear_synced_from_owner(socket) do
-    Phoenix.Component.assign(socket, :synced_from_owner?, false)
-  end
-
-  # ============================================================================
-  # Lock Expiration
-  # ============================================================================
-
-  @doc """
-  Update activity timestamp on user interactions.
-  """
-  @spec touch_activity(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def touch_activity(socket) do
-    socket
-    |> Phoenix.Component.assign(:last_activity_at, System.monotonic_time(:second))
-    |> Phoenix.Component.assign(:lock_warning_shown, false)
-  end
-
-  @doc """
-  Conditionally start lock expiration timer after role assignment.
-  """
-  @spec maybe_start_lock_expiration_timer(Phoenix.LiveView.Socket.t()) ::
-          Phoenix.LiveView.Socket.t()
-  def maybe_start_lock_expiration_timer(socket) do
-    if socket.assigns[:lock_owner?] && !socket.assigns[:readonly?] do
+  @spec sync(Phoenix.LiveView.Socket.t(), keyword()) :: Phoenix.LiveView.Socket.t()
+  def sync(socket, opts \\ []) do
+    if Phoenix.LiveView.connected?(socket) do
       socket
-      |> touch_activity()
-      |> start_lock_expiration_timer()
+      |> sync_subscriptions()
+      |> sync_presence()
+      |> sync_room(opts)
     else
       socket
     end
   end
 
-  @doc """
-  Start lock expiration timer (only for owners).
-  """
-  @spec start_lock_expiration_timer(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def start_lock_expiration_timer(socket) do
-    if socket.assigns[:lock_owner?] do
-      cancel_lock_expiration_timer(socket)
-      timer_ref = Process.send_after(self(), :check_lock_expiration, @lock_check_interval_ms)
-      Phoenix.Component.assign(socket, :lock_expiration_timer, timer_ref)
-    else
-      socket
-    end
-  end
-
-  @doc """
-  Cancel lock expiration timer.
-  """
-  @spec cancel_lock_expiration_timer(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def cancel_lock_expiration_timer(socket) do
-    if socket.assigns[:lock_expiration_timer] do
-      Process.cancel_timer(socket.assigns.lock_expiration_timer)
-    end
-
-    Phoenix.Component.assign(socket, :lock_expiration_timer, nil)
-  end
-
-  @doc """
-  Check if lock should expire or warn user.
-  """
-  @spec check_lock_expiration(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def check_lock_expiration(socket) do
-    if socket.assigns[:lock_owner?] do
-      now = System.monotonic_time(:second)
-      last_activity = socket.assigns[:last_activity_at] || now
-      inactive_seconds = now - last_activity
-
-      cond do
-        # Lock expired - release it
-        inactive_seconds >= lock_timeout_seconds() ->
-          release_lock_due_to_inactivity(socket)
-
-        # Approaching expiration - warn user
-        inactive_seconds >= lock_timeout_seconds() - @lock_warning_lead_seconds &&
-            !socket.assigns[:lock_warning_shown] ->
-          minutes_left = div(lock_timeout_seconds() - inactive_seconds, 60)
-
-          socket
-          |> Phoenix.Component.assign(:lock_warning_shown, true)
-          |> Phoenix.LiveView.put_flash(
-            :warning,
-            gettext("Your editing lock will expire in %{minutes} minutes due to inactivity",
-              minutes: minutes_left
-            )
-          )
-          |> start_lock_expiration_timer()
-
-        # Still active - schedule next check
-        true ->
-          start_lock_expiration_timer(socket)
+  defp sync_subscriptions(socket) do
+    wanted =
+      case {socket.assigns[:group_slug], post_uuid(socket)} do
+        {group, uuid} when is_binary(group) and is_binary(uuid) -> {group, uuid}
+        _ -> nil
       end
-    else
-      socket
+
+    case socket.assigns[:subscribed_post] do
+      ^wanted ->
+        socket
+
+      previous ->
+        unsubscribe_post(previous)
+        subscribe_post(wanted)
+        assign(socket, :subscribed_post, wanted)
     end
   end
 
-  # Minutes, read per check so a change takes effect without a restart. Clamped
-  # low: a timeout under a minute would release the lock between keystrokes.
-  defp lock_timeout_seconds do
-    minutes =
-      case PhoenixKit.Settings.get_setting_cached("publishing_editor_lock_minutes") do
-        value when is_integer(value) and value > 0 ->
-          value
+  defp subscribe_post(nil), do: :ok
 
-        value when is_binary(value) ->
-          case Integer.parse(value) do
-            {n, _} when n > 0 -> n
-            _ -> @default_lock_timeout_minutes
-          end
+  defp subscribe_post({group_slug, post_uuid}) do
+    PublishingPubSub.subscribe_to_post_translations(group_slug, post_uuid)
+    PublishingPubSub.subscribe_to_post_versions(group_slug, post_uuid)
+    PublishingPubSub.subscribe_to_post_fields(post_uuid)
+    PresenceHelpers.subscribe(PresenceHelpers.post_topic(post_uuid))
+  end
+
+  defp unsubscribe_post(nil), do: :ok
+
+  defp unsubscribe_post({group_slug, post_uuid}) do
+    PublishingPubSub.unsubscribe_from_post_translations(group_slug, post_uuid)
+    PublishingPubSub.unsubscribe_from_post_versions(group_slug, post_uuid)
+    PublishingPubSub.unsubscribe_from_post_fields(post_uuid)
+    PresenceHelpers.unsubscribe(PresenceHelpers.post_topic(post_uuid))
+  end
+
+  defp sync_presence(socket) do
+    user = socket.assigns[:phoenix_kit_current_user]
+    previous = socket.assigns[:presence_place]
+
+    place =
+      case {user, socket.assigns[:subscribed_post]} do
+        {%{uuid: _}, {group_slug, post_uuid}} ->
+          %{
+            group_slug: group_slug,
+            post_uuid: post_uuid,
+            version: socket.assigns[:current_version],
+            language: socket.assigns[:current_language]
+          }
 
         _ ->
-          @default_lock_timeout_minutes
+          nil
       end
 
-    max(minutes, 1) * 60
+    cond do
+      place == previous ->
+        socket
+
+      is_nil(place) ->
+        PresenceHelpers.untrack_editor(socket.id, previous)
+        socket |> assign(:presence_place, nil) |> assign(:post_editors, [])
+
+      true ->
+        PresenceHelpers.track_editor(socket.id, user, place, previous)
+
+        socket
+        |> assign(:presence_place, place)
+        |> refresh_editors()
+    end
+  rescue
+    # The Presence process is not running (a host without `children/0`).
+    ArgumentError -> socket
+  end
+
+  @doc "Re-reads who is editing the post (on a presence diff)."
+  @spec refresh_editors(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def refresh_editors(socket) do
+    case post_uuid(socket) do
+      uuid when is_binary(uuid) ->
+        editors = PresenceHelpers.list_post_editors(uuid)
+        known = socket.assigns[:people_users] || %{}
+
+        missing =
+          editors
+          |> Enum.map(& &1.user_uuid)
+          |> Enum.uniq()
+          |> Enum.reject(&Map.has_key?(known, &1))
+
+        socket
+        |> assign(:post_editors, editors)
+        |> assign(:people_users, Map.merge(known, PresenceHelpers.users_by_uuid(missing)))
+
+      _ ->
+        assign(socket, :post_editors, [])
+    end
   end
 
   @doc """
-  Release lock due to inactivity.
+  The faces of the OTHER people editing this post, by place:
+  `%{languages: %{lang => faces}, versions: %{version => faces},
+  document: faces}` — languages within the current version, versions any
+  language, `document` the one this editor has open.
   """
-  @spec release_lock_due_to_inactivity(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def release_lock_due_to_inactivity(socket) do
-    form_key = socket.assigns[:form_key]
+  @spec others(map()) :: map()
+  def others(assigns) do
+    me = get_in(assigns, [:phoenix_kit_current_user, Access.key(:uuid)])
+    users = assigns[:people_users] || %{}
+    version = assigns[:current_version]
+    language = assigns[:current_language]
 
-    if form_key do
-      # Untrack from presence to release lock
-      PresenceHelpers.untrack_editing_session(form_key, socket)
+    entries = Enum.reject(assigns[:post_editors] || [], &(&1.user_uuid == me))
+    same_version = Enum.filter(entries, &(&1.version == version))
 
-      # Broadcast editor left
-      broadcast_editor_activity(socket, :left)
+    %{
+      languages:
+        same_version
+        |> Enum.group_by(& &1.language)
+        |> Map.new(fn {lang, list} -> {lang, PresenceHelpers.faces(list, users)} end),
+      versions:
+        entries
+        |> Enum.group_by(& &1.version)
+        |> Map.new(fn {v, list} -> {v, PresenceHelpers.faces(list, users)} end),
+      document:
+        same_version
+        |> Enum.filter(&(&1.language == language))
+        |> PresenceHelpers.faces(users)
+    }
+  end
 
-      # Keep subscribed but become a spectator
+  # The document this editor should be in: an existing row of an existing
+  # post, while live editing is on.
+  defp wanted_document(socket) do
+    assigns = socket.assigns
+    post = assigns[:post]
+    version = assigns[:current_version]
+    language = assigns[:current_language]
+
+    with true <- enabled?(),
+         false <- assigns[:is_new_post] == true,
+         false <- assigns[:is_new_translation] == true,
+         uuid when is_binary(uuid) <- post && post[:uuid],
+         true <- is_integer(version) and is_binary(language),
+         true <- language in (post[:available_languages] || []) do
+      Collab.document_id(uuid, version, language)
+    else
+      _ -> nil
+    end
+  end
+
+  defp sync_room(socket, opts) do
+    wanted = wanted_document(socket)
+    current = socket.assigns[:collab_doc]
+
+    cond do
+      wanted == current ->
+        socket
+
+      is_nil(wanted) ->
+        leave(socket)
+
+      true ->
+        before = body(socket)
+        first_load? = Keyword.get(opts, :first_load, false)
+        same_scope? = Keyword.get(opts, :same_scope, false)
+
+        socket
+        |> leave()
+        |> join(wanted)
+        |> maybe_adopt_local(before, not first_load? and same_scope?)
+    end
+  end
+
+  # A document that was not live a moment ago (a new post or translation
+  # just saved): what is on screen may hold a keystroke or two the save did
+  # not, and nobody else can be in the room yet. The screen's text wins.
+  defp maybe_adopt_local(socket, before, true) do
+    case socket.assigns[:leaf_collab] do
+      %{content: content, room: room, session_id: session} = state
+      when is_binary(before) and before != content ->
+        result = Room.adopt(room, session, before)
+
+        Phoenix.PubSub.broadcast_from(
+          state.pubsub,
+          self(),
+          state.topic,
+          {:leaf_collab_adopted, result}
+        )
+
+        send_revision(result.revision)
+
+        socket
+        |> assign(:leaf_collab, %{state | content: before, revision: result.revision})
+        |> assign(:content, before)
+
+      _ ->
+        socket
+    end
+  catch
+    :exit, _ -> socket
+  end
+
+  defp maybe_adopt_local(socket, _before, false), do: socket
+
+  defp join(socket, document_id) do
+    case Collab.ensure_room(document_id) do
+      {:ok, room} ->
+        do_join(socket, document_id, room, 1)
+
+      {:error, reason} ->
+        Logger.warning(
+          "[Publishing.Editor] live editing unavailable for #{document_id}: #{inspect(reason)}"
+        )
+
+        socket
+    end
+  end
+
+  defp do_join(socket, document_id, room, attempts_left) do
+    user = socket.assigns[:phoenix_kit_current_user]
+
+    identity =
+      if user,
+        do: %{
+          name: PresenceHelpers.display_name(user),
+          color: PresenceHelpers.color_for(user.uuid)
+        },
+        else: %{}
+
+    socket =
+      Leaf.Collab.join(socket,
+        room: room,
+        editor_id: @editor_id,
+        identity: identity,
+        deny: [:html_mode]
+      )
+
+    state = socket.assigns.leaf_collab
+    send_revision(state.revision)
+
+    socket
+    |> assign(:collab_doc, document_id)
+    |> assign(:body_saved_revision, state.revision)
+    |> assign(:content, state.content)
+  catch
+    # The room idled out between `ensure_room/1` and the join. `join/2`
+    # subscribes before it calls the room, so the subscription is undone
+    # before the second attempt.
+    :exit, _reason when attempts_left > 0 ->
+      Phoenix.PubSub.unsubscribe(Collab.pubsub(), Collab.topic(document_id))
+
+      case Collab.ensure_room(document_id) do
+        {:ok, room} -> do_join(socket, document_id, room, attempts_left - 1)
+        _ -> socket
+      end
+
+    :exit, _reason ->
+      Phoenix.PubSub.unsubscribe(Collab.pubsub(), Collab.topic(document_id))
       socket
-      |> Phoenix.Component.assign(:lock_owner?, false)
-      |> Phoenix.Component.assign(:readonly?, true)
-      |> Phoenix.Component.assign(:lock_warning_shown, false)
-      |> cancel_lock_expiration_timer()
-      |> Phoenix.Component.assign(:lock_released_by_timeout, true)
-      |> Phoenix.LiveView.put_flash(
-        :warning,
-        gettext("Your editing lock was released due to inactivity. Click anywhere to reclaim it.")
+  end
+
+  @doc "Leaves the room (a switch to a document that is not live)."
+  @spec leave(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def leave(socket) do
+    socket =
+      try do
+        Leaf.Collab.leave(socket)
+      catch
+        # The room is gone already: undo the rest of `join/2` by hand.
+        :exit, _reason ->
+          case socket.assigns[:leaf_collab] do
+            %{pubsub: pubsub, topic: topic} ->
+              Phoenix.PubSub.unsubscribe(pubsub, topic)
+
+              socket
+              |> Phoenix.LiveView.detach_hook(:leaf_collab, :handle_info)
+              |> assign(:leaf_collab, nil)
+
+            _ ->
+              socket
+          end
+      end
+
+    socket
+    |> assign(:collab_doc, nil)
+    |> assign(:leaf_collab, nil)
+  end
+
+  defp send_revision(revision) do
+    Phoenix.LiveView.send_update(Leaf, id: @editor_id, action: :revision, revision: revision)
+  end
+
+  @doc "Writes the room's body now (Save now, a switch, a preview)."
+  @spec flush_body(Phoenix.LiveView.Socket.t()) :: :ok | {:error, term()}
+  def flush_body(socket) do
+    case socket.assigns[:collab_doc] do
+      nil -> :ok
+      document_id -> Collab.flush(document_id)
+    end
+  end
+
+  @doc "Notes the body revision the room just wrote."
+  @spec body_saved(Phoenix.LiveView.Socket.t(), String.t(), integer()) ::
+          Phoenix.LiveView.Socket.t()
+  def body_saved(socket, document_id, revision) do
+    if socket.assigns[:collab_doc] == document_id do
+      assign(
+        socket,
+        :body_saved_revision,
+        max(revision, socket.assigns[:body_saved_revision] || 0)
       )
     else
       socket
     end
   end
 
+  # ============================================================================
+  # Field saves
+  # ============================================================================
+
   @doc """
-  Attempts to reclaim the editing lock after it was released due to inactivity.
-
-  Called on user interaction when `lock_released_by_timeout` is true.
-  Re-tracks presence, reclaims ownership if no other user holds the lock,
-  and restarts the expiration timer.
+  Tells the other editors of this post which fields were just saved.
   """
-  @spec try_reclaim_lock(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def try_reclaim_lock(socket) do
-    form_key = socket.assigns[:form_key]
-    current_user = socket.assigns[:phoenix_kit_current_user]
+  @spec broadcast_fields_saved(Phoenix.LiveView.Socket.t(), [String.t()]) :: :ok
+  def broadcast_fields_saved(_socket, []), do: :ok
 
-    if form_key && current_user && socket.assigns[:lock_released_by_timeout] do
-      # Re-track in presence
-      case PresenceHelpers.track_editing_session(form_key, socket, current_user) do
-        {:ok, _ref} -> :ok
-        {:error, {:already_tracked, _pid, _topic, _key}} -> :ok
-      end
+  def broadcast_fields_saved(socket, fields) do
+    with uuid when is_binary(uuid) <- post_uuid(socket) do
+      user = socket.assigns[:phoenix_kit_current_user]
 
-      # Re-evaluate role (will be owner if no one else took the lock)
+      PublishingPubSub.broadcast_post_fields_saved(%{
+        post_uuid: uuid,
+        version: socket.assigns[:current_version],
+        language: socket.assigns[:current_language],
+        fields: fields,
+        by: user && PresenceHelpers.display_name(user),
+        source: socket.id
+      })
+    end
+
+    :ok
+  end
+
+  # Which fields a save in another place reaches here: the post slug is the
+  # post's, these belong to the version (every language), the rest to one
+  # language.
+  @post_fields ~w(slug)
+  @language_fields ~w(title url_slug og_title og_description og_image_uuid)
+
+  @doc """
+  Another editor saved fields of this post. Re-reads the post and takes the
+  stored value of every field this editor has not changed; a field it has
+  changed (or is typing in) keeps its value and gets a "changed by" hint.
+  The body is never touched here — it is the room's.
+  """
+  @spec apply_remote_fields(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
+  def apply_remote_fields(socket, %{source: source} = payload) do
+    fields = Enum.filter(payload.fields, &reaches_here?(&1, payload, socket))
+
+    if source == socket.id or fields == [] or post_uuid(socket) != payload.post_uuid do
       socket
-      |> assign_editing_role(form_key)
-      |> Phoenix.Component.assign(:lock_released_by_timeout, false)
-      |> maybe_reclaim_success()
     else
-      socket
+      reload_fields(socket, fields, payload[:by])
     end
   end
 
-  defp maybe_reclaim_success(socket) do
-    if socket.assigns[:lock_owner?] do
-      socket
-      |> maybe_broadcast_editor_joined()
-      |> maybe_start_lock_expiration_timer()
-      |> Phoenix.LiveView.clear_flash()
-    else
-      socket
+  defp reaches_here?(field, payload, socket) do
+    same_version? = payload.version == socket.assigns[:current_version]
+
+    cond do
+      field in @post_fields ->
+        true
+
+      field in @language_fields ->
+        same_version? and payload.language == socket.assigns[:current_language]
+
+      true ->
+        same_version?
+    end
+  end
+
+  defp reload_fields(socket, fields, by) do
+    assigns = socket.assigns
+    post = assigns.post
+
+    case Publishing.read_post_by_uuid(
+           post.uuid,
+           assigns[:current_language],
+           assigns[:current_version]
+         ) do
+      {:ok, fresh} ->
+        fresh = %{fresh | group: assigns.group_slug}
+        old_base = Forms.post_form(post)
+        new_base = Forms.post_form(fresh)
+        form = assigns.form
+
+        kept =
+          Enum.filter(fields, fn field ->
+            Map.get(form, field) != Map.get(old_base, field) or assigns[:focused_field] == field
+          end)
+
+        merged = Map.merge(form, Map.take(new_base, fields -- kept))
+
+        hints = hints_for(kept, assigns[:field_hints] || %{}, new_base, form, by)
+
+        socket
+        |> assign(:post, keep_body(fresh, post))
+        |> assign(:db_post_slug, fresh[:slug])
+        |> Forms.assign_form_with_tracking(merged)
+        |> assign(:available_languages, fresh.available_languages)
+        |> assign(:version_statuses, fresh[:version_statuses] || assigns[:version_statuses])
+        |> assign(:saved_status, Map.get(fresh.metadata, :status, assigns[:saved_status]))
+        |> assign(:field_hints, hints)
+        |> then(&assign(&1, :has_pending_changes, pending?(&1, merged)))
+
+      {:error, _} ->
+        socket
+    end
+  end
+
+  # A hint on every kept field whose stored value now differs from this
+  # editor's: somebody else saved it meanwhile.
+  defp hints_for(kept, hints, new_base, form, by) do
+    kept
+    |> Enum.filter(&(Map.get(new_base, &1) != Map.get(form, &1)))
+    |> Enum.reduce(hints, &Map.put(&2, &1, by || gettext("someone")))
+  end
+
+  # The post map's body is only the baseline for the non-live path; keep
+  # the one this editor holds so a re-read never reads as a body edit.
+  defp keep_body(fresh, old), do: Map.put(fresh, :content, old[:content])
+
+  @doc "A field gained focus (`phx-focus`)."
+  @spec focus(Phoenix.LiveView.Socket.t(), String.t()) :: Phoenix.LiveView.Socket.t()
+  def focus(socket, field), do: assign(socket, :focused_field, field)
+
+  @doc """
+  A field lost focus (`phx-blur`). LiveView never rewrites the input that
+  has focus, so a value another editor saved meanwhile is drawn now.
+  """
+  @spec blur(Phoenix.LiveView.Socket.t(), String.t()) :: Phoenix.LiveView.Socket.t()
+  def blur(socket, field) do
+    socket
+    |> assign(:focused_field, nil)
+    |> assign(:field_rev, (socket.assigns[:field_rev] || 0) + 1)
+    |> then(fn s ->
+      if Map.get(s.assigns.form, field) == Map.get(Forms.post_form(s.assigns.post), field),
+        do: assign(s, :field_hints, Map.delete(s.assigns[:field_hints] || %{}, field)),
+        else: s
+    end)
+  end
+
+  @doc "Drops the hints of fields this editor just saved."
+  @spec clear_hints(Phoenix.LiveView.Socket.t(), [String.t()]) :: Phoenix.LiveView.Socket.t()
+  def clear_hints(socket, fields),
+    do: assign(socket, :field_hints, Map.drop(socket.assigns[:field_hints] || %{}, fields))
+
+  defp post_uuid(socket) do
+    case socket.assigns[:post] do
+      %{uuid: uuid} when is_binary(uuid) -> uuid
+      _ -> nil
     end
   end
 end

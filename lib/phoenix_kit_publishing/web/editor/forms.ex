@@ -565,6 +565,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
     comparable(normalize_form(form)) != comparable(post_form(post)) || content != post.content
   end
 
+  @doc """
+  The form fields that differ from the post as stored — what a save of an
+  existing post writes (`Persistence`), compared the way `dirty?/3` compares.
+  """
+  @spec changed_fields(map(), map()) :: [String.t()]
+  def changed_fields(post, form) do
+    current = comparable(normalize_form(form))
+    stored = comparable(post_form(post))
+
+    current
+    |> Map.keys()
+    |> Enum.filter(&(Map.has_key?(stored, &1) and Map.get(current, &1) != Map.get(stored, &1)))
+    |> Enum.sort()
+  end
+
   # Custom fields compare by what a save would write: rows in another order,
   # or a blank row just added, are no change.
   defp comparable(form), do: Map.update(form, "custom_fields", %{}, &custom_fields_map/1)

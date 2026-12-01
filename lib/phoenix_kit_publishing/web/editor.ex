@@ -3,7 +3,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   Markdown editor for publishing posts.
 
   This LiveView handles post editing with support for:
-  - Collaborative editing (presence tracking, lock management)
+  - Simultaneous editing (a live-editing room for the body, field-level saves,
+    presence faces)
   - AI translation
   - Version management
   - Multi-language support
@@ -11,7 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   - Media selection
 
   The implementation is split into submodules:
-  - Editor.Collaborative - Presence and lock management
+  - Editor.Collaborative - Live editing, field-save sync and presence
   - Editor.Translation - AI translation workflow
   - Editor.Versions - Version switching and creation
   - Editor.Forms - Form building and normalization
@@ -32,6 +33,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   alias Phoenix.LiveView.JS
   alias PhoenixKit.Modules.Languages.DialectMapper
   alias PhoenixKit.Modules.Publishing
+  alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
@@ -62,6 +64,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # Import publishing-specific components
   import PhoenixKitWeb.Components.LanguageSwitcher
   import PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher
+  import PhoenixKit.Modules.Publishing.Web.Components.EditorFaces, only: [editor_faces: 1]
 
   require Logger
 
@@ -74,6 +77,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # keystrokes the late reply carries.
   @flush_slow_ms 1_500
   @flush_abandon_ms 6_000
+  # How long a live document's last operations get to reach the room after
+  # Leaf's flush reply (Leaf sends them every 40 ms while typing).
+  @collab_settle_ms 150
 
   @leaf_editor_modes [:visual, :hybrid, :markdown, :html]
   # Fallback when the site-wide setting is unavailable (no repo).
@@ -193,14 +199,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:leaf_dirty, false)
       |> assign(:handover_retried?, false)
       |> assign(:media_selector_scope, nil)
-      |> assign(:lock_owner?, true)
+      # Read-only only for a version deleted under the editor (`Versions`).
       |> assign(:readonly?, false)
-      |> assign(:lock_owner_user, nil)
-      |> assign(:spectators, [])
-      |> assign(:other_viewers, [])
-      |> assign(:last_activity_at, System.monotonic_time(:second))
-      |> assign(:lock_expiration_timer, nil)
-      |> assign(:lock_warning_shown, false)
+      |> Collaborative.assign_defaults()
       |> assign(:form, %{})
       |> assign(:post, nil)
       |> assign(:content, "")
@@ -285,18 +286,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         |> assign(:page_crumbs, [group_crumb, post_crumb])
         |> assign(:page_title, gettext("Edit"))
     end
-  end
-
-  @impl true
-  def terminate(_reason, socket) do
-    if socket.assigns[:group_slug] && socket.assigns[:post] && socket.assigns[:lock_owner?] do
-      Collaborative.broadcast_editor_activity(socket, :left)
-    end
-
-    Collaborative.unsubscribe_from_old_post_topics(socket)
-    Collaborative.cancel_lock_expiration_timer(socket)
-
-    :ok
   end
 
   # ============================================================================
@@ -437,7 +426,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     if editor_scope(socket) == old_scope do
       socket
     else
-      Helpers.set_editor_content(socket, socket.assigns.content)
+      Helpers.set_editor_content(socket, Collaborative.body(socket))
     end
   end
 
@@ -469,9 +458,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         old_form_key = socket.assigns[:form_key]
         old_scope = editor_scope(socket)
 
-        old_post_slug = Collaborative.current_post_id(socket)
-
-        {socket, form_key} =
+        {socket, _form_key} =
           if language && new_translation_request?(language, post) do
             handle_new_translation_params(
               socket,
@@ -494,11 +481,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
         socket =
           socket
-          |> refresh_editor_after_switch(old_form_key, old_scope)
-          |> Collaborative.setup_collaborative_editing(form_key,
-            old_form_key: old_form_key,
-            old_post_slug: old_post_slug
+          |> Collaborative.sync(
+            first_load: is_nil(old_form_key),
+            same_scope: editor_scope(socket) == old_scope
           )
+          |> refresh_editor_after_switch(old_form_key, old_scope)
           |> Translation.maybe_restore_translation_status()
           |> assign(:editor_loading, false)
           |> track_current_edit_url(group_slug, post)
@@ -578,9 +565,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         old_form_key = socket.assigns[:form_key]
         old_scope = editor_scope(socket)
 
-        old_post_slug = Collaborative.current_post_id(socket)
-
-        {socket, form_key} =
+        {socket, _form_key} =
           if requested_lang && new_translation_request?(requested_lang, post) do
             handle_new_translation_params(
               socket,
@@ -603,11 +588,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
         socket =
           socket
-          |> refresh_editor_after_switch(old_form_key, old_scope)
-          |> Collaborative.setup_collaborative_editing(form_key,
-            old_form_key: old_form_key,
-            old_post_slug: old_post_slug
+          |> Collaborative.sync(
+            first_load: is_nil(old_form_key),
+            same_scope: editor_scope(socket) == old_scope
           )
+          |> refresh_editor_after_switch(old_form_key, old_scope)
           |> Translation.maybe_restore_translation_status()
           |> assign(:editor_loading, false)
           |> track_current_edit_url(group_slug, post)
@@ -635,14 +620,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     form = Forms.post_form(virtual_post)
 
     # Socket-scoped: two admins composing NEW posts are two unrelated
-    # drafts, but the shared "group:new:lang" key made the second a
-    # read-only spectator of the first's unsaved buffer. A new post has no
-    # shared identity until it's saved — nothing to collaborate on.
+    # drafts. A new post has no shared identity until it's saved — nothing
+    # to collaborate on.
     form_key =
       PublishingPubSub.generate_form_key(group_slug, virtual_post, :new) <> ":" <> socket.id
-
-    old_form_key = socket.assigns[:form_key]
-    old_post_slug = Collaborative.current_post_id(socket)
 
     socket =
       socket
@@ -673,13 +654,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:editing_published_version, false)
       |> assign(:saved_status, "draft")
 
-    socket =
-      Collaborative.setup_collaborative_editing(socket, form_key,
-        old_form_key: old_form_key,
-        old_post_slug: old_post_slug
-      )
-
-    {:noreply, socket}
+    {:noreply, Collaborative.sync(socket)}
   end
 
   defp parse_version_param(nil), do: nil
@@ -693,25 +668,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   defp parse_version_param(_), do: nil
-
-  # True when two collaborative form keys address the same post AND the same
-  # version, differing only in language — the pair that shares version-level
-  # fields and therefore has to reload on each other's saves.
-  defp same_post_and_version?(key_a, key_b) do
-    case {String.split(key_a, ":"), String.split(key_b, ":")} do
-      {[group, uuid, version, _lang_a], [group, uuid, version, _lang_b]} ->
-        # Only the version-scoped edit key shape ("<group>:<uuid>:v<N>:<lang>").
-        # A bare `"v" <> _` prefix test also accepts a language code in that
-        # slot ("vi"), which other 4-segment key shapes can carry.
-        version_segment?(version)
-
-      _ ->
-        false
-    end
-  end
-
-  defp version_segment?("v" <> number), do: number != "" and String.match?(number, ~r/^\d+$/)
-  defp version_segment?(_), do: false
 
   # Returns true when the requested ?lang= parameter does not resolve to any
   # existing content row on the post — i.e. the editor should open a blank
@@ -894,8 +850,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   def handle_event("update_meta", params, socket) do
-    socket = maybe_reclaim_lock(socket)
-
     if socket.assigns.readonly? or socket.assigns.translation_locked? do
       {:noreply, socket}
     else
@@ -907,7 +861,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       socket = clear_flash(socket, :info)
       socket = clear_flash(socket, :warning)
       target = Map.get(params, "_target", [])
-      params = prepare_meta_params(params, target, socket)
+      params = params |> only_target(target) |> prepare_meta_params(target, socket)
 
       new_form =
         socket.assigns.form
@@ -917,7 +871,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       {socket_with_slug, new_form, _slug_events} =
         process_slug_updates(socket, params, target, new_form)
 
-      has_changes = Forms.dirty?(socket_with_slug.assigns.post, new_form, socket.assigns.content)
+      has_changes = Collaborative.pending?(socket_with_slug, new_form)
 
       # Recompute the blocked reason on every edit, not just when a save runs.
       # Otherwise fixing the cause leaves the warning up forever whenever the
@@ -947,34 +901,40 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
       socket = if has_changes, do: schedule_autosave(socket), else: socket
 
-      Collaborative.broadcast_form_change(socket, :meta, new_form)
-      socket = Collaborative.touch_activity(socket)
-
       {:noreply, socket}
     end
   end
 
-  # Takes the lock back after an inactivity lapse. Needed as its OWN event
-  # because every editable control is disabled while readonly? is true, so the
-  # banner's old "start typing to resume" was impossible to act on.
-  def handle_event("resume_editing", _params, socket) do
-    socket = Collaborative.try_reclaim_lock(socket)
+  # Which field has focus, so a colleague's save of that field does not
+  # rewrite it under the writer (LiveView keeps the focused input as typed,
+  # and the value it would show on blur is drawn then — `Collaborative.blur/2`).
+  def handle_event("field_focus", %{"field" => field}, socket) when is_binary(field),
+    do: {:noreply, Collaborative.focus(socket, field)}
 
-    if socket.assigns[:readonly?] do
-      {:noreply,
-       put_flash(
-         socket,
-         :warning,
-         gettext("Someone else is editing this post now — you can still watch.")
-       )}
-    else
-      {:noreply, put_flash(socket, :info, gettext("You're editing again."))}
+  def handle_event("field_blur", %{"field" => field}, socket) when is_binary(field),
+    do: {:noreply, Collaborative.blur(socket, field)}
+
+  def handle_event(event, _params, socket) when event in ["field_focus", "field_blur"],
+    do: {:noreply, socket}
+
+  # A live document's body was changed outside the room and the room's
+  # write was refused (`@leaf_collab.conflict`): take the stored text…
+  def handle_event("collab_load_saved", _params, socket) do
+    case socket.assigns[:collab_doc] && Collab.reload_body(socket.assigns.collab_doc) do
+      :ok -> {:noreply, put_flash(socket, :info, gettext("Loaded the saved text."))}
+      _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't load the saved text."))}
+    end
+  end
+
+  # …or write the room's text over it.
+  def handle_event("collab_keep_mine", _params, socket) do
+    case socket.assigns[:collab_doc] && Collab.overwrite_body(socket.assigns.collab_doc) do
+      :ok -> {:noreply, put_flash(socket, :info, gettext("Saved this text over the other copy."))}
+      _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't save this text."))}
     end
   end
 
   def handle_event("regenerate_slug", _params, socket) do
-    socket = maybe_reclaim_lock(socket)
-
     if socket.assigns.group_mode == "slug" and not socket.assigns.readonly? and
          not socket.assigns.translation_locked? do
       title = socket.assigns.form["title"] || ""
@@ -982,7 +942,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       {socket, new_form, _slug_events} =
         Forms.maybe_update_slug_from_title(socket, title, force: true)
 
-      has_changes = Forms.dirty?(socket.assigns.post, new_form, socket.assigns.content)
+      has_changes = Collaborative.pending?(socket, new_form)
 
       # Marking dirty without arming autosave meant the regenerated slug sat
       # unsaved until the writer happened to type elsewhere — the same hole
@@ -993,8 +953,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         |> assign(:has_pending_changes, has_changes)
 
       socket = if has_changes, do: schedule_autosave(socket), else: socket
-      Collaborative.broadcast_form_change(socket, :meta, new_form)
-      socket = Collaborative.touch_activity(socket)
 
       {:noreply, socket}
     else
@@ -1006,21 +964,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # Handle Events - Save
   # ============================================================================
 
-  def handle_event("save", _params, socket) when socket.assigns.readonly? == true do
-    socket = maybe_reclaim_lock(socket)
-
-    cond do
-      socket.assigns.readonly? ->
-        {:noreply, put_flash(socket, :error, gettext("Cannot save - you are spectating"))}
-
-      socket.assigns.translation_locked? ->
-        {:noreply,
-         put_flash(socket, :error, gettext("Cannot save while translation is in progress"))}
-
-      true ->
-        Persistence.perform_save(socket)
-    end
-  end
+  # A version deleted under the editor is read-only.
+  def handle_event("save", _params, socket) when socket.assigns.readonly? == true,
+    do: {:noreply, socket}
 
   def handle_event("save", _params, socket)
       when socket.assigns.translation_locked? == true do
@@ -1028,6 +974,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   def handle_event("save", _params, socket) do
+    # Save now: a live document's room writes the body at once too.
+    Collaborative.flush_body(socket)
     Persistence.perform_save(socket)
   rescue
     e ->
@@ -1043,10 +991,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   def handle_event("clear_translation", _params, socket) do
     cond do
-      # Match every other destructive editor event (save, new_version, etc.):
-      # spectators and viewers locked out of the current translation can't
-      # mutate. Without this guard a spectator could send this event
-      # directly via the socket and hard-delete the translation row.
+      # A deleted version is read-only (`Versions`): nothing to clear.
       socket.assigns[:readonly?] ->
         {:noreply,
          put_flash(socket, :error, gettext("You don't have permission to clear translations"))}
@@ -1341,8 +1286,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   def handle_event("preview", _params, socket) do
     # Collect Leaf's last keystrokes (`after_flush/2`), then save first if
     # there are pending changes (autosave is 500ms but user might click fast).
-    # Never save for a read-only spectator — they always read has_pending_changes: true
-    # after a remote sync, so an unguarded save here would clobber the lock owner's work.
     after_flush(socket, &preview_after_flush/1)
   end
 
@@ -1474,6 +1417,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # Helper functions for update_meta to reduce complexity
   # ============================================================================
 
+  # A change event carries the whole form, and a field a colleague saved a
+  # moment ago can still be on screen with its old value (the input has not
+  # re-rendered, or has focus). Merging every param put that stale copy back
+  # and saved it over theirs, so only the field that changed (`_target`) is
+  # taken. A param set without a target (a test's bare submit) is taken whole.
+  defp only_target(params, [field | _]) when is_binary(field) do
+    case Map.fetch(params, field) do
+      {:ok, value} -> %{field => value}
+      :error -> Map.drop(params, ["_target"])
+    end
+  end
+
+  defp only_target(params, _target), do: params
+
   defp prepare_meta_params(params, target, socket) do
     params = Map.drop(params, ["_target"])
     params = Forms.preserve_auto_url_slug(params, socket)
@@ -1527,21 +1484,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   @impl true
   def handle_info({:deferred_language_switch, group_slug, target_language}, socket) do
-    old_form_key = socket.assigns[:form_key]
-
-    socket =
-      if old_form_key && connected?(socket) do
-        alias PhoenixKit.Modules.Publishing.PresenceHelpers
-        PresenceHelpers.untrack_editing_session(old_form_key, socket)
-        PresenceHelpers.unsubscribe_from_editing(old_form_key)
-        PublishingPubSub.unsubscribe_from_editor_form(old_form_key)
-        Collaborative.unsubscribe_from_old_post_topics(socket)
-        # Everything `Collaborative` subscribed for this key is gone now.
-        assign(socket, :collab_subscribed_key, nil)
-      else
-        socket
-      end
-
     post = socket.assigns.post
 
     url =
@@ -1555,8 +1497,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   @impl true
   def handle_info(:autosave, socket) do
-    # A read-only spectator must never autosave — their buffer is stale and would
-    # clobber the lock owner's work. translation_locked? alone didn't cover them.
+    # Never on a deleted (read-only) version or under a running translation.
     #
     # Nor while the slug-conflict modal is open: the changes stay pending, so
     # each keystroke rescheduled autosave, which hit the same conflict and
@@ -1594,8 +1535,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # ============================================================================
 
   def handle_info({:media_selected, file_uuids}, socket) do
-    socket = maybe_reclaim_lock(socket)
-
     cond do
       socket.assigns.readonly? or socket.assigns.translation_locked? ->
         {:noreply, close_media_selector(socket)}
@@ -1668,6 +1607,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # translation: the surface's last keystrokes, applied first, then the
   # action the click asked for.
   def handle_info(
+        {:leaf_flushed, %{ref: ref}},
+        %{assigns: %{pending_after_flush: {ref, _action}, collab_doc: doc}} = socket
+      )
+      when is_binary(doc) do
+    # A live document: the editor sends its last keystrokes to the room as
+    # operations on a short timer of its own, which can land just after this
+    # reply. Give them a moment, then have the room write the body, then act.
+    Process.send_after(self(), {:collab_settled, ref}, @collab_settle_ms)
+    {:noreply, socket}
+  end
+
+  def handle_info(
         {:leaf_flushed, %{ref: ref, markdown: content}},
         %{assigns: %{pending_after_flush: {ref, action}}} = socket
       ) do
@@ -1682,6 +1633,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # A flush answered for a document that has since been replaced again.
   def handle_info({:leaf_flushed, _}, socket), do: {:noreply, socket}
+
+  def handle_info(
+        {:collab_settled, ref},
+        %{assigns: %{pending_after_flush: {ref, action}}} = socket
+      ) do
+    Collaborative.flush_body(socket)
+
+    socket
+    |> assign(:pending_after_flush, nil)
+    |> assign(:flush_slow?, false)
+    |> action.()
+  end
+
+  def handle_info({:collab_settled, _}, socket), do: {:noreply, socket}
 
   # Leaf has not answered `after_flush/2` yet: say so, keep waiting. A
   # throttled background tab is the usual reason.
@@ -1736,7 +1701,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       {:noreply,
        socket
        |> assign(:handover_retried?, true)
-       |> Helpers.set_editor_content(socket.assigns.content, retry: true)}
+       |> Helpers.set_editor_content(Collaborative.body(socket), retry: true)}
     end
   end
 
@@ -1835,8 +1800,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # version. Same pipeline as `update_meta`, minus the slug/title machinery
   # that doesn't apply.
   def handle_info({:categories_changed, uuids}, socket) do
-    socket = maybe_reclaim_lock(socket)
-
     if socket.assigns.readonly? or socket.assigns.translation_locked? do
       {:noreply, socket}
     else
@@ -1845,7 +1808,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         |> Map.put("category_uuids", uuids)
         |> Forms.normalize_form()
 
-      has_changes = Forms.dirty?(socket.assigns.post, new_form, socket.assigns.content)
+      has_changes = Collaborative.pending?(socket, new_form)
 
       socket =
         socket
@@ -1854,9 +1817,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         |> assign(:autosave_blocked, blocked_reason(socket, new_form))
 
       socket = if has_changes, do: schedule_autosave(socket), else: socket
-
-      Collaborative.broadcast_form_change(socket, :meta, new_form)
-      socket = Collaborative.touch_activity(socket)
 
       {:noreply, socket}
     end
@@ -1967,102 +1927,43 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   # ============================================================================
-  # Handle Info - Collaborative Editing
+  # Handle Info - Simultaneous editing
   # ============================================================================
 
-  def handle_info({:editor_saved, form_key, source}, socket) do
-    cond do
-      socket.assigns.form_key == nil ->
-        {:noreply, socket}
-
-      source == socket.id ->
-        {:noreply, socket}
-
-      form_key == socket.assigns.form_key ->
-        {:noreply, Persistence.reload_post(socket)}
-
-      true ->
-        {:noreply, socket}
-    end
+  # Another editor of this post saved fields: take the ones not changed here.
+  def handle_info({:post_fields_saved, payload}, socket) when is_map(payload) do
+    {:noreply, Collaborative.apply_remote_fields(socket, payload)}
   end
 
-  # A SIBLING language of the same post+version saved (mirrored onto the post's
-  # translations topic). The version-level fields (categories/featured/
-  # published_at/audio/…) are SHARED across languages and written wholesale on
-  # every save — without this reload, this tab's stale copies silently reverted
-  # the sibling editor's changes on its next autosave (categories dropped,
-  # published_at — and so a timestamp post's public URL — snapped back).
-  # reload_post is pending-work-safe: it keeps local edits and warns instead of
-  # clobbering.
-  def handle_info({:sibling_editor_saved, form_key, source}, socket) do
-    if socket.assigns[:form_key] != nil and source != socket.id and
-         form_key != socket.assigns.form_key and
-         same_post_and_version?(form_key, socket.assigns.form_key) do
-      {:noreply, Persistence.reload_post(socket, keep_buffer: true)}
+  # The room wrote the body (`Collab.Store`): the Saved indicator follows.
+  def handle_info({:publishing_body_saved, document_id, revision}, socket) do
+    {:noreply, Collaborative.body_saved(socket, document_id, revision)}
+  end
+
+  # The document was removed under the editor (its translation cleared).
+  def handle_info({:publishing_collab_removed, document_id}, socket) do
+    if socket.assigns[:collab_doc] == document_id do
+      post = socket.assigns.post
+
+      url =
+        Helpers.build_edit_url(socket.assigns.group_slug, post,
+          lang: LanguageHelpers.get_primary_language(),
+          version: socket.assigns[:current_version]
+        )
+
+      {:noreply,
+       socket
+       |> Collaborative.leave()
+       |> put_flash(:warning, gettext("This translation was cleared by another editor."))
+       |> push_navigate(to: url)}
     else
       {:noreply, socket}
     end
   end
 
+  # Somebody opened, switched or closed an editor of this post.
   def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket) do
-    if socket.assigns[:form_key] do
-      form_key = socket.assigns.form_key
-      was_owner = socket.assigns[:lock_owner?]
-
-      socket = Collaborative.assign_editing_role(socket, form_key)
-
-      if !was_owner && socket.assigns[:lock_owner?] do
-        socket = reload_post_on_lock_acquired(socket)
-        Collaborative.broadcast_editor_activity(socket, :joined)
-
-        {:noreply, socket}
-      else
-        {:noreply, socket}
-      end
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_info({:editor_sync_request, form_key, requester_socket_id}, socket) do
-    if socket.assigns[:form_key] == form_key && socket.assigns[:lock_owner?] do
-      state = %{
-        form: socket.assigns.form,
-        content: socket.assigns.content
-      }
-
-      PublishingPubSub.broadcast_editor_sync_response(form_key, requester_socket_id, state)
-    end
-
-    {:noreply, socket}
-  end
-
-  def handle_info({:editor_sync_response, form_key, requester_socket_id, state}, socket) do
-    if socket.assigns[:form_key] == form_key &&
-         requester_socket_id == socket.id &&
-         socket.assigns.readonly? do
-      socket = Collaborative.apply_remote_form_state(socket, state)
-      {:noreply, socket}
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_info({:editor_form_change, form_key, payload, source}, socket) do
-    cond do
-      socket.assigns[:form_key] != form_key ->
-        {:noreply, socket}
-
-      source == socket.id ->
-        {:noreply, socket}
-
-      socket.assigns[:readonly?] != true ->
-        {:noreply, socket}
-
-      true ->
-        socket = Collaborative.apply_remote_form_change(socket, payload)
-        {:noreply, socket}
-    end
+    {:noreply, Collaborative.refresh_editors(socket)}
   end
 
   # ============================================================================
@@ -2242,19 +2143,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     handle_info({:post_version_published, group_slug, post_slug, published_version, nil}, socket)
   end
 
-  # ============================================================================
-  # Handle Info - Lock Expiration
-  # ============================================================================
-
-  def handle_info(:check_lock_expiration, socket) do
-    if socket.assigns[:readonly?] do
-      {:noreply, socket}
-    else
-      socket = Collaborative.check_lock_expiration(socket)
-      {:noreply, socket}
-    end
-  end
-
   # The group was renamed while this editor is open. Every save looks the post
   # up under `group_slug`, so the old slug turned each autosave into "Not
   # found", and a reload of the old URL lost the buffer. The editor takes the
@@ -2330,21 +2218,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   # The body of a `leaf_changed`, shared with the flush that ends a switch.
+  # A live document's body belongs to its room (Leaf sends it operations), so
+  # a flush reply there is never a body to save with the fields.
   defp apply_leaf_change(socket, content) do
-    # Ignore local editor changes for read-only spectators: their content arrives
-    # via remote sync, and marking pending / scheduling autosave here is a write
-    # path that would let a spectator's stale buffer overwrite the lock owner.
-    #
-    # Typing body text is EDITING, so this has to do the same lock work
-    # `update_meta` does. It previously did none of it, which meant a writer
-    # working only in the body never refreshed `last_activity_at`: the lock
-    # lapsed under them mid-sentence, `readonly?` flipped, and from then on
-    # every keystroke was dropped here while "Save" persisted the stale
-    # pre-lapse buffer. The lapsed banner even says "Start typing … to resume
-    # editing" — the reclaim it promises lives in `maybe_reclaim_lock/1`.
-    socket = maybe_reclaim_lock(socket)
-
-    if socket.assigns[:readonly?] or socket.assigns[:translation_locked?] do
+    if socket.assigns[:readonly?] or socket.assigns[:translation_locked?] or
+         Collaborative.live?(socket) do
       {:noreply, socket}
     else
       has_changes = Forms.dirty?(socket.assigns.post, socket.assigns.form, content)
@@ -2355,13 +2233,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         |> assign(:has_pending_changes, has_changes)
 
       socket = if has_changes, do: schedule_autosave(socket), else: socket
-
-      Collaborative.broadcast_form_change(socket, :content, %{
-        content: content,
-        form: socket.assigns.form
-      })
-
-      socket = Collaborative.touch_activity(socket)
 
       {:noreply, socket}
     end
@@ -2502,66 +2373,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
      )}
   end
 
-  # Presence has just promoted this socket from spectator to owner, which
-  # normally means "load the current row and start editing". It must not mean
-  # that when the socket is holding the previous owner's unsaved buffer: a
-  # spectator mirrors the owner keystroke by keystroke, so if the owner's tab
-  # died between autosaves, everything they typed since exists only here. A
-  # re-read would hand back the older saved copy and quietly delete it — the
-  # one failure mode where the writer never even learns there was something to
-  # recover.
-  defp reload_post_on_lock_acquired(socket) do
-    if socket.assigns[:synced_from_owner?] do
-      adopt_synced_buffer(socket)
-    else
-      reload_saved_copy_on_lock_acquired(socket)
-    end
-  end
-
-  # Keep what is on screen and get it written down. Nothing is re-read: the
-  # whole point is that the row is behind this buffer, and pulling any of it
-  # back in would reintroduce the loss in a smaller shape. Autosave is armed
-  # rather than saving inline so a promotion storm — several spectators, one
-  # dying owner — collapses into one write per socket instead of a thundering
-  # herd, and so a failed write surfaces through the usual autosave banner.
-  defp adopt_synced_buffer(socket) do
-    socket
-    |> assign(:has_pending_changes, true)
-    |> Collaborative.clear_synced_from_owner()
-    # Re-asserted because the editor is re-rendering out of read-only right
-    # now, and this is the moment the text stops being someone else's and
-    # becomes editable. There is no caret to disturb — this session has been
-    # watching, not typing. The flush that comes with it echoes the same text
-    # once, which reads as no change here and stops at the read-only
-    # spectators, so it cannot start a broadcast loop.
-    |> Helpers.set_editor_content(socket.assigns.content)
-    |> schedule_autosave()
-    |> Collaborative.maybe_start_lock_expiration_timer()
-    |> put_flash(
-      :info,
-      gettext("You're the editor now. The previous editor's unsaved changes were kept.")
-    )
-  end
-
-  defp reload_saved_copy_on_lock_acquired(socket) do
-    case re_read_post(socket, socket.assigns[:current_language]) do
-      {:ok, post} ->
-        form = Forms.post_form(post)
-
-        socket
-        |> assign(:post, %{post | group: socket.assigns.group_slug})
-        |> Forms.assign_loaded_form(form, post)
-        |> Helpers.mark_clean()
-        |> Helpers.set_editor_content(post.content)
-        |> Collaborative.maybe_start_lock_expiration_timer()
-
-      {:error, _} ->
-        # Still start the lock expiration timer even if re-read fails,
-        # since this user is now the owner
-        Collaborative.maybe_start_lock_expiration_timer(socket)
-    end
-  end
-
   defp detect_slug_manual_set(params, form, socket) do
     if Map.has_key?(params, "slug") do
       slug_value = Map.get(form, "slug", "")
@@ -2656,20 +2467,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     _ -> %{href: nil, exists: false, title: nil}
   end
 
-  defp maybe_reclaim_lock(socket) do
-    if socket.assigns[:lock_released_by_timeout] do
-      Collaborative.try_reclaim_lock(socket)
-    else
-      socket
-    end
-  end
-
-  # Mirrors update_meta's wiring (lock reclaim, translation lock guard,
-  # immediate Collaborative.broadcast_form_change + touch_activity) so a
-  # cleared image lands on other editors' screens before autosave fires.
+  # Mirrors update_meta's wiring (translation lock guard, autosave) so a
+  # cleared image is saved — and reaches the other editors — at once.
   defp clear_image_field(socket, form_key, flash_message) do
-    socket = maybe_reclaim_lock(socket)
-
     if socket.assigns.readonly? or socket.assigns.translation_locked? do
       {:noreply, socket}
     else
@@ -2681,9 +2481,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         |> assign(:has_pending_changes, true)
         |> put_flash(:info, flash_message)
         |> schedule_autosave()
-
-      Collaborative.broadcast_form_change(socket, :meta, new_form)
-      socket = Collaborative.touch_activity(socket)
 
       {:noreply, socket}
     end
@@ -2710,7 +2507,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
     case Versions.read_version_post(socket, version) do
       {:ok, version_post} ->
-        {socket, old_form_key, old_post_slug, new_form_key, actual_language} =
+        {socket, actual_language} =
           Versions.apply_version_switch(
             socket,
             version,
@@ -2718,12 +2515,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             &Forms.post_form_with_primary_status/3
           )
 
-        socket =
-          socket
-          |> Helpers.assign_current_language(actual_language)
-          |> Collaborative.cleanup_and_setup_collaborative_editing(old_form_key, new_form_key,
-            old_post_slug: old_post_slug
-          )
+        socket = Helpers.assign_current_language(socket, actual_language)
 
         post = socket.assigns.post
 
@@ -2785,6 +2577,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
+  # A deleted (read-only) version has nothing to copy from.
   defp create_version_after_flush(%{assigns: %{readonly?: true}} = socket),
     do: {:noreply, socket}
 
@@ -2825,9 +2618,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
-  # Saves outstanding work before a navigation that swaps the editor's buffer.
-  # A read-only spectator never saves — they read has_pending_changes: true
-  # after a remote sync, so saving would clobber the owner.
+  # Saves outstanding work before a navigation that swaps the editor's buffer
+  # (a live document's body was written by `after_flush/2` already).
   defp flush_before_switch(socket) do
     cond do
       locked_with_pending_changes?(socket) ->
@@ -2905,7 +2697,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
       post ->
         # Default to the version the editor is pinned to, not the latest — reloads
-        # (lock acquisition, translation-created updates) run while pinned to an
+        # (translation-created updates) run while pinned to an
         # older version, and reading the latest would load the wrong version's
         # content under a URL claiming the pinned one and misdirect the next save.
         version = version || socket.assigns[:current_version]
@@ -2942,14 +2734,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
     available_versions = socket.assigns.available_versions || []
     new_form_key = PublishingPubSub.generate_form_key(group_slug, virtual_post, :edit)
-    old_form_key = socket.assigns[:form_key]
-    old_post_slug = Collaborative.current_post_id(socket)
 
     form = Forms.post_form_with_primary_status(group_slug, virtual_post, current_version)
 
     socket =
       socket
       |> assign(:post, virtual_post)
+      |> assign(:is_new_translation, true)
       |> Forms.assign_form_with_tracking(form,
         slug_manually_set: false,
         url_slug_manually_set: false,
@@ -2961,14 +2752,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         Versions.viewing_older_version?(current_version, available_versions, new_language)
       )
       |> Helpers.mark_clean()
-      |> Helpers.set_editor_content("")
-      |> assign(:is_new_translation, true)
       |> assign(:form_key, new_form_key)
-
-    socket =
-      Collaborative.cleanup_and_setup_collaborative_editing(socket, old_form_key, new_form_key,
-        old_post_slug: old_post_slug
-      )
+      # Out of the previous language's room (a new translation is not live
+      # until its first save) before the surface is emptied.
+      |> Collaborative.sync()
+      |> Helpers.set_editor_content("")
 
     url =
       Helpers.build_edit_url(group_slug, post, lang: new_language, version: current_version)
@@ -3167,18 +2955,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp media_filter_for_target(_target), do: :all
 
   defp handle_media_selected(socket, file_ids) do
-    socket = maybe_reclaim_lock(socket)
-
     if socket.assigns.readonly? or socket.assigns.translation_locked? do
-      # Every other write path checks this; the media picker didn't. A
-      # session whose lock had lapsed could still open the picker, choose a
-      # file, and have it assigned, broadcast to the real editor and
-      # autosaved — the one hole through which a spectator could overwrite
-      # the owner's featured image, OG image or audio.
-      {:noreply,
-       socket
-       |> close_media_selector()
-       |> put_flash(:warning, gettext("Someone else is editing this post — nothing was changed."))}
+      # Every other write path checks this: a pick that lands on a deleted
+      # version or under a running translation changes nothing.
+      {:noreply, close_media_selector(socket)}
     else
       do_handle_media_selected(socket, file_ids)
     end
@@ -3335,12 +3115,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> close_media_selector()
       |> put_flash(:info, media_slot_flash(target))
 
-    # Immediate live-collab broadcast — without this, spectators only see
-    # the new image after the 500ms autosave fires + an editor_saved
-    # round-trip. Mirrors the wiring update_meta does for text fields.
-    Collaborative.broadcast_form_change(socket, :meta, new_form)
-    socket = Collaborative.touch_activity(socket)
-
     {socket, true}
   end
 
@@ -3405,20 +3179,176 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         else: form["url_slug"]
       )
 
+  # The one label style of the settings column.
+  attr :for, :string, default: nil
+  attr :class, :string, default: nil
+  slot :inner_block, required: true
+
+  defp side_label(assigns) do
+    ~H"""
+    <label
+      for={@for}
+      class={[
+        "block mb-1.5 text-xs font-semibold uppercase tracking-wide text-base-content/60",
+        @class
+      ]}
+    >
+      {render_slot(@inner_block)}
+    </label>
+    """
+  end
+
+  # "Changed by X": another editor saved this field while it was changed or
+  # focused here, so this editor kept its own value (`Collaborative`).
+  attr :hints, :map, required: true
+  attr :field, :string, required: true
+
+  defp field_hint(assigns) do
+    ~H"""
+    <p
+      :if={Map.has_key?(@hints, @field)}
+      class="mt-1 inline-flex items-center gap-1 text-xs text-info"
+      data-field-hint={@field}
+    >
+      <.icon name="hero-arrow-path" class="w-3 h-3" />
+      {gettext("%{name} changed this too — your value is kept and will be saved.",
+        name: Map.fetch!(@hints, @field)
+      )}
+    </p>
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
     <% edit_disabled? = @readonly? or @translation_locked? %>
+    <% others = Collaborative.others(assigns) %>
 
+    <div class="w-full px-4 py-4 space-y-4">
+    <%!-- One toolbar row under the page header: versions and their actions on
+          the left; who else is here, the save state and the page actions on
+          the right. The header breadcrumb already leads back to the group. --%>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2" id="editor-toolbar">
+      <div :if={!@is_new_post && @post} class="flex items-center gap-1 flex-wrap">
+        <%= if length(@available_versions) > 1 do %>
+          <.publishing_version_switcher
+            versions={@available_versions}
+            version_statuses={@version_statuses}
+            version_dates={@version_dates}
+            current_version={@current_version}
+            on_click="switch_version"
+            size={:sm}
+            faces={others.versions}
+            scope={@phoenix_kit_current_scope}
+          />
+        <% else %>
+          <span class="inline-flex items-center gap-1 px-2 text-sm font-semibold text-base-content/70">
+            v{@current_version}
+          </span>
+        <% end %>
+        <span class="w-px h-4 bg-base-content/15 mx-1" aria-hidden="true"></span>
+        <.button
+          type="button"
+          variant="ghost"
+          size="xs"
+          class={["gap-1", edit_disabled? && "btn-disabled opacity-60"]}
+          phx-click="open_new_version_modal"
+          disabled={edit_disabled?}
+        >
+          <.icon name="hero-plus" class="w-3 h-3" />
+          {gettext("New Version")}
+        </.button>
+        <.button
+          :if={@ai_enabled}
+          type="button"
+          variant="ghost"
+          size="xs"
+          class="gap-1"
+          phx-click="toggle_ai_translation"
+        >
+          <.icon name="hero-language" class="w-3 h-3" />
+          {gettext("AI Translate")}
+        </.button>
+      </div>
 
-    <div class="w-full px-4 py-6 space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <button type="button" class="btn btn-ghost btn-sm pl-0" phx-click="back_to_list">
-        <.icon name="hero-arrow-left" class="w-4 h-4 mr-2" /> {gettext("Back to %{group}",
-          group: @group_name || gettext("Group")
-        )}
-      </button>
-      <div class="flex items-center gap-2">
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <%!-- The other people in this very document: their carets are in the
+              text, their faces here. --%>
+        <span
+          :if={others.document != []}
+          class="inline-flex items-center gap-1.5 text-xs text-base-content/60"
+          id="editor-document-people"
+        >
+          <.editor_faces people={others.document} scope={@phoenix_kit_current_scope} size="xs" />
+          <span class="hidden sm:inline">{gettext("also editing")}</span>
+        </span>
+        <%!-- Save-state text is deliberately quiet: it flips on every
+              keystroke (unsaved) and every debounce settle (saved), so a
+              filled badge here flashes constantly while typing. Only the
+              blocked state keeps a loud badge — it carries a reason the
+              writer must act on. --%>
+        <%= cond do %>
+          <% @flush_slow? -> %>
+            <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
+              <span class="loading loading-spinner loading-xs"></span>
+              {gettext("Collecting your edits…")}
+            </span>
+          <% @leaf_collab && @leaf_collab.conflict -> %>
+            <span class="badge badge-error badge-sm h-auto gap-1">
+              <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
+              {gettext("Text not saved")}
+            </span>
+          <% @is_autosaving -> %>
+            <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
+              <span class="loading loading-spinner loading-xs"></span>
+              {gettext("Saving...")}
+            </span>
+          <% @autosave_blocked -> %>
+            <span class="badge badge-error badge-sm h-auto gap-1">
+              <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
+              {@autosave_blocked}
+            </span>
+          <% @has_pending_changes -> %>
+            <.status_dot
+              variant={:warning}
+              size={:xs}
+              label={gettext("Unsaved changes")}
+              class="text-base-content/50"
+            />
+          <% Collaborative.body_pending?(assigns) -> %>
+            <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
+              <span class="loading loading-spinner loading-xs"></span>
+              {gettext("Saving...")}
+            </span>
+          <% @is_new_post -> %>
+            <span class="text-xs text-base-content/50">{gettext("New")}</span>
+          <% true -> %>
+            <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
+              <.icon name="hero-check" class="w-3 h-3 text-success/70" />
+              {gettext("Saved")}
+            </span>
+        <% end %>
+        <% save_disabled = edit_disabled? || @is_autosaving %>
+        <.button
+          type="button"
+          phx-click="save"
+          phx-disable-with={gettext("Saving…")}
+          variant="primary"
+          size="xs"
+          class={[
+            "shadow-none gap-1",
+            save_disabled && "btn-disabled pointer-events-none opacity-60"
+          ]}
+          disabled={save_disabled}
+        >
+          <span class="hidden phx-click-loading:inline-flex items-center gap-1">
+            <span class="loading loading-spinner loading-xs"></span>
+            {gettext("Saving...")}
+          </span>
+          <span class="inline-flex items-center gap-1 phx-click-loading:hidden">
+            <.icon name="hero-arrow-down-tray" class="w-3 h-3" /> {gettext("Save now")}
+          </span>
+        </.button>
         <%= unless @is_new_post do %>
           <%!-- Preview SAVES before it navigates, so the gap between click
                 and anything happening is a database write, not a repaint.
@@ -3427,10 +3357,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             type="button"
             variant="outline"
             size="xs"
-            class="sm:btn-sm shadow-none [&.phx-click-loading]:pointer-events-none"
+            class="shadow-none [&.phx-click-loading]:pointer-events-none"
             phx-click="preview"
           >
-            <.icon name="hero-eye" class="w-4 h-4 sm:mr-1 [.phx-click-loading_&]:hidden" />
+            <.icon name="hero-eye" class="w-3.5 h-3.5 sm:mr-1 [.phx-click-loading_&]:hidden" />
             <span class="hidden loading loading-spinner loading-xs sm:mr-1 [.phx-click-loading_&]:inline-block">
             </span>
             <span class="hidden sm:inline">{gettext("Preview")}</span>
@@ -3443,7 +3373,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             variant="outline"
             size="xs"
             class={[
-              "sm:btn-sm shadow-none",
+              "shadow-none",
               !@has_pending_changes && "btn-success",
               @has_pending_changes && "btn-disabled pointer-events-none opacity-60"
             ]}
@@ -3456,7 +3386,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               )
             }
           >
-            <.icon name="hero-globe-alt" class="w-4 h-4 sm:mr-1" />
+            <.icon name="hero-globe-alt" class="w-3.5 h-3.5 sm:mr-1" />
             <span class="hidden sm:inline">{gettext("View Public")}</span>
           </.button>
         <% end %>
@@ -3466,8 +3396,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     <%!-- Public URL (shown for published posts, mirrors the post listing) --%>
     <%= if Constants.published?(@form["status"]) && @public_url do %>
       <% full_public_url = (assigns[:endpoint_url] || "") <> @public_url %>
-      <p class="text-xs text-base-content/50 break-all">
-        <span class="font-medium text-base-content">{gettext("Public URL")}:</span>
+      <p class="-mt-2 text-xs text-base-content/50 break-all">
+        <span class="font-medium text-base-content/70">{gettext("Public URL")}:</span>
         <a
           href={full_public_url}
           target="_blank"
@@ -3478,101 +3408,38 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       </p>
     <% end %>
 
-    <%!-- Version Switcher and Actions --%>
-    <div class="flex flex-col gap-2">
-      <%!-- Version Switcher (for versioned posts in both slug and timestamp modes) --%>
-      <%= if !@is_new_post && @post do %>
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <%= if length(@available_versions) > 1 do %>
-            <span class="text-xs font-medium text-base-content/60">{gettext("Version:")}</span>
-            <.publishing_version_switcher
-              versions={@available_versions}
-              version_statuses={@version_statuses}
-              version_dates={@version_dates}
-              current_version={@current_version}
-              on_click="switch_version"
-              size={:sm}
-            />
-          <% else %>
-            <span class="text-xs font-medium text-base-content/60">
-              {gettext("Version:")} v{@current_version}
-            </span>
-          <% end %>
-          <%!-- New Version Button --%>
-          <.button
-            type="button"
-            variant="ghost"
-            size="xs"
-            class={["gap-1", edit_disabled? && "btn-disabled opacity-60"]}
-            phx-click="open_new_version_modal"
-            disabled={edit_disabled?}
-          >
-            <.icon name="hero-plus" class="w-3 h-3" />
-            {gettext("New Version")}
-          </.button>
-          <%!-- AI Translation Button --%>
-          <%= if @ai_enabled do %>
-            <.button
-              type="button"
-              variant="ghost"
-              size="xs"
-              class="gap-1"
-              phx-click="toggle_ai_translation"
-            >
-              <.icon name="hero-language" class="w-3 h-3" />
-              {gettext("AI Translate")}
-            </.button>
-          <% end %>
-        </div>
-      <% end %>
+    <%!-- The body was changed outside this live document (an import, the
+          API, another database client) and the room's write was refused, so
+          nothing is overwritten. Somebody decides which text stays. --%>
+    <div
+      :if={@leaf_collab && @leaf_collab.conflict}
+      class="alert alert-warning shadow-sm"
+      id="collab-conflict"
+    >
+      <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
+      <div class="flex-1">
+        <span class="font-medium">{gettext("The text changed somewhere else.")}</span>
+        <span>
+          {gettext(
+            "What is on screen has not been saved over it. Load the saved text, or keep this one and save it over the other copy."
+          )}
+        </span>
+      </div>
+      <div class="flex gap-2">
+        <.button type="button" size="sm" variant="outline" phx-click="collab_load_saved">
+          {gettext("Load saved text")}
+        </.button>
+        <.button type="button" size="sm" variant="warning" phx-click="collab_keep_mine">
+          {gettext("Keep this text")}
+        </.button>
+      </div>
     </div>
 
-    <%!-- Version locking banner removed - with variant versioning all versions are editable --%>
-
-    <%!-- Spectator mode banner - someone else is editing or lock expired --%>
-    <%= if @readonly? do %>
-      <div class="alert alert-warning shadow-sm">
-        <.icon name="hero-eye" class="w-5 h-5" />
-        <div class="flex-1">
-          <%= if assigns[:lock_released_by_timeout] do %>
-            <span class="font-medium">{gettext("Session paused:")}</span>
-            <span>
-              {gettext("Your editing lock expired due to inactivity.")}
-            </span>
-            <%!-- An explicit control, because the promise of "just start typing"
-                  can't be kept: readonly? disables the very fields whose input
-                  would trigger the reclaim. --%>
-            <.button
-              type="button"
-              phx-click="resume_editing"
-              phx-disable-with={gettext("Resuming…")}
-              variant="warning"
-              size="sm"
-              class="ml-2"
-            >
-              <.icon name="hero-play" class="w-4 h-4" />
-              {gettext("Resume editing")}
-            </.button>
-          <% else %>
-            <span class="font-medium">{gettext("View only mode:")}</span>
-            <span>
-              <%= if @lock_owner_user do %>
-                {gettext(
-                  "%{email} is currently editing this post. You can view but not make changes.",
-                  email: @lock_owner_user.email
-                )}
-              <% else %>
-                {gettext(
-                  "Another user is currently editing this post. You can view but not make changes."
-                )}
-              <% end %>
-            </span>
-          <% end %>
-        </div>
-      </div>
-    <% end %>
-
-    <%!-- Auto-version creation banner removed - users now explicitly create new versions via the "New Version" button --%>
+    <%!-- A version deleted under the editor: nothing left to save into. --%>
+    <div :if={@readonly?} class="alert alert-warning shadow-sm">
+      <.icon name="hero-lock-closed" class="w-5 h-5" />
+      <span>{gettext("This version no longer exists, so it can't be edited.")}</span>
+    </div>
 
     <%!-- Warning for disabled or unknown language --%>
     <%= if not @current_language_enabled or not @current_language_known do %>
@@ -3907,8 +3774,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       <.form for={@form} id="publishing-meta" phx-change="update_meta" phx-submit="noop">
         <div class="flex flex-col lg:flex-row gap-6">
           <%!-- Left column: Language switcher + Title + Content --%>
-          <div class="flex-1 space-y-4">
-            <%!-- Language Switcher (inside content area) --%>
+          <div class="flex-1 min-w-0 space-y-3">
+            <%!-- Language Switcher (inside content area). Beside it, the faces
+                  of whoever is editing another language of this version — a
+                  click goes there. --%>
             <%= if length(@all_enabled_languages) > 1 or not @current_language_enabled or not @current_language_known do %>
               <% all_languages =
                 build_editor_languages(
@@ -3917,9 +3786,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   @current_language
                 ) %>
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-xs font-medium text-base-content/60 shrink-0">
-                  {gettext("Language:")}
-                </span>
                 <.language_switcher
                   languages={all_languages}
                   current_language={@current_language}
@@ -3928,104 +3794,63 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   on_click_js={&switch_lang_js(&1, @current_language)}
                   size={:sm}
                 />
+                <% language_faces =
+                  others.languages
+                  |> Map.delete(@current_language)
+                  |> Enum.sort_by(fn {lang, _} -> lang end) %>
+                <span
+                  :if={language_faces != []}
+                  class="w-px h-4 bg-base-content/15"
+                  aria-hidden="true"
+                >
+                </span>
+                <button
+                  :for={{lang, faces} <- language_faces}
+                  type="button"
+                  id={"language-people-#{lang}"}
+                  phx-click={switch_lang_js(lang, @current_language)}
+                  class="inline-flex items-center gap-1 rounded-full pl-0.5 pr-2 py-0.5 hover:bg-base-200 transition-colors"
+                  title={
+                    gettext("Editing %{language}: %{names}",
+                      language: String.upcase(lang),
+                      names: Enum.map_join(faces, ", ", & &1.name)
+                    )
+                  }
+                >
+                  <.editor_faces people={faces} scope={@phoenix_kit_current_scope} size="xs" />
+                  <span class="text-xs font-medium text-base-content/60">
+                    {String.upcase(lang)}
+                  </span>
+                </button>
               </div>
             <% end %>
 
-            <div>
-              <div class="space-y-4">
-                <%!-- Save status and button --%>
-                <div class="flex flex-wrap items-center justify-end gap-1.5">
-                  <%!-- Other viewers indicator --%>
-                  <%= if @other_viewers != [] do %>
-                    <div
-                      class="tooltip tooltip-bottom"
-                      data-tip={Enum.map_join(@other_viewers, ", ", & &1.user_email)}
-                    >
-                      <span class="badge badge-info badge-sm gap-1">
-                        <.icon name="hero-eye" class="w-3 h-3" />
-                        {ngettext(
-                          "%{count} other viewing",
-                          "%{count} others viewing",
-                          length(@other_viewers),
-                          count: length(@other_viewers)
-                        )}
-                      </span>
-                    </div>
-                  <% end %>
-                  <%!-- Save-state text is deliberately quiet: it flips on every
-                        keystroke (unsaved) and every debounce settle (saved), so
-                        a filled badge here flashes constantly while typing. Only
-                        the blocked state keeps a loud badge — it carries a reason
-                        the writer must act on. --%>
-                  <%= cond do %>
-                    <% @flush_slow? -> %>
-                      <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
-                        <span class="loading loading-spinner loading-xs"></span>
-                        {gettext("Collecting your edits…")}
-                      </span>
-                    <% @is_autosaving -> %>
-                      <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
-                        <span class="loading loading-spinner loading-xs"></span>
-                        {gettext("Saving...")}
-                      </span>
-                    <% @autosave_blocked -> %>
-                      <span class="badge badge-error badge-sm h-auto gap-1">
-                        <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
-                        {@autosave_blocked}
-                      </span>
-                    <% @has_pending_changes -> %>
-                      <.status_dot
-                        variant={:warning}
-                        size={:xs}
-                        label={gettext("Unsaved changes")}
-                        class="text-base-content/50"
-                      />
-                    <% @is_new_post -> %>
-                      <span class="text-xs text-base-content/50">{gettext("New")}</span>
-                    <% true -> %>
-                      <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
-                        <.icon name="hero-check" class="w-3 h-3 text-success/70" />
-                        {gettext("Saved")}
-                      </span>
-                  <% end %>
-                  <% save_disabled = edit_disabled? || @is_autosaving %>
-                  <.button
-                    type="button"
-                    phx-click="save"
-                    phx-disable-with={gettext("Saving…")}
-                    variant="primary"
-                    size="xs"
+            <div class="space-y-3">
+                <%!-- Title: set like the page's own title, not a boxed field --%>
+                <div>
+                  <input
+                    type="text"
+                    name="title"
+                    id="title-input"
+                    value={@form["title"] || ""}
+                    maxlength="500"
+                    phx-debounce="300"
+                    phx-focus="field_focus"
+                    phx-blur="field_blur"
+                    phx-value-field="title"
+                    data-rev={@field_rev}
                     class={[
-                      "shadow-none gap-1",
-                      save_disabled && "btn-disabled pointer-events-none opacity-60"
+                      "w-full bg-transparent border-0 border-b border-transparent px-0 py-1",
+                      "text-2xl sm:text-3xl font-bold leading-tight tracking-tight",
+                      "placeholder:text-base-content/30 focus:outline-none focus:border-base-300",
+                      (edit_disabled? or @viewing_older_version) && "opacity-70 cursor-not-allowed"
                     ]}
-                    disabled={save_disabled}
-                  >
-                    <span class="hidden phx-click-loading:inline-flex items-center gap-1">
-                      <span class="loading loading-spinner loading-xs"></span>
-                      {gettext("Saving...")}
-                    </span>
-                    <span class="inline-flex items-center gap-1 phx-click-loading:hidden">
-                      <.icon name="hero-arrow-down-tray" class="w-3 h-3" /> {gettext("Save now")}
-                    </span>
-                  </.button>
+                    placeholder={gettext("Post title")}
+                    aria-label={gettext("Post title")}
+                    readonly={edit_disabled? or @viewing_older_version}
+                  />
+                  <.field_hint hints={@field_hints} field="title" />
                 </div>
-                <%!-- Title field --%>
-                <.input
-                  type="text"
-                  name="title"
-                  id="title-input"
-                  value={@form["title"] || ""}
-                  maxlength="500"
-                  phx-debounce="300"
-                  class={[
-                    "text-2xl font-semibold",
-                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                  ]}
-                  placeholder={gettext("Post title")}
-                  aria-label={gettext("Post title")}
-                  readonly={edit_disabled? or @viewing_older_version}
-                />
                 <%!-- Content editor (Leaf), opened in markdown mode, plus the
                       `#` trigger that turns body hashtags into an autocomplete.
                       Tags come from the group's existing ones — see
@@ -4047,7 +3872,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       unsaved BODY text, which nothing else here does. Leaf
                       compares only its own buffer: a metadata-only edit made
                       inside the autosave window leaves without a prompt
-                      (AGENTS.md TODOs).
+                      (AGENTS.md TODOs). A live document needs none: its
+                      room has every keystroke and writes it on its own,
+                      whether or not this tab stays.
+
+                      `collaboration` / `deny` come from `Leaf.Collab.join/2`
+                      (`Editor.Collaborative`): set while the document is
+                      live, nil while it is a new post or translation. HTML
+                      mode is denied while live — Leaf cannot apply a
+                      collaborator's edit to its textarea.
 
                       `save_status` was dropped in the same swap and is NOT
                       coming back. Leaf's badge only knows saved/saving/
@@ -4069,16 +3902,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   id="content-editor"
                   script_nonce={CSP.nonce(:script) || ""}
                   style_nonce={CSP.nonce(:style)}
-                  content={@content}
+                  content={(@leaf_collab && @leaf_collab.content) || @content}
+                  collaboration={@leaf_collab && @leaf_collab.collaboration}
+                  deny={Collaborative.deny(assigns)}
                   placeholder={gettext("Write your content here...")}
                   height="480px"
                   debounce={400}
                   toolbar={[:image, :video]}
                   readonly={edit_disabled? or @viewing_older_version}
-                  mode={@editor_mode}
+                  mode={Collaborative.editor_mode(@editor_mode, assigns)}
                   preserve_tags={Renderer.component_tags()}
                   gettext_backend={PhoenixKitPublishing.Gettext}
-                  protect_navigation={true}
+                  protect_navigation={not Collaborative.live?(assigns)}
                   toolbar_extra={component_toolbar_buttons()}
                   media_url={&Helpers.component_media_url/2}
                   tag_previews={Helpers.component_tag_previews()}
@@ -4120,30 +3955,97 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     }
                   ]}
                 />
-              </div>
             </div>
           </div>
 
-          <%!-- Right column: Version Settings (global, shared across all languages) --%>
-          <div class="lg:w-80 space-y-4">
+          <%!-- Right column: the version's settings (shared by every language
+                but the title, URL slug and social fields). One label style for
+                every section (`side_label/1`), sections split by a hairline. --%>
+          <div class="lg:w-80 shrink-0">
             <div>
-              <div class="space-y-4">
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-base-content/50">
-                  {gettext("Version Settings")}
-                </h3>
+              <div class="space-y-5 [&>*+*]:border-t [&>*+*]:border-base-200 [&>*+*]:pt-5">
+                <%!-- Status and publication date (version-level) --%>
+                <section>
+                <%!-- Status (version-level, applies to all languages) --%>
+                <div>
+                  <.side_label for="post-status-select">{gettext("Status")}</.side_label>
+                  <.select
+                    name="status"
+                    id="post-status-select"
+                    value={status_select_value(@form["status"], @viewing_older_version)}
+                    options={status_options(@viewing_older_version)}
+                    disabled={edit_disabled?}
+                    class={edit_disabled? && "bg-base-200"}
+                  />
+                  <p class="text-xs text-base-content/50 mt-1">
+                    {gettext("Applies to all languages in this version.")}
+                  </p>
+                  <.field_hint hints={@field_hints} field="status" />
+                  <%!-- Publishing archives the version that is live now
+                        (Persistence calls publish_version, which does that
+                        atomically). A select can't carry a data-confirm, so
+                        say it plainly before the writer saves rather than
+                        after — but only when it is actually true. --%>
+                  <p
+                    :if={version_to_be_archived(assigns)}
+                    class="text-xs text-warning mt-1 flex items-start gap-1"
+                  >
+                    <.icon name="hero-exclamation-triangle" class="w-3 h-3 mt-0.5 shrink-0" />
+                    {gettext(
+                      "Saving will publish this version and archive v%{version}, which is live now.",
+                      version: version_to_be_archived(assigns)
+                    )}
+                  </p>
+                </div>
+
+                <%!-- Publication date (version-level) --%>
+                <div class="mt-4">
+                  <.side_label for="post-published-at-input">
+                    {gettext("Publication Date & Time (UTC)")}
+                  </.side_label>
+                  <.input
+                    type="datetime-local"
+                    name="published_at"
+                    id="post-published-at-input"
+                    phx-focus="field_focus"
+                    phx-blur="field_blur"
+                    phx-value-field="published_at"
+                    data-rev={@field_rev}
+                    value={datetime_local_value(@form["published_at"])}
+                    class={
+                      (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                    }
+                    readonly={edit_disabled? or @viewing_older_version}
+                  />
+                  <%!-- A native datetime-local renders in the BROWSER locale's
+                        format, which need not match the site's Date/Time
+                        Format settings — so echo the value in the configured
+                        format, the way it will appear on the public site. --%>
+                  <% published_preview = published_at_preview(@form["published_at"]) %>
+                  <p :if={published_preview} class="text-xs text-base-content/60 mt-1">
+                    {gettext("Displays as:")} {published_preview}
+                  </p>
+                  <.field_hint hints={@field_hints} field="published_at" />
+                </div>
+                </section>
+
 
                 <%!-- Slug (slug-mode groups only) --%>
                 <%= if @group_mode == "slug" do %>
                   <%= if @is_primary_language do %>
                     <%!-- Primary language: editable slug used in the post URL --%>
                     <div>
+                      <.side_label for="slug-input">{gettext("Slug")}</.side_label>
                       <.input
                         type="text"
                         name="slug"
                         id="slug-input"
-                        label={gettext("Slug")}
                         value={@form["slug"]}
                         phx-debounce="300"
+                        phx-focus="field_focus"
+                        phx-blur="field_blur"
+                        phx-value-field="slug"
+                        data-rev={@field_rev}
                         pattern="[a-z0-9]+(-[a-z0-9]+)*"
                         class={[
                           "lowercase",
@@ -4179,6 +4081,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                           {gettext("From title")}
                         </.button>
                       </div>
+                      <.field_hint hints={@field_hints} field="slug" />
                       <.slug_move_notice
                         post={@post}
                         saved={@db_post_slug}
@@ -4188,13 +4091,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   <% else %>
                     <%!-- Translation: per-language URL slug for SEO-friendly localized URLs --%>
                     <div>
+                      <.side_label for="url-slug-input">
+                        {gettext("URL Slug") <> " (" <> gettext("optional") <> ")"}
+                      </.side_label>
                       <.input
                         type="text"
                         name="url_slug"
                         id="url-slug-input"
-                        label={gettext("URL Slug") <> " (" <> gettext("optional") <> ")"}
                         value={@form["url_slug"] || ""}
                         phx-debounce="300"
+                        phx-focus="field_focus"
+                        phx-blur="field_blur"
+                        phx-value-field="url_slug"
+                        data-rev={@field_rev}
                         maxlength="200"
                         pattern={SlugHelpers.html_input_pattern()}
                         class={[
@@ -4235,11 +4144,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
                 <div>
                   <%!-- A heading, not a <label>: there is no control to name. --%>
-                  <div class="label">
-                    <span class="fieldset-legend text-sm font-semibold text-base-content">
-                      {gettext("Featured Image")}
-                    </span>
-                  </div>
+                  <.side_label>{gettext("Featured Image")}</.side_label>
+                  <.field_hint hints={@field_hints} field="featured_image_uuid" />
 
                   <%= if preview_url = featured_image_preview_url(@form["featured_image_uuid"]) do %>
                     <%!-- Image Preview with Actions --%>
@@ -4361,6 +4267,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 <%!-- Featured post: pins to the top of the public listing and
                      renders larger. Whether featured posts show at all (and how
                      they look) is controlled per-group from the group's settings. --%>
+                <section class="space-y-3">
+                <.side_label>{gettext("Options")}</.side_label>
                 <div>
                   <label class="label cursor-pointer justify-start gap-3 py-1">
                     <%!-- The hidden "false" must be disabled in lockstep with the
@@ -4384,7 +4292,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       disabled={edit_disabled? or @viewing_older_version}
                       class="checkbox checkbox-primary checkbox-sm"
                     />
-                    <span class="fieldset-legend text-sm font-semibold text-base-content">
+                    <span class="text-sm font-medium text-base-content">
                       {gettext("Feature this post")}
                     </span>
                   </label>
@@ -4419,38 +4327,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       disabled={edit_disabled? or @viewing_older_version}
                       class="checkbox checkbox-primary checkbox-sm"
                     />
-                    <span class="fieldset-legend text-sm font-semibold text-base-content">
+                    <span class="text-sm font-medium text-base-content">
                       {gettext("Let readers browse older versions")}
                     </span>
                   </label>
                   <p class="text-xs text-base-content/60 mt-1 ml-1">
                     {gettext(
                       "Adds ?v=N access to this post's published versions. Off by default — only the live version is public."
-                    )}
-                  </p>
-                </div>
-
-                <%!-- A name for this version, shown beside its number in the
-                      public version menu ("v3 · Billing 0.27"). --%>
-                <div>
-                  <label for="post-version-label" class="label py-1">
-                    <span class="fieldset-legend text-sm font-semibold text-base-content">
-                      {gettext("Version label")}
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    id="post-version-label"
-                    name="version_label"
-                    value={@form["version_label"]}
-                    maxlength="60"
-                    placeholder={gettext("e.g. Billing 0.27")}
-                    disabled={edit_disabled? or @viewing_older_version}
-                    class="input input-sm w-full"
-                  />
-                  <p class="text-xs text-base-content/60 mt-1 ml-1">
-                    {gettext(
-                      "Optional. Shown beside the version number in the public version menu, so a reader can find the version for their release."
                     )}
                   </p>
                 </div>
@@ -4476,7 +4359,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       disabled={edit_disabled? or @viewing_older_version}
                       class="checkbox checkbox-primary checkbox-sm"
                     />
-                    <span class="fieldset-legend text-sm font-semibold text-base-content">
+                    <span class="text-sm font-medium text-base-content">
                       {gettext("Exclude from the sitemap")}
                     </span>
                   </label>
@@ -4486,15 +4369,41 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     )}
                   </p>
                 </div>
+                </section>
+
+                <%!-- A name for this version, shown beside its number in the
+                      public version menu ("v3 · Billing 0.27"). --%>
+                <div>
+                  <.side_label for="post-version-label">{gettext("Version label")}</.side_label>
+                  <input
+                    type="text"
+                    id="post-version-label"
+                    name="version_label"
+                    value={@form["version_label"]}
+                    phx-debounce="300"
+                    phx-focus="field_focus"
+                    phx-blur="field_blur"
+                    phx-value-field="version_label"
+                    data-rev={@field_rev}
+                    maxlength="60"
+                    placeholder={gettext("e.g. Billing 0.27")}
+                    disabled={edit_disabled? or @viewing_older_version}
+                    class="input input-sm w-full"
+                  />
+                  <p class="text-xs text-base-content/60 mt-1 ml-1">
+                    {gettext(
+                      "Optional. Shown beside the version number in the public version menu, so a reader can find the version for their release."
+                    )}
+                  </p>
+                  <.field_hint hints={@field_hints} field="version_label" />
+                </div>
 
                 <%!-- Custom fields — a host's own per-post values (version
                      data `custom_fields`, read as `metadata.custom_fields`).
                      Rows ride the form; keys are normalised on save. --%>
                 <div data-custom-fields>
                   <div class="flex items-center justify-between">
-                    <span class="fieldset-legend text-sm font-semibold text-base-content">
-                      {gettext("Custom fields")}
-                    </span>
+                    <.side_label class="mb-0">{gettext("Custom fields")}</.side_label>
                     <button
                       type="button"
                       phx-click="add_custom_field"
@@ -4560,11 +4469,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 <%!-- Audio version — a player renders above the post content
                      when set; the RSS feed carries it as an enclosure. --%>
                 <div>
-                  <label class="label py-1" for="post-audio-input">
-                    <span class="fieldset-legend text-sm font-semibold text-base-content">
-                      {gettext("Audio version")}
-                    </span>
-                  </label>
+                  <.side_label for="post-audio-input">{gettext("Audio version")}</.side_label>
                   <div class="flex items-center gap-2">
                     <.input
                       type="text"
@@ -4650,6 +4555,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       type="text"
                       name="og_title"
                       id="og-title-input"
+                      phx-focus="field_focus"
+                      phx-blur="field_blur"
+                      phx-value-field="og_title"
+                      data-rev={@field_rev}
                       label={gettext("OG title")}
                       value={@form["og_title"]}
                       class={[
@@ -4665,6 +4574,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     <.textarea
                       name="og_description"
                       id="og-description-input"
+                      phx-focus="field_focus"
+                      phx-blur="field_blur"
+                      phx-value-field="og_description"
+                      data-rev={@field_rev}
                       label={gettext("OG description")}
                       value={@form["og_description"]}
                       rows="2"
@@ -4779,60 +4692,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     </div>
                   </:content>
                 </.accordion>
-
-                <%!-- Status (version-level, applies to all languages) --%>
-                <div>
-                  <.select
-                    name="status"
-                    id="post-status-select"
-                    label={gettext("Status")}
-                    value={status_select_value(@form["status"], @viewing_older_version)}
-                    options={status_options(@viewing_older_version)}
-                    disabled={edit_disabled?}
-                    class={edit_disabled? && "bg-base-200"}
-                  />
-                  <p class="text-xs text-base-content/50 mt-1">
-                    {gettext("Applies to all languages in this version.")}
-                  </p>
-                  <%!-- Publishing archives the version that is live now
-                        (Persistence calls publish_version, which does that
-                        atomically). A select can't carry a data-confirm, so
-                        say it plainly before the writer saves rather than
-                        after — but only when it is actually true. --%>
-                  <p
-                    :if={version_to_be_archived(assigns)}
-                    class="text-xs text-warning mt-1 flex items-start gap-1"
-                  >
-                    <.icon name="hero-exclamation-triangle" class="w-3 h-3 mt-0.5 shrink-0" />
-                    {gettext(
-                      "Saving will publish this version and archive v%{version}, which is live now.",
-                      version: version_to_be_archived(assigns)
-                    )}
-                  </p>
-                </div>
-
-                <%!-- Publication date (version-level) --%>
-                <div>
-                  <.input
-                    type="datetime-local"
-                    name="published_at"
-                    id="post-published-at-input"
-                    label={gettext("Publication Date & Time (UTC)")}
-                    value={datetime_local_value(@form["published_at"])}
-                    class={
-                      (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                    }
-                    readonly={edit_disabled? or @viewing_older_version}
-                  />
-                  <%!-- A native datetime-local renders in the BROWSER locale's
-                        format, which need not match the site's Date/Time
-                        Format settings — so echo the value in the configured
-                        format, the way it will appear on the public site. --%>
-                  <% published_preview = published_at_preview(@form["published_at"]) %>
-                  <p :if={published_preview} class="text-xs text-base-content/60 mt-1">
-                    {gettext("Displays as:")} {published_preview}
-                  </p>
-                </div>
 
                 <%!-- Clear translation button (for any language with existing content) --%>
                 <% translation_exists = @current_language in (@post[:available_languages] || []) %>
@@ -5043,10 +4902,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   # One form field changed by an event rather than an input: the same path
-  # as a categories change (dirty tracking, autosave, collaborative sync).
+  # as a categories change (dirty tracking, autosave, field-save sync).
   defp change_form_field(socket, field, value) do
-    socket = maybe_reclaim_lock(socket)
-
     if socket.assigns.readonly? or socket.assigns.translation_locked? do
       socket
     else
@@ -5055,7 +4912,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         |> Map.put(field, value)
         |> Forms.normalize_form()
 
-      has_changes = Forms.dirty?(socket.assigns.post, new_form, socket.assigns.content)
+      has_changes = Collaborative.pending?(socket, new_form)
 
       socket =
         socket
@@ -5063,10 +4920,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         |> assign(:has_pending_changes, has_changes)
         |> assign(:autosave_blocked, blocked_reason(socket, new_form))
 
-      socket = if has_changes, do: schedule_autosave(socket), else: socket
-
-      Collaborative.broadcast_form_change(socket, :meta, new_form)
-      Collaborative.touch_activity(socket)
+      if has_changes, do: schedule_autosave(socket), else: socket
     end
   end
 end

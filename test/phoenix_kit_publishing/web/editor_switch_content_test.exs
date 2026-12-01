@@ -17,9 +17,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorSwitchContentTest do
   from which `leaf_changed` speaks for it (`awaiting_buffer_ref`). The
   surface re-serialises in its own markdown dialect, so a flush reply is
   applied only when Leaf itself says the surface is dirty.
+
+  This is the protocol of a document that is not live — a new post or
+  translation until its first save, and every document of a host with live
+  editing off — so the module runs with live editing off. A live document's
+  switches are pinned in `editor_collab_test.exs`.
   """
 
   use PhoenixKitPublishing.LiveCase, async: false
+
+  @moduletag live_editing: false
 
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
@@ -197,7 +204,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorSwitchContentTest do
     post_id = PublishingPubSub.broadcast_id(assigns.post)
 
     for topic <- [
-          PublishingPubSub.editor_form_topic(assigns.form_key),
+          PublishingPubSub.post_fields_topic(post_id),
           PublishingPubSub.post_translations_topic(ctx.slug, post_id),
           PublishingPubSub.post_versions_topic(ctx.slug, post_id)
         ] do
@@ -239,13 +246,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorSwitchContentTest do
   # A save in another language of the same version cannot change this
   # language's body; handing Leaf the stored body replaced its document and
   # dropped what was typed inside its debounce.
-  test "a sibling language's save does not replace this editor's text", ctx do
+  test "a sibling language's field save does not replace this editor's text", ctx do
     {:ok, view, _html} = open_editor(ctx.slug, ctx.uuid)
-    form_key = :sys.get_state(view.pid).socket.assigns.form_key
-    sibling_key = String.replace_suffix(form_key, ":en-US", ":de-DE")
-    refute sibling_key == form_key
 
-    send(view.pid, {:sibling_editor_saved, sibling_key, "another-socket"})
+    send(
+      view.pid,
+      {:post_fields_saved,
+       %{
+         post_uuid: ctx.uuid,
+         version: 1,
+         language: "de-DE",
+         fields: ["status", "title"],
+         by: "Someone",
+         source: "another-socket"
+       }}
+    )
+
     _ = render(view)
 
     refute_push_event(view, @leaf, %{action: "set_content"})
