@@ -162,11 +162,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
   def status_label(other) when is_binary(other), do: other
   def status_label(_), do: ""
 
+  # The group's URL mode in words, as on the groups page ("slug" read as code).
+  @spec mode_label(term()) :: String.t()
+  def mode_label(mode) when mode in [:slug, "slug"], do: gettext("Slug-based")
+  def mode_label(mode) when mode in [:timestamp, "timestamp"], do: gettext("Timestamp-based")
+  def mode_label(mode), do: to_string(mode)
+
   @impl true
   def render(assigns) do
     ~H"""
     <%= if @post do %>
-    <div class="max-w-4xl mx-auto p-4 md:p-6">
+    <div class="container max-w-4xl mx-auto px-4 py-6">
       <%!-- The trail (Publishing › group › title) is the admin layout's, from
         page_section and page_crumbs; no second one in the page. --%>
       <%!-- Header with title and actions --%>
@@ -251,7 +257,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
             <dl class="space-y-2 mt-2 text-sm">
               <div class="flex justify-between">
                 <dt class="text-base-content/60">{gettext("Mode")}</dt>
-                <dd class="font-medium">{@post.mode}</dd>
+                <dd class="font-medium">{mode_label(@post.mode)}</dd>
               </div>
               <%= if @post[:date] do %>
                 <div class="flex justify-between">

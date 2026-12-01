@@ -481,7 +481,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
         <% else %>
           <div class="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
             <%= for insight <- @dashboard_insights do %>
-              <div class={"card bg-base-100 shadow-sm border transition h-full #{if @view_mode == "trashed", do: "border-base-200 opacity-60", else: "border-base-200 hover:border-primary/60"}"}>
+              <div class={"card bg-base-100 shadow-sm border transition h-full #{if @view_mode == "trashed", do: "border-dashed border-base-300 bg-base-200/40", else: "border-base-200 hover:border-primary/60"}"}>
                 <div class="card-body p-3 sm:p-6 space-y-1.5 sm:space-y-4 h-full flex flex-col">
                   <div class="flex flex-wrap items-center sm:items-start justify-between gap-1 sm:gap-3">
                     <div class="sm:space-y-2 min-w-0 flex-1">

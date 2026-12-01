@@ -506,6 +506,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
 
   defp parent_error_message(_), do: gettext("Couldn't save this category.")
 
+  # The tree's indent as a class (literal, so Tailwind sees each one) rather
+  # than an inline `style`; deeper levels share the last step.
+  defp depth_indent(0), do: nil
+  defp depth_indent(1), do: "pl-5"
+  defp depth_indent(2), do: "pl-10"
+  defp depth_indent(3), do: "pl-15"
+  defp depth_indent(_), do: "pl-20"
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -557,10 +565,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
                     <td class="w-8"></td>
                   <% end %>
                   <.table_default_cell>
-                    <div
-                      class="flex items-center gap-2"
-                      style={depth > 0 && "padding-left: #{depth * 1.25}rem"}
-                    >
+                    <div class={["flex items-center gap-2", depth_indent(depth)]}>
                       <%= if MapSet.member?(@parents_with_children, category.uuid) do %>
                         <.icon name="hero-folder" class="w-4 h-4 shrink-0 text-warning" />
                       <% else %>
