@@ -378,7 +378,10 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `{:error, :conflict}`, the body is not overwritten, the refused text is
   kept on the row as a recoverable copy (`content.data["_live_stash"]`,
   `Posts.live_stash/3`, kept by field saves, never lost when the room
-  stops), and the editor shows "Load saved text / Keep this text"
+  stops; tagged with the room's run so a later room or conflict adds an
+  entry instead of replacing one; never copied to a new version or into
+  the API's revision fingerprint), and the editor shows "Load saved text /
+  Keep this text"
   (`Collab.reload_body/1` / `overwrite_body/1`) and lists the kept copies
   to put back or discard. Rooms run under `Collab.children/0`'s
   `DynamicSupervisor`, `restart: :temporary` (never restarted; the next
@@ -389,8 +392,12 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   in `Collab`'s moduledoc). **A writer that replaces a body** calls
   `Collab.replace_body/4` after its write — `Posts.update_post/4` does it
   for every save carrying `"content"` (AI translation, the machine API,
-  imports): one document's notices run one at a time and adopt only a text
-  the row still holds, so a late notice never puts an older text back. A
+  imports): one document's notices run one at a time, write the room's
+  pending text first, and adopt only a text the row still holds after
+  that, so a late notice never puts an older text back and a re-sent
+  unchanged body never wipes typing. A write inside the caller's own
+  transaction is not handed to the room (it may roll back); the room's
+  next write catches it as a conflict. A
   cleared translation stops its room through `Collab.document_removed/3`.
   `Web.Editor.Collaborative.guard/2`, a `handle_info` hook attached before
   Leaf's, keeps edits of the document just left (a switch, until the
@@ -398,7 +405,9 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `translation_locked?`/`readonly?`, and does not adopt a freshly loaded
   page's first `ready` (an untouched body is never rewritten by merely
   opening it). Each editor whose typing a room's write carried records
-  itself as the post's editor (`Posts.record_live_body_edit/4`). **A save
+  itself as the post's editor (`Posts.record_live_body_edit/5`; coalesced:
+  the post row at most once a minute per editor, one activity entry per
+  person and document per ten minutes). **A save
   without `"content"`, `"title"` or `"slug"` leaves that column alone**
   (the row's, never the caller's possibly stale post map): the editor's
   field saves rely on it. The editor saves an existing post's changed
