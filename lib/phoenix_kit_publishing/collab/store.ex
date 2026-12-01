@@ -30,8 +30,15 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   The digests (SHA-256 of each text) live in the room's process
   dictionary: these callbacks run in the room, one room per document, and
   the set describes the room's own history, which nothing outside it can
-  know. They are cleared on every successful write and capped while a
-  conflict lasts.
+  know. They are cleared on every successful write; while a conflict lasts
+  the history is capped, but the text last agreed with the row is kept
+  apart and never dropped. A room loaded before its row existed agrees on
+  nothing, so it never writes over a row created later.
+
+  Each agreement starts a new *run*: the kept copies of refused text are
+  tagged with it, so within one run a refused write replaces the copy the
+  same run made (the room's text only grew from it), and anything else —
+  another room, a later conflict — gets an entry of its own.
   """
 
   @behaviour Leaf.Collab.Store
@@ -40,7 +47,8 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Posts
 
-  # How many texts a room remembers while its writes are refused.
+  # How many texts a room remembers while its writes are refused. The text
+  # it last agreed on with the row is kept apart and never dropped.
   @seen_limit 500
 
   @impl true
@@ -48,9 +56,15 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
     case read(document_id) do
       {:ok, content} ->
         agree(document_id, content)
+        # The room starts out holding what the row holds: a conflict a room
+        # before it left on the row is over (its text stays kept).
+        clear_stale_conflict(document_id)
         {:ok, %{document: content, revision: 0}}
 
       :error ->
+        # No row yet: nothing the room holds may be written over a row that
+        # appears later (`agreed: nil` matches no text).
+        Process.put(key(document_id), %{agreed: nil, seen: [], run: new_run()})
         :error
     end
   end
@@ -58,15 +72,15 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   @impl true
   def save(document_id, %{document: document}) when is_binary(document) do
     case Process.get(key(document_id)) do
-      nil ->
-        :ok
-
-      seen ->
+      %{seen: seen} = state ->
         digest = digest(document)
 
-        unless digest in seen do
-          Process.put(key(document_id), Enum.take([digest | seen], @seen_limit))
+        unless digest == state.agreed or digest in seen do
+          Process.put(key(document_id), %{state | seen: Enum.take([digest | seen], @seen_limit)})
         end
+
+      nil ->
+        :ok
     end
 
     :ok
@@ -76,9 +90,13 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
 
   @impl true
   def flush(document_id, %{document: document} = snapshot) do
+    state = Process.get(key(document_id))
+
     with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id),
          :ok <-
-           Posts.write_live_body(post_uuid, version, language, document, seen(document_id)) do
+           Posts.write_live_body(post_uuid, version, language, document, expected(state),
+             run: state && state.run
+           ) do
       agree(document_id, document)
 
       Phoenix.PubSub.broadcast(
@@ -110,12 +128,25 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   @spec digest(String.t()) :: binary()
   def digest(text) when is_binary(text), do: :crypto.hash(:sha256, text)
 
-  # The room and the row hold the same text: the history starts over from it.
-  defp agree(document_id, content), do: Process.put(key(document_id), [digest(content)])
+  # The room and the row hold the same text: the history starts over from
+  # it, and so does the run that tags this room's kept text — a later
+  # refusal is a new episode and gets an entry of its own.
+  defp agree(document_id, content),
+    do: Process.put(key(document_id), %{agreed: digest(content), seen: [], run: new_run()})
 
   # nil (never loaded: a store swapped in under a running room) skips the
   # check rather than stranding the document in memory.
-  defp seen(document_id), do: Process.get(key(document_id))
+  defp expected(nil), do: nil
+  defp expected(%{agreed: nil, seen: seen}), do: seen
+  defp expected(%{agreed: agreed, seen: seen}), do: [agreed | seen]
+
+  defp clear_stale_conflict(document_id) do
+    with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
+      Posts.clear_live_conflict(post_uuid, version, language)
+    end
+  end
+
+  defp new_run, do: 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
   defp key(document_id), do: {__MODULE__, document_id}
 end

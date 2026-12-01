@@ -526,6 +526,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
       })
 
     assert stored(ctx).content == "Hello. Mine."
+    # The copy put back goes; the text it replaced is kept instead.
+    assert [%{content: "Theirs."}] = assigns_of(ann).live_stash
+
+    _ =
+      render_click(ann, "collab_discard_stash", %{"index" => "0", "digest" => digest("Theirs.")})
+
     refute render(ann) =~ "collab-stash"
   end
 
@@ -575,6 +581,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     _ = Collab.flush(doc)
 
     assert stored(ctx, "de-DE").content == ""
+  end
+
+  defp make_stale_conflict(ctx) do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Mine.")
+    version = DBStorage.get_version(ctx.uuid, 1)
+    row = DBStorage.get_content(version.uuid, "en-US")
+    {:ok, _} = DBStorage.update_content(row, %{content: "Theirs."})
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    {:error, :conflict} = Collab.flush(doc)
+    GenServer.stop(ann.pid)
+    if pid = Collab.whereis(doc), do: GenServer.stop(pid)
+    assert %{conflict: true} = Posts.live_stash(ctx.uuid, 1, "en-US")
   end
 
   test "HTML mode is not offered while the document is live", ctx do

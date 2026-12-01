@@ -39,6 +39,13 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
     {:ok, _} = DBStorage.update_content(content, %{content: text})
   end
 
+  defp stop_room(doc) do
+    pid = Collab.whereis(doc)
+    ref = Process.monitor(pid)
+    Collab.stop_all()
+    assert_receive {:DOWN, ^ref, _, _, _}, 5_000
+  end
+
   defp edit(doc, at, insert) do
     room = Collab.room(doc)
     Room.join(room, "s-#{System.unique_integer([:positive])}", self(), %{name: "T"})
@@ -359,7 +366,8 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
 
       assert :ok = Collab.restore_body(doc, "Hello. Mine.")
       assert body(post).content == "Hello. Mine."
-      assert %{entries: []} = Posts.live_stash(post.uuid, 1, post.language)
+      # The copy put back goes; the text it replaced is kept in its place.
+      assert %{entries: [%{content: "Theirs."}]} = Posts.live_stash(post.uuid, 1, post.language)
 
       edit(doc, 0, "X")
       write_behind_the_rooms_back(post, "Theirs again.")
@@ -370,7 +378,7 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
                Posts.discard_live_stash(post.uuid, 1, post.language, 0, "something else")
 
       assert :ok = Posts.discard_live_stash(post.uuid, 1, post.language, 0, "XHello. Mine.")
-      assert %{entries: []} = Posts.live_stash(post.uuid, 1, post.language)
+      assert %{entries: [%{content: "Theirs."}]} = Posts.live_stash(post.uuid, 1, post.language)
     end
 
     test "a field save keeps the copy", %{group: group, doc: doc, post: post} do
@@ -408,6 +416,154 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
       assert %{document: "Y"} = Room.snapshot(Collab.room(doc))
       assert :ok = Collab.flush(doc)
       assert body(post).content == "Y"
+    end
+  end
+
+  describe "re-review: kept text and the conflict flag" do
+    test "a new room's refusal does not overwrite the kept text of an earlier room", %{
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 6, " First room.")
+      write_behind_the_rooms_back(post, "Theirs.")
+      stop_room(doc)
+
+      assert %{entries: [%{content: "Hello. First room."}]} =
+               Posts.live_stash(post.uuid, 1, post.language)
+
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 7, " Second room.")
+      write_behind_the_rooms_back(post, "Other.")
+      assert {:error, :conflict} = Collab.flush(doc)
+
+      contents = Enum.map(Posts.live_stash(post.uuid, 1, post.language).entries, & &1.content)
+      assert "Hello. First room." in contents
+      assert "Theirs. Second room." in contents
+    end
+
+    test "Use this text during a conflict keeps the conflicting text", %{doc: doc, post: post} do
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 6, " R.")
+      write_behind_the_rooms_back(post, "X.")
+      {:error, :conflict} = Collab.flush(doc)
+      :ok = Collab.reload_body(doc)
+      edit(doc, 2, " U.")
+      write_behind_the_rooms_back(post, "Y.")
+      {:error, :conflict} = Collab.flush(doc)
+
+      assert :ok = Collab.restore_body(doc, "Hello. R.")
+      assert body(post).content == "Hello. R."
+
+      contents = Enum.map(Posts.live_stash(post.uuid, 1, post.language).entries, & &1.content)
+      assert "X. U." in contents
+      refute "Hello. R." in contents
+      assert %{conflict: false} = Posts.live_stash(post.uuid, 1, post.language)
+    end
+
+    test "Use this text keeps the text it replaces", %{doc: doc, post: post} do
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 6, " R.")
+      write_behind_the_rooms_back(post, "X.")
+      {:error, :conflict} = Collab.flush(doc)
+      :ok = Collab.reload_body(doc)
+
+      # Unflushed typing, no conflict.
+      edit(doc, 2, " typed")
+      assert :ok = Collab.restore_body(doc, "Hello. R.")
+
+      contents = Enum.map(Posts.live_stash(post.uuid, 1, post.language).entries, & &1.content)
+      assert body(post).content == "Hello. R."
+      assert "X. typed" in contents
+    end
+
+    test "a stale conflict flag is cleared once a room agrees with the row", %{
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 6, " Mine.")
+      write_behind_the_rooms_back(post, "Theirs.")
+      stop_room(doc)
+      assert %{conflict: true} = Posts.live_stash(post.uuid, 1, post.language)
+
+      {:ok, _} = Collab.ensure_room(doc)
+
+      assert %{conflict: false, entries: [%{content: "Hello. Mine."}]} =
+               Posts.live_stash(post.uuid, 1, post.language)
+
+      assert :ok = Collab.reload_body(doc)
+      assert :ok = Collab.flush(doc)
+      refute Posts.live_stash(post.uuid, 1, post.language).conflict
+    end
+
+    test "the agreed text is never forgotten, however long a conflict lasts", %{doc: doc} do
+      {:ok, _} = Store.load(doc)
+
+      for i <- 1..600, do: :ok = Store.save(doc, %{document: "Hello. #{i}", revision: i})
+
+      # Nobody else wrote: the row still holds the agreed "Hello.".
+      assert :ok = Store.flush(doc, %{document: "Hello. done", revision: 601})
+    end
+
+    test "a room loaded before its row existed does not write over the row that appears", %{
+      post: post
+    } do
+      doc = Collab.document_id(post.uuid, 1, "fr")
+      assert Store.load(doc) == :error
+
+      version = DBStorage.get_version(post.uuid, 1)
+
+      {:ok, _} =
+        DBStorage.create_content(%{
+          version_uuid: version.uuid,
+          language: "fr",
+          title: "",
+          content: "Fresh."
+        })
+
+      assert {:error, :conflict} = Store.flush(doc, %{document: "Typed.", revision: 1})
+      assert DBStorage.get_content(version.uuid, "fr").content == "Fresh."
+      assert %{entries: [%{content: "Typed."}]} = Posts.live_stash(post.uuid, 1, "fr")
+    end
+  end
+
+  describe "re-review: outside writes" do
+    test "a write that re-sends the stored body keeps the room's unwritten typing", %{
+      group: group,
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      %{applied: true} = edit(doc, 6, " Mine.")
+
+      {:ok, _} = Posts.update_post(group, post, %{"content" => "Hello."}, publish: false)
+
+      assert %{document: "Hello. Mine."} = Room.snapshot(Collab.room(doc))
+      :ok = Collab.flush(doc)
+      assert body(post).content == "Hello. Mine."
+    end
+
+    test "a write inside a transaction that rolls back is not handed to the room", %{
+      group: group,
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 6, " Mine.")
+      repo = PhoenixKit.RepoHelper.repo()
+
+      {:error, :undo} =
+        repo.transaction(fn ->
+          {:ok, _} =
+            Posts.update_post(group, post, %{"content" => "Rolled back."}, publish: false)
+
+          repo.rollback(:undo)
+        end)
+
+      assert %{document: "Hello. Mine."} = Room.snapshot(Collab.room(doc))
+      assert :ok = Collab.flush(doc)
+      assert body(post).content == "Hello. Mine."
     end
   end
 

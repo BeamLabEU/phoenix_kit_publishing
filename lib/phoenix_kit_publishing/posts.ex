@@ -767,21 +767,26 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   a recoverable copy instead (`live_stash/3`), so it is never lost, even
   when the room stops right after. A row that already holds `document`
   answers `:ok`.
+
+  Options: `:run` — the writer's run (`Collab.Store`): a refused write
+  replaces the kept copy the same run made, and starts a new one otherwise.
   """
   @spec write_live_body(
           String.t(),
           pos_integer(),
           String.t(),
           String.t(),
-          String.t() | [binary()] | nil
+          String.t() | [binary()] | nil,
+          keyword()
         ) ::
           :ok | {:error, :conflict | :not_found | term()}
-  def write_live_body(post_uuid, version_number, language, document, expected)
+  def write_live_body(post_uuid, version_number, language, document, expected, opts \\ [])
       when is_binary(post_uuid) and is_binary(language) and is_binary(document) do
     repo = PhoenixKit.RepoHelper.repo()
+    run = Keyword.get(opts, :run)
 
     repo
-    |> write_live_body_tx(post_uuid, version_number, language, document, expected)
+    |> write_live_body_tx(post_uuid, version_number, language, document, {expected, run})
     |> after_live_body_write(post_uuid, version_number, language)
   rescue
     e ->
@@ -793,7 +798,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       end
   end
 
-  defp write_live_body_tx(repo, post_uuid, version_number, language, document, expected) do
+  defp write_live_body_tx(repo, post_uuid, version_number, language, document, {expected, run}) do
     repo.transaction(fn ->
       # The same lock every save and publish takes, so the tags merge below
       # cannot race a field save's version.data write.
@@ -809,7 +814,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
           {:unchanged, settle_live_stash(repo, row, document)}
 
         not seen_by_writer?(row.content || "", expected) ->
-          {:conflict, stash_live_body(repo, row, document)}
+          {:conflict, stash_live_body(repo, row, document, run, true)}
 
         true ->
           {:written, group_slug} = write_live_body_row(repo, row, version, document)
@@ -913,7 +918,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # without moving `updated_at`: it is not an edit of the post.
 
   @live_stash_key "_live_stash"
-  @live_stash_limit 5
+  @live_stash_limit 10
 
   @doc """
   The recoverable copies of live text the row refused (newest first) and
@@ -994,19 +999,40 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     end
   end
 
-  defp stash_live_body(repo, row, document) do
+  # Keeps `document` as a copy. `run` set: the newest entry is replaced when
+  # the same run made it (the text only grew from it). An entry holding the
+  # same text is never kept twice. `conflict?` true marks the refusal; false
+  # leaves the flag as it is.
+  defp stash_live_body(repo, row, document, run, conflict?) do
     stash = (row.data || %{})[@live_stash_key] || %{}
     entries = stash["entries"] || []
-    entry = %{"content" => document, "at" => DateTime.to_iso8601(UtilsDate.utc_now())}
 
-    entries =
-      case {stash["conflict"], entries} do
-        {_, [%{"content" => ^document} | _]} -> entries
-        {true, [_open | older]} -> [entry | older]
-        _ -> Enum.take([entry | entries], @live_stash_limit)
+    entry = %{
+      "content" => document,
+      "at" => DateTime.to_iso8601(UtilsDate.utc_now()),
+      "run" => run
+    }
+
+    kept =
+      case entries do
+        [%{"run" => ^run} | older] when is_binary(run) -> older
+        _ -> entries
       end
 
-    new_stash = %{"conflict" => true, "entries" => entries}
+    entries =
+      case entries do
+        [%{"content" => ^document} | _] ->
+          entries
+
+        _ ->
+          others = Enum.reject(kept, &(&1["content"] == document))
+          Enum.take([entry | others], @live_stash_limit)
+      end
+
+    new_stash = %{
+      "conflict" => conflict? or stash["conflict"] == true,
+      "entries" => entries
+    }
 
     if new_stash == stash do
       false
@@ -1034,6 +1060,65 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       _ ->
         false
     end
+  @doc """
+  Keeps `text` as a recoverable copy of a document's live text — a text the
+  room is about to replace (a kept copy put back, an outside write) and
+  that the row does not hold (or, with `stored: true`, is about to stop
+  holding). A no-op for a text already kept.
+  """
+  @spec keep_live_text(String.t(), pos_integer(), String.t(), String.t(), keyword()) :: :ok
+  def keep_live_text(post_uuid, version_number, language, text, opts \\ [])
+      when is_binary(text) do
+    # `stored: true` keeps it even when the row holds it now: the caller is
+    # about to write something else over the row.
+    stored? = Keyword.get(opts, :stored, false)
+
+    update_live_stash(post_uuid, version_number, language, fn repo, row ->
+      if not stored? and (row.content || "") == text,
+        do: false,
+        else: stash_live_body(repo, row, text, nil, false)
+    end)
+  end
+
+  @doc """
+  Ends a refusal recorded on the row (the conflict flag), keeping the
+  copies: a room that has just loaded the row holds what the row holds.
+  """
+  @spec clear_live_conflict(String.t(), pos_integer(), String.t()) :: :ok
+  def clear_live_conflict(post_uuid, version_number, language) do
+    update_live_stash(post_uuid, version_number, language, fn repo, row ->
+      case (row.data || %{})[@live_stash_key] do
+        %{"conflict" => true} = stash ->
+          put_live_stash(repo, row, %{stash | "conflict" => false})
+          true
+
+        _ ->
+          false
+      end
+    end)
+  end
+
+  defp update_live_stash(post_uuid, version_number, language, fun) do
+    repo = PhoenixKit.RepoHelper.repo()
+
+    result =
+      repo.transaction(fn ->
+        case lock_live_row(repo, post_uuid, version_number, language) do
+          nil -> false
+          row -> fun.(repo, row)
+        end
+      end)
+
+    if match?({:ok, true}, result),
+      do: Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
+
+    :ok
+  rescue
+    e ->
+      Logger.warning("[Publishing] live stash update failed: #{Exception.message(e)}")
+      :ok
+  end
+
   end
 
   defp put_live_stash(repo, row, %{"entries" => [], "conflict" => false}),
