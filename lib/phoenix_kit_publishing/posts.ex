@@ -705,13 +705,16 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
     locked_check = Shared.get_option(opts_map, :locked_check)
 
-    result = update_post_in_db(group_slug, post, params, audit_meta, locked_check)
+    result =
+      write_through_live_room(post, params, fn ->
+        update_post_in_db(group_slug, post, params, audit_meta, locked_check)
+      end)
 
     case result do
       {:ok, updated_post} ->
         ListingCache.regenerate(group_slug)
         if sitemap_changed?(post, updated_post), do: SitemapRefresh.request()
-        notify_live_room(updated_post, post, params)
+        notify_moved_live_room(updated_post, post, params)
 
         unless Map.get(opts_map, :skip_broadcast, false) do
           PublishingPubSub.broadcast_post_updated(group_slug, updated_post)
@@ -937,11 +940,11 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
   @live_stash_key "_live_stash"
   @live_stash_limit 10
+  @live_stash_young_minutes 60
+  @live_stash_hard_limit 50
 
   @doc """
   The recoverable copies of live text the row refused (newest first) and
-  @live_stash_young_minutes 60
-  @live_stash_hard_limit 50
   whether the refusal still stands: `%{conflict: boolean, entries: [%{content:
   String.t(), at: String.t()}]}`. Empty when there is none.
   """
@@ -979,12 +982,12 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       when is_integer(index) and is_binary(content) do
     repo = PhoenixKit.RepoHelper.repo()
 
-    result =
-      repo.transaction(fn ->
-        case lock_live_row(repo, post_uuid, version_number, language) do
     room_open? =
       not is_nil(Collab.whereis(Collab.document_id(post_uuid, version_number, language)))
 
+    result =
+      repo.transaction(fn ->
+        case lock_live_row(repo, post_uuid, version_number, language) do
           nil -> repo.rollback(:not_found)
           row -> drop_stash_entry(repo, row, index, content, room_open?)
         end
@@ -1092,15 +1095,16 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     end
   end
 
+  defp younger_than?(_entry, _since), do: false
+
   @doc """
   Keeps `text` as a recoverable copy of a document's live text — a text the
   room is about to replace (a kept copy put back, an outside write) and
-  defp younger_than?(_entry, _since), do: false
-
   that the row does not hold (or, with `stored: true`, is about to stop
   holding). A no-op for a text already kept.
   """
-  @spec keep_live_text(String.t(), pos_integer(), String.t(), String.t(), keyword()) :: :ok
+  @spec keep_live_text(String.t(), pos_integer(), String.t(), String.t(), keyword()) ::
+          :ok | {:error, term()}
   def keep_live_text(post_uuid, version_number, language, text, opts \\ [])
       when is_binary(text) do
     # `stored: true` keeps it even when the row holds it now: the caller is
@@ -1118,7 +1122,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   Ends a refusal recorded on the row (the conflict flag), keeping the
   copies: a room that has just loaded the row holds what the row holds.
   """
-  @spec clear_live_conflict(String.t(), pos_integer(), String.t()) :: :ok
+  @spec clear_live_conflict(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
   def clear_live_conflict(post_uuid, version_number, language) do
     update_live_stash(post_uuid, version_number, language, fn repo, row ->
       case (row.data || %{})[@live_stash_key] do
@@ -1143,14 +1147,21 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         end
       end)
 
-    if match?({:ok, true}, result),
-      do: Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
+    case result do
+      {:ok, true} ->
+        Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
+        :ok
 
-    :ok
+      {:ok, false} ->
+        :ok
+
+      {:error, reason} ->
+        {:error, reason}
+    end
   rescue
     e ->
       Logger.warning("[Publishing] live stash update failed: #{Exception.message(e)}")
-      :ok
+      {:error, :stash_failed}
   end
 
   # A write went through (or the row already held the text): the conflict
@@ -1203,22 +1214,36 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     end
   end
 
-  # A save that carried a body replaced it outside any live-editing room: an
-  # open room adopts it, so the editors in that document are handed the new
-  # text instead of flushing theirs over it (`Collab.replace_body/4`).
-  defp notify_live_room(updated_post, post, %{"content" => content}) when is_binary(content) do
-    post_uuid = updated_post[:uuid] || post[:uuid]
-    version = updated_post[:version] || post[:version] || 1
-    language = updated_post[:language] || post[:language]
+  # A body is committed and handed to the document's open live room under
+  # the document's lock (`Collab.write_body/5`).
+  defp write_through_live_room(post, %{"content" => content}, write) when is_binary(content),
+    do: Collab.write_body(post[:uuid], post[:version] || 1, post[:language], content, write)
 
-    if is_binary(post_uuid) and is_binary(language) and is_integer(version) do
-      Collab.replace_body(post_uuid, version, language, content)
+  defp write_through_live_room(_post, _params, write), do: write.()
+
+  # A save whose body landed in another document than the post map named
+  # (the write resolved another version or language) was not handed to that
+  # document's room under the lock; it is told now (`Collab.replace_body/4`).
+  defp notify_moved_live_room(updated_post, post, %{"content" => content})
+       when is_binary(content) do
+    case live_document(updated_post, post) do
+      {uuid, version, language} = target when is_binary(uuid) and is_binary(language) ->
+        if target != live_document(%{}, post),
+          do: Collab.replace_body(uuid, version, language, content)
+
+      _ ->
+        :ok
     end
 
     :ok
   end
 
-  defp notify_live_room(_updated_post, _post, _params), do: :ok
+  defp notify_moved_live_room(_updated_post, _post, _params), do: :ok
+
+  defp live_document(updated_post, post) do
+    {updated_post[:uuid] || post[:uuid], updated_post[:version] || post[:version] || 1,
+     updated_post[:language] || post[:language]}
+  end
 
   # A save that moved or hid a public URL: the post's slug (shared by every
   # version, so it moves the live URL from any version's editor) on a post

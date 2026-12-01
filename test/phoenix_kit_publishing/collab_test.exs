@@ -39,6 +39,9 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
     {:ok, _} = DBStorage.update_content(content, %{content: text})
   end
 
+  defp stash_contents(post),
+    do: Enum.map(Posts.live_stash(post.uuid, 1, post.language).entries, & &1.content)
+
   defp stop_room(doc) do
     pid = Collab.whereis(doc)
     ref = Process.monitor(pid)
@@ -349,7 +352,9 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
 
       assert :ok = Collab.overwrite_body(doc)
       assert body(post).content == "Hello. Mine. More."
-      assert %{conflict: false, entries: []} = Posts.live_stash(post.uuid, 1, post.language)
+      # The room's copy goes (its text is saved); the text it overwrote is kept.
+      assert %{conflict: false, entries: [%{content: "Theirs."}]} =
+               Posts.live_stash(post.uuid, 1, post.language)
     end
 
     test "survives Load saved, and can be put back or discarded", %{doc: doc, post: post} do
@@ -564,6 +569,171 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
       assert %{document: "Hello. Mine."} = Room.snapshot(Collab.room(doc))
       assert :ok = Collab.flush(doc)
       assert body(post).content == "Hello. Mine."
+    end
+  end
+
+  describe "round 3: outside writers between a hand-over's steps" do
+    test "two outside writers back to back keep the room's only copy of the typing", %{
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      %{applied: true} = edit(doc, 6, " MINE-ONLY-COPY.")
+      pid = Collab.whereis(doc)
+      test_pid = self()
+
+      # A second writer that does not take the lock commits between the
+      # room's adoption of T1 and the write that follows it.
+      hook = fn
+        :armed, {:in, {:"$gen_call", _, {:adopt, _, "T1."}}}, _ ->
+          :adopted
+
+        :adopted, {:in, {:"$gen_call", _, :flush_now}}, _ ->
+          write_behind_the_rooms_back(post, "T2.")
+          send(test_pid, :t2_committed)
+          :done
+
+        st, _, _ ->
+          st
+      end
+
+      :ok = :sys.install(pid, {hook, :armed})
+
+      write_behind_the_rooms_back(post, "T1.")
+      :ok = Collab.replace_body(post.uuid, 1, post.language, "T1.")
+      assert_received :t2_committed
+      :ok = Collab.replace_body(post.uuid, 1, post.language, "T2.")
+
+      assert Enum.any?(stash_contents(post), &String.contains?(&1, "MINE-ONLY-COPY"))
+      assert "T1." in stash_contents(post)
+      assert body(post).content == "T2."
+    end
+
+    test "a writer that puts the old text back after a hand-over is not overwritten", %{
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      pid = Collab.whereis(doc)
+
+      hook = fn
+        :armed, {:in, {:"$gen_call", _, {:adopt, _, "T1."}}}, _ ->
+          :adopted
+
+        :adopted, {:in, {:"$gen_call", _, :flush_now}}, _ ->
+          write_behind_the_rooms_back(post, "Hello.")
+          :done
+
+        st, _, _ ->
+          st
+      end
+
+      :ok = :sys.install(pid, {hook, :armed})
+      write_behind_the_rooms_back(post, "T1.")
+      :ok = Collab.replace_body(post.uuid, 1, post.language, "T1.")
+      :ok = Collab.replace_body(post.uuid, 1, post.language, "Hello.")
+
+      assert body(post).content == "Hello."
+      assert %{document: "Hello."} = Room.snapshot(Collab.room(doc))
+    end
+
+    test "typing that lands between the last look at the room and the hand-over is kept", %{
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      %{applied: true} = edit(doc, 6, " A.")
+      pid = Collab.whereis(doc)
+      dummy = spawn(fn -> Process.sleep(:infinity) end)
+
+      hook = fn
+        0, {:in, {:"$gen_call", _, :flush_now}}, _ ->
+          1
+
+        1, {:in, {:"$gen_call", _, :snapshot}}, _ ->
+          send(
+            pid,
+            {:"$gen_call", {dummy, make_ref()},
+             {:apply, "typist", %{at: 0, remove: 0, insert: "TYPED-IN-WINDOW ", revision: nil}}}
+          )
+
+          :done
+
+        st, _, _ ->
+          st
+      end
+
+      write_behind_the_rooms_back(post, "T.")
+      :ok = :sys.install(pid, {hook, 0})
+      :ok = Collab.replace_body(post.uuid, 1, post.language, "T.")
+
+      assert Enum.any?(stash_contents(post), &String.contains?(&1, "TYPED-IN-WINDOW"))
+    end
+
+    test "an outside writer commits under the document's lock", %{
+      group: group,
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 6, " Mine.")
+      test_pid = self()
+
+      holder =
+        spawn(fn ->
+          true = :global.set_lock({{Collab, doc}, self()}, [node()])
+          send(test_pid, :locked)
+
+          receive do
+            :release -> :global.del_lock({{Collab, doc}, self()}, [node()])
+          end
+        end)
+
+      assert_receive :locked
+
+      writer =
+        Task.async(fn ->
+          Posts.update_post(group, post, %{"content" => "Outside."}, publish: false)
+        end)
+
+      Process.sleep(300)
+      # Nothing committed while somebody else holds the document.
+      refute body(post).content == "Outside."
+
+      send(holder, :release)
+      assert {:ok, _} = Task.await(writer, 15_000)
+      assert body(post).content == "Outside."
+      assert %{document: "Outside."} = Room.snapshot(Collab.room(doc))
+    end
+
+    test "Keep this text keeps the stored text it overwrites", %{doc: doc, post: post} do
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 6, " Mine.")
+      write_behind_the_rooms_back(post, "Theirs.")
+      {:error, :conflict} = Collab.flush(doc)
+
+      assert :ok = Collab.overwrite_body(doc)
+      assert body(post).content == "Hello. Mine."
+      assert "Theirs." in stash_contents(post)
+    end
+
+    test "young kept copies are not pushed out by more than ten newer ones", %{post: post} do
+      for i <- 1..12, do: :ok = Posts.keep_live_text(post.uuid, 1, post.language, "Copy #{i}")
+
+      assert length(stash_contents(post)) == 12
+    end
+
+    test "discarding the last copy with no room open ends the conflict", %{doc: doc, post: post} do
+      {:ok, _} = Collab.ensure_room(doc)
+      edit(doc, 6, " Mine.")
+      write_behind_the_rooms_back(post, "Theirs.")
+      stop_room(doc)
+
+      assert %{conflict: true, entries: [%{content: text}]} =
+               Posts.live_stash(post.uuid, 1, post.language)
+
+      :ok = Posts.discard_live_stash(post.uuid, 1, post.language, 0, text)
+      assert %{conflict: false, entries: []} = Posts.live_stash(post.uuid, 1, post.language)
     end
   end
 

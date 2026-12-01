@@ -226,6 +226,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         {:halt, socket}
 
       socket.assigns.leaf_collab.reconcile ->
+        # Leaf adopts this session's text wholesale next: the room's run
+        # ends first, so a later refusal keeps a new copy (`Collab.Store`).
+        Collab.seal_run(socket.assigns.collab_doc)
         {:cont, contributed(socket, socket.assigns.collab_doc)}
 
       true ->
@@ -247,6 +250,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         keep_rooms_text(socket, markdown, ready[:revision])
 
       true ->
+        # Leaf may adopt what the surface holds (a socket that came back).
+        Collab.seal_run(socket.assigns.collab_doc)
         {:cont, socket}
     end
   end
@@ -742,12 +747,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:leaf_collab, nil)
     |> assign(:collab_left, left)
     |> assign(:live_stash, [])
+    |> assign(:focus_kept, %{})
   end
 
   defp send_revision(revision) do
     Phoenix.LiveView.send_update(Leaf, id: @editor_id, action: :revision, revision: revision)
   end
-    |> assign(:focus_kept, %{})
 
   @doc "Writes the room's body now (Save now, a switch, a preview)."
   @spec flush_body(Phoenix.LiveView.Socket.t()) :: :ok | {:error, term()}

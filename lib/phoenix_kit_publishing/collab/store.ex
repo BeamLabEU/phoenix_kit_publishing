@@ -53,18 +53,19 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
 
   @impl true
   def load(document_id) do
-    case read(document_id) do
-      {:ok, content} ->
+    case read_row(document_id) do
+      {:ok, content, conflict?} ->
         agree(document_id, content)
         # The room starts out holding what the row holds: a conflict a room
-        # before it left on the row is over (its text stays kept).
-        clear_stale_conflict(document_id)
+        # before it left on the row is over (its text stays kept). Read
+        # without a lock; the row is locked only when there is a flag.
+        if conflict?, do: clear_stale_conflict(document_id)
         {:ok, %{document: content, revision: 0}}
 
       :error ->
         # No row yet: nothing the room holds may be written over a row that
         # appears later (`agreed: nil` matches no text).
-        Process.put(key(document_id), %{agreed: nil, seen: [], run: new_run()})
+        Process.put(key(document_id), fresh(nil))
         :error
     end
   end
@@ -72,12 +73,13 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   @impl true
   def save(document_id, %{document: document}) when is_binary(document) do
     case Process.get(key(document_id)) do
-      %{seen: seen} = state ->
-        digest = digest(document)
+      %{pending: %{adopt: adopt} = pending} = state ->
+        if digest(document) == adopt,
+          do: adopted(document_id, document, pending),
+          else: note(document_id, %{state | pending: %{pending | last: document}}, document)
 
-        unless digest == state.agreed or digest in seen do
-          Process.put(key(document_id), %{state | seen: Enum.take([digest | seen], @seen_limit)})
-        end
+      %{} = state ->
+        note(document_id, state, document)
 
       nil ->
         :ok
@@ -87,6 +89,64 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   end
 
   def save(_document_id, _snapshot), do: :ok
+
+  defp note(document_id, state, document) do
+    digest = digest(document)
+
+    seen =
+      if digest == state.agreed or digest in state.seen,
+        do: state.seen,
+        else: Enum.take([digest | state.seen], @seen_limit)
+
+    Process.put(key(document_id), %{state | seen: seen, text: document})
+  end
+
+  # The room has just taken a text from outside (`prepare/3`): that text is
+  # what the room now agrees on — the writer checked the row holds it — so
+  # its next write expects it and nothing older (a writer that puts the old
+  # text back meanwhile is not overwritten). The run ends: whatever the room
+  # held before is not the text it holds now. An edit that reached the room
+  # after the text being replaced was kept or written is kept now.
+  defp adopted(document_id, document, %{adopt: adopt, held: held, last: last}) do
+    if is_binary(last) and digest(last) != held, do: keep(document_id, last)
+    Process.put(key(document_id), %{fresh(adopt) | text: document})
+  end
+
+  @doc false
+  # Run inside the room (`Collab`, through `:sys.replace_state/2`) right
+  # before it adopts `text` from outside: `held` is the digest of the text
+  # being replaced that the caller has already written or kept. Ends the
+  # current run too.
+  @spec prepare(Collab.document_id(), String.t(), String.t()) :: :ok
+  def prepare(document_id, text, held_text) do
+    state = Process.get(key(document_id)) || fresh(nil)
+
+    # An edit that reached the room after the caller took `held_text`.
+    if is_binary(state.text) and state.text != held_text and state.text != text,
+      do: keep(document_id, state.text)
+
+    Process.put(key(document_id), %{
+      state
+      | run: new_run(),
+        pending: %{adopt: digest(text), held: digest(held_text), last: nil}
+    })
+
+    :ok
+  end
+
+  @doc false
+  # Run inside the room before something replaces its text wholesale (an
+  # editor's reconciliation): a later refusal starts a new kept copy instead
+  # of replacing the one this run made.
+  @spec seal(Collab.document_id()) :: :ok
+  def seal(document_id) do
+    case Process.get(key(document_id)) do
+      %{} = state -> Process.put(key(document_id), %{state | run: new_run()})
+      nil -> :ok
+    end
+
+    :ok
+  end
 
   @impl true
   def flush(document_id, %{document: document} = snapshot) do
@@ -115,10 +175,17 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   @doc "The stored body of a document, or `:error` when its row does not exist."
   @spec read(Collab.document_id()) :: {:ok, String.t()} | :error
   def read(document_id) do
+    case read_row(document_id) do
+      {:ok, content, _conflict?} -> {:ok, content}
+      :error -> :error
+    end
+  end
+
+  defp read_row(document_id) do
     with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id),
          %{uuid: version_uuid} <- DBStorage.get_version(post_uuid, version),
-         %{content: content} <- DBStorage.get_content(version_uuid, language) do
-      {:ok, content || ""}
+         %{content: content} = row <- DBStorage.get_content(version_uuid, language) do
+      {:ok, content || "", get_in(row.data || %{}, ["_live_stash", "conflict"]) == true}
     else
       _ -> :error
     end
@@ -132,12 +199,21 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   # it, and so does the run that tags this room's kept text — a later
   # refusal is a new episode and gets an entry of its own.
   defp agree(document_id, content),
-    do: Process.put(key(document_id), %{agreed: digest(content), seen: [], run: new_run()})
+    do: Process.put(key(document_id), %{fresh(digest(content)) | text: content})
+
+  defp fresh(agreed), do: %{agreed: agreed, seen: [], run: new_run(), pending: nil, text: nil}
+
+  defp keep(document_id, text) do
+    with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
+      Posts.keep_live_text(post_uuid, version, language, text)
+    end
+  end
 
   # nil (never loaded: a store swapped in under a running room) skips the
   # check rather than stranding the document in memory.
   defp expected(nil), do: nil
   defp expected(%{agreed: nil, seen: seen}), do: seen
+
   defp expected(%{agreed: agreed, seen: seen}), do: [agreed | seen]
 
   defp clear_stale_conflict(document_id) do

@@ -691,6 +691,47 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert length(list_activities()) - before == 1
   end
 
+  test "a reconciliation that replaces the room's text does not overwrite kept typing", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    type(ann, 6, " MINE.")
+
+    version = DBStorage.get_version(ctx.uuid, 1)
+    row = DBStorage.get_content(version.uuid, "en-US")
+    {:ok, _} = DBStorage.update_content(row, %{content: "X."})
+    {:error, :conflict} = Collab.flush(doc)
+
+    # An edit Leaf cannot place puts the session in reconciliation; its next
+    # change event is adopted wholesale.
+    send(
+      ann.pid,
+      {:leaf_operation,
+       %{
+         editor_id: "content-editor",
+         at: 0,
+         remove: 0,
+         insert: "?",
+         rendered: nil,
+         revision: 0,
+         seq: 1,
+         base_length: 999
+       }}
+    )
+
+    send(
+      ann.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: "Different text.", dirty: true}}
+    )
+
+    _ = render(ann)
+    assert %{document: "Different text."} = Room.snapshot(Collab.room(doc))
+    {:error, :conflict} = Collab.flush(doc)
+
+    contents = Enum.map(Posts.live_stash(ctx.uuid, 1, "en-US").entries, & &1.content)
+    assert "Hello. MINE." in contents
+    assert "Different text." in contents
+  end
+
   test "a switch forgets the focused field it was keeping", ctx do
     {ann, _} = open(ctx, @ann, "ann-live@example.com")
     {ben, _} = open(ctx, @ben, "ben-live@example.com")
