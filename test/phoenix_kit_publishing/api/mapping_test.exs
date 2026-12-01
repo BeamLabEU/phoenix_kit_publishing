@@ -156,13 +156,13 @@ defmodule PhoenixKit.Modules.Publishing.API.MappingTest do
         # `PostAccess` (per-post access control): a reader's denial
         # (`authorize_view/2`) and the Access panel's write errors. No API
         # tool calls `PostAccess`, so none of them can reach `Common`.
+        # Live editing (`Collab`, `Posts.write_live_body/5`): a room's
+        # store refusing a body changed outside it, a room that cannot
+        # start. No API tool writes through a room.
         @error_atoms ++
           ~w(group_not_active wrong_group no_translated_name not_configured other_library miss comments_unavailable)a ++
           ~w(password login forbidden invalid_kind empty_rule password_too_short rate_limited)a ++
           ~w(password_too_long no_defaults)a ++
-          # Live editing (`Collab`, `Posts.write_live_body/5`): a room's
-          # store refusing a body changed outside it, a room that cannot
-          # start. No API tool writes through a room.
           ~w(conflict unavailable)a
       )
 
