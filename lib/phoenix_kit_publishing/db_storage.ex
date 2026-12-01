@@ -1225,6 +1225,50 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
   end
 
   @doc """
+  Who touched each post last and when, for the admin post list: one query
+  over the posts and one over their language rows, whatever the count.
+
+  `:updated_at` is the latest of the post row's and its language rows'
+  (a text save touches only its language row); `:editor_uuid` is the post's
+  last editor, else its creator, else nil. Posts not found are absent.
+  """
+  @spec post_activity([String.t()]) :: %{
+          String.t() => %{updated_at: DateTime.t() | nil, editor_uuid: String.t() | nil}
+        }
+  def post_activity([]), do: %{}
+
+  def post_activity(post_uuids) when is_list(post_uuids) do
+    content_times =
+      from(c in PublishingContent,
+        join: v in assoc(c, :version),
+        where: v.post_uuid in ^post_uuids,
+        group_by: v.post_uuid,
+        select: {v.post_uuid, max(c.updated_at)}
+      )
+      |> repo().all()
+      |> Map.new()
+
+    from(p in PublishingPost,
+      where: p.uuid in ^post_uuids,
+      select: {p.uuid, p.updated_at, p.updated_by_uuid, p.created_by_uuid}
+    )
+    |> repo().all()
+    |> Map.new(fn {uuid, post_updated_at, updated_by, created_by} ->
+      {uuid,
+       %{
+         updated_at: latest_time(post_updated_at, Map.get(content_times, uuid)),
+         editor_uuid: updated_by || created_by
+       }}
+    end)
+  end
+
+  defp latest_time(nil, other), do: other
+  defp latest_time(one, nil), do: one
+
+  defp latest_time(one, other),
+    do: if(DateTime.compare(other, one) == :gt, do: other, else: one)
+
+  @doc """
   Searches posts across all active groups for the editor's `[[` mention
   popup. Matches content titles case-insensitively in ANY language (a writer
   linking a post remembers its title, not which language row carries it),
