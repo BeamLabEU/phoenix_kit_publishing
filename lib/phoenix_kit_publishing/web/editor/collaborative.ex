@@ -504,7 +504,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   def apply_remote_fields(socket, %{source: source} = payload) do
     fields = Enum.filter(payload.fields, &reaches_here?(&1, payload, socket))
 
-    if source == socket.id or fields == [] or post_uuid(socket) != payload.post_uuid do
+    # A new translation has no row to re-read yet (a read would fall back to
+    # another language); its first save takes the stored fields anyway.
+    if source == socket.id or fields == [] or post_uuid(socket) != payload.post_uuid or
+         socket.assigns[:is_new_translation] == true do
       socket
     else
       reload_fields(socket, fields, payload[:by])
