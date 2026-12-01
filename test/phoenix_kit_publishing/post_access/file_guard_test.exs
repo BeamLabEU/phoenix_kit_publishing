@@ -3,8 +3,8 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess.FileGuardTest do
   Publishing's file access guard (`Publishing.file_access_guard/2` →
   `PostAccess.FileGuard`): a file only protected posts use is served to the
   readers who may open one of them, `:private`, and to nobody else, `:deny`;
-  every other file is `:allow`. The end-to-end run through core's
-  `Storage.AccessGuard` needs an unreleased core and is tagged.
+  every other file is `:allow`. The end-to-end case runs core's own
+  `Storage.AccessGuard` (core 3.10+).
   """
 
   use PhoenixKitPublishing.ConnCase, async: false
