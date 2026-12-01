@@ -400,484 +400,459 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
   def render(assigns) do
     ~H"""
     <div class="container flex flex-col mx-auto px-4 py-6">
-      <div class="max-w-2xl mx-auto space-y-6">
-        <div class="card bg-base-100 shadow-xl border border-base-200">
-          <div class="card-body space-y-6">
-            <.form
-              for={@form}
-              id="group-edit-form"
-              phx-change="validate"
-              phx-submit="save"
-              class="space-y-6"
-            >
-              <%!-- Group Name — translatable per language. The primary-language
-                    name is the required `name` column; other languages are
-                    optional overrides stored in data["name_i18n"], falling back
-                    to the primary name when blank. All inputs stay in the DOM
-                    (only the active language's is visible) so switching tabs
-                    never drops a typed translation. --%>
-              <%!-- When multiple languages are active, the group name is
-                    translatable — set it apart in a tinted, bordered region (like
-                    the reference multilang forms) so it's clear which field is
-                    language-scoped and which (slug, settings) are not. --%>
-              <div class={
-                @show_multilang_tabs && "rounded-lg border border-base-200 bg-base-200/40 p-4"
-              }>
-                <%!-- Bundled tabs + AI-translate row (canonical placement:
-                  a compact row tucked under the tabs). --%>
-                <.ai_multilang_tabs
-                  :if={@show_multilang_tabs}
-                  multilang_enabled={@multilang_enabled}
-                  language_tabs={@language_tabs}
-                  current_lang={@current_lang}
-                  class=""
-                  ai_translate={FormGlue.ai_translate_config(assigns)}
-                />
+      <div class="w-full max-w-2xl mx-auto space-y-6">
+        <.form
+          for={@form}
+          id="group-edit-form"
+          phx-change="validate"
+          phx-submit="save"
+          class="space-y-6"
+        >
+          <%!-- One card per group of settings (core's form_section), the
+            Save row under the last one. --%>
+          <.form_section body_class="space-y-5" data-group-general>
+            <%!-- Group Name — translatable per language. The primary-language
+                  name is the required `name` column; other languages are
+                  optional overrides stored in data["name_i18n"], falling back
+                  to the primary name when blank. All inputs stay in the DOM
+                  (only the active language's is visible) so switching tabs
+                  never drops a typed translation. --%>
+            <%!-- When multiple languages are active, the group name is
+                  translatable — set it apart in a tinted, bordered region (like
+                  the reference multilang forms) so it's clear which field is
+                  language-scoped and which (slug, settings) are not. --%>
+            <div class={
+              @show_multilang_tabs && "rounded-lg border border-base-200 bg-base-200/40 p-4"
+            }>
+              <%!-- Bundled tabs + AI-translate row (canonical placement:
+                a compact row tucked under the tabs). --%>
+              <.ai_multilang_tabs
+                :if={@show_multilang_tabs}
+                multilang_enabled={@multilang_enabled}
+                language_tabs={@language_tabs}
+                current_lang={@current_lang}
+                class=""
+                ai_translate={FormGlue.ai_translate_config(assigns)}
+              />
 
-                <.multilang_fields_wrapper
-                  multilang_enabled={@multilang_enabled}
-                  current_lang={@current_lang}
-                >
-                  <:skeleton>
-                    <div class="space-y-2">
-                      <div class="bg-base-content/15 rounded h-4 w-24 animate-pulse"></div>
-                      <div class="bg-base-content/15 rounded h-12 w-full animate-pulse"></div>
-                    </div>
-                  </:skeleton>
-
-                  <%!-- The primary-language name is the required `name` column;
-                        other languages are optional overrides in data["name_i18n"].
-                        All inputs stay in the DOM (only the active language's is
-                        visible) so switching tabs never drops a typed value. --%>
-                  <div class={@multilang_enabled && @current_lang != @primary_language && "hidden"}>
-                    <.input
-                      field={@form[:name]}
-                      type="text"
-                      label={gettext("Group Name")}
-                      placeholder={gettext("e.g. Product Updates")}
-                    />
-                  </div>
-
-                  <div
-                    :for={tab <- secondary_language_tabs(@language_tabs)}
-                    class={@current_lang != tab.code && "hidden"}
-                  >
-                    <.input
-                      id={"group_name_i18n_#{tab.code}"}
-                      name={"group[name_i18n][#{tab.code}]"}
-                      value={name_i18n_value(@form, tab.code)}
-                      type="text"
-                      label={gettext("Group Name (%{lang})", lang: tab.name)}
-                      placeholder={@form[:name].value}
-                    />
-                    <p class="text-xs text-base-content/60 mt-1">
-                      {gettext("Leave blank to use the primary-language name.")}
-                    </p>
-                  </div>
-                </.multilang_fields_wrapper>
-              </div>
-
-              <div class="space-y-2">
-                <.input
-                  field={@form[:slug]}
-                  type="text"
-                  label={gettext("Slug")}
-                  placeholder={gettext("e.g. product-updates")}
-                  required
-                />
-                <div class="space-y-1">
-                  <p class="text-xs text-base-content/60">
-                    {gettext("The slug is used in URLs for this group's public pages.")}
-                  </p>
-                  <p class="text-xs font-medium text-base-content/70">
-                    <span class="font-semibold">{gettext("Format")}:</span>
-                    {gettext(
-                      "Only lowercase letters (a-z), numbers (0-9), and hyphens (-) are allowed. Must not start or end with a hyphen."
-                    )}
-                  </p>
-                  <p class="text-xs text-success">
-                    ✓ {gettext("Valid examples")}: <code class="font-mono">blog</code>, <code class="font-mono">product-updates</code>,
-                    <code class="font-mono">news-2025</code>
-                  </p>
-                  <p class="text-xs text-error">
-                    ✗ {gettext("Invalid examples")}: <code class="font-mono">Blog</code>, <code class="font-mono">product_updates</code>, <code class="font-mono">-news</code>,
-                    <code class="font-mono">my blog</code>
-                  </p>
-                </div>
-              </div>
-
-              <div class="rounded-lg border border-base-200 bg-base-200/40 px-4 py-3 text-sm text-base-content/70">
-                <p>
-                  <span class="font-semibold">{gettext("URL mode")}:</span>
-                  <%= case @group["mode"] do %>
-                    <% "slug" -> %>
-                      {gettext("Slug-based")} · {gettext("Semantic URLs ideal for evergreen content.")}
-                    <% _ -> %>
-                      {gettext("Timestamp-based")} · {gettext(
-                        "Chronological URLs ideal for news and updates."
-                      )}
-                  <% end %>
-                </p>
-              </div>
-
-              <%!-- Listing page: the public index that lists this group's posts --%>
-              <div class="space-y-4 rounded-lg border border-base-200 p-4">
-                <div>
-                  <h3 class="text-sm font-semibold text-base-content">
-                    {gettext("Listing page")}
-                  </h3>
-                  <p class="text-xs text-base-content/60 mt-1">
-                    {gettext("The public page that lists this group's posts (e.g. /blog).")}
-                  </p>
-                </div>
-
-                <.select
-                  field={@form[:listing_sort]}
-                  label={gettext("Post order")}
-                  options={listing_sort_options()}
-                />
-
-                <.select
-                  field={@form[:listing_layout]}
-                  label={gettext("Listing layout")}
-                  options={listing_layout_options()}
-                />
-
-                <.select
-                  field={@form[:public_listing]}
-                  label={gettext("Rendered by")}
-                  options={public_listing_options()}
-                />
-                <p class="-mt-2 text-xs text-base-content/60">
-                  {gettext(
-                    "For a site that draws its own listing at this group's address: its router answers there, and post pages and feeds stay with Publishing."
-                  )}
-                </p>
-
-                <.checkbox field={@form[:listing_show_categories]}>
-                  {gettext("Show categories on the cards")}
-                  <:description>
-                    {gettext("Each post's categories on its card, in the category's colour and icon.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:listing_category_filter]}>
-                  {gettext("Show a category filter")}
-                  <:description>
-                    {gettext(
-                      "The group's categories above the listing; readers can pick one or several."
-                    )}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:search_enabled]}>
-                  {gettext("Show a search box")}
-                  <:description>
-                    {gettext("Readers can search this group's published posts by title and text.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:show_post_count]}>
-                  {gettext("Show the post count")}
-                  <:description>
-                    {gettext("The total number of posts, shown under the listing title.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:featured_enabled]}>
-                  {gettext("Highlight featured posts")}
-                  <:description>
-                    {gettext(
-                      "Posts marked featured in the editor are pinned to the top and shown larger."
-                    )}
-                  </:description>
-                </.checkbox>
-
-                <div :if={checked?(@form[:featured_enabled].value)} class="pl-8 space-y-4">
-                  <.select
-                    field={@form[:featured_layout]}
-                    label={gettext("Featured layout")}
-                    options={featured_layout_options()}
-                  />
-                  <.select
-                    field={@form[:featured_style]}
-                    label={gettext("Featured style")}
-                    options={band_style_options()}
-                  />
-                </div>
-
-                <.checkbox field={@form[:newest_enabled]}>
-                  {gettext("Highlight the latest post")}
-                  <:description>
-                    {gettext(
-                      "The most recent post is pinned into its own 'Latest' band under any featured posts and shown larger."
-                    )}
-                  </:description>
-                </.checkbox>
-
-                <div :if={checked?(@form[:newest_enabled].value)} class="pl-8 space-y-4">
-                  <.select
-                    field={@form[:newest_layout]}
-                    label={gettext("Latest layout")}
-                    options={newest_layout_options()}
-                  />
-                  <.select
-                    field={@form[:newest_style]}
-                    label={gettext("Latest style")}
-                    options={band_style_options()}
-                  />
-                </div>
-
-                <.checkbox field={@form[:listing_image_links]}>
-                  {gettext("Clickable card images")}
-                  <:description>
-                    {gettext("A post card's image clicks through to the post, same as the title.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:listing_animations]}>
-                  {gettext("Card hover animations")}
-                  <:description>
-                    {gettext("Cards lift slightly on hover as a click cue.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:scroll_timeline_enabled]}>
-                  {gettext("Show a date-timeline rail")}
-                  <:description>
-                    {gettext("A clickable date rail down the side to jump through the archive.")}
-                  </:description>
-                </.checkbox>
-
-                <div :if={checked?(@form[:scroll_timeline_enabled].value)} class="pl-8">
-                  <.select
-                    field={@form[:scroll_timeline_granularity]}
-                    label={gettext("Timeline markers")}
-                    options={timeline_granularity_options()}
-                  />
-                </div>
-
-                <.checkbox field={@form[:sitemap_exclude]}>
-                  {gettext("Exclude this group from the sitemap")}
-                  <:description>
-                    {gettext("Neither the listing nor any post in this group is listed in the sitemap.")}
-                  </:description>
-                </.checkbox>
-              </div>
-
-              <%!-- Post page: an individual article --%>
-              <div class="space-y-4 rounded-lg border border-base-200 p-4">
-                <div>
-                  <h3 class="text-sm font-semibold text-base-content">
-                    {gettext("Post page")}
-                  </h3>
-                  <p class="text-xs text-base-content/60 mt-1">
-                    {gettext("What shows on an individual post and how it's laid out.")}
-                  </p>
-                </div>
-
-                <.select
-                  field={@form[:post_width]}
-                  label={gettext("Content width")}
-                  options={post_width_options()}
-                />
-
-                <.select
-                  field={@form[:post_date_position]}
-                  label={gettext("Post date position")}
-                  options={post_date_position_options()}
-                />
-
-                <.select
-                  field={@form[:notes_style]}
-                  label={gettext("Author notes style")}
-                  options={notes_style_options()}
-                />
-
-                <.checkbox field={@form[:show_breadcrumbs]}>
-                  {gettext("Show the breadcrumb trail")}
-                  <:description>
-                    {gettext("The 'Home / Blog / …' navigation trail above the title.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:show_featured_image]}>
-                  {gettext("Show the featured image")}
-                  <:description>
-                    {gettext("A large hero image above the title.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:show_top_back_link]}>
-                  {gettext("Show the top back link")}
-                  <:description>
-                    {gettext(
-                      "A subtle 'Back to %{group}' link above the post, mirroring the footer button.",
-                      group: @group["name"]
-                    )}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:show_categories]}>
-                  {gettext("Show category chips")}
-                  <:description>
-                    {gettext("Linked category badges, each leading to its archive page.")}
-                  </:description>
-                </.checkbox>
-
-                <.select
-                  field={@form[:category_chips_position]}
-                  label={gettext("Category chip position")}
-                  options={category_chips_position_options()}
-                />
-
-                <.select
-                  field={@form[:related_posts]}
-                  label={gettext("More from this category")}
-                  options={related_posts_options()}
-                />
-
-                <.checkbox field={@form[:comments_enabled]}>
-                  {gettext("Enable comments")}
-                  <:description>
-                    {gettext(
-                      "A comment thread under each post. Requires the Comments module; logged-in readers can post."
-                    )}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:views_enabled]}>
-                  {gettext("Count views")}
-                  <:description>
-                    {gettext(
-                      "Per-day view counts; bot-filtered and session-deduped, no reader data stored."
-                    )}
-                  </:description>
-                </.checkbox>
-
-                <div :if={checked?(@form[:views_enabled].value)} class="pl-8">
-                  <.checkbox field={@form[:show_view_counts]}>
-                    {gettext("Show view counts")}
-                    <:description>
-                      {gettext("A subtle 'N views' line on the post page.")}
-                    </:description>
-                  </.checkbox>
-                </div>
-
-                <.checkbox field={@form[:show_prev_next]}>
-                  {gettext("Show previous/next navigation")}
-                  <:description>
-                    {gettext(
-                      "Chronological newer/older post links at the bottom of the post page."
-                    )}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:show_reading_time]}>
-                  {gettext("Show the reading time")}
-                  <:description>
-                    {gettext("An estimated 'N min read' under the title.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:scroll_progress_enabled]}>
-                  {gettext("Show a reading-progress bar")}
-                  <:description>
-                    {gettext("A thin bar at the top that fills as the reader scrolls.")}
-                  </:description>
-                </.checkbox>
-
-                <.checkbox field={@form[:scroll_headings_enabled]}>
-                  {gettext("Show a heading navigation rail")}
-                  <:description>
-                    {gettext("A side rail of the post's headings; hidden on short posts.")}
-                  </:description>
-                </.checkbox>
-              </div>
-
-              <%!-- Appearance: applies to every public page in this group --%>
-              <div class="space-y-4 rounded-lg border border-base-200 p-4">
-                <div>
-                  <h3 class="text-sm font-semibold text-base-content">
-                    {gettext("Appearance")}
-                  </h3>
-                  <p class="text-xs text-base-content/60 mt-1">
-                    {gettext("Applies to every public page in this group.")}
-                  </p>
-                </div>
-
-                <.select
-                  field={@form[:scrollbar_style]}
-                  label={gettext("Scrollbar style")}
-                  options={scrollbar_style_options()}
-                />
-                <p class="text-xs text-base-content/60 -mt-2">
-                  {gettext(
-                    "Only recolors the real scrollbar — keyboard and touch scrolling stay normal."
-                  )}
-                </p>
-              </div>
-
-              <%!-- Two submits, entities-form pattern: the exit button rides a
-                name/value pair into the params; plain Save stays on the page.
-                Core's footer order, as on New: extras, Cancel, Submit. --%>
-              <.form_actions
-                cancel_to={Routes.path("/admin/publishing")}
-                submit_label={gettext("Save")}
-                submit_icon="hero-check"
-                class="flex-wrap"
+              <.multilang_fields_wrapper
+                multilang_enabled={@multilang_enabled}
+                current_lang={@current_lang}
               >
-                <.button
-                  type="submit"
-                  name="exit"
-                  value="true"
-                  variant="outline"
-                  class="btn-primary"
-                  phx-disable-with={gettext("Saving…")}
+                <:skeleton>
+                  <div class="space-y-2">
+                    <div class="bg-base-content/15 rounded h-4 w-24 animate-pulse"></div>
+                    <div class="bg-base-content/15 rounded h-12 w-full animate-pulse"></div>
+                  </div>
+                </:skeleton>
+
+                <%!-- The primary-language name is the required `name` column;
+                      other languages are optional overrides in data["name_i18n"].
+                      All inputs stay in the DOM (only the active language's is
+                      visible) so switching tabs never drops a typed value. --%>
+                <div class={@multilang_enabled && @current_lang != @primary_language && "hidden"}>
+                  <.input
+                    field={@form[:name]}
+                    type="text"
+                    label={gettext("Group Name")}
+                    placeholder={gettext("e.g. Product Updates")}
+                  />
+                </div>
+
+                <div
+                  :for={tab <- secondary_language_tabs(@language_tabs)}
+                  class={@current_lang != tab.code && "hidden"}
                 >
-                  <.icon name="hero-check" class="w-4 h-4 mr-1" /> {gettext("Save and exit")}
-                </.button>
-              </.form_actions>
-            </.form>
-            <%!-- Readable URLs for a timestamp group (ModeConversion): outside
-              the form, one way, behind a confirmation. --%>
-            <div
-              :if={@group["mode"] == "timestamp"}
-              class="mt-8 rounded-box border border-warning/40 p-4"
-              data-convert-to-slugs
-            >
-              <h3 class="font-semibold">{gettext("Readable URLs")}</h3>
-              <p class="mt-1 text-sm text-base-content/70">
-                {gettext(
-                  "Give every post an address from its title (/news/release-notes instead of /news/2026-11-06/01:13). The old addresses keep working: they redirect. This cannot be undone."
-                )}
-              </p>
-              <.button
-                type="button"
-                phx-click="convert_to_slug_mode"
-                data-confirm={
-                  gettext("Change every post's address in this group to one made from its title?")
-                }
-                class="btn-warning btn-sm mt-3"
-              >
-                {gettext("Convert to readable URLs")}
-              </.button>
+                  <.input
+                    id={"group_name_i18n_#{tab.code}"}
+                    name={"group[name_i18n][#{tab.code}]"}
+                    value={name_i18n_value(@form, tab.code)}
+                    type="text"
+                    label={gettext("Group Name (%{lang})", lang: tab.name)}
+                    placeholder={@form[:name].value}
+                  />
+                  <p class="text-xs text-base-content/60 mt-1">
+                    {gettext("Leave blank to use the primary-language name.")}
+                  </p>
+                </div>
+              </.multilang_fields_wrapper>
             </div>
-            <%!-- Default access for the group's new posts (PostAccess). Outside
-              the group form: the panel saves on its own. --%>
-            <div :if={@group["uuid"]} class="mt-8">
-              <.live_component
-                module={PhoenixKit.Modules.Publishing.Web.Components.AccessPanel}
-                id="group-access-panel"
-                owner={{:group, @group["uuid"]}}
-                scope={@phoenix_kit_current_scope}
+
+            <div class="space-y-2">
+              <.input
+                field={@form[:slug]}
+                type="text"
+                label={gettext("Slug")}
+                placeholder={gettext("e.g. product-updates")}
+                required
+              />
+              <%!-- One compact hint: what the slug is for and its format; the
+                field's own error says what is wrong with a typed one. --%>
+              <p class="text-xs text-base-content/60">
+                {gettext("The slug is used in URLs for this group's public pages.")}
+                {gettext(
+                  "Only lowercase letters (a-z), numbers (0-9), and hyphens (-) are allowed. Must not start or end with a hyphen."
+                )}
+                <span class="whitespace-nowrap">
+                  {gettext("Valid examples")}: <code class="font-mono">blog</code>,
+                  <code class="font-mono">product-updates</code>
+                </span>
+              </p>
+            </div>
+
+            <div class="rounded-box bg-base-200/60 px-4 py-3 text-sm text-base-content/70">
+              <p>
+                <span class="font-semibold">{gettext("URL mode")}:</span>
+                <%= case @group["mode"] do %>
+                  <% "slug" -> %>
+                    {gettext("Slug-based")} · {gettext("Semantic URLs ideal for evergreen content.")}
+                  <% _ -> %>
+                    {gettext("Timestamp-based")} · {gettext(
+                      "Chronological URLs ideal for news and updates."
+                    )}
+                <% end %>
+              </p>
+            </div>
+          </.form_section>
+
+          <%!-- Listing page: the public index that lists this group's posts --%>
+          <.form_section title={gettext("Listing page")} body_class="space-y-4">
+            <:subtitle>{gettext("The public page that lists this group's posts (e.g. /blog).")}</:subtitle>
+
+            <.select
+              field={@form[:listing_sort]}
+              label={gettext("Post order")}
+              options={listing_sort_options()}
+            />
+
+            <.select
+              field={@form[:listing_layout]}
+              label={gettext("Listing layout")}
+              options={listing_layout_options()}
+            />
+
+            <.select
+              field={@form[:public_listing]}
+              label={gettext("Rendered by")}
+              options={public_listing_options()}
+            />
+            <p class="-mt-2 text-xs text-base-content/60">
+              {gettext(
+                "For a site that draws its own listing at this group's address: its router answers there, and post pages and feeds stay with Publishing."
+              )}
+            </p>
+
+            <.checkbox field={@form[:listing_show_categories]}>
+              {gettext("Show categories on the cards")}
+              <:description>
+                {gettext("Each post's categories on its card, in the category's colour and icon.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:listing_category_filter]}>
+              {gettext("Show a category filter")}
+              <:description>
+                {gettext(
+                  "The group's categories above the listing; readers can pick one or several."
+                )}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:search_enabled]}>
+              {gettext("Show a search box")}
+              <:description>
+                {gettext("Readers can search this group's published posts by title and text.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:show_post_count]}>
+              {gettext("Show the post count")}
+              <:description>
+                {gettext("The total number of posts, shown under the listing title.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:featured_enabled]}>
+              {gettext("Highlight featured posts")}
+              <:description>
+                {gettext(
+                  "Posts marked featured in the editor are pinned to the top and shown larger."
+                )}
+              </:description>
+            </.checkbox>
+
+            <div :if={checked?(@form[:featured_enabled].value)} class="pl-8 space-y-4">
+              <.select
+                field={@form[:featured_layout]}
+                label={gettext("Featured layout")}
+                options={featured_layout_options()}
+              />
+              <.select
+                field={@form[:featured_style]}
+                label={gettext("Featured style")}
+                options={band_style_options()}
               />
             </div>
-            <%!-- Outside the group form — the modal carries its own selector
-              <form>s and HTML forbids nesting them. --%>
-            <.ai_translate_modal ai_translate={FormGlue.ai_translate_config(assigns)} />
-          </div>
+
+            <.checkbox field={@form[:newest_enabled]}>
+              {gettext("Highlight the latest post")}
+              <:description>
+                {gettext(
+                  "The most recent post is pinned into its own 'Latest' band under any featured posts and shown larger."
+                )}
+              </:description>
+            </.checkbox>
+
+            <div :if={checked?(@form[:newest_enabled].value)} class="pl-8 space-y-4">
+              <.select
+                field={@form[:newest_layout]}
+                label={gettext("Latest layout")}
+                options={newest_layout_options()}
+              />
+              <.select
+                field={@form[:newest_style]}
+                label={gettext("Latest style")}
+                options={band_style_options()}
+              />
+            </div>
+
+            <.checkbox field={@form[:listing_image_links]}>
+              {gettext("Clickable card images")}
+              <:description>
+                {gettext("A post card's image clicks through to the post, same as the title.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:listing_animations]}>
+              {gettext("Card hover animations")}
+              <:description>
+                {gettext("Cards lift slightly on hover as a click cue.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:scroll_timeline_enabled]}>
+              {gettext("Show a date-timeline rail")}
+              <:description>
+                {gettext("A clickable date rail down the side to jump through the archive.")}
+              </:description>
+            </.checkbox>
+
+            <div :if={checked?(@form[:scroll_timeline_enabled].value)} class="pl-8">
+              <.select
+                field={@form[:scroll_timeline_granularity]}
+                label={gettext("Timeline markers")}
+                options={timeline_granularity_options()}
+              />
+            </div>
+
+            <.checkbox field={@form[:sitemap_exclude]}>
+              {gettext("Exclude this group from the sitemap")}
+              <:description>
+                {gettext("Neither the listing nor any post in this group is listed in the sitemap.")}
+              </:description>
+            </.checkbox>
+          </.form_section>
+
+          <%!-- Post page: an individual article --%>
+          <.form_section title={gettext("Post page")} body_class="space-y-4">
+            <:subtitle>{gettext("What shows on an individual post and how it's laid out.")}</:subtitle>
+
+            <.select
+              field={@form[:post_width]}
+              label={gettext("Content width")}
+              options={post_width_options()}
+            />
+
+            <.select
+              field={@form[:post_date_position]}
+              label={gettext("Post date position")}
+              options={post_date_position_options()}
+            />
+
+            <.select
+              field={@form[:notes_style]}
+              label={gettext("Author notes style")}
+              options={notes_style_options()}
+            />
+
+            <.checkbox field={@form[:show_breadcrumbs]}>
+              {gettext("Show the breadcrumb trail")}
+              <:description>
+                {gettext("The 'Home / Blog / …' navigation trail above the title.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:show_featured_image]}>
+              {gettext("Show the featured image")}
+              <:description>
+                {gettext("A large hero image above the title.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:show_top_back_link]}>
+              {gettext("Show the top back link")}
+              <:description>
+                {gettext(
+                  "A subtle 'Back to %{group}' link above the post, mirroring the footer button.",
+                  group: @group["name"]
+                )}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:show_categories]}>
+              {gettext("Show category chips")}
+              <:description>
+                {gettext("Linked category badges, each leading to its archive page.")}
+              </:description>
+            </.checkbox>
+
+            <.select
+              field={@form[:category_chips_position]}
+              label={gettext("Category chip position")}
+              options={category_chips_position_options()}
+            />
+
+            <.select
+              field={@form[:related_posts]}
+              label={gettext("More from this category")}
+              options={related_posts_options()}
+            />
+
+            <.checkbox field={@form[:comments_enabled]}>
+              {gettext("Enable comments")}
+              <:description>
+                {gettext(
+                  "A comment thread under each post. Requires the Comments module; logged-in readers can post."
+                )}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:views_enabled]}>
+              {gettext("Count views")}
+              <:description>
+                {gettext(
+                  "Per-day view counts; bot-filtered and session-deduped, no reader data stored."
+                )}
+              </:description>
+            </.checkbox>
+
+            <div :if={checked?(@form[:views_enabled].value)} class="pl-8">
+              <.checkbox field={@form[:show_view_counts]}>
+                {gettext("Show view counts")}
+                <:description>
+                  {gettext("A subtle 'N views' line on the post page.")}
+                </:description>
+              </.checkbox>
+            </div>
+
+            <.checkbox field={@form[:show_prev_next]}>
+              {gettext("Show previous/next navigation")}
+              <:description>
+                {gettext(
+                  "Chronological newer/older post links at the bottom of the post page."
+                )}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:show_reading_time]}>
+              {gettext("Show the reading time")}
+              <:description>
+                {gettext("An estimated 'N min read' under the title.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:scroll_progress_enabled]}>
+              {gettext("Show a reading-progress bar")}
+              <:description>
+                {gettext("A thin bar at the top that fills as the reader scrolls.")}
+              </:description>
+            </.checkbox>
+
+            <.checkbox field={@form[:scroll_headings_enabled]}>
+              {gettext("Show a heading navigation rail")}
+              <:description>
+                {gettext("A side rail of the post's headings; hidden on short posts.")}
+              </:description>
+            </.checkbox>
+          </.form_section>
+
+          <%!-- Appearance: applies to every public page in this group --%>
+          <.form_section title={gettext("Appearance")} body_class="space-y-4">
+            <:subtitle>{gettext("Applies to every public page in this group.")}</:subtitle>
+
+            <.select
+              field={@form[:scrollbar_style]}
+              label={gettext("Scrollbar style")}
+              options={scrollbar_style_options()}
+            />
+            <p class="text-xs text-base-content/60 -mt-2">
+              {gettext(
+                "Only recolors the real scrollbar — keyboard and touch scrolling stay normal."
+              )}
+            </p>
+          </.form_section>
+
+          <%!-- Two submits, entities-form pattern: the exit button rides a
+            name/value pair into the params; plain Save stays on the page.
+            Core's footer order, as on New: extras, Cancel, Submit. --%>
+          <.form_actions
+            cancel_to={Routes.path("/admin/publishing")}
+            submit_label={gettext("Save")}
+            submit_icon="hero-check"
+            class="flex-wrap"
+          >
+            <.button
+              type="submit"
+              name="exit"
+              value="true"
+              variant="outline"
+              class="btn-primary"
+              phx-disable-with={gettext("Saving…")}
+            >
+              <.icon name="hero-check" class="w-4 h-4 mr-1" /> {gettext("Save and exit")}
+            </.button>
+          </.form_actions>
+        </.form>
+        <%!-- Readable URLs for a timestamp group (ModeConversion): outside
+          the form, one way, behind a confirmation. --%>
+        <div
+          :if={@group["mode"] == "timestamp"}
+          class="card bg-base-100 border border-warning/40 p-4 sm:p-6"
+          data-convert-to-slugs
+        >
+          <h3 class="font-semibold flex items-center gap-2">
+            <.icon name="hero-link" class="w-4 h-4 text-warning" />
+            {gettext("Readable URLs")}
+          </h3>
+          <p class="mt-1 text-sm text-base-content/70">
+            {gettext(
+              "Give every post an address from its title (/news/release-notes instead of /news/2026-11-06/01:13). The old addresses keep working: they redirect. This cannot be undone."
+            )}
+          </p>
+          <.button
+            type="button"
+            phx-click="convert_to_slug_mode"
+            data-confirm={
+              gettext("Change every post's address in this group to one made from its title?")
+            }
+            class="btn-warning btn-sm mt-3"
+          >
+            {gettext("Convert to readable URLs")}
+          </.button>
         </div>
+        <%!-- Default access for the group's new posts (PostAccess). Outside
+          the group form: the panel saves on its own. --%>
+        <div :if={@group["uuid"]}>
+          <.live_component
+            module={PhoenixKit.Modules.Publishing.Web.Components.AccessPanel}
+            id="group-access-panel"
+            owner={{:group, @group["uuid"]}}
+            scope={@phoenix_kit_current_scope}
+          />
+        </div>
+        <%!-- Outside the group form — the modal carries its own selector
+          <form>s and HTML forbids nesting them. --%>
+        <.ai_translate_modal ai_translate={FormGlue.ai_translate_config(assigns)} />
       </div>
     </div>
     """

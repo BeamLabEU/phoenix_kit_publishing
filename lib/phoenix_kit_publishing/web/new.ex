@@ -335,273 +335,251 @@ defmodule PhoenixKit.Modules.Publishing.Web.New do
     <%!-- Header Section --%>
     <%!-- The title and the way back are the layout's trail (page_title,
       page_section), as on the Edit page; no second heading. --%>
-    <div class="max-w-2xl mx-auto space-y-6">
-      <div class="card bg-base-100 shadow-xl border border-base-200">
-        <div class="card-body space-y-6">
-          <.form
-            for={@form}
-            id="group-create-form"
-            class="space-y-6"
-            phx-change="update_new_group"
-            phx-submit="add_group"
-          >
-            <div class="space-y-2">
-              <.input
-                field={@form[:name]}
-                type="text"
-                label={gettext("Group Name")}
-                placeholder={gettext("e.g. Product Updates")}
-                required
-              />
-              <p class="text-xs text-base-content/60">
-                {gettext("Used for display in the navigation and admin sections.")}
-              </p>
-            </div>
-
-            <div class="space-y-2">
-              <.input
-                field={@form[:slug]}
-                type="text"
-                label={gettext("Group Slug")}
-                placeholder={gettext("e.g. product-updates")}
-                required
-                phx-change="manual_slug"
-                phx-debounce="150"
-              />
-              <div class="space-y-1">
-                <p class="text-xs text-base-content/60">
-                  {gettext("Used for the URL and as the unique identifier for this group.")}
-                </p>
-                <p class="text-xs font-medium text-base-content/70">
-                  <span class="font-semibold">{gettext("Format")}:</span>
-                  {gettext(
-                    "Only lowercase letters (a-z), numbers (0-9), and hyphens (-) are allowed. Must not start or end with a hyphen."
-                  )}
-                </p>
-                <p class="text-xs text-success">
-                  ✓ {gettext("Valid examples")}: <code class="font-mono">blog</code>, <code class="font-mono">product-updates</code>,
-                  <code class="font-mono">news-2025</code>
-                </p>
-                <p class="text-xs text-error">
-                  ✗ {gettext("Invalid examples")}: <code class="font-mono">Blog</code>, <code class="font-mono">product_updates</code>, <code class="font-mono">-news</code>,
-                  <code class="font-mono">my blog</code>
-                </p>
-              </div>
-              <% slug_value = @form[:slug].value || "" %>
-              <% slug_sample = if slug_value == "", do: gettext("your-group"), else: slug_value %>
-              <% group_base_url =
-                @endpoint_url <>
-                  PublishingHTML.group_listing_path(@default_url_language, slug_sample) %>
-              <% timestamp_url_pattern = group_base_url <> "/<YYYY-MM-DD>/<HH:mm>" %>
-              <% slug_url_pattern = group_base_url <> "/:post_slug" %>
-            </div>
-
-            <%!-- Content Type Section --%>
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend text-sm font-semibold text-base-content">
-                {gettext("Content Type")}
-              </legend>
-              <div class="space-y-3">
-                <%= for preset <- @preset_types do %>
-                  <label class="cursor-pointer flex items-start gap-3 rounded-lg border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 transition">
-                    <input
-                      type="radio"
-                      name={@form[:type].name}
-                      value={preset.type}
-                      class="radio radio-primary mt-1"
-                      checked={@form[:type].value == preset.type}
-                      phx-click="type_changed"
-                      phx-value-type={preset.type}
-                    />
-                    <div>
-                      <p class="font-medium text-base-content">{preset.label}</p>
-                      <p class="text-sm text-base-content/70">
-                        <%= case preset.type do %>
-                          <% "blog" -> %>
-                            {gettext(
-                              "Posts, news articles, and updates. Items called \"%{plural}\".",
-                              plural: preset.item_plural
-                            )}
-                          <% "faq" -> %>
-                            {gettext("Frequently asked questions. Items called \"%{plural}\".",
-                              plural: preset.item_plural
-                            )}
-                          <% "legal" -> %>
-                            {gettext(
-                              "Legal pages like terms and privacy policy. Items called \"%{plural}\".",
-                              plural: preset.item_plural
-                            )}
-                          <% _ -> %>
-                            {gettext("Items called \"%{plural}\".", plural: preset.item_plural)}
-                        <% end %>
-                      </p>
-                    </div>
-                  </label>
-                <% end %>
-                <%!-- Custom Type Option --%>
-                <label class="cursor-pointer flex items-start gap-3 rounded-lg border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 transition">
-                  <input
-                    type="radio"
-                    name={@form[:type].name}
-                    value="custom"
-                    class="radio radio-primary mt-1"
-                    checked={
-                      @form[:type].value not in PhoenixKit.Modules.Publishing.Constants.preset_types()
-                    }
-                    phx-click="type_changed"
-                    phx-value-type="custom"
-                  />
-                  <div class="flex-1">
-                    <p class="font-medium text-base-content">{gettext("Custom")}</p>
-                    <p class="text-sm text-base-content/70">
-                      {gettext("Define your own content type and item names.")}
-                    </p>
-                    <%= if @form[:type].value not in PhoenixKit.Modules.Publishing.Constants.preset_types() do %>
-                      <div class="mt-2">
-                        <input
-                          type="text"
-                          name="group[custom_type]"
-                          class="input input-sm w-full max-w-xs"
-                          aria-label={gettext("Content Type")}
-                          placeholder={gettext("e.g. tutorials, recipes")}
-                          value={
-                            if @form[:type].value not in PhoenixKit.Modules.Publishing.Constants.valid_types(),
-                              do: @form[:type].value,
-                              else: ""
-                          }
-                          phx-change="update_new_group"
-                          phx-debounce="300"
-                        />
-                      </div>
-                    <% end %>
-                  </div>
-                </label>
-              </div>
-              <label class="label">
-                <span class="fieldset-label text-xs text-base-content/60">
-                  {gettext(
-                    "Content type determines default item naming and may affect how content is displayed."
-                  )}
-                </span>
-              </label>
-            </fieldset>
-
-            <%!-- Item Naming Section --%>
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend text-sm font-semibold text-base-content">
-                {gettext("Item Naming")}
-              </legend>
-              <p class="text-xs text-base-content/60 mb-3">
-                {gettext(
-                  "What do you call items in this publishing group? These names appear in the UI."
-                )}
-              </p>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <.input
-                    field={@form[:item_singular]}
-                    type="text"
-                    label={gettext("Singular")}
-                    placeholder={gettext("e.g. post, question")}
-                    phx-focus="item_name_changed"
-                  />
-                </div>
-                <div>
-                  <.input
-                    field={@form[:item_plural]}
-                    type="text"
-                    label={gettext("Plural")}
-                    placeholder={gettext("e.g. posts, questions")}
-                    phx-focus="item_name_changed"
-                  />
-                </div>
-              </div>
-              <label class="label">
-                <span class="fieldset-label text-xs text-base-content/60">
-                  {gettext("Examples: \"Create new %{singular}\", \"View all %{plural}\"",
-                    singular: @form[:item_singular].value || "item",
-                    plural: @form[:item_plural].value || "items"
-                  )}
-                </span>
-              </label>
-            </fieldset>
-
-            <%!-- URL Mode Section --%>
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend text-sm font-semibold text-base-content">
-                {gettext("URL Mode")}
-              </legend>
-              <div class="space-y-3">
-                <label class="cursor-pointer flex items-start gap-3 rounded-lg border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 transition">
-                  <input
-                    type="radio"
-                    name={@form[:mode].name}
-                    value="timestamp"
-                    class="radio radio-primary mt-1"
-                    checked={@form[:mode].value == "timestamp"}
-                  />
-                  <div>
-                    <p class="font-medium text-base-content">{gettext("Timestamp-based")}</p>
-                    <p class="text-sm text-base-content/70">
-                      {gettext(
-                        "Organizes posts by date/time in URLs. Great for news, updates, and chronological feeds."
-                      )}
-                    </p>
-                    <div class="mt-2 space-y-1 text-xs text-base-content/70">
-                      <p>
-                        <span class="font-medium text-base-content">
-                          {gettext("Public URL")}:
-                        </span>
-                        <code class="font-mono break-all">{timestamp_url_pattern}</code>
-                      </p>
-                    </div>
-                  </div>
-                </label>
-                <label class="cursor-pointer flex items-start gap-3 rounded-lg border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 transition">
-                  <input
-                    type="radio"
-                    name={@form[:mode].name}
-                    value="slug"
-                    class="radio radio-primary mt-1"
-                    checked={@form[:mode].value == "slug"}
-                  />
-                  <div>
-                    <p class="font-medium text-base-content">{gettext("Slug-based")}</p>
-                    <p class="text-sm text-base-content/70">
-                      {gettext(
-                        "Uses semantic URLs and editable slugs. Ideal for documentation, guides, and evergreen content."
-                      )}
-                    </p>
-                    <div class="mt-2 space-y-1 text-xs text-base-content/70">
-                      <p>
-                        <span class="font-medium text-base-content">
-                          {gettext("Public URL")}:
-                        </span>
-                        <code class="font-mono break-all">{slug_url_pattern}</code>
-                      </p>
-                    </div>
-                  </div>
-                </label>
-              </div>
-              <label class="label">
-                <span class="fieldset-label text-xs text-base-content/60">
-                  {gettext(
-                    "A timestamp group can later switch to readable slug URLs (\"Readable URLs\" in its settings; old date URLs redirect). That switch is one way, and a slug group stays slug."
-                  )}
-                </span>
-              </label>
-            </fieldset>
-
-            <.form_actions
-              cancel_to={Routes.path("/admin/publishing")}
-              submit_label={gettext("Create Publishing Group")}
-              submitting_label={gettext("Creating…")}
-              submit_icon="hero-plus"
-              class="flex-wrap"
+    <div class="w-full max-w-2xl mx-auto space-y-6">
+      <.form
+        for={@form}
+        id="group-create-form"
+        class="space-y-6"
+        phx-change="update_new_group"
+        phx-submit="add_group"
+      >
+        <%!-- One card per group of fields (core's form_section), as on
+          the group's Edit page. --%>
+        <.form_section body_class="space-y-5">
+          <div class="space-y-2">
+            <.input
+              field={@form[:name]}
+              type="text"
+              label={gettext("Group Name")}
+              placeholder={gettext("e.g. Product Updates")}
+              required
             />
-          </.form>
-        </div>
-      </div>
+            <p class="text-xs text-base-content/60">
+              {gettext("Used for display in the navigation and admin sections.")}
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <.input
+              field={@form[:slug]}
+              type="text"
+              label={gettext("Group Slug")}
+              placeholder={gettext("e.g. product-updates")}
+              required
+              phx-change="manual_slug"
+              phx-debounce="150"
+            />
+            <%!-- One compact hint: what the slug is for and its format; the
+              field's own error says what is wrong with a typed one. --%>
+            <p class="text-xs text-base-content/60">
+              {gettext("Used for the URL and as the unique identifier for this group.")}
+              {gettext(
+                "Only lowercase letters (a-z), numbers (0-9), and hyphens (-) are allowed. Must not start or end with a hyphen."
+              )}
+              <span class="whitespace-nowrap">
+                {gettext("Valid examples")}: <code class="font-mono">blog</code>,
+                <code class="font-mono">product-updates</code>
+              </span>
+            </p>
+          </div>
+        </.form_section>
+
+        <%!-- Content Type Section --%>
+        <.form_section title={gettext("Content Type")} body_class="space-y-3">
+          <div class="space-y-3">
+            <%= for preset <- @preset_types do %>
+              <label class="cursor-pointer flex items-start gap-3 rounded-box border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition">
+                <input
+                  type="radio"
+                  name={@form[:type].name}
+                  value={preset.type}
+                  class="radio radio-primary mt-1"
+                  checked={@form[:type].value == preset.type}
+                  phx-click="type_changed"
+                  phx-value-type={preset.type}
+                />
+                <div>
+                  <p class="font-medium text-base-content">{preset.label}</p>
+                  <p class="text-sm text-base-content/70">
+                    <%= case preset.type do %>
+                      <% "blog" -> %>
+                        {gettext(
+                          "Posts, news articles, and updates. Items called \"%{plural}\".",
+                          plural: preset.item_plural
+                        )}
+                      <% "faq" -> %>
+                        {gettext("Frequently asked questions. Items called \"%{plural}\".",
+                          plural: preset.item_plural
+                        )}
+                      <% "legal" -> %>
+                        {gettext(
+                          "Legal pages like terms and privacy policy. Items called \"%{plural}\".",
+                          plural: preset.item_plural
+                        )}
+                      <% _ -> %>
+                        {gettext("Items called \"%{plural}\".", plural: preset.item_plural)}
+                    <% end %>
+                  </p>
+                </div>
+              </label>
+            <% end %>
+            <%!-- Custom Type Option --%>
+            <label class="cursor-pointer flex items-start gap-3 rounded-box border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition">
+              <input
+                type="radio"
+                name={@form[:type].name}
+                value="custom"
+                class="radio radio-primary mt-1"
+                checked={
+                  @form[:type].value not in PhoenixKit.Modules.Publishing.Constants.preset_types()
+                }
+                phx-click="type_changed"
+                phx-value-type="custom"
+              />
+              <div class="flex-1">
+                <p class="font-medium text-base-content">{gettext("Custom")}</p>
+                <p class="text-sm text-base-content/70">
+                  {gettext("Define your own content type and item names.")}
+                </p>
+                <%= if @form[:type].value not in PhoenixKit.Modules.Publishing.Constants.preset_types() do %>
+                  <div class="mt-2">
+                    <input
+                      type="text"
+                      name="group[custom_type]"
+                      class="input input-sm w-full max-w-xs"
+                      aria-label={gettext("Content Type")}
+                      placeholder={gettext("e.g. tutorials, recipes")}
+                      value={
+                        if @form[:type].value not in PhoenixKit.Modules.Publishing.Constants.valid_types(),
+                          do: @form[:type].value,
+                          else: ""
+                      }
+                      phx-change="update_new_group"
+                      phx-debounce="300"
+                    />
+                  </div>
+                <% end %>
+              </div>
+            </label>
+          </div>
+          <p class="text-xs text-base-content/60">
+              {gettext(
+                "Content type determines default item naming and may affect how content is displayed."
+              )}
+          </p>
+        </.form_section>
+
+        <%!-- Item Naming Section --%>
+        <.form_section title={gettext("Item Naming")} body_class="space-y-3">
+          <p class="text-xs text-base-content/60">
+            {gettext(
+              "What do you call items in this publishing group? These names appear in the UI."
+            )}
+          </p>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <.input
+                field={@form[:item_singular]}
+                type="text"
+                label={gettext("Singular")}
+                placeholder={gettext("e.g. post, question")}
+                phx-focus="item_name_changed"
+              />
+            </div>
+            <div>
+              <.input
+                field={@form[:item_plural]}
+                type="text"
+                label={gettext("Plural")}
+                placeholder={gettext("e.g. posts, questions")}
+                phx-focus="item_name_changed"
+              />
+            </div>
+          </div>
+          <p class="text-xs text-base-content/60">
+              {gettext("Examples: \"Create new %{singular}\", \"View all %{plural}\"",
+                singular: @form[:item_singular].value || "item",
+                plural: @form[:item_plural].value || "items"
+              )}
+          </p>
+        </.form_section>
+
+        <%!-- URL Mode Section --%>
+        <.form_section title={gettext("URL Mode")} body_class="space-y-3">
+          <% slug_value = @form[:slug].value || "" %>
+          <% slug_sample = if slug_value == "", do: gettext("your-group"), else: slug_value %>
+          <% group_base_url =
+            @endpoint_url <>
+            PublishingHTML.group_listing_path(@default_url_language, slug_sample) %>
+          <% timestamp_url_pattern = group_base_url <> "/<YYYY-MM-DD>/<HH:mm>" %>
+          <% slug_url_pattern = group_base_url <> "/:post_slug" %>
+          <div class="space-y-3">
+            <label class="cursor-pointer flex items-start gap-3 rounded-box border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition">
+              <input
+                type="radio"
+                name={@form[:mode].name}
+                value="timestamp"
+                class="radio radio-primary mt-1"
+                checked={@form[:mode].value == "timestamp"}
+              />
+              <div>
+                <p class="font-medium text-base-content">{gettext("Timestamp-based")}</p>
+                <p class="text-sm text-base-content/70">
+                  {gettext(
+                    "Organizes posts by date/time in URLs. Great for news, updates, and chronological feeds."
+                  )}
+                </p>
+                <div class="mt-2 space-y-1 text-xs text-base-content/70">
+                  <p>
+                    <span class="font-medium text-base-content">
+                      {gettext("Public URL")}:
+                    </span>
+                    <code class="font-mono break-all">{timestamp_url_pattern}</code>
+                  </p>
+                </div>
+              </div>
+            </label>
+            <label class="cursor-pointer flex items-start gap-3 rounded-box border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition">
+              <input
+                type="radio"
+                name={@form[:mode].name}
+                value="slug"
+                class="radio radio-primary mt-1"
+                checked={@form[:mode].value == "slug"}
+              />
+              <div>
+                <p class="font-medium text-base-content">{gettext("Slug-based")}</p>
+                <p class="text-sm text-base-content/70">
+                  {gettext(
+                    "Uses semantic URLs and editable slugs. Ideal for documentation, guides, and evergreen content."
+                  )}
+                </p>
+                <div class="mt-2 space-y-1 text-xs text-base-content/70">
+                  <p>
+                    <span class="font-medium text-base-content">
+                      {gettext("Public URL")}:
+                    </span>
+                    <code class="font-mono break-all">{slug_url_pattern}</code>
+                  </p>
+                </div>
+              </div>
+            </label>
+          </div>
+          <p class="text-xs text-base-content/60">
+              {gettext(
+                "A timestamp group can later switch to readable slug URLs (\"Readable URLs\" in its settings; old date URLs redirect). That switch is one way, and a slug group stays slug."
+              )}
+          </p>
+        </.form_section>
+
+        <.form_actions
+          cancel_to={Routes.path("/admin/publishing")}
+          submit_label={gettext("Create Publishing Group")}
+          submitting_label={gettext("Creating…")}
+          submit_icon="hero-plus"
+          class="flex-wrap"
+        />
+      </.form>
     </div>
     </div>
     """
