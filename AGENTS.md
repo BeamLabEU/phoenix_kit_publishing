@@ -113,10 +113,13 @@ Deliberate non-features, so nobody adds them assuming they were missed.
   `{:error, {:ai_translation_failed, reason}}` on the first failure; the user
   retries from the UI. Oban-backed retries would need backoff plus actor
   attribution — out of scope.
-- **No editor-side conflict resolution beyond owner/spectator locking.** Two
-  admins editing the same post in different tabs see Presence-driven indicators
-  and the spectator's writes are blocked at the form level. There is no
-  merge-on-conflict UX.
+- **No editing lock and no merge UI.** Several people edit one post at once
+  (see "Live editing"): Leaf rebases concurrent body edits (not a CRDT —
+  two people changing the same characters at the same instant: one keystroke
+  loses), and the other fields are saved field by field (last saver wins per
+  field, with a "changed by" hint for whoever had it changed or focused).
+  There is no side-by-side merge of two versions of a body; a body changed
+  outside a live room is offered as "load saved / keep mine".
 - **No client-side undo stack.** Versions are the undo mechanism — every save
   leaves a row in `phoenix_kit_publishing_versions`.
 - **No frontend bundle and no LiveView JS hooks.** Tailwind/daisyUI classes are
@@ -341,7 +344,8 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `:version`; older 2- and 3-segment shapes remain for path/slug posts, and
   new-post keys also carry `socket.id` (two admins composing separate drafts have
   nothing to collaborate on). Anything comparing form keys by string must handle
-  every shape — `same_post_and_version?/2` in `web/editor.ex` is the reference.
+  every shape. Live editing keys its rooms differently (`Collab.document_id/3`,
+  `"<post uuid>:v<N>:<lang>"`, independent of the group slug).
 - **The editor's text is replaced only through
   `Web.Editor.Helpers.set_editor_content/2`, and a click that replaces the
   buffer flushes first.** Leaf's surface is `phx-update="ignore"`, so
@@ -357,7 +361,53 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   surface re-serialised, which differs from an untouched row. Every event
   pushed with `push_event/3` must have a listener on the page —
   `client_events_test.exs` pins the list; talk to Leaf through
-  `send_update` only.
+  `send_update` only. In a live document (below) Leaf's `leaf_changed` is
+  consumed by `Leaf.Collab`'s hook and the body goes to the room as
+  operations; `after_flush/2` then waits `@collab_settle_ms` for the last
+  operations and has the room write the body (`Collab.flush/1`) before the
+  action runs.
+- **Live editing** (`Publishing.Collab`, `Collab.Store`,
+  `Web.Editor.Collaborative`). A document is one language of one version
+  (a content row). While it exists and live editing is on, the editor joins
+  a `Leaf.Collab.Room` for it (`Leaf.Collab.join/2`); the room holds the
+  body, places concurrent operations and writes the body through
+  `Posts.write_live_body/5` — the `content` column (+ tags, listing,
+  `:post_updated`) and nothing else, with an optimistic check against the
+  body it last read or wrote: a row changed outside answers
+  `{:error, :conflict}`, nothing is overwritten, and the editor shows
+  "Load saved text / Keep this text" (`Collab.reload_body/1` /
+  `overwrite_body/1`). Rooms run under `Collab.children/0`'s
+  `DynamicSupervisor`, `restart: :transient`, stop themselves `idle_after`
+  ms after the last person leaves (flushing first), and are named through
+  `:global` so a cluster has one room per document (`rooms: :local` uses
+  the module's `Registry`; netsplit caveats in `Collab`'s moduledoc).
+  **A writer that replaces a body** calls `Collab.replace_body/4` after its
+  write — `Posts.update_post/4` does it for every save carrying
+  `"content"` (AI translation, the machine API, imports), and a cleared
+  translation tells its room through `Collab.document_removed/3`. **A save
+  without `"content"`, `"title"` or `"slug"` leaves that column alone**
+  (the row's, never the caller's possibly stale post map): the editor's
+  field saves rely on it. The editor saves an existing post's changed
+  fields only (`Forms.changed_fields/2`), never the body of a live
+  document, and broadcasts `{:post_fields_saved, …}` on
+  `post_fields_topic/1`; every other editor of the post re-reads and takes
+  the stored value of each field it has not changed or focused
+  (`phx-focus`/`phx-blur` → `field_focus`/`field_blur`), and shows a hint
+  on the ones it keeps. An update_meta takes only its `_target` field from
+  the params, so a stale value still on screen is never merged back. A new
+  post or translation is not live until its first save (it has no row);
+  `config :phoenix_kit_publishing, :live_editing, enabled: false` keeps
+  every document that way. HTML mode is denied while live (Leaf cannot
+  apply a peer's edit to its HTML textarea); visual, hybrid and markdown
+  collaborate, `preserve_tags` and `wiki_links` included (the server
+  renders a peer's edit with the editor's own options). Presence
+  (`PresenceHelpers`) tracks each editor on its post's and its group's
+  topic: faces beside each language and version in the editor
+  (`EditorFaces`, core's `user_avatar_group/1` when the loaded core has
+  it, else a `user_avatar/1` stack), and on the group's post list
+  (`Web.PostEditors`). Read-only now means only a version deleted under the
+  editor; `translation_locked?` still pauses editing while an AI
+  translation writes the document.
 - **Admin LiveView assigns available on every admin page:**
   `@phoenix_kit_current_scope`, `@current_locale`, `@url_path`.
 
@@ -626,7 +676,8 @@ lib/phoenix_kit_publishing/
 ├── {groups,posts,versions,categories}.ex + db_storage.ex (+ mapper)   # contexts + the Ecto layer
 ├── {translation_manager,ai_translatable,group_ai_translatable,group_ai_translate_binding}.ex
 ├── {language_helpers,slug_helpers,hashtags,views,metadata,constants,shared,errors}.ex
-├── {presence,presence_helpers,pubsub}.ex        # collaborative editing + broadcasts
+├── {presence,presence_helpers,pubsub}.ex        # who edits what + broadcasts
+├── collab.ex (+ collab/store)                   # live-editing rooms (Leaf.Collab) per document
 ├── {routes,router_dispatch}.ex                  # admin route tree; host-side public dispatch
 ├── migrations.ex                                # module-owned versioned migration chain (V1 = adoption)
 ├── stale_fixer.ex, activity_log.ex, group_settings.ex, comments.ex, gettext.ex
@@ -765,10 +816,11 @@ raw `Phoenix.PubSub` call.
 | `publishing:<group>:posts` | `posts_topic/1` | `:post_created`, `:post_updated`, `:post_deleted`, `:post_status_changed`, `:version_created`, `:version_live_changed`, `:version_deleted` |
 | `publishing:<group>:post:<slug>:versions` | `post_versions_topic/2` | version lifecycle for one post |
 | `publishing:<group>:post:<slug>:translations` | `post_translations_topic/2` | `:translation_created` / `:translation_deleted`, version scope as a STRING |
-| `publishing:editor_forms` + per-key topics | `editor_form_topic/1` | collaborative form sync |
+| `publishing:post:<uuid>:fields` | `post_fields_topic/1` | `{:post_fields_saved, %{post_uuid, version, language, fields, by, source}}` after an editor's field save; the other editors of the post re-read |
+| `publishing_collab:<post uuid>:v<N>:<lang>` | `Collab.topic/1` | a live room's own traffic (`Leaf.Collab`), plus `{:publishing_body_saved, doc, revision}` from `Collab.Store` and `{:publishing_collab_removed, doc}` |
+| `publishing_post_editors:<uuid>` / `publishing_group_editors:<group>` | `PresenceHelpers.post_topic/1` / `group_topic/1` | Phoenix.Presence diffs: who edits which post, version and language |
 | `publishing:<group>:cache` | `cache_topic/1` | `{:cache_changed, slug}` after a mutation's regeneration; the admin Listing erases its node's copy |
 | `publishing:cache_invalidations` | `cache_invalidation_topic/0` | `{:cache_invalidated, slug}` (erase everywhere) and `{:cache_regenerated, slug, origin_node}` (erase everywhere but the origin); `CacheSync` subscribes |
-| `publishing:<group>:editors` | `group_editors_topic/1` | `{:editor_joined, uuid, user_info}` / `{:editor_left, uuid, user_info}` from the editor; nothing in this module subscribes |
 
 ### Settings keys
 
@@ -781,7 +833,6 @@ Site-wide keys, all read through `PhoenixKit.Settings`.
 | `publishing_posts_per_page` | `20` | Listing pagination size (clamped 1–200) |
 | `publishing_pagination_style` | `"numbered"` | The listing pager (`Web.HTML.pager/1`): `numbered` (first, last, the current page ±2, ±1 on a phone, Previous/Next), `compact` (Previous, "Page 7 of 62", Next and a GET go-to-page box) or `simple` (Previous/Next only); anything else is `numbered`. Read per request, not part of any cache. Every style wraps rather than widening the page |
 | `publishing_reading_wpm` | `200` | Words per minute for the reading-time estimate (clamped 50–1000) |
-| `publishing_editor_lock_minutes` | `30` | Editor owner-lock timeout (clamped 1–480) |
 | `publishing_slug_style` | `"transliterate"` | `transliterate` / `unicode` / `ascii`; anything else, or any error, falls back to `:transliterate` |
 | `publishing_memory_cache_enabled` | `true` | Toggle the listing cache |
 | `publishing_render_cache_enabled` | `true` | Toggle the Markdown render cache (global) |
@@ -1092,7 +1143,9 @@ construction. It then starts `PhoenixKit.PubSub.Manager`,
 cache's rescue clauses swallow every cache path), a `PhoenixKit.TaskSupervisor`
 (the Listing LV spawns a stale-fixer task and would otherwise crash `:noproc`), a
 supervisor for `Publishing.Presence` (Presence-via-`use` needs a live registry
-before any test runs), and — only when the DB is available — the two test
+before any test runs), `Collab.children/0` (live-editing rooms; `config/test.exs`
+shortens `flush_after`/`idle_after`, LiveCase stops every room before the
+sandbox owner goes, and `@tag live_editing: false` runs a test with rooms off), and — only when the DB is available — the two test
 endpoints. It also pins `{PhoenixKit.Config, :url_prefix}` to `"/"` in
 `:persistent_term` so public URL builders match the test router.
 
@@ -1224,11 +1277,10 @@ newest-created release as Latest and demotes the current one.
   `enabled_language_codes/0`) answer the same question with different tie-breaks;
   a `Languages.resolve_in/3` with a `:tie_break` opt would close it. Trigger: the
   next refactor touching either layer.
-- **Multi-tab sync flicker in the editor's collaborative module.** Same user with
-  two tabs of one post plus a concurrent spectator: both owner tabs answer the
-  spectator's initial sync, so the spectator's view flickers once and settles
-  (nothing is lost). The fix — elect one tab as primary sync responder by
-  socket_id ordering — needs a test mounting two LV processes for the same user.
+- **Faces inside the language tabs.** Core's `language_switcher/1` has no
+  per-language slot, so the editor draws the faces of whoever edits another
+  language as a chip beside the switcher (`#language-people-<code>`). A
+  slot in core would put them on the tab itself.
 - **Centralize the `"published"` status string** (~75 sites across
   `db_storage.ex`, `stale_fixer.ex`, `versions.ex`, controllers and LVs) into
   `Constants.status_published/0`. Use `ast-grep`; missing one of 75 by hand is

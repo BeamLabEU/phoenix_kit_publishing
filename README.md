@@ -53,7 +53,7 @@ PhoenixKit.Modules.Publishing.enable_system()
 - **Dual URL Modes** — Timestamp-based (blog/news) or slug-based (docs/FAQ), locked at group creation
 - **Multi-Language Support** — Separate content per language with language switcher and smart fallbacks
 - **Versioning** — Independent version history per post with publish/archive controls
-- **Collaborative Editing** — Real-time presence tracking with owner/spectator locking
+- **Simultaneous editing** — several people edit one post at once: the body live through Leaf's collaboration rooms (carets in each writer's colour), the other fields saved field by field, and faces beside each language, version and post row showing who is editing what
 - **AI Translation** — Background translation through `phoenix_kit_ai` (one Oban job per target language)
 - **Two-Layer Caching** — Listing cache (`:persistent_term`, ~0.1us reads) + render cache (ETS, 24h TTL)
 - **Rich Content** — Markdown + inline PHK components (Image, Hero, CTA, Video, Audio, Embed, Headline, Subheadline, EntityForm, Showcase, Gallery, Note)
@@ -555,7 +555,6 @@ Supported components: `Image`, `Hero`, `CTA`, `Headline`, `Subheadline`, `Video`
 | `publishing_posts_per_page` | `20` | Listing pagination (1–200) |
 | `publishing_pagination_style` | `"numbered"` | The listing pager: `numbered` (windowed page numbers), `compact` ("Page 7 of 62" with a go-to-page box) or `simple` (Previous / Next) |
 | `publishing_reading_wpm` | `200` | Words per minute for the reading time (50–1000) |
-| `publishing_editor_lock_minutes` | `30` | Editor owner-lock timeout (1–480) |
 | `publishing_slug_style` | `transliterate` | `transliterate`, `unicode` or `ascii` |
 | `publishing_show_language_switcher` | `true` | In-page language switcher on public pages |
 | `publishing_show_admin_edit_button` | `false` | In-page Edit button for admins on public pages; off by default because the Edit link is handed to the host layout (render `assigns[:admin_edit_url]`, e.g. in the account menu); turn it on if your header does not show the Edit entry |
@@ -602,6 +601,39 @@ assign in `root.html.heex`, not in a function-component layout such as
 A description derived from the post body is cut to about 160 characters at a
 sentence end; one the author wrote (the post's OG override or its
 description) is used whole.
+
+## Simultaneous editing
+
+Several people can have one post open in the editor at once; nobody is locked
+out. Each language of each version is a live document: the body is shared
+through a [Leaf](https://hex.pm/packages/leaf) collaboration room (everyone's
+caret and selection in their own colour), which writes the body back to the
+database on a pause in the typing. The other fields (title, slug, status,
+featured image, categories, …) are saved field by field, and every other
+editor of the post picks them up at once — unless they have that field changed
+or focused, in which case they keep their value and see who changed it. Faces
+show who is editing which language and version, and who has which post open on
+the group's post list.
+
+Rooms are started on demand under `Publishing.children/0` and stop a while
+after the last person leaves. With several nodes, a room is one process for the
+cluster (named through `:global`). Options:
+
+```elixir
+config :phoenix_kit_publishing, :live_editing,
+  enabled: true,           # false: no rooms; the body is saved with the fields
+  rooms: :global,          # :local on a single-node host (a Registry name)
+  idle_after: 30_000,      # ms an empty room lives on
+  flush_after: 2_000,      # ms of quiet before the body is written
+  flush_at_most_every: 15_000
+```
+
+HTML mode is not offered while a document is live (Leaf cannot apply a
+collaborator's edit to the HTML source); visual, hybrid and markdown are. A
+body replaced outside the editor (an AI translation, the machine API, an
+import) is handed to the open room; a body changed by anything else is never
+overwritten — the editor asks whether to load the saved text or keep its own.
+Hosts must ship Leaf's JS bundle for 0.13.7 or later.
 
 ## Media folders
 
