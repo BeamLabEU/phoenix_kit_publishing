@@ -40,11 +40,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SlugHelpers
   alias PhoenixKit.Modules.Publishing.Web.Controller.Language, as: ControllerLanguage
+  alias PhoenixKit.Modules.Publishing.Web.CSP
   alias PhoenixKit.Modules.Storage
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI, as: AI
-  import Leaf, only: [leaf_editor: 1]
 
   alias PhoenixKit.Modules.Publishing.Hashtags
   alias PhoenixKit.Modules.Publishing.Renderer
@@ -4059,9 +4059,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       `toolbar_extra` adds the PHK components to the toolbar.
                       Leaf's own image and video buttons already route into
                       the media picker; these are the block components that
-                      previously had to be typed out by hand. --%>
-                <.leaf_editor
+                      previously had to be typed out by hand.
+
+                      `<.live_component>` is what `<.leaf_editor>` renders,
+                      without declared attributes: an older Leaf ignores
+                      `style_nonce` here instead of warning. --%>
+                <.live_component
+                  module={Leaf}
                   id="content-editor"
+                  script_nonce={CSP.nonce(:script) || ""}
+                  style_nonce={CSP.nonce(:style)}
                   content={@content}
                   placeholder={gettext("Write your content here...")}
                   height="480px"

@@ -1,8 +1,8 @@
 defmodule PhoenixKit.Modules.Publishing.Web.CSP do
   @moduledoc """
   The host's Content-Security-Policy nonce for the inline `<script>` and `<style>` tags this
-  module renders, read from core's `PhoenixKitWeb.CSP` when the installed core
-  has it.
+  module renders, and for the ones Leaf renders in the post editor, read from
+  core's `PhoenixKitWeb.CSP` when the installed core has it.
 
   Core gained `PhoenixKitWeb.CSP` after this module's core floor, so every
   call here is feature-detected: on an older core `nonce/1` is `nil` (HEEx
@@ -12,6 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CSP do
 
       <style nonce={PhoenixKit.Modules.Publishing.Web.CSP.nonce(:style)}>
       "<style\#{PhoenixKit.Modules.Publishing.Web.CSP.attr(:style)}>…</style>"
+      <.live_component module={Leaf} script_nonce={PhoenixKit.Modules.Publishing.Web.CSP.nonce(:script) || ""} …>
 
   A nested LiveView (`live_render/3`) is a process of its own: its parent
   passes the session through `nested_session/1`, and the child restores the
