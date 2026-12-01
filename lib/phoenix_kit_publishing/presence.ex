@@ -1,31 +1,21 @@
 defmodule PhoenixKit.Modules.Publishing.Presence do
   @moduledoc """
-  Presence tracking for collaborative post editing.
+  Presence for the post editor: who is editing which post, version and
+  language.
 
-  Uses Phoenix.Presence to track who is currently editing a post.
-  The first person to join a topic becomes the "owner" (can edit), and everyone else
-  becomes "spectators" (read-only mode).
+  Nobody is locked out by it — several people edit one post at once, the
+  body through a live-editing room (`Publishing.Collab`) and the other
+  fields saved one by one. Presence only answers "who is here": faces beside
+  each language and version in the editor, and on each post row of the
+  group's post list. `Publishing.PresenceHelpers` tracks and reads it.
 
-  ## How It Works
-
-  1. When a user opens the editor, they join a Presence topic (e.g., "publishing_edit:docs:post-slug")
-  2. Presence tracks all connected users with metadata (user info, joined_at timestamp)
-  3. Users are sorted by joined_at to determine order (FIFO)
-  4. First user in the sorted list = owner (readonly?: false)
-  5. All other users = spectators (readonly?: true)
-  6. When owner leaves, Presence removes them automatically
-  7. All connected users receive presence_diff event
-  8. Each user re-evaluates: "Am I first now?"
-  9. New first user auto-promotes to owner
-
-  ## Automatic Cleanup
-
-  Phoenix.Presence automatically detects when LiveView processes die and removes
-  them immediately via process monitoring. No manual cleanup needed.
+  Phoenix.Presence removes an entry when its LiveView process dies, so a
+  closed tab disappears on its own.
 
   ## Topics
 
-  - Post editing: "publishing_edit:<form_key>"
+    * `publishing_post_editors:<post uuid>` — the editor's own view of a post
+    * `publishing_group_editors:<group slug>` — the group's post list
   """
 
   use Phoenix.Presence,
