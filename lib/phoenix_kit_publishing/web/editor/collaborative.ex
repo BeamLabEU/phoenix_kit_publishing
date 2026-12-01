@@ -63,6 +63,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:people_users, %{})
     |> assign(:field_hints, %{})
     |> assign(:focused_field, nil)
+    |> assign(:focus_kept, %{})
     |> assign(:field_rev, 0)
   end
 
@@ -533,6 +534,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
+  # Re-reads the post and takes the stored value of EVERY field this editor
+  # has not changed and is not typing in — not only the fields the notice
+  # names: the baseline moves for all of them, so a field another writer
+  # changed without a notice (the machine API, an import, a second save
+  # whose notice is still on its way) would otherwise read as this editor's
+  # change and be written back by its next save.
+  #
+  # A field that only has focus (nothing typed) keeps what is on screen —
+  # LiveView would not redraw it anyway — and is remembered in
+  # `:focus_kept` with the value it showed; on blur it takes the stored
+  # value unless the writer typed meanwhile (`blur/2`).
   defp reload_fields(socket, fields, by) do
     assigns = socket.assigns
     post = assigns.post
@@ -547,15 +559,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         old_base = Forms.post_form(post)
         new_base = Forms.post_form(fresh)
         form = assigns.form
+        focused = assigns[:focused_field]
+        changed = Forms.changed_fields(post, form)
+        kept = Enum.uniq(if(is_binary(focused), do: [focused | changed], else: changed))
 
-        kept =
-          Enum.filter(fields, fn field ->
-            Map.get(form, field) != Map.get(old_base, field) or assigns[:focused_field] == field
+        merged = Map.merge(form, Map.drop(new_base, kept))
+        moved = Enum.filter(kept, &(Map.get(new_base, &1) != Map.get(old_base, &1)))
+
+        focus_kept =
+          if is_binary(focused) and focused not in changed and focused in moved,
+            do: Map.put_new(assigns[:focus_kept] || %{}, focused, Map.get(form, focused)),
+            else: assigns[:focus_kept] || %{}
+
+        hints =
+          Enum.reduce(moved, assigns[:field_hints] || %{}, fn field, acc ->
+            who = if field in fields, do: by, else: nil
+            Map.put(acc, field, who || gettext("someone"))
           end)
-
-        merged = Map.merge(form, Map.take(new_base, fields -- kept))
-
-        hints = hints_for(kept, assigns[:field_hints] || %{}, new_base, form, by)
 
         socket
         |> assign(:post, keep_body(fresh, post))
@@ -565,19 +585,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         |> assign(:version_statuses, fresh[:version_statuses] || assigns[:version_statuses])
         |> assign(:saved_status, Map.get(fresh.metadata, :status, assigns[:saved_status]))
         |> assign(:field_hints, hints)
+        |> assign(:focus_kept, focus_kept)
         |> then(&assign(&1, :has_pending_changes, pending?(&1, merged)))
 
       {:error, _} ->
         socket
     end
-  end
-
-  # A hint on every kept field whose stored value now differs from this
-  # editor's: somebody else saved it meanwhile.
-  defp hints_for(kept, hints, new_base, form, by) do
-    kept
-    |> Enum.filter(&(Map.get(new_base, &1) != Map.get(form, &1)))
-    |> Enum.reduce(hints, &Map.put(&2, &1, by || gettext("someone")))
   end
 
   # The post map's body is only the baseline for the non-live path; keep
@@ -590,10 +603,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
   @doc """
   A field lost focus (`phx-blur`). LiveView never rewrites the input that
-  has focus, so a value another editor saved meanwhile is drawn now.
+  has focus, so a value another editor saved meanwhile is drawn now. A
+  field that was only focused — it still shows what it showed when the
+  other save landed — takes the stored value; one typed in keeps the
+  writer's value and its hint.
   """
   @spec blur(Phoenix.LiveView.Socket.t(), String.t()) :: Phoenix.LiveView.Socket.t()
   def blur(socket, field) do
+    focus_kept = socket.assigns[:focus_kept] || %{}
+
+    socket =
+      case Map.fetch(focus_kept, field) do
+        {:ok, shown} ->
+          socket
+          |> assign(:focus_kept, Map.delete(focus_kept, field))
+          |> take_stored_unless_typed(field, shown)
+
+        :error ->
+          socket
+      end
+
     socket
     |> assign(:focused_field, nil)
     |> assign(:field_rev, (socket.assigns[:field_rev] || 0) + 1)
@@ -602,6 +631,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         do: assign(s, :field_hints, Map.delete(s.assigns[:field_hints] || %{}, field)),
         else: s
     end)
+  end
+
+  defp take_stored_unless_typed(socket, field, shown) do
+    form = socket.assigns.form
+
+    if Map.get(form, field) == shown do
+      merged = Map.put(form, field, Map.get(Forms.post_form(socket.assigns.post), field))
+
+      socket
+      |> Forms.assign_form_with_tracking(merged)
+      |> then(&assign(&1, :has_pending_changes, pending?(&1, merged)))
+    else
+      socket
+    end
   end
 
   @doc "Drops the hints of fields this editor just saved."

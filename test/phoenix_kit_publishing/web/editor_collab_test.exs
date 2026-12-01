@@ -254,6 +254,76 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert html =~ ~s(data-field-hint="title")
   end
 
+  test "a field only focused, never typed in, takes a colleague's save on blur", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    render_click(ann, "field_focus", %{"field" => "title"})
+    render_change(ben, "update_meta", %{"title" => "Ben's title", "_target" => ["title"]})
+    _ = render_click(ben, "save", %{})
+    _ = render(ann)
+    render_click(ann, "field_blur", %{"field" => "title"})
+
+    assert assigns_of(ann).form["title"] == "Ben's title"
+    refute assigns_of(ann).field_hints["title"]
+
+    render_change(ann, "update_meta", %{
+      "version_label" => "Ann label",
+      "_target" => ["version_label"]
+    })
+
+    _ = render_click(ann, "save", %{})
+
+    assert stored(ctx).metadata.title == "Ben's title"
+    assert stored(ctx).metadata.version_label == "Ann label"
+  end
+
+  test "a field typed in while focused keeps its value after blur", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    render_click(ann, "field_focus", %{"field" => "title"})
+    render_change(ben, "update_meta", %{"title" => "Ben's title", "_target" => ["title"]})
+    _ = render_click(ben, "save", %{})
+    _ = render(ann)
+    render_change(ann, "update_meta", %{"title" => "Ann's title", "_target" => ["title"]})
+    render_click(ann, "field_blur", %{"field" => "title"})
+
+    assert assigns_of(ann).form["title"] == "Ann's title"
+    assert assigns_of(ann).field_hints["title"]
+  end
+
+  test "a field changed outside the editor is not written back by an unrelated save", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    # The machine API or an import: no editor broadcast.
+    {:ok, fresh} = Publishing.read_post_by_uuid(ctx.uuid, "en-US", 1)
+
+    {:ok, _} =
+      Publishing.update_post(
+        ctx.slug,
+        fresh,
+        %{"version_label" => "API label", "og_title" => "API og"},
+        publish: false
+      )
+
+    # Ben saves the title; Ann re-reads.
+    render_change(ben, "update_meta", %{"title" => "Ben T", "_target" => ["title"]})
+    _ = render_click(ben, "save", %{})
+    _ = render(ann)
+
+    assert %{"version_label" => "API label", "og_title" => "API og"} = assigns_of(ann).form
+    refute assigns_of(ann).has_pending_changes
+
+    render_change(ann, "update_meta", %{"og_description" => "D", "_target" => ["og_description"]})
+    _ = render_click(ann, "save", %{})
+
+    post = stored(ctx)
+    assert post.metadata.version_label == "API label"
+    assert post.metadata.title == "Ben T"
+  end
+
   test "a body replaced outside the room reaches every editor in it", ctx do
     {ann, _} = open(ctx, @ann, "ann-live@example.com")
     {ben, _} = open(ctx, @ben, "ben-live@example.com")
