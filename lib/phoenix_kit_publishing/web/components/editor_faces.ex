@@ -5,8 +5,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.EditorFaces do
 
   Renders core's `user_avatar_group/1` when the loaded core has it (a
   stacked group with "+N" and the names in a tooltip), and otherwise a small
-  stack of core's `user_avatar/1` — the component every core in this
-  module's range ships — so the faces show on a released core too.
+  stack of initials (spans only, valid inside the buttons it sits in), so
+  the faces show on a released core too.
 
   `people` is a list of `%{user, name, uuid}` (`PresenceHelpers.faces/2`).
   """
@@ -14,9 +14,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.EditorFaces do
   use Phoenix.Component
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
-  import PhoenixKitWeb.Components.Core.UserInfo, only: [user_avatar: 1]
-
-  alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKitWeb.Components.Core.UserInfo
 
   attr :people, :list, required: true
@@ -49,18 +46,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.EditorFaces do
           tooltip: false
         })}
       <% else %>
+        <%!-- Spans only: the faces sit inside buttons and inline text,
+              where core's block `user_avatar/1` is invalid HTML. --%>
         <span class="inline-flex items-center -space-x-1.5" aria-label={@label} role="img">
-          <.user_avatar
+          <span
             :for={person <- Enum.take(@people, @max)}
-            user={person.user}
-            name={person.name}
-            size={@size}
-            gravatar={gravatar?(@scope)}
-            class="ring-2 ring-base-100"
-          />
+            class={[
+              "relative inline-flex items-center justify-center rounded-full ring-2 ring-base-100",
+              "bg-primary/20 text-primary font-semibold",
+              face_size(@size)
+            ]}
+            title={person.name}
+          >
+            {initial(person.name)}
+          </span>
           <span
             :if={length(@people) > @max}
-            class="relative inline-flex items-center justify-center w-6 h-6 rounded-full ring-2 ring-base-100 bg-base-300 text-[10px] font-semibold text-base-content/70"
+            class={[
+              "relative inline-flex items-center justify-center rounded-full ring-2 ring-base-100",
+              "bg-base-300 font-semibold text-base-content/70",
+              face_size(@size)
+            ]}
           >
             +{length(@people) - @max}
           </span>
@@ -98,7 +104,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.EditorFaces do
     apply(UserInfo, :user_avatar_group, [assigns])
   end
 
-  defp gravatar?(scope), do: Scope.has_module_access?(scope, "users")
+  defp face_size("md"), do: "w-10 h-10 text-sm"
+  defp face_size("sm"), do: "w-8 h-8 text-xs"
+  defp face_size(_xs), do: "w-6 h-6 text-[10px]"
+
+  defp initial(name) when is_binary(name) do
+    case String.trim(name) do
+      "" -> "?"
+      trimmed -> trimmed |> String.first() |> String.upcase()
+    end
+  end
+
+  defp initial(_name), do: "?"
 
   defp names_label(people) do
     case Enum.map(people, & &1.name) do

@@ -96,6 +96,32 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
     assert has_element?(view, "li[data-post-row='#{post.uuid}'] [data-post-editor]", "Mari")
   end
 
+  test "the editor's face asks Gravatar only for a viewer who may see users", %{
+    conn: conn,
+    group: group,
+    post: post
+  } do
+    insert_user(@editor, "list-editor@example.com")
+    set_post_author(post.uuid, @editor)
+    editor = "li[data-post-row='#{post.uuid}'] [data-post-editor]"
+
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope(permissions: ["publishing"]))
+      |> live("/admin/publishing/#{group["slug"]}")
+
+    refute view |> element(editor) |> render() =~ "gravatar"
+    # A block avatar inside an inline wrapper is invalid HTML.
+    assert has_element?(view, "li[data-post-row='#{post.uuid}'] div[data-post-editor]")
+
+    {:ok, view, _html} =
+      build_conn()
+      |> put_test_scope(fake_scope(permissions: ["publishing", "users"]))
+      |> live("/admin/publishing/#{group["slug"]}")
+
+    assert view |> element(editor) |> render() =~ "gravatar"
+  end
+
   test "a published post links its public address", %{conn: conn, group: group, post: post} do
     :ok = Versions.publish_version(group["slug"], post.uuid, 1)
 

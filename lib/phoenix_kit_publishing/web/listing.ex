@@ -23,6 +23,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   alias PhoenixKit.Modules.Publishing.Web.PostEditors
   alias PhoenixKit.Settings
   alias PhoenixKit.Users.Auth
+  alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKit.Users.Auth.User
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKit.Utils.Routes
@@ -1234,6 +1235,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                 }
                 activity={@post_activity[post.uuid]}
                 views={@view_totals[post.uuid]}
+                scope={@phoenix_kit_current_scope}
                 languages={
                   build_post_languages(post, @group_slug, @enabled_languages, @current_locale)
                 }
@@ -1276,6 +1278,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   attr :activity, :map, default: nil, doc: "`%{updated_at:, editor:}` or nil"
   attr :views, :integer, default: nil
   attr :languages, :list, default: []
+  attr :scope, :any, default: nil, doc: "the viewer's scope (Gravatar needs `users` access)"
   slot :presence
 
   def post_row(assigns) do
@@ -1335,15 +1338,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             <.icon name="hero-clock" class="w-3.5 h-3.5" />
             {gettext("Updated")} <.time_ago datetime={@updated_at} class="" />
           </span>
-          <span
+          <%!-- A div: the avatar is a block. Gravatar is asked only for a
+                viewer who may see users, as with the presence faces. --%>
+          <div
             :if={@editor}
             class="inline-flex items-center gap-1 min-w-0"
             title={gettext("Last edited by %{name}", name: User.display_name(@editor))}
             data-post-editor
           >
-            <.user_avatar user={@editor} size="xs" />
+            <.user_avatar
+              user={@editor}
+              size="xs"
+              gravatar={Scope.has_module_access?(@scope, "users")}
+            />
             <span class="truncate max-w-40">{User.display_name(@editor)}</span>
-          </span>
+          </div>
           <span :if={@views} class="inline-flex items-center gap-1">
             <.icon name="hero-eye" class="w-3.5 h-3.5" /> {@views}
           </span>
