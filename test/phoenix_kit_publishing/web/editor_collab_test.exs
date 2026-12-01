@@ -691,6 +691,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert length(list_activities()) - before == 1
   end
 
+  test "a switch forgets the focused field it was keeping", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    render_click(ann, "field_focus", %{"field" => "title"})
+    render_change(ben, "update_meta", %{"title" => "Ben's title", "_target" => ["title"]})
+    _ = render_click(ben, "save", %{})
+    _ = render(ann)
+    assert assigns_of(ann).focus_kept != %{}
+
+    render_patch(ann, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=de-DE&v=1")
+    assert assigns_of(ann).focus_kept == %{}
+  end
+
   test "HTML mode is not offered while the document is live", ctx do
     {_ann, html} = open(ctx, @ann, "ann-live@example.com")
     assert html =~ ~s(data-deny-html-mode="true")

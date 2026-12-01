@@ -747,6 +747,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   defp send_revision(revision) do
     Phoenix.LiveView.send_update(Leaf, id: @editor_id, action: :revision, revision: revision)
   end
+    |> assign(:focus_kept, %{})
 
   @doc "Writes the room's body now (Save now, a switch, a preview)."
   @spec flush_body(Phoenix.LiveView.Socket.t()) :: :ok | {:error, term()}

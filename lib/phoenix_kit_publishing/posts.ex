@@ -940,6 +940,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
   @doc """
   The recoverable copies of live text the row refused (newest first) and
+  @live_stash_young_minutes 60
+  @live_stash_hard_limit 50
   whether the refusal still stands: `%{conflict: boolean, entries: [%{content:
   String.t(), at: String.t()}]}`. Empty when there is none.
   """
@@ -980,8 +982,11 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     result =
       repo.transaction(fn ->
         case lock_live_row(repo, post_uuid, version_number, language) do
+    room_open? =
+      not is_nil(Collab.whereis(Collab.document_id(post_uuid, version_number, language)))
+
           nil -> repo.rollback(:not_found)
-          row -> drop_stash_entry(repo, row, index, content)
+          row -> drop_stash_entry(repo, row, index, content, room_open?)
         end
       end)
 
@@ -1004,13 +1009,18 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     end
   end
 
-  defp drop_stash_entry(repo, row, index, content) do
+  defp drop_stash_entry(repo, row, index, content, room_open?) do
     stash = (row.data || %{})[@live_stash_key] || %{}
     entries = stash["entries"] || []
 
     case Enum.at(entries, index) do
       %{"content" => ^content} ->
-        put_live_stash(repo, row, Map.put(stash, "entries", List.delete_at(entries, index)))
+        entries = List.delete_at(entries, index)
+
+        # The last copy gone with no room left to be refused: no conflict to
+        # show. An open room in conflict marks it again at its next write.
+        conflict = stash["conflict"] == true and (entries != [] or room_open?)
+        put_live_stash(repo, row, %{"conflict" => conflict, "entries" => entries})
 
       _ ->
         repo.rollback(:not_found)
@@ -1052,12 +1062,41 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         _ -> entries
       end
 
-    Enum.take([entry | Enum.reject(kept, &(&1["content"] == document))], @live_stash_limit)
+    cap_entries([entry | Enum.reject(kept, &(&1["content"] == document))])
+  end
+
+  # At most @live_stash_limit copies — except that a copy younger than
+  # @live_stash_young_minutes is never pushed out by newer ones (repeated
+  # automated writes while somebody types must not evict their only copy),
+  # up to @live_stash_hard_limit. An evicted copy is logged.
+  defp cap_entries(entries) do
+    {kept, over} = Enum.split(entries, @live_stash_limit)
+    young_since = DateTime.add(UtilsDate.utc_now(), -@live_stash_young_minutes * 60, :second)
+    {young, old} = Enum.split_with(over, &younger_than?(&1, young_since))
+    {kept_young, too_many} = Enum.split(young, @live_stash_hard_limit - length(kept))
+
+    for evicted <- old ++ too_many do
+      Logger.warning(
+        "[Publishing] a kept copy of live text (#{String.length(evicted["content"] || "")} characters, " <>
+          "from #{evicted["at"]}) was dropped: more than #{@live_stash_limit} copies"
+      )
+    end
+
+    kept ++ kept_young
+  end
+
+  defp younger_than?(%{"at" => at}, since) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, dt, _} -> DateTime.compare(dt, since) == :gt
+      _ -> false
+    end
   end
 
   @doc """
   Keeps `text` as a recoverable copy of a document's live text — a text the
   room is about to replace (a kept copy put back, an outside write) and
+  defp younger_than?(_entry, _since), do: false
+
   that the row does not hold (or, with `stored: true`, is about to stop
   holding). A no-op for a text already kept.
   """
