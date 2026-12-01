@@ -13,8 +13,10 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
 
   Started on demand by the editor (`ensure_room/1`) under this module's
   `DynamicSupervisor` (`children/0`, part of `Publishing.children/0`), with
-  `restart: :transient`: a room stops itself, flushing first, once nobody
-  has been in it for `:idle_after` milliseconds, and is not restarted.
+  `restart: :temporary`: a room stops itself, flushing first, once nobody
+  has been in it for `:idle_after` milliseconds (a room nobody joins after
+  it starts included), and is never restarted — the next editor starts a
+  fresh one, loaded from the row.
 
   ## Several nodes
 
@@ -25,11 +27,14 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   room across the cluster, and the room's topic lives on PhoenixKit's PG2
   PubSub, which spans the cluster too. Caveats, both inherent to `:global`:
   a netsplit can leave a room on each side, and when the cluster heals
-  `:global` kills one of the two (its last couple of seconds of unflushed
-  typing are lost; the next flush on the survivor answers a conflict if the
-  other one wrote meanwhile, which the editor surfaces). A node that goes
-  down takes its rooms with it; the editors on other nodes crash out of the
-  call and remount into a fresh room loaded from the database.
+  `:global` kills one of the two outright (`exit(pid, :kill)`: no last
+  flush). Its unwritten typing is lost — up to `:flush_at_most_every`
+  (15 s by default) for someone typing without a pause, at most
+  `:flush_after` (2 s) after the last pause otherwise. The survivor's next
+  write answers a conflict if the other one wrote meanwhile, which the
+  editor surfaces and keeps recoverable. A node that goes down takes its
+  rooms with it; the editors on other nodes crash out of the call and
+  remount into a fresh room loaded from the database.
 
   A host that runs one node can skip `:global`'s cluster lock with
 
@@ -175,18 +180,40 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
              flush_at_most_every: option(:flush_at_most_every)
            ]
          ]},
-      restart: :transient,
+      # Never restarted: a room that stopped (idle, or killed by `:global`
+      # after a netsplit) is started again by the next editor that needs it,
+      # loaded from the row. Restarted, a killed duplicate would only answer
+      # `{:already_started, _}` and count towards the supervisor's restart
+      # intensity — enough of them takes every room on the node down.
+      restart: :temporary,
       # Long enough for the last flush on a shutdown.
       shutdown: 10_000
     }
 
     case DynamicSupervisor.start_child(@supervisor, spec) do
-      {:ok, _pid} -> {:ok, name}
-      {:error, {:already_started, _pid}} -> {:ok, name}
-      {:error, reason} -> {:error, reason}
+      {:ok, _pid} ->
+        arm_idle(name)
+        {:ok, name}
+
+      {:error, {:already_started, _pid}} ->
+        {:ok, name}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   catch
     :exit, _reason -> {:error, :unavailable}
+  end
+
+  # A room arms its idle timer only when somebody leaves it, so one that
+  # nobody ever joins — an editor that crashed between starting it and
+  # joining, a writer that only flushed it — would stay up for good. Joining
+  # and leaving at once leaves it empty with the timer running; a real join
+  # cancels it.
+  defp arm_idle(name) do
+    session = "#{@session}-start-#{System.unique_integer([:positive])}"
+    Room.join(name, session, self(), %{})
+    Room.leave(name, session)
   end
 
   @doc """
@@ -320,7 +347,8 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
 
   @doc """
   Tells the editors in a document that it no longer exists (its translation
-  was cleared, its version deleted). They leave it; the room idles out.
+  was cleared, its version deleted), and stops its room. They leave it;
+  whatever was typed into it and not yet written goes with the row.
   """
   @spec document_removed(String.t(), pos_integer() | nil, String.t()) :: :ok
   def document_removed(post_uuid, version, language)
@@ -333,10 +361,20 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
       {:publishing_collab_removed, document_id}
     )
 
-    :ok
+    # Stopped now rather than left to idle out: until then its text could be
+    # written into a row re-created for the same language (an empty row
+    # matches an empty room's first text). Its last write finds no row.
+    stop_room(document_id)
   end
 
   def document_removed(_post_uuid, _version, _language), do: :ok
+
+  defp stop_room(document_id) do
+    if whereis(document_id), do: Room.stop(room(document_id))
+    :ok
+  catch
+    :exit, _reason -> :ok
+  end
 
   @doc false
   # Every room under this node's supervisor, stopped gracefully (each

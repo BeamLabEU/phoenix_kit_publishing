@@ -359,6 +359,40 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     refute render(ann) =~ "collab-conflict"
   end
 
+  test "clearing a translation stops its room, so a re-added one starts empty", ctx do
+    previous = Application.get_env(:phoenix_kit_publishing, :live_editing, [])
+
+    Application.put_env(
+      :phoenix_kit_publishing,
+      :live_editing,
+      Keyword.put(previous, :flush_after, 60_000)
+    )
+
+    on_exit(fn -> Application.put_env(:phoenix_kit_publishing, :live_editing, previous) end)
+
+    {:ok, german} = Publishing.read_post_by_uuid(ctx.uuid, "de-DE", 1)
+    {:ok, _} = Publishing.update_post(ctx.slug, german, %{"content" => ""}, publish: false)
+
+    doc = Collab.document_id(ctx.uuid, 1, "de-DE")
+    {:ok, room} = Collab.ensure_room(doc)
+    Leaf.Collab.Room.join(room, "s1", self(), %{name: "T"})
+    %{revision: revision} = Leaf.Collab.Room.snapshot(room)
+
+    %{applied: true} =
+      Leaf.Collab.Room.apply_operation(room, "s1", %{
+        at: 0,
+        remove: 0,
+        insert: "abc",
+        revision: revision
+      })
+
+    :ok = Publishing.clear_translation(ctx.slug, ctx.uuid, "de-DE", 1)
+    {:ok, _} = Publishing.add_language_to_post(ctx.slug, ctx.uuid, "de-DE", 1)
+    _ = Collab.flush(doc)
+
+    assert stored(ctx, "de-DE").content == ""
+  end
+
   test "HTML mode is not offered while the document is live", ctx do
     {_ann, html} = open(ctx, @ann, "ann-live@example.com")
     assert html =~ ~s(data-deny-html-mode="true")

@@ -113,6 +113,33 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
     end
   end
 
+  describe "a room's lifetime" do
+    test "a room nobody joins stops on its own", %{doc: doc} do
+      {:ok, _} = Collab.ensure_room(doc)
+      pid = Collab.whereis(doc)
+      ref = Process.monitor(pid)
+
+      # idle_after is 300 ms in the test config.
+      assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 2_000
+    end
+
+    test "a killed room is not restarted; the next editor starts a fresh one", %{doc: doc} do
+      {:ok, _} = Collab.ensure_room(doc)
+      pid = Collab.whereis(doc)
+      ref = Process.monitor(pid)
+
+      # What `:global` does to one of two rooms after a netsplit heals.
+      Process.exit(pid, :kill)
+      assert_receive {:DOWN, ^ref, :process, ^pid, :killed}
+
+      Process.sleep(50)
+      assert Collab.whereis(doc) == nil
+
+      assert {:ok, _} = Collab.ensure_room(doc)
+      assert Collab.whereis(doc) != pid
+    end
+  end
+
   describe "the store" do
     test "refuses to write over a body changed outside the room", %{doc: doc, post: post} do
       {:ok, _} = Collab.ensure_room(doc)
