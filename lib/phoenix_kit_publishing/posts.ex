@@ -1023,8 +1023,23 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # leaves the flag as it is.
   defp stash_live_body(repo, row, document, run, conflict?) do
     stash = (row.data || %{})[@live_stash_key] || %{}
-    entries = stash["entries"] || []
 
+    new_stash = %{
+      "conflict" => conflict? or stash["conflict"] == true,
+      "entries" => stash_with(stash["entries"] || [], document, run)
+    }
+
+    if new_stash == stash do
+      false
+    else
+      put_live_stash(repo, row, new_stash)
+      true
+    end
+  end
+
+  defp stash_with([%{"content" => document} | _] = entries, document, _run), do: entries
+
+  defp stash_with(entries, document, run) do
     entry = %{
       "content" => document,
       "at" => DateTime.to_iso8601(UtilsDate.utc_now()),
@@ -1037,27 +1052,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         _ -> entries
       end
 
-    entries =
-      case entries do
-        [%{"content" => ^document} | _] ->
-          entries
-
-        _ ->
-          others = Enum.reject(kept, &(&1["content"] == document))
-          Enum.take([entry | others], @live_stash_limit)
-      end
-
-    new_stash = %{
-      "conflict" => conflict? or stash["conflict"] == true,
-      "entries" => entries
-    }
-
-    if new_stash == stash do
-      false
-    else
-      put_live_stash(repo, row, new_stash)
-      true
-    end
+    Enum.take([entry | Enum.reject(kept, &(&1["content"] == document))], @live_stash_limit)
   end
 
   @doc """
