@@ -380,7 +380,9 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `Posts.live_stash/3`, kept by field saves, never lost when the room
   stops; tagged with the room's run so a later room or conflict adds an
   entry instead of replacing one; 10 copies, but a copy younger than an
-  hour is never pushed out (hard cap 50; an evicted copy is logged); never
+  hour is never pushed out (hard cap 50 and 1 MB beyond the 10 newest; an
+  evicted copy is logged with its document, never its text); a copy that
+  cannot be written stops the replacement that needed it; never
   copied to a new version or into the API's revision fingerprint), and the editor shows "Load saved text /
   Keep this text"
   (`Collab.reload_body/1` / `overwrite_body/1`) and lists the kept copies
@@ -393,7 +395,9 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   in `Collab`'s moduledoc). **A writer that replaces a body** commits it
   through `Collab.write_body/5` — `Posts.update_post/4` does it for every
   save carrying `"content"` (AI translation, the machine API, imports):
-  under the document's cluster-wide lock (bounded wait) the write commits,
+  under the document's cluster-wide lock (at most 3 s of waiting; past it
+  the write goes ahead and the room is told afterwards, off the writer's
+  path) the write commits,
   the room writes or keeps what it held, then adopts the new text and
   expects exactly it on the row (`Collab.Store.prepare/3`, run inside the
   room), so no second writer lands between those steps. A writer that
@@ -403,7 +407,8 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   room's next write catches it as a conflict and keeps its text. Every
   wholesale replacement of a room's text (an outside write, Load saved,
   Use this text, an editor's reconciliation) ends the store's run, so it
-  never replaces an earlier kept copy. A
+  never replaces an earlier kept copy; a reconciliation also keeps the
+  room's text unless the row holds it. A
   cleared translation stops its room through `Collab.document_removed/3`.
   `Web.Editor.Collaborative.guard/2`, a `handle_info` hook attached before
   Leaf's, keeps edits of the document just left (a switch, until the
