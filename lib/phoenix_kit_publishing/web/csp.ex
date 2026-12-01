@@ -12,7 +12,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.CSP do
 
       <style nonce={PhoenixKit.Modules.Publishing.Web.CSP.nonce(:style)}>
       "<style\#{PhoenixKit.Modules.Publishing.Web.CSP.attr(:style)}>…</style>"
-      <.live_component module={Leaf} script_nonce={PhoenixKit.Modules.Publishing.Web.CSP.nonce(:script) || ""} …>
+      <.live_component
+        module={Leaf}
+        script_nonce={PhoenixKit.Modules.Publishing.Web.CSP.nonce(:script) || ""}
+        style_nonce={PhoenixKit.Modules.Publishing.Web.CSP.nonce(:style)}
+      />
 
   A nested LiveView (`live_render/3`) is a process of its own: its parent
   passes the session through `nested_session/1`, and the child restores the
