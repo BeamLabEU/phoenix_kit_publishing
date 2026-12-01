@@ -66,7 +66,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
     assign(socket, :post_editors, %{
       state
       | by_post: by_post,
-        users: Map.merge(users, PresenceHelpers.users_by_uuid(missing))
+        # A uuid with no user row is remembered as nil, so it is asked once.
+        users:
+          Map.merge(
+            users,
+            Map.merge(Map.new(missing, &{&1, nil}), PresenceHelpers.users_by_uuid(missing))
+          )
     })
   end
 

@@ -236,12 +236,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
         socket
         |> assign(:post_editors, editors)
-        |> assign(:people_users, Map.merge(known, PresenceHelpers.users_by_uuid(missing)))
+        # A uuid with no user row is remembered as nil, so it is asked once.
+        |> assign(:people_users, Map.merge(known, lookup(missing)))
 
       _ ->
         assign(socket, :post_editors, [])
     end
   end
+
+  defp lookup(uuids),
+    do: Map.merge(Map.new(uuids, &{&1, nil}), PresenceHelpers.users_by_uuid(uuids))
 
   @doc """
   The faces of the OTHER people editing this post, by place:
