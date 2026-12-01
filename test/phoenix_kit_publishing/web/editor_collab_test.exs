@@ -596,6 +596,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert %{conflict: true} = Posts.live_stash(ctx.uuid, 1, "en-US")
   end
 
+  test "a new version does not copy the kept text or its conflict", ctx do
+    make_stale_conflict(ctx)
+    {:ok, _} = Publishing.create_version_from(ctx.slug, ctx.uuid, 1, %{}, %{})
+
+    assert %{entries: [], conflict: false} = Posts.live_stash(ctx.uuid, 2, "en-US")
+  end
+
   test "HTML mode is not offered while the document is live", ctx do
     {_ann, html} = open(ctx, @ann, "ann-live@example.com")
     assert html =~ ~s(data-deny-html-mode="true")

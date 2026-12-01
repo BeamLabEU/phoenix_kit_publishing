@@ -780,7 +780,9 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
           content: content.content || "",
           status: "draft",
           url_slug: content.url_slug,
-          data: content.data || %{},
+          # Not the kept copies of refused live text (`Posts.live_stash/3`):
+          # they belong to the version they were typed in.
+          data: Map.delete(content.data || %{}, "_live_stash"),
           inserted_at: now,
           updated_at: now
         }

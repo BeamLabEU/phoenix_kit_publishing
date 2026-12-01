@@ -379,11 +379,12 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
   end
 
   # Per-language metadata includes the OG values a partial update merges and can overwrite.
-  # Use the same value snapshot for confirmations and optimistic revisions; timestamps stay out.
+  # Use the same value snapshot for confirmations and optimistic revisions; timestamps stay out,
+  # and so do the kept copies of refused live text, which no API write touches.
   defp content_state(content),
     do:
       {content.language, content.url_slug, digest(content.title, content.content),
-       fingerprint(content.data)}
+       fingerprint(Map.delete(content.data || %{}, "_live_stash"))}
 
   @doc "Adds the NAMES (never the values) of the changed fields to the API log metadata."
   @spec put_log_fields(keyword(), [String.t()]) :: keyword()
