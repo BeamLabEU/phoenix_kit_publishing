@@ -584,11 +584,33 @@ newer than this module's core floor, so nothing here calls it directly:
   the published core has no `data-pk-*` listeners.
 - `ProjectDocsLive` (a nested view on bare `Phoenix.LiveView`) has
   `on_mount(PhoenixKit.Modules.Publishing.Web.CSP)`.
+- **Leaf renders an inline `<style>` and `<script>` of its own.** The post
+  editor (`web/editor.ex`) is the module's one Leaf render; it passes
+  `script_nonce={CSP.nonce(:script) || ""}` and
+  `style_nonce={CSP.nonce(:style)}`.
+- **Render Leaf as `<.live_component module={Leaf}>`, not `<.leaf_editor>`.**
+  `style_nonce` is Leaf 0.13.5 and is not required (that floor would not
+  resolve with core 3.5 and 3.6): through the live component an older Leaf
+  ignores the assign without a warning and puts `script_nonce` on both tags.
+  `<.leaf_editor style_nonce={…}>` declares its attributes and warns on an
+  older Leaf, which fails `--warnings-as-errors`.
+- With a style nonce Leaf moves its inline `style="…"` attributes to
+  `data-leaf-style`, which its hook applies, so the Leaf JS the host serves
+  must be as new as the package.
+- The editor is part of the first (dead) render, where core's plug has read the
+  nonces; after the socket connects core's admin live session and
+  `use PhoenixKitWeb, :live_view` restore them. A new embedding of the editor
+  outside core's live sessions needs both halves (`session:
+  {PhoenixKitWeb.CSP, :live_session, []}`, `on_mount PhoenixKitWeb.CSP`).
 
 `test/phoenix_kit_publishing/web/csp_inline_tags_test.exs` fails on a tag
 without the nonce (the two cached-body files and the JSON-LD data block are
-its listed exemptions) and on an inline handler in `lib/`. Inline `style="…"`
-attributes are not covered (the host keeps `style-src-attr 'unsafe-inline'`).
+its listed exemptions), on a Leaf render without both nonces and on an inline
+handler in `lib/`. `web/editor_csp_test.exs` in the same directory renders the
+post editor with two different nonces, first and connected render. Older Leaf versions use
+the script nonce on both tags. These tests skip on cores without CSP support. The module's
+own inline `style="…"` attributes are not covered (the host keeps
+`style-src-attr 'unsafe-inline'`).
 
 ## Architecture
 

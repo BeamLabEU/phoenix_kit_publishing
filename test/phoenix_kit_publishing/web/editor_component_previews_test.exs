@@ -2,7 +2,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentPreviewsTest do
   @moduledoc """
   What the editor hands Leaf to draw PHK components as previews.
 
-  Runs through the real `leaf_editor` on a mounted page, because the failure is
+  Runs through the real Leaf component on a mounted page, because the failure is
   silent on both sides of the seam: Leaf drops a `tag_previews` kind it does not
   know and turns a raising `media_url` into no picture, so a typo here leaves a
   working editor with plain boxes and no warning.
