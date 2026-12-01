@@ -453,19 +453,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
   defp settings_event("change_access_forbidden_status", _params, socket), do: {:noreply, socket}
 
-  # Three numbers that were previously not settable at all. `posts_per_page`
+  # Numbers that were previously not settable at all. `posts_per_page`
   # is the sharpest case: the reader was already there in the code, so the
   # setting existed and simply had no control — changing it meant editing the
   # settings table by hand.
   #
-  # One handler for all three, keyed by field, because they differ only in
+  # One handler for all of them, keyed by field, because they differ only in
   # their bounds. Values are clamped rather than rejected: a number typed into
   # a box is a preference, and refusing it outright over a typo helps nobody.
   @number_settings %{
     "publishing_posts_per_page" => {1, 200, 20},
     "publishing_access_grant_days" => {1, 365, 30},
-    "publishing_reading_wpm" => {50, 1000, 200},
-    "publishing_editor_lock_minutes" => {1, 480, 30}
+    "publishing_reading_wpm" => {50, 1000, 200}
   }
 
   defp settings_event("change_number_setting", %{"field" => field, "value" => value}, socket)
@@ -1044,19 +1043,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             }
             min="50"
             max="1000"
-          />
-
-          <.number_setting
-            field="publishing_editor_lock_minutes"
-            value={@publishing_editor_lock_minutes}
-            label={gettext("Editing lock timeout (minutes)")}
-            hint={
-              gettext(
-                "How long an idle editor keeps a post before it is released for someone else. A warning appears five minutes before."
-              )
-            }
-            min="1"
-            max="480"
           />
 
           <div class="text-xs text-base-content/50">
