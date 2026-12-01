@@ -954,8 +954,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         }
   def live_stash(post_uuid, version_number, language) do
     with %{uuid: version_uuid} <- DBStorage.get_version(post_uuid, version_number),
-         %{data: data} <- DBStorage.get_content(version_uuid, language) do
-      stash = (data || %{})[@live_stash_key] || %{}
+         %{} = row <- DBStorage.get_content(version_uuid, language) do
+      stash = data_of(row)[@live_stash_key] || %{}
 
       %{
         conflict: stash["conflict"] == true,
@@ -1013,7 +1013,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   end
 
   defp drop_stash_entry(repo, row, index, content, room_open?) do
-    stash = (row.data || %{})[@live_stash_key] || %{}
+    stash = data_of(row)[@live_stash_key] || %{}
     entries = stash["entries"] || []
 
     case Enum.at(entries, index) do
@@ -1035,7 +1035,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # same text is never kept twice. `conflict?` true marks the refusal; false
   # leaves the flag as it is.
   defp stash_live_body(repo, row, document, run, conflict?) do
-    stash = (row.data || %{})[@live_stash_key] || %{}
+    stash = data_of(row)[@live_stash_key] || %{}
 
     new_stash = %{
       "conflict" => conflict? or stash["conflict"] == true,
@@ -1125,7 +1125,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   @spec clear_live_conflict(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
   def clear_live_conflict(post_uuid, version_number, language) do
     update_live_stash(post_uuid, version_number, language, fn repo, row ->
-      case (row.data || %{})[@live_stash_key] do
+      case data_of(row)[@live_stash_key] do
         %{"conflict" => true} = stash ->
           put_live_stash(repo, row, %{stash | "conflict" => false})
           true
@@ -1167,7 +1167,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # A write went through (or the row already held the text): the conflict
   # is over, and a copy whose text is now the body is not needed any more.
   defp settle_live_stash(repo, row, document) do
-    case (row.data || %{})[@live_stash_key] do
+    case data_of(row)[@live_stash_key] do
       %{} = stash ->
         entries = Enum.reject(stash["entries"] || [], &(&1["content"] == document))
         new_stash = %{"conflict" => false, "entries" => entries}
@@ -1185,10 +1185,10 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   end
 
   defp put_live_stash(repo, row, %{"entries" => [], "conflict" => false}),
-    do: write_content_data(repo, row, Map.delete(row.data || %{}, @live_stash_key))
+    do: write_content_data(repo, row, Map.delete(data_of(row), @live_stash_key))
 
   defp put_live_stash(repo, row, stash),
-    do: write_content_data(repo, row, Map.put(row.data || %{}, @live_stash_key, stash))
+    do: write_content_data(repo, row, Map.put(data_of(row), @live_stash_key, stash))
 
   defp write_content_data(repo, row, data) do
     {1, _} =
@@ -1204,10 +1204,10 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     version = DBStorage.get_version_by_uuid(version.uuid) || version
     tags = resolve_tags(version, %{"content" => ""})
 
-    if tags == (version.data || %{})["tags"] do
+    if tags == data_of(version)["tags"] do
       :ok
     else
-      case DBStorage.update_version(version, %{data: Map.put(version.data || %{}, "tags", tags)}) do
+      case DBStorage.update_version(version, %{data: Map.put(data_of(version), "tags", tags)}) do
         {:ok, _} -> :ok
         {:error, reason} -> {:error, reason}
       end
@@ -1497,7 +1497,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   defp db_content_to_post_map(content) do
     version = content.version
     post = version.post
-    version_data = version.data || %{}
+    version_data = data_of(version)
 
     %{
       # The post's identity, so the old-slug 301 can be refused for a
@@ -2403,7 +2403,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   defp collect_legacy_content_promotions(version, language) do
     existing_content = DBStorage.get_content(version.uuid, language)
     content_data = (existing_content && existing_content.data) || %{}
-    version_data = version.data || %{}
+    version_data = data_of(version)
 
     Enum.reduce(@legacy_promotable_keys, %{}, fn key, acc ->
       maybe_promote_key(acc, key, content_data, version_data)
@@ -2450,7 +2450,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   """
   @spec update_version_defaults(struct(), map(), map(), map()) :: :ok | {:error, term()}
   def update_version_defaults(version, params, post, legacy_promotions \\ %{}) do
-    existing_data = version.data || %{}
+    existing_data = data_of(version)
     post_metadata = post[:metadata] || %{}
 
     new_data =
@@ -2704,4 +2704,9 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # This prevents dropping the post slug when it matches the group slug
   defp drop_group_prefix([group_slug | rest], group_slug) when rest != [], do: rest
   defp drop_group_prefix(list, _), do: list
+
+  # A content or version row's `data` map. The schema defaults it to `%{}`,
+  # but a row written before that default (or by hand) can hold NULL.
+  defp data_of(%{data: %{} = data}), do: data
+  defp data_of(_row), do: %{}
 end

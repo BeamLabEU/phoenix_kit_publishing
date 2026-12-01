@@ -185,7 +185,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
     with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id),
          %{uuid: version_uuid} <- DBStorage.get_version(post_uuid, version),
          %{content: content} = row <- DBStorage.get_content(version_uuid, language) do
-      {:ok, content || "", get_in(row.data || %{}, ["_live_stash", "conflict"]) == true}
+      {:ok, content || "", live_conflict?(row)}
     else
       _ -> :error
     end
@@ -225,4 +225,8 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   defp new_run, do: 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
   defp key(document_id), do: {__MODULE__, document_id}
+
+  # `data` can be NULL on a row written before the schema's `%{}` default.
+  defp live_conflict?(%{data: %{"_live_stash" => %{"conflict" => true}}}), do: true
+  defp live_conflict?(_row), do: false
 end

@@ -1019,13 +1019,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   # instead of `format_datetime/3`'s "Unsaved draft" stand-in, which read as
   # a state on every saved slug-mode draft.
   defp post_date_text(post, user, settings) do
-    case format_datetime(post, user, settings) do
-      text when is_binary(text) ->
-        if text == gettext("Unsaved draft"), do: nil, else: text
-
-      _ ->
-        nil
-    end
+    text = format_datetime(post, user, settings)
+    if text == gettext("Unsaved draft"), do: nil, else: text
   end
 
   # The edit link of a row: published posts open pinned to the LIVE version
