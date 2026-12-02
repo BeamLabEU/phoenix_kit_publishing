@@ -2786,10 +2786,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         {:blocked, refuse_locked_save(socket)}
 
       socket.assigns.has_pending_changes and not socket.assigns[:readonly?] ->
-        {:noreply, saved} =
-          socket
-          |> assign(:saving_for_switch?, true)
-          |> Persistence.perform_save()
+        socket = assign(socket, :saving_for_switch?, true)
+        {:noreply, saved} = Persistence.perform_save(socket)
 
         saved = assign(saved, :saving_for_switch?, false)
 
