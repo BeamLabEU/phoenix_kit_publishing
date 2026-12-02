@@ -133,7 +133,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   # The form with every focus-kept field that was not typed in set back to
   # the stored value.
   defp unfocus_kept(socket, form) do
-    stored = Forms.post_form(socket.assigns.post)
+    stored = Forms.stored_form(socket.assigns.post)
 
     Enum.reduce(socket.assigns[:focus_kept] || %{}, form, fn {field, shown}, acc ->
       if Map.get(acc, field) == shown, do: Map.put(acc, field, Map.get(stored, field)), else: acc
@@ -923,7 +923,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   defp take_fresh_fields(socket, fresh, fields, by) do
     assigns = socket.assigns
     post = assigns.post
-    old_base = Forms.post_form(post)
+    old_base = Forms.stored_form(post)
     new_base = Forms.post_form(fresh)
     form = assigns.form
     focused = assigns[:focused_field]
@@ -998,7 +998,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:focused_field, nil)
     |> assign(:field_rev, (socket.assigns[:field_rev] || 0) + 1)
     |> then(fn s ->
-      if Map.get(s.assigns.form, field) == Map.get(Forms.post_form(s.assigns.post), field),
+      if Map.get(s.assigns.form, field) == Map.get(Forms.stored_form(s.assigns.post), field),
         do: assign(s, :field_hints, Map.delete(s.assigns[:field_hints] || %{}, field)),
         else: s
     end)
@@ -1008,7 +1008,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     form = socket.assigns.form
 
     if Map.get(form, field) == shown do
-      merged = Map.put(form, field, Map.get(Forms.post_form(socket.assigns.post), field))
+      merged = Map.put(form, field, Map.get(Forms.stored_form(socket.assigns.post), field))
 
       socket
       |> Forms.assign_form_with_tracking(merged)

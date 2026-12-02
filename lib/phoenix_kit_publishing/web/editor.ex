@@ -1410,6 +1410,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # Update post struct with current form values for accurate public URL and status display
   defp update_post_from_form(post, form, language, db_post_slug) do
+    # The post map follows the form from here on (status, slugs: the public
+    # URL preview reads them), so the form it was loaded with is kept beside
+    # it first: what a save writes is measured against that
+    # (`Forms.stored_form/1`), or a changed status or slug would never read
+    # as changed. A post read from the database again carries no copy.
+    post = Map.put_new(post, :stored_form, Forms.post_form(post))
+
     # Status is version-level — all languages share the same status
     new_status = form["status"]
     available_langs = Map.get(post, :available_languages, [language])

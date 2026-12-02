@@ -21,6 +21,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   Builds a form map from a post.
   """
   @spec post_form(map()) :: map()
+  def post_form(%{stored_form: _} = post), do: post |> Map.delete(:stored_form) |> post_form()
+
   def post_form(post) do
     base_form(post)
     |> add_slug_field_if_needed(post)
@@ -562,8 +564,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   """
   @spec dirty?(map(), map(), String.t() | nil) :: boolean()
   def dirty?(post, form, content) do
-    comparable(normalize_form(form)) != comparable(post_form(post)) || content != post.content
+    comparable(normalize_form(form)) != comparable(stored_form(post)) || content != post.content
   end
+
+  @doc """
+  The form of the post as it was read from the database: `post_form/1` of
+  it, or — once the editor has mirrored the form into the post map (status,
+  slugs, for the URL preview) — the copy taken before that. What a save
+  writes and what reads as unsaved are measured against this.
+  """
+  @spec stored_form(map()) :: map()
+  def stored_form(%{stored_form: form}) when is_map(form), do: form
+  def stored_form(post), do: post_form(post)
 
   @doc """
   The form fields that differ from the post as stored — what a save of an
@@ -572,7 +584,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   @spec changed_fields(map(), map()) :: [String.t()]
   def changed_fields(post, form) do
     current = comparable(normalize_form(form))
-    stored = comparable(post_form(post))
+    stored = comparable(stored_form(post))
 
     current
     |> Map.keys()
