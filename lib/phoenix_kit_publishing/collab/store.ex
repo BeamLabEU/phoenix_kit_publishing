@@ -102,7 +102,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
     Process.put(key(document_id), %{state | seen: seen, text: document})
   end
 
-  # The room has just taken a text from outside (`prepare/3`): that text is
+  # The room has just taken a text from outside (`prepare/4`): that text is
   # what the room now agrees on — the writer checked the row holds it — so
   # its next write expects it and nothing older (a writer that puts the old
   # text back meanwhile is not overwritten). The run ends: whatever the room

@@ -399,9 +399,11 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   kept on the row as a recoverable copy (`content.data["_live_stash"]`,
   `Posts.live_stash/3`, kept by field saves, never lost when the room
   stops; tagged with the room's run so a later room or conflict adds an
-  entry instead of replacing one; 10 copies, but a copy younger than an
-  hour is never pushed out (hard cap 50 and 1 MB beyond the 10 newest; an
-  evicted copy is logged with its document, never its text); a copy that
+  entry instead of replacing one; the 10 newest copies always stay, older
+  ones only while younger than an hour, at most 50 copies in all and while
+  all of them together stay within 1 MB (the newest 10 count towards it but
+  are never dropped for it); an evicted copy is logged with its document,
+  never its text; a copy that
   cannot be written stops the replacement that needed it; never
   copied to a new version or into the API's revision fingerprint), and the editor shows "Load saved text /
   Keep this text"
@@ -419,11 +421,13 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   the write goes ahead and the room is told afterwards, off the writer's
   path) the write commits,
   the room writes or keeps what it held, then adopts the new text and
-  expects exactly it on the row (`Collab.Store.prepare/3`, run inside the
+  expects exactly it on the row (`Collab.Store.prepare/4`, run inside the
   room), so no second writer lands between those steps. A writer that
   commits on its own calls `Collab.replace_body/4` afterwards (adopts only
-  a text the row still holds). A write inside the caller's own
-  transaction, or past the lock's wait, is not handed to the room; the
+  a text the row still holds). A write past the lock's wait goes ahead and
+  is handed to the room afterwards, off the writer's path (a supervised
+  task calling `replace_body/4`); a write inside the caller's own
+  transaction is not handed to the room (it may still roll back): the
   room's next write catches it as a conflict and keeps its text. Every
   wholesale replacement of a room's text (an outside write, Load saved,
   Use this text, an editor's reconciliation) ends the store's run, so it

@@ -242,11 +242,14 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   room, both under the document's lock (`in_order/2`), so that nothing else
   touches the row or the room between the commit and the hand-over.
 
-  Returns what `write` returns. With no room open, inside the caller's own
-  transaction, or when the lock cannot be had in time, `write` runs on its
-  own and the room is not handed the text: a committed write is then
-  caught by the room's next write (refused, the room's text kept), never
-  overwritten. `Posts.update_post/4` writes every body through this.
+  Returns what `write` returns. With no room open, or inside the caller's
+  own transaction (the write may still roll back), `write` runs on its own
+  and the room is not handed the text: a committed write is then caught by
+  the room's next write (refused, the room's text kept), never overwritten.
+  When the lock cannot be had in time, `write` runs on its own and the room
+  is handed the text afterwards, off the writer's path (`replace_body/4`
+  in a supervised task, which adopts it only while the row still holds
+  it). `Posts.update_post/4` writes every body through this.
   """
   @spec write_body(String.t() | nil, term(), String.t() | nil, String.t(), (-> result)) ::
           result
@@ -281,7 +284,14 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
 
   defp notify_later(document_id, content) do
     {:ok, {post_uuid, version, language}} = parse_document_id(document_id)
-    Task.start(fn -> replace_body(post_uuid, version, language, content) end)
+    notify = fn -> replace_body(post_uuid, version, language, content) end
+
+    try do
+      Task.Supervisor.start_child(PhoenixKit.TaskSupervisor, notify)
+    catch
+      # No task supervisor (a bare host): an unsupervised task then.
+      :exit, _ -> Task.start(notify)
+    end
   end
 
   defp write_and_adopt(document_id, content, write) do
@@ -594,7 +604,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   defp keep_unless(document_id, stored, _written), do: keep(document_id, stored, true)
 
   # The room adopts `content` and every editor in it is handed it. The room
-  # is told first (`Collab.Store.prepare/3`, inside the room), so the store
+  # is told first (`Collab.Store.prepare/4`, inside the room), so the store
   # agrees on `content` the moment the adoption lands, ends the run, and
   # keeps any edit that reached the room after `held` was taken — and when
   # that edit cannot be kept, nothing is adopted.
