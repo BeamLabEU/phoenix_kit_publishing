@@ -136,6 +136,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
     _ =
       render_click(ben, "collab_restore_stash", %{"index" => "0", "digest" => entry.digest})
 
+    settle(ben)
     send(ben.pid, :autosave)
     _ = render(ben)
     assert stored(ctx).content == "Hello. Ben's line."
@@ -191,12 +192,91 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
     _ =
       render_click(ben, "collab_restore_stash", %{"index" => "0", "digest" => entry.digest})
 
+    settle(ben)
     send(ben.pid, :autosave)
     _ = render(ben)
 
     assert stored(ctx).content == "Hello. Ben's line."
     assert "Hello. Ann's paragraph." in kept(ctx)
     refute "Hello. Ben's line." in kept(ctx)
+  end
+
+  @tag live_editing: false
+  test "Use this text takes the keystrokes Leaf hands over after the click", ctx do
+    {_ann, ben} = refuse_ben(ctx)
+    settle(ben)
+    [entry] = assigns_of(ben).live_stash
+
+    _ =
+      render_click(ben, "collab_restore_stash", %{"index" => "0", "digest" => entry.digest})
+
+    {ref, _} = assigns_of(ben).pending_after_flush
+
+    send(
+      ben.pid,
+      {:leaf_flushed,
+       %{
+         editor_id: "content-editor",
+         ref: ref,
+         markdown: "Hello. Ann's paragraph. Ben's late words.",
+         html: "",
+         dirty: true
+       }}
+    )
+
+    _ = render(ben)
+
+    assert "Hello. Ann's paragraph. Ben's late words." in kept(ctx)
+    assert assigns_of(ben).content == "Hello. Ben's line."
+  end
+
+  @tag live_editing: false
+  test "a copy equal to the stored body leaves later saves checked", ctx do
+    {ann, ben} = refuse_ben(ctx)
+    # A copy of the body the row holds now (Ann's), seen with Ben's own.
+    :ok =
+      Posts.keep_live_text(ctx.uuid, 1, stored(ctx).language, "Hello. Ann's paragraph.",
+        stored: true
+      )
+
+    settle(ben)
+    # Not a copy: the list is re-read.
+    _ = render_click(ben, "collab_discard_stash", %{"index" => "0", "digest" => "x"})
+    stash = assigns_of(ben).live_stash
+    at = Enum.find_index(stash, &(&1.content == "Hello. Ann's paragraph."))
+
+    _ =
+      render_click(ben, "collab_restore_stash", %{
+        "index" => "#{at}",
+        "digest" => Enum.at(stash, at).digest
+      })
+
+    settle(ben)
+    send(ben.pid, :autosave)
+    _ = render(ben)
+    refute assigns_of(ben).restoring_body?
+
+    type_body(ann, "Hello. Ann's second.")
+    send(ann.pid, :autosave)
+    _ = render(ann)
+    type_body(ben, "Hello. Ben's second.")
+    send(ben.pid, :autosave)
+    _ = render(ben)
+    settle(ben)
+
+    assert stored(ctx).content == "Hello. Ann's second."
+    assert "Hello. Ben's second." in kept(ctx)
+  end
+
+  test "a saved body's copies stay when the row has moved on since", ctx do
+    lang = stored(ctx).language
+    :ok = Posts.keep_live_text(ctx.uuid, 1, lang, "Hello.", stored: true)
+    assert {:moved, _} = Posts.settle_live_copy(ctx.uuid, 1, lang, "OLD BODY")
+    :ok = Posts.keep_live_text(ctx.uuid, 1, lang, "OLD BODY")
+    assert {:moved, _} = Posts.settle_live_copy(ctx.uuid, 1, lang, "OLD BODY")
+    assert "OLD BODY" in kept(ctx)
+    assert :ok = Posts.settle_live_copy(ctx.uuid, 1, lang, "Hello.")
+    refute "Hello." in kept(ctx)
   end
 
   @tag live_editing: false

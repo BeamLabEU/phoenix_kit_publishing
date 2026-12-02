@@ -254,25 +254,39 @@ defmodule PhoenixKit.Modules.Publishing.Posts.LiveStash do
   @doc """
   Drops the copies whose text is `text`: it has just been saved as the
   body (a save outside a live room; a room's write does this itself).
+  Checked under the row's lock: when the row no longer holds `text` (a
+  write replaced it since), nothing is dropped and the answer is
+  `{:moved, _}`.
   """
   @spec settle_live_copy(String.t(), pos_integer(), String.t(), String.t()) ::
-          :ok | {:error, term()}
+          :ok | {:error, term()} | {:moved, :ok | {:error, term()}}
   def settle_live_copy(post_uuid, version_number, language, text) when is_binary(text) do
     update_live_stash(post_uuid, version_number, language, fn repo, row ->
       stash = data_of(row)[@live_stash_key] || %{}
       entries = stash["entries"] || []
       left = Enum.reject(entries, &(&1["content"] == text))
 
-      if left == entries do
-        false
-      else
-        put_live_stash(repo, row, %{
-          "conflict" => stash["conflict"] == true,
-          "entries" => left
-        })
+      cond do
+        # Under the lock: another write has replaced the text since (its
+        # copy of this text may be the only one left), so nothing goes.
+        (row.content || "") != text ->
+          Process.put({__MODULE__, :moved}, true)
+          false
 
-        true
+        left == entries ->
+          false
+
+        true ->
+          put_live_stash(repo, row, %{
+            "conflict" => stash["conflict"] == true,
+            "entries" => left
+          })
+
+          true
       end
+    end)
+    |> then(fn result ->
+      if Process.delete({__MODULE__, :moved}), do: {:moved, result}, else: result
     end)
   end
 

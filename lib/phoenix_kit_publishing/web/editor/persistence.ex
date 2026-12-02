@@ -100,7 +100,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   end
 
   defp nothing_to_save(socket) do
-    socket = Helpers.mark_clean(socket)
+    socket =
+      socket
+      |> Helpers.mark_clean()
+      |> Phoenix.Component.assign(:restoring_body?, false)
 
     if socket.assigns[:is_autosaving],
       do: socket,
@@ -761,29 +764,38 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   # write over it unchecked.
   # A kept copy whose text this save just wrote is not needed any more (as
   # the live store does for a room's write).
+  # Drops the copies of the body this save wrote (`Posts.settle_live_copy/4`).
+  # `true` when the row no longer holds it — somebody wrote over it right
+  # after — so the save is treated as refused: what is on screen gets kept
+  # and their body loaded, and this editor is not marked saved.
   defp settle_saved_copy(socket) do
     case socket.assigns[:sent_body] do
       sent when is_binary(sent) ->
         %{uuid: uuid} = socket.assigns.post
 
-        Posts.settle_live_copy(
-          uuid,
-          socket.assigns[:current_version] || 1,
-          socket.assigns.current_language,
-          sent
-        )
+        case Posts.settle_live_copy(
+               uuid,
+               socket.assigns[:current_version] || 1,
+               socket.assigns.current_language,
+               sent
+             ) do
+          {:moved, _} ->
+            send(self(), :publishing_body_refused)
+            true
 
-        Collaborative.load_stash(socket)
+          _ ->
+            false
+        end
 
       _ ->
-        socket
+        false
     end
   end
 
-  defp with_body_baseline(refreshed_post, socket) do
+  defp with_body_baseline(refreshed_post, socket, moved?) do
     baseline =
       case socket.assigns[:sent_body] do
-        sent when is_binary(sent) -> sent
+        sent when is_binary(sent) and not moved? -> sent
         _ -> socket.assigns.post[:content]
       end
 
@@ -794,6 +806,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
 
   defp handle_post_save_success(socket, post) do
     socket = Phoenix.Component.assign(socket, :body_unkept, false)
+    moved? = settle_saved_copy(socket)
 
     group_slug = socket.assigns.group_slug
     saved_fields = fields_to_save(socket)
@@ -807,7 +820,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     socket = Phoenix.LiveView.clear_flash(socket, :error)
 
     flash_message =
-      if socket.assigns.is_autosaving,
+      if socket.assigns.is_autosaving or moved?,
         do: nil,
         else: gettext("Post saved")
 
@@ -832,7 +845,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
           Map.put(post, :language_statuses, updated_statuses)
       end
 
-    refreshed_post = with_body_baseline(refreshed_post, socket)
+    refreshed_post = with_body_baseline(refreshed_post, socket, moved?)
 
     form =
       group_slug
@@ -850,11 +863,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       |> Editor.assign_page_trail(refreshed_post)
       |> Phoenix.Component.assign(:db_post_slug, refreshed_post[:slug])
       |> Forms.assign_form_with_tracking(form)
-      |> settle_saved_copy()
+      |> then(&if(is_binary(&1.assigns[:sent_body]), do: Collaborative.load_stash(&1), else: &1))
       |> Phoenix.Component.assign(:sent_body, nil)
       |> Phoenix.Component.assign(:restoring_body?, false)
       |> Collaborative.clear_hints(saved_fields)
-      |> Helpers.mark_clean()
+      |> then(&if(moved?, do: &1, else: Helpers.mark_clean(&1)))
       |> Phoenix.Component.assign(:editing_published_version, is_published)
       |> Phoenix.Component.assign(:saved_status, new_saved_status)
       |> Phoenix.Component.assign(:language_statuses, refreshed_post.language_statuses)

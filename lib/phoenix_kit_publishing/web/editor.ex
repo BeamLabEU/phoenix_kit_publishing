@@ -982,8 +982,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # in the document, for everyone…
   def handle_event("collab_restore_stash", %{"index" => index, "digest" => digest}, socket) do
     case Collaborative.stash_entry(socket, index, digest) do
-      %{content: content} -> {:noreply, restore_kept_text(socket, content)}
-      nil -> {:noreply, put_flash(socket, :error, gettext("Couldn't put the kept text back."))}
+      %{content: content} ->
+        if socket.assigns[:collab_doc],
+          do: {:noreply, restore_kept_text(socket, content)},
+          # Not live: Leaf hands over its last keystrokes first, so they are
+          # kept with the text this replaces.
+          else: after_flush(socket, &{:noreply, restore_kept_text(&1, content)})
+
+      nil ->
+        {:noreply, put_flash(socket, :error, gettext("Couldn't put the kept text back."))}
     end
   end
 
@@ -5293,10 +5300,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       _ ->
         case Persistence.keep_screen_body(socket) do
           :ok ->
+            # Nothing to write over when the copy is the stored body itself.
+            restoring? = content != (socket.assigns.post[:content] || "")
+
             socket =
               socket
               |> Persistence.new_body_run()
-              |> assign(:restoring_body?, true)
+              |> assign(:restoring_body?, restoring?)
               |> assign(:content, content)
 
             socket
