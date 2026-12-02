@@ -297,16 +297,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   # reported is handled again as a plain one.
   defp guard_live({:publishing_collab_probe, ref}, socket) do
     doc = socket.assigns.collab_doc
+    save? = socket.assigns[:save_after_probe] == true
 
     case socket.assigns[:collab_probe] do
       # Only for the document it was armed on: a change typed into another
       # document is never applied to this one.
-      %{ref: ^ref, doc: ^doc, message: message} when not socket.assigns.collab_client? ->
-        send(self(), message)
-        {:halt, drop_unsupported(socket)}
+      %{ref: ^ref, doc: ^doc, message: {:leaf_changed, payload}}
+      when not socket.assigns.collab_client? ->
+        # Handled again as a plain change — tagged with its document, so it
+        # never lands in another one (`Web.Editor`).
+        send(self(), {:publishing_probe_replay, doc, payload})
+        {:halt, socket |> drop_unsupported() |> after_probe(save?)}
 
+      # The script proved itself meanwhile: the check is over.
+      %{ref: ^ref, doc: ^doc} ->
+        {:halt, socket |> assign(:collab_probe, nil) |> after_probe(save?)}
+
+      # A timer of a check that has since ended or moved to another
+      # document: the current check, if any, is left alone.
       _ ->
-        {:halt, assign(socket, :collab_probe, nil)}
+        {:halt, socket}
     end
   end
 
@@ -320,6 +330,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
       :ok -> {:cont, contributed(socket, socket.assigns.collab_doc)}
       {:error, _} -> {:halt, Phoenix.LiveView.put_flash(socket, :error, unkept_room_message())}
     end
+  end
+
+  @doc """
+  Whether a check of the page's Leaf script is under way: a Save then waits
+  for its answer (`defer_save_until_probe/1`), so it neither drops a live
+  script nor says Saved over a change not taken yet.
+  """
+  @spec probe_pending?(Phoenix.LiveView.Socket.t()) :: boolean()
+  def probe_pending?(socket), do: match?(%{}, socket.assigns[:collab_probe])
+
+  @doc "Runs the Save the editor was asked for once the check has decided."
+  @spec defer_save_until_probe(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def defer_save_until_probe(socket), do: assign(socket, :save_after_probe, true)
+
+  defp after_probe(socket, save?) do
+    # After the replayed change, which was sent first.
+    if save?, do: send(self(), :publishing_deferred_save)
+    assign(socket, :save_after_probe, false)
+  end
+
+  defp cancel_probe(socket) do
+    case socket.assigns[:collab_probe] do
+      %{timer: timer} -> Process.cancel_timer(timer)
+      _ -> :ok
+    end
+
+    socket
+    |> assign(:collab_probe, nil)
+    |> assign(:save_after_probe, false)
   end
 
   defp drop_unsupported(socket) do
@@ -355,15 +394,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
   defp arm_client_probe(socket, message) do
     case socket.assigns[:collab_probe] do
-      %{ref: ref, doc: doc} when doc == socket.assigns.collab_doc ->
-        assign(socket, :collab_probe, %{ref: ref, doc: doc, message: message})
+      %{doc: doc} = probe when doc == socket.assigns.collab_doc ->
+        assign(socket, :collab_probe, %{probe | message: message})
 
       _ ->
         ref = make_ref()
-        Process.send_after(self(), {:publishing_collab_probe, ref}, @client_probe_ms)
+        timer = Process.send_after(self(), {:publishing_collab_probe, ref}, @client_probe_ms)
 
         assign(socket, :collab_probe, %{
           ref: ref,
+          timer: timer,
           doc: socket.assigns.collab_doc,
           message: message
         })
@@ -776,7 +816,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         leave(socket)
 
       true ->
-        before = body(socket)
+        before = screen_text(socket, opts)
         first_load? = Keyword.get(opts, :first_load, false)
         same_scope? = Keyword.get(opts, :same_scope, false)
 
@@ -784,6 +824,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         |> leave()
         |> join(wanted)
         |> maybe_adopt_local(before, not first_load? and same_scope?)
+    end
+  end
+
+  # What the surface shows: the room's text while live; otherwise the
+  # editor's buffer as it was before this load replaced it (`:screen`).
+  defp screen_text(socket, opts) do
+    case socket.assigns[:leaf_collab] do
+      %{content: content} when is_binary(content) -> content
+      _ -> Keyword.get(opts, :screen) || body(socket)
     end
   end
 
@@ -848,10 +897,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     else
       # The surface still shows `before` (a join in the same scope hands it
       # nothing); the editor holds it again too.
+      # Unsaved now, and saved (with the non-live check) shortly.
+      Process.send_after(self(), :autosave, 500)
+
       socket
       |> leave()
       |> assign(:collab_unsupported?, true)
       |> assign(:content, before)
+      |> assign(:has_pending_changes, true)
       |> Phoenix.LiveView.put_flash(:error, unkept_message())
     end
   end
@@ -989,7 +1042,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:focus_kept, %{})
     |> assign(:collab_local_revision, nil)
     # A check armed on the document left is over with it.
-    |> assign(:collab_probe, nil)
+    |> cancel_probe()
   end
 
   defp send_revision(revision) do

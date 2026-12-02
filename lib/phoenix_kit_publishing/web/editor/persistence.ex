@@ -99,10 +99,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   end
 
   defp nothing_to_save(socket) do
-    socket =
-      if body_withheld?(socket),
-        do: keep_withheld_body(socket),
-        else: Helpers.mark_clean(socket)
+    socket = Helpers.mark_clean(socket)
 
     if socket.assigns[:is_autosaving],
       do: socket,
@@ -186,17 +183,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
 
     cond do
       Collaborative.live?(socket) ->
-        params
-
-      # "Keep mine": this editor's body, whatever it is.
-      socket.assigns[:force_body_save] ->
-        Map.put(params, "content", content)
-
-      # Refused once already: the body waits for the writer's choice (Load
-      # theirs / Keep mine) instead of being refused again on every
-      # autosave. The fields still save; the body stays unsaved, and kept
-      # (`keep_withheld_body/1`).
-      socket.assigns[:body_conflict] ->
         params
 
       socket.assigns[:is_new_post] || socket.assigns[:is_new_translation] ->
@@ -772,35 +758,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   # just saved, else the one it had. A re-read may already hold another
   # writer's newer body; taking that would make this editor's next save
   # write over it unchecked.
-  # A body held back while a refusal stands (`put_body/2`): what is on
-  # screen is not saved and differs from the body this editor loaded.
-  defp body_withheld?(socket) do
-    socket.assigns[:body_conflict] == true and not socket.assigns[:force_body_save] and
-      not Collaborative.live?(socket) and
-      (socket.assigns[:content] || "") != (socket.assigns.post[:content] || "")
-  end
-
-  # The page stays unsaved (no Saved, the banner up) and its text is kept
-  # as this editor's copy — replacing its previous one — so nothing typed
-  # while the choice is pending exists only on screen.
-  defp keep_withheld_body(socket) do
-    %{uuid: uuid} = socket.assigns.post
-
-    kept =
-      keep_text(
-        uuid,
-        socket.assigns[:current_version] || 1,
-        socket.assigns.current_language,
-        socket.assigns.content || "",
-        run: socket.assigns[:body_run]
-      )
-
-    socket
-    |> Phoenix.Component.assign(:has_pending_changes, true)
-    |> Phoenix.Component.assign(:body_conflict_unkept, kept != :ok)
-    |> Collaborative.load_stash()
-  end
-
   defp with_body_baseline(refreshed_post, socket) do
     baseline =
       case socket.assigns[:sent_body] do
@@ -814,15 +771,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   end
 
   defp handle_post_save_success(socket, post) do
-    withheld? = body_withheld?(socket)
-
-    socket =
-      if withheld?,
-        do: socket,
-        else:
-          socket
-          |> Phoenix.Component.assign(:body_conflict, false)
-          |> Phoenix.Component.assign(:body_conflict_unkept, false)
+    socket = Phoenix.Component.assign(socket, :body_unkept, false)
 
     group_slug = socket.assigns.group_slug
     saved_fields = fields_to_save(socket)
@@ -836,7 +785,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     socket = Phoenix.LiveView.clear_flash(socket, :error)
 
     flash_message =
-      if socket.assigns.is_autosaving or withheld?,
+      if socket.assigns.is_autosaving,
         do: nil,
         else: gettext("Post saved")
 
@@ -881,7 +830,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       |> Forms.assign_form_with_tracking(form)
       |> Phoenix.Component.assign(:sent_body, nil)
       |> Collaborative.clear_hints(saved_fields)
-      |> then(&if(withheld?, do: keep_withheld_body(&1), else: Helpers.mark_clean(&1)))
+      |> Helpers.mark_clean()
       |> Phoenix.Component.assign(:editing_published_version, is_published)
       |> Phoenix.Component.assign(:saved_status, new_saved_status)
       |> Phoenix.Component.assign(:language_statuses, refreshed_post.language_statuses)
@@ -909,37 +858,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   # A body saved outside a live room carries the body this editor loaded
   # (or last saved): when the stored one has changed since — another editor
   # saved meanwhile — the save is refused under the post's lock instead of
-  # writing over it (`handle_post_in_place_error(_, :body_changed)`). "Keep
-  # mine" writes over it on purpose, but keeps the stored body as a copy
-  # first, under the same lock, so whatever the row holds at that moment —
-  # a third writer's text included — is never lost.
-  defp body_check(socket, %{"content" => mine}) do
+  # writing over it (`handle_post_in_place_error(_, :body_changed)`).
+  defp body_check(socket, %{"content" => _}) do
     language = socket.assigns.current_language
-
-    if socket.assigns[:force_body_save] do
-      fn locked_post, version -> keep_stored_body(locked_post, version, language, mine) end
-    else
-      expected = socket.assigns.post[:content] || ""
-      fn _locked_post, version -> same_body(version, language, expected) end
-    end
+    expected = socket.assigns.post[:content] || ""
+    fn _locked_post, version -> same_body(version, language, expected) end
   end
 
   defp body_check(_socket, _params), do: nil
-
-  defp keep_stored_body(_locked_post, nil, _language, _mine), do: :ok
-
-  defp keep_stored_body(locked_post, version, language, mine) do
-    case DBStorage.get_content(version.uuid, language) do
-      %{content: stored} when is_binary(stored) and stored != "" and stored != mine ->
-        case keep_text(locked_post.uuid, version.version_number, language, stored, stored: true) do
-          :ok -> :ok
-          {:error, _} -> {:error, :keep_failed}
-        end
-
-      _ ->
-        :ok
-    end
-  end
 
   defp same_body(nil, _language, _expected), do: :ok
 
@@ -948,6 +874,67 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       %{content: stored} -> if (stored || "") == expected, do: :ok, else: {:error, :body_changed}
       _ -> :ok
     end
+  end
+
+  @doc """
+  Puts the stored body in the editor in place of what was on screen (kept
+  as a copy already), and says so.
+  """
+  @spec take_stored_body(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def take_stored_body(socket) do
+    post = socket.assigns.post
+
+    case re_read_post(socket, socket.assigns.current_language, socket.assigns[:current_version]) do
+      {:ok, fresh} ->
+        theirs = fresh.content || ""
+
+        socket =
+          socket
+          |> Phoenix.Component.assign(:post, %{post | content: theirs})
+          |> Phoenix.Component.assign(:body_unkept, false)
+          |> Helpers.set_editor_content(theirs)
+
+        socket
+        |> Phoenix.Component.assign(
+          :has_pending_changes,
+          Collaborative.pending?(socket, socket.assigns.form)
+        )
+        |> Collaborative.load_stash()
+        |> Phoenix.LiveView.put_flash(
+          :info,
+          gettext(
+            "Someone saved this text meanwhile. Yours was kept as a copy below — use it to put your version back."
+          )
+        )
+
+      {:error, _} ->
+        unkept(socket)
+    end
+  end
+
+  @doc """
+  Keeps what is on screen as this editor's copy of the body (its run: a
+  later copy replaces it while it is the newest).
+  """
+  @spec keep_screen_body(Phoenix.LiveView.Socket.t()) :: :ok | {:error, term()}
+  def keep_screen_body(socket) do
+    %{uuid: uuid} = socket.assigns.post
+
+    keep_text(
+      uuid,
+      socket.assigns[:current_version] || 1,
+      socket.assigns.current_language,
+      socket.assigns.content || "",
+      run: socket.assigns[:body_run]
+    )
+  end
+
+  @doc "The editor's state when its refused text could not be kept."
+  @spec unkept(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def unkept(socket) do
+    socket
+    |> Phoenix.Component.assign(:body_unkept, true)
+    |> Phoenix.Component.assign(:has_pending_changes, true)
   end
 
   defp handle_post_in_place_error(socket, :invalid_format) do
@@ -972,36 +959,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
      )}
   end
 
+  # Somebody else saved the body meanwhile. What is on screen is kept as
+  # this editor's copy (replacing its previous one) and the stored body is
+  # loaded in its place (`Web.Editor`, after Leaf hands over its last
+  # keystrokes); the copy's "Use this text" puts it back through a normal,
+  # checked save. When the copy cannot be kept, nothing on screen is
+  # replaced: the editor stays unsaved and says so (`:body_unkept`).
   defp handle_post_in_place_error(socket, :body_changed) do
-    content = socket.assigns.content || ""
-    %{uuid: uuid} = socket.assigns.post
-    version = socket.assigns[:current_version] || 1
-    language = socket.assigns.current_language
+    case keep_screen_body(socket) do
+      # On the way to a switch Leaf has handed its last keystrokes over
+      # already: the stored body is loaded now and the switch goes on.
+      :ok when socket.assigns.saving_for_switch? == true ->
+        {:noreply, take_stored_body(socket)}
 
-    # The writer's text stays on screen and is kept on the row as well, so
-    # whatever they choose it is never lost. This editor's copies share a
-    # run: a later refusal replaces its own previous copy instead of piling
-    # up and pushing out other people's.
-    kept = keep_text(uuid, version, language, content, run: socket.assigns[:body_run])
+      :ok ->
+        send(self(), :publishing_body_refused)
+        {:noreply, Collaborative.load_stash(socket)}
 
-    {:noreply,
-     socket
-     |> Phoenix.Component.assign(:body_conflict, true)
-     |> Phoenix.Component.assign(:body_conflict_unkept, kept != :ok)
-     # The #body-conflict banner says it and carries the buttons; a toast
-     # on top would repeat it and cover the banner.
-     |> Collaborative.load_stash()}
-  end
-
-  defp handle_post_in_place_error(socket, :keep_failed) do
-    {:noreply,
-     Phoenix.LiveView.put_flash(
-       socket,
-       :error,
-       gettext(
-         "Your text was not saved: the text it would replace could not be kept as a copy first. Try again."
-       )
-     )}
+      {:error, _} ->
+        {:noreply, unkept(socket)}
+    end
   end
 
   defp handle_post_in_place_error(socket, :slug_already_exists) do

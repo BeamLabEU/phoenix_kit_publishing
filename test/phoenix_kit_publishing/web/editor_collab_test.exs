@@ -1034,6 +1034,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     html = render_patch(ann, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=en-US&v=1&x=1")
     assert assigns_of(ann).collab_doc == nil
     assert assigns_of(ann).content == "Hello. Ann's own."
+    assert assigns_of(ann).has_pending_changes
     assert html =~ "could not be kept as a copy"
   end
 
@@ -1079,6 +1080,81 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     )
 
     _ = render(view)
+  end
+
+  test "an earlier document's check timer leaves the next document's check alone", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type_plain(ann, "Hello. ENGLISH.")
+    %{ref: r1} = assigns_of(ann).collab_probe
+
+    _ = render_patch(ann, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=de-DE&v=1")
+    flush_ref = assigns_of(ann).awaiting_buffer_ref
+
+    send(
+      ann.pid,
+      {:leaf_flushed,
+       %{editor_id: "content-editor", ref: flush_ref, markdown: "Hallo.", dirty: false}}
+    )
+
+    _ = render(ann)
+    type_plain(ann, "Hallo. DEUTSCH GETIPPT.")
+    %{ref: r2} = assigns_of(ann).collab_probe
+
+    send(ann.pid, {:publishing_collab_probe, r1})
+    _ = render(ann)
+    assert %{ref: ^r2} = assigns_of(ann).collab_probe
+
+    send(ann.pid, {:publishing_collab_probe, r2})
+    _ = render(ann)
+    send(ann.pid, :autosave)
+    _ = render(ann)
+    assert stored(ctx, "de-DE").content == "Hallo. DEUTSCH GETIPPT."
+  end
+
+  test "a Save during the check of the page's script waits for its answer", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type_plain(ann, "Hello. Typed.")
+
+    html = render_click(ann, "save", %{})
+    refute html =~ "Post saved"
+    assert assigns_of(ann).collab_probe
+
+    # No operation came: the script does not edit live; the Save runs then.
+    fire_probe(ann)
+    _ = render(ann)
+    assert stored(ctx).content == "Hello. Typed."
+  end
+
+  test "a check that decides just before a switch acts leaves its change in the old document",
+       ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type_plain(ann, "Hello. Typed before the switch.")
+    %{ref: probe_ref} = assigns_of(ann).collab_probe
+
+    render_click(ann, "switch_language", %{"language" => "de-DE"})
+    assert_push_event(ann, "leaf-command:content-editor", %{action: "flush", ref: ref}, 1000)
+
+    send(
+      ann.pid,
+      {:leaf_flushed,
+       %{
+         editor_id: "content-editor",
+         ref: ref,
+         markdown: "Hello. Typed before the switch.",
+         dirty: true
+       }}
+    )
+
+    # The check's timer fires, and the switch's settle is already queued
+    # behind it.
+    send(ann.pid, {:publishing_collab_probe, probe_ref})
+    send(ann.pid, {:collab_settled, ref})
+    assert_patch(ann, 3000)
+    send(ann.pid, :autosave)
+    _ = render(ann)
+
+    assert stored(ctx).content == "Hello. Typed before the switch."
+    assert stored(ctx, "de-DE").content == "Hallo."
   end
 
   test "HTML mode is not offered while the document is live", ctx do

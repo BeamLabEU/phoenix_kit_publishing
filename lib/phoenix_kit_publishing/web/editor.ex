@@ -203,9 +203,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:media_selector_scope, nil)
       # Read-only only for a version deleted under the editor (`Versions`).
       |> assign(:readonly?, false)
-      |> assign(:body_conflict, false)
-      |> assign(:body_conflict_unkept, false)
-      |> assign(:force_body_save, false)
+      # A refused body whose copy could not be kept (`Persistence`).
+      |> assign(:body_unkept, false)
+      |> assign(:saving_for_switch?, false)
       # Tags this editor's kept copies of refused saves (`Persistence`).
       |> assign(:body_run, 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false))
       |> assign(:sent_body, nil)
@@ -317,6 +317,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       socket
       |> assign(:endpoint_url, extract_endpoint_url(socket, uri))
       |> reset_translation_state(params)
+      # A refusal's state belongs to the document it happened in.
+      |> assign(:body_unkept, false)
 
     handle_uuid_post_params(socket, post_uuid, params)
   end
@@ -326,6 +328,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       socket
       |> assign(:endpoint_url, extract_endpoint_url(socket, uri))
       |> reset_translation_state(params)
+      # A refusal's state belongs to the document it happened in.
+      |> assign(:body_unkept, false)
 
     handle_path_post_params(socket, path, params)
   end
@@ -480,6 +484,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
         old_form_key = socket.assigns[:form_key]
         old_scope = editor_scope(socket)
+        # What is on screen, before the load below replaces `@content`.
+        screen = socket.assigns[:content]
 
         {socket, _form_key} =
           if language && new_translation_request?(language, post) do
@@ -506,7 +512,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           socket
           |> Collaborative.sync(
             first_load: is_nil(old_form_key),
-            same_scope: editor_scope(socket) == old_scope
+            same_scope: editor_scope(socket) == old_scope,
+            screen: screen
           )
           |> refresh_editor_after_switch(old_form_key, old_scope)
           |> Translation.maybe_restore_translation_status()
@@ -587,6 +594,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
         old_form_key = socket.assigns[:form_key]
         old_scope = editor_scope(socket)
+        # What is on screen, before the load below replaces `@content`.
+        screen = socket.assigns[:content]
 
         {socket, _form_key} =
           if requested_lang && new_translation_request?(requested_lang, post) do
@@ -613,7 +622,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           socket
           |> Collaborative.sync(
             first_load: is_nil(old_form_key),
-            same_scope: editor_scope(socket) == old_scope
+            same_scope: editor_scope(socket) == old_scope,
+            screen: screen
           )
           |> refresh_editor_after_switch(old_form_key, old_scope)
           |> Translation.maybe_restore_translation_status()
@@ -944,7 +954,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # write was refused (`@leaf_collab.conflict`): take the stored text…
   def handle_event(event, _params, socket)
       when event in ~w(collab_load_saved collab_keep_mine collab_restore_stash collab_discard_stash
-                       body_load_theirs body_keep_mine) and
+                       body_retry_keep) and
              (socket.assigns.readonly? or socket.assigns.translation_locked?) do
     {:noreply,
      put_flash(socket, :error, gettext("The text can't be changed while the editor is locked."))}
@@ -986,56 +996,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
-  # A save outside a live room was refused because somebody else saved the
-  # text meanwhile (`Persistence`, `:body_changed`): take theirs…
-  def handle_event("body_load_theirs", _params, socket) do
-    post = socket.assigns.post
-    version = socket.assigns[:current_version] || 1
-    language = socket.assigns.current_language
+  # A refused body whose copy could not be kept: try keeping it again, then
+  # load the stored body as the refusal would have.
+  def handle_event("body_retry_keep", _params, socket) do
+    case Persistence.keep_screen_body(socket) do
+      :ok ->
+        {:noreply, Persistence.take_stored_body(socket)}
 
-    # What is on screen now — typed after the refused save too — is kept
-    # first; when it cannot be, nothing is replaced.
-    with :ok <-
-           Persistence.keep_text(post.uuid, version, language, socket.assigns.content || "",
-             run: socket.assigns[:body_run]
-           ),
-         {:ok, fresh} <- Publishing.read_post_by_uuid(post.uuid, language, version) do
-      theirs = fresh.content || ""
-
-      socket =
-        socket
-        |> assign(:post, %{post | content: theirs})
-        |> assign(:body_conflict, false)
-        |> assign(:body_conflict_unkept, false)
-        |> Helpers.set_editor_content(theirs)
-
-      {:noreply,
-       socket
-       |> assign(:has_pending_changes, Collaborative.pending?(socket, socket.assigns.form))
-       |> Collaborative.load_stash()
-       |> put_flash(:info, gettext("Loaded the saved text."))}
-    else
-      _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't load the saved text."))}
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, gettext("Still couldn't keep your text."))}
     end
-  end
-
-  # …or save this editor's over it. The save keeps whatever the row holds
-  # at that moment as a copy, under the post's lock (`Persistence`); the
-  # banner goes only when the save went through.
-  def handle_event("body_keep_mine", _params, socket) do
-    {:noreply, socket} =
-      socket
-      |> assign(:force_body_save, true)
-      |> Persistence.perform_save()
-
-    # The save kept the stored body inside its transaction; the other
-    # editors hear of the copy now that it has committed.
-    if doc = Collaborative.document(socket), do: Collab.live_stash_changed(doc)
-
-    {:noreply,
-     socket
-     |> assign(:force_body_save, false)
-     |> Collaborative.load_stash()}
   end
 
   def handle_event("regenerate_slug", _params, socket) do
@@ -1075,6 +1045,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   def handle_event("save", _params, socket)
       when socket.assigns.translation_locked? == true do
     {:noreply, put_flash(socket, :error, gettext("Cannot save while translation is in progress"))}
+  end
+
+  # A check of the page's Leaf script is under way: the Save runs once it
+  # has decided (`Collaborative.defer_save_until_probe/1`).
+  def handle_event("save", _params, socket)
+      when is_map(socket.assigns.collab_probe) do
+    {:noreply, Collaborative.defer_save_until_probe(socket)}
   end
 
   def handle_event("save", _params, socket) do
@@ -2087,6 +2064,36 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   # The document's kept copies of refused text changed.
+  # A save was refused because somebody else saved the body meanwhile, and
+  # what was on screen is kept (`Persistence`): Leaf hands over its last
+  # keystrokes first, they are kept too, then the stored body is loaded.
+  def handle_info(:publishing_body_refused, socket) do
+    after_flush(socket, fn socket ->
+      case Persistence.keep_screen_body(socket) do
+        :ok -> {:noreply, Persistence.take_stored_body(socket)}
+        {:error, _} -> {:noreply, Persistence.unkept(socket)}
+      end
+    end)
+  end
+
+  # The last change of a page whose script turned out not to edit live
+  # (`Collaborative`): applied to the document it was typed in, or — when
+  # the editor has moved on — kept as a copy of that document.
+  def handle_info({:publishing_probe_replay, doc, payload}, socket) do
+    if Collaborative.document(socket) == doc do
+      handle_info({:leaf_changed, payload}, socket)
+    else
+      with %{markdown: text} when is_binary(text) <- payload,
+           {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(doc) do
+        Persistence.keep_text(post_uuid, version, language, text, [])
+      end
+
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info(:publishing_deferred_save, socket), do: handle_event("save", %{}, socket)
+
   def handle_info({:publishing_live_stash, document_id}, socket) do
     if socket.assigns[:collab_doc] == document_id,
       do: {:noreply, Collaborative.load_stash(socket)},
@@ -2779,17 +2786,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         {:blocked, refuse_locked_save(socket)}
 
       socket.assigns.has_pending_changes and not socket.assigns[:readonly?] ->
-        {:noreply, saved} = Persistence.perform_save(socket)
+        {:noreply, saved} =
+          socket
+          |> assign(:saving_for_switch?, true)
+          |> Persistence.perform_save()
+
+        saved = assign(saved, :saving_for_switch?, false)
 
         cond do
-          # A refused body waits for the writer's choice; leaving would put
-          # it out of sight unsaved.
-          saved.assigns.has_pending_changes and saved.assigns[:body_conflict] ->
+          # A refused body that could not be kept exists on screen only:
+          # leaving would lose it.
+          saved.assigns[:body_unkept] ->
             {:blocked,
              put_flash(
                saved,
                :warning,
-               gettext(~s(Choose "Load theirs" or "Keep mine" first: your text is not saved yet.))
+               gettext(
+                 "Your text is not saved and could not be kept: copy it out or retry first."
+               )
              )}
 
           saved.assigns.has_pending_changes ->
@@ -3600,34 +3614,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       </div>
     </div>
 
-    <%!-- Not live: this editor's save was refused because somebody else
-          saved the text meanwhile. Its text is on screen and kept. --%>
-    <div :if={@body_conflict} class="alert alert-warning shadow-sm" id="body-conflict">
+    <%!-- Not live: this editor's save was refused (somebody else saved the
+          text meanwhile) and its text could not be kept as a copy, so it
+          is still on screen only. --%>
+    <div :if={@body_unkept} class="alert alert-error shadow-sm" id="body-unkept">
       <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
       <div class="flex-1">
-        <span class="font-medium">{gettext("Someone else saved this text meanwhile.")}</span>
-        <span :if={not @body_conflict_unkept}>
-          {gettext(
-            "Yours was not saved over it and is kept below either way. Load theirs, or keep yours and save it over theirs."
-          )}
+        <span class="font-medium">
+          {gettext("Someone else saved this text meanwhile, and your text could not be kept.")}
         </span>
-        <span :if={@body_conflict_unkept} class="font-medium" id="body-conflict-unkept">
-          {gettext(
-            "Yours was not saved over it, and a copy of it could not be kept: it is only on this screen. Keep yours, or copy it somewhere before loading theirs."
-          )}
+        <span>
+          {gettext("It is still on screen: copy it out, or retry keeping it.")}
         </span>
       </div>
-      <div class="flex gap-2">
-        <.button type="button" size="sm" variant="outline" phx-click="body_load_theirs">
-          {gettext("Load theirs")}
-        </.button>
-        <.button type="button" size="sm" variant="warning" phx-click="body_keep_mine">
-          {gettext("Keep mine")}
-        </.button>
-      </div>
+      <.button type="button" size="sm" variant="outline" phx-click="body_retry_keep">
+        {gettext("Retry")}
+      </.button>
     </div>
 
-    <%!-- Text a live write could not save (the row had changed elsewhere),
+    <%!-- Text a write could not save (the row had changed elsewhere),
           kept on the row so it is never lost (`Posts.live_stash/3`). --%>
     <div
       :if={@live_stash != []}
@@ -5192,7 +5197,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         socket
 
       {socket, _} ->
+        take_queued_replay(socket)
+    end
+  end
+
+  # A check that decided just before this click left its change queued
+  # behind it (`{:publishing_probe_replay, …}`): taken now, while the
+  # document it was typed in is still the one open.
+  defp take_queued_replay(socket) do
+    doc = Collaborative.document(socket)
+
+    receive do
+      {:publishing_probe_replay, ^doc, %{markdown: markdown}} when is_binary(markdown) ->
+        {:noreply, socket} = apply_leaf_change(socket, markdown)
         socket
+    after
+      0 -> socket
     end
   end
 

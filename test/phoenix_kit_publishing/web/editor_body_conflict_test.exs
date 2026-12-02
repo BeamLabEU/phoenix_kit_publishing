@@ -3,7 +3,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
   Without a live room (live editing off, or a document that cannot be live)
   two editors of one post save whole bodies. A save carries the body the
   editor loaded and is refused when the stored one has changed since: the
-  writer's text is kept and they choose — nothing is silently overwritten.
+  writer's text is kept as a copy, the stored body is loaded in its place,
+  and the copy can be put back — nothing is silently overwritten or lost,
+  and nothing reads Saved that is not.
   Live editing itself is a Publishing setting (on by default), which the
   host's config can override.
   """
@@ -70,120 +72,149 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
     post
   end
 
-  @tag live_editing: false
-  test "a stale body save is refused, the writer's text kept, nothing overwritten", ctx do
-    ann = open(ctx, @ann, "ann-o@example.com")
-    ben = open(ctx, @ben, "ben-o@example.com")
+  defp kept(ctx, lang \\ nil),
+    do:
+      Enum.map(
+        Posts.live_stash(ctx.uuid, 1, lang || stored(ctx).language).entries,
+        & &1.content
+      )
 
-    type_body(ann, "Hello. Ann's paragraph.")
-    send(ann.pid, :autosave)
-    _ = render(ann)
-    assert stored(ctx).content == "Hello. Ann's paragraph."
+  # Leaf hands over its buffer when asked (`after_flush`): answered here
+  # with what the surface holds.
+  defp answer_flush(view, markdown) do
+    assert_push_event(view, "leaf-command:content-editor", %{action: "flush", ref: ref}, 1000)
 
-    # Ben loaded "Hello." and saves his version over it.
-    type_body(ben, "Hello. Ben's line.")
-    send(ben.pid, :autosave)
-    html = render(ben)
+    send(
+      view.pid,
+      {:leaf_flushed,
+       %{editor_id: "content-editor", ref: ref, markdown: markdown, html: "", dirty: true}}
+    )
 
-    assert stored(ctx).content == "Hello. Ann's paragraph."
-    assert html =~ "body-conflict"
-    contents = Enum.map(Posts.live_stash(ctx.uuid, 1, stored(ctx).language).entries, & &1.content)
-    assert "Hello. Ben's line." in contents
-
-    # Ben keeps his: written on purpose, Ann's text kept in turn.
-    _ = render_click(ben, "body_keep_mine", %{})
-    assert stored(ctx).content == "Hello. Ben's line."
-    contents = Enum.map(Posts.live_stash(ctx.uuid, 1, stored(ctx).language).entries, & &1.content)
-    assert "Hello. Ann's paragraph." in contents
-    refute render(ben) =~ "body-conflict"
+    _ = render(view)
   end
 
-  @tag live_editing: false
-  test "Load theirs puts the stored body in the editor", ctx do
+  defp refuse_ben(ctx, flushed \\ "Hello. Ben's line.") do
     ann = open(ctx, @ann, "ann-o@example.com")
     ben = open(ctx, @ben, "ben-o@example.com")
-
     type_body(ann, "Hello. Ann's paragraph.")
     send(ann.pid, :autosave)
     _ = render(ann)
-
     type_body(ben, "Hello. Ben's line.")
     send(ben.pid, :autosave)
     _ = render(ben)
-
-    _ = render_click(ben, "body_load_theirs", %{})
-    assert assigns_of(ben).content == "Hello. Ann's paragraph."
-    refute assigns_of(ben).has_pending_changes
-    refute render(ben) =~ "body-conflict"
-    assert stored(ctx).content == "Hello. Ann's paragraph."
-  end
-
-  defp kept(ctx),
-    do: Enum.map(Posts.live_stash(ctx.uuid, 1, stored(ctx).language).entries, & &1.content)
-
-  defp refuse_ben(ctx) do
-    ann = open(ctx, @ann, "ann-o@example.com")
-    ben = open(ctx, @ben, "ben-o@example.com")
-    type_body(ann, "Hello. Ann's paragraph.")
-    send(ann.pid, :autosave)
-    _ = render(ann)
-    type_body(ben, "Hello. Ben's line.")
-    send(ben.pid, :autosave)
-    assert render(ben) =~ "body-conflict"
+    answer_flush(ben, flushed)
     {ann, ben}
   end
 
   @tag live_editing: false
-  test "repeated refused autosaves keep one copy and push out nobody else's", ctx do
-    lang = stored(ctx).language
-    :ok = Posts.keep_live_text(ctx.uuid, 1, lang, "CARL ONLY COPY")
+  test "a stale body save is refused: the writer's text is kept and theirs loaded", ctx do
     {_ann, ben} = refuse_ben(ctx)
-    big = String.duplicate("b", 110_000)
+    html = render(ben)
 
-    for i <- 1..11 do
-      type_body(ben, "Hello. Ben #{i} " <> big)
-      send(ben.pid, :autosave)
-      _ = render(ben)
-    end
-
-    assert "CARL ONLY COPY" in kept(ctx)
-    assert Enum.count(kept(ctx), &String.starts_with?(&1, "Hello. Ben")) == 1
     assert stored(ctx).content == "Hello. Ann's paragraph."
+    assert "Hello. Ben's line." in kept(ctx)
+    assert assigns_of(ben).content == "Hello. Ann's paragraph."
+    refute assigns_of(ben).has_pending_changes
+    assert html =~ "Yours was kept as a copy below"
+    assert html =~ "collab-stash"
+    refute html =~ "Post saved"
   end
 
   @tag live_editing: false
-  test "Load theirs keeps what was typed after the refusal", ctx do
-    {_ann, ben} = refuse_ben(ctx)
-    type_body(ben, "Hello. Ben's line. And a second paragraph he cares about.")
-    _ = render_click(ben, "body_load_theirs", %{})
+  test "keystrokes Leaf still held at the refusal are kept too", ctx do
+    {_ann, _ben} = refuse_ben(ctx, "Hello. Ben's line. And one more sentence.")
 
-    assert "Hello. Ben's line. And a second paragraph he cares about." in kept(ctx)
+    assert "Hello. Ben's line. And one more sentence." in kept(ctx)
+    refute "Hello. Ben's line." in kept(ctx)
+  end
+
+  @tag live_editing: false
+  test "Use this text puts the kept version back through a normal save", ctx do
+    {_ann, ben} = refuse_ben(ctx)
+    [entry] = assigns_of(ben).live_stash
+
+    _ =
+      render_click(ben, "collab_restore_stash", %{"index" => "0", "digest" => entry.digest})
+
+    send(ben.pid, :autosave)
+    _ = render(ben)
+    assert stored(ctx).content == "Hello. Ben's line."
+  end
+
+  @tag live_editing: false
+  test "editors refused again and again keep one copy each and push out nobody else's",
+       ctx do
+    lang = stored(ctx).language
+    :ok = Posts.keep_live_text(ctx.uuid, 1, lang, "CARL ONLY COPY")
+    ann = open(ctx, @ann, "ann-o@example.com")
+    ben = open(ctx, @ben, "ben-o@example.com")
+
+    for i <- 1..8 do
+      for {view, who} <- [{ann, "A"}, {ben, "B"}] do
+        type_body(view, "Hello. #{who}#{i}")
+        send(view.pid, :autosave)
+        _ = render(view)
+        flush_if_asked(view)
+      end
+    end
+
+    contents = kept(ctx)
+    assert "CARL ONLY COPY" in contents
+    assert Enum.count(contents, &String.starts_with?(&1, "Hello. A")) <= 1
+    assert Enum.count(contents, &String.starts_with?(&1, "Hello. B")) <= 1
+  end
+
+  @tag live_editing: false
+  test "a refusal whose copy cannot be kept replaces nothing and says so", ctx do
+    enable_german()
+    {:ok, _} = Publishing.add_language_to_post(ctx.slug, ctx.uuid, "de-DE", 1)
+    Application.put_env(:phoenix_kit_publishing, :live_keeper, {__MODULE__.Keeper, :fail})
+    on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :live_keeper) end)
+
+    ann = open(ctx, @ann, "ann-o@example.com")
+    ben = open(ctx, @ben, "ben-o@example.com")
+    type_body(ann, "Hello. Ann's paragraph.")
+    send(ann.pid, :autosave)
+    _ = render(ann)
+    type_body(ben, "Hello. Ben's line.")
+    send(ben.pid, :autosave)
+    html = render(ben)
+
+    assert html =~ "body-unkept"
+    assert assigns_of(ben).content == "Hello. Ben's line."
+    assert assigns_of(ben).has_pending_changes
+    assert stored(ctx).content == "Hello. Ann's paragraph."
+
+    # Leaving would lose it: a switch waits.
+    render_click(ben, "switch_language", %{"language" => "de-DE"})
+    answer_flush(ben, "Hello. Ben's line.")
+    assert assigns_of(ben).current_language == "en-US"
+
+    # Once a copy can be kept, Retry goes on as a refusal would.
+    Application.delete_env(:phoenix_kit_publishing, :live_keeper)
+    html = render_click(ben, "body_retry_keep", %{})
+    refute html =~ "body-unkept"
+    assert "Hello. Ben's line." in kept(ctx)
     assert assigns_of(ben).content == "Hello. Ann's paragraph."
   end
 
   @tag live_editing: false
-  test "a refusal whose copy cannot be kept says so", ctx do
-    Application.put_env(:phoenix_kit_publishing, :live_keeper, {__MODULE__.Keeper, :fail})
-    on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :live_keeper) end)
+  test "a refusal on the way to a switch keeps the text and switches", ctx do
+    enable_german()
+    {:ok, _} = Publishing.add_language_to_post(ctx.slug, ctx.uuid, "de-DE", 1)
+    ann = open(ctx, @ann, "ann-o@example.com")
+    ben = open(ctx, @ben, "ben-o@example.com")
+    type_body(ann, "Hello. Ann's paragraph.")
+    send(ann.pid, :autosave)
+    _ = render(ann)
 
-    {_ann, ben} = refuse_ben(ctx)
-    assert has_element?(ben, "#body-conflict-unkept")
+    type_body(ben, "Hello. Ben's line.")
+    render_click(ben, "switch_language", %{"language" => "de-DE"})
+    answer_flush(ben, "Hello. Ben's line.")
+    assert_patch(ben, 3000)
 
-    # Nor does Load theirs replace a text it could not keep.
-    _ = render_click(ben, "body_load_theirs", %{})
-    assert assigns_of(ben).content == "Hello. Ben's line."
-    assert render(ben) =~ "body-conflict"
-  end
-
-  @tag live_editing: false
-  test "Keep mine that cannot keep the stored text saves nothing and keeps the banner", ctx do
-    {_ann, ben} = refuse_ben(ctx)
-    Application.put_env(:phoenix_kit_publishing, :live_keeper, {__MODULE__.Keeper, :fail})
-    on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :live_keeper) end)
-
-    _ = render_click(ben, "body_keep_mine", %{})
+    assert "Hello. Ben's line." in kept(ctx, "en-US")
     assert stored(ctx).content == "Hello. Ann's paragraph."
-    assert render(ben) =~ "body-conflict"
   end
 
   @tag live_editing: false
@@ -198,10 +229,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
 
     type_body(ann, "Hello. Mine.")
     send(ann.pid, :autosave)
-    html = render(ann)
+    _ = render(ann)
+    answer_flush(ann, "Hello. Mine.")
 
     assert stored(ctx).content == "Theirs."
-    assert html =~ "body-conflict"
+    assert "Hello. Mine." in kept(ctx)
   end
 
   @tag live_editing: false
@@ -237,7 +269,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
 
     type_body(ann, "Text. Second.")
     send(ann.pid, :autosave)
-    refute render(ann) =~ "body-conflict"
+    refute render(ann) =~ "Yours was kept as a copy"
     {:ok, german} = Publishing.read_post_by_uuid(ctx.uuid, "de-DE", 1)
     assert german.content == "Text. Second."
   end
@@ -301,67 +333,30 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
       _ = render(view)
     end
 
-    html = render(ben)
-
     {:ok, german} = Publishing.read_post_by_uuid(ctx.uuid, "de-DE", 1)
     assert german.content == "Ann DE text."
-    assert html =~ "body-conflict"
-    kept = Enum.map(Posts.live_stash(ctx.uuid, 1, "de-DE").entries, & &1.content)
-    assert "Ben DE text." in kept
+    assert "Ben DE text." in kept(ctx, "de-DE")
   end
 
-  @tag live_editing: false
-  test "text typed after a refusal stays unsaved and kept through a fields-only save", ctx do
-    {_ann, ben} = refuse_ben(ctx)
+  # Answers Leaf's flush when the editor asked for one (a refusal).
+  defp flush_if_asked(view) do
+    receive do
+      {_ref, {:push_event, "leaf-command:content-editor", %{action: "flush", ref: ref}}} ->
+        send(
+          view.pid,
+          {:leaf_flushed,
+           %{
+             editor_id: "content-editor",
+             ref: ref,
+             markdown: assigns_of(view).content,
+             dirty: false
+           }}
+        )
 
-    type_body(ben, "Hello. Ben's line. PLUS LATER TEXT.")
-    render_change(ben, "update_meta", %{"title" => "Ben title", "_target" => ["title"]})
-    send(ben.pid, :autosave)
-    html = render(ben)
-
-    assert stored(ctx).metadata.title == "Ben title"
-    assert stored(ctx).content == "Hello. Ann's paragraph."
-    assert html =~ "body-conflict"
-    assert assigns_of(ben).has_pending_changes
-    assert "Hello. Ben's line. PLUS LATER TEXT." in kept(ctx)
-  end
-
-  @tag live_editing: false
-  test "a switch waits while the choice about a refused text is pending", ctx do
-    enable_german()
-    {:ok, _} = Publishing.add_language_to_post(ctx.slug, ctx.uuid, "de-DE", 1)
-    {_ann, ben} = refuse_ben(ctx)
-
-    render_click(ben, "switch_language", %{"language" => "de-DE"})
-    assert_push_event(ben, "leaf-command:content-editor", %{action: "flush", ref: ref}, 1000)
-
-    send(
-      ben.pid,
-      {:leaf_flushed,
-       %{
-         editor_id: "content-editor",
-         ref: ref,
-         markdown: "Hello. Ben's line.",
-         html: "",
-         dirty: false
-       }}
-    )
-
-    html = render(ben)
-    assert assigns_of(ben).current_language == "en-US"
-    assert html =~ "Keep mine"
-    assert html =~ "body-conflict"
-  end
-
-  @tag live_editing: false
-  test "Keep mine saves the screen's text even when it is the loaded one again", ctx do
-    {_ann, ben} = refuse_ben(ctx)
-    type_body(ben, "Hello.")
-    html = render_click(ben, "body_keep_mine", %{})
-
-    assert stored(ctx).content == "Hello."
-    refute html =~ "body-conflict"
-    assert "Hello. Ann's paragraph." in kept(ctx)
+        _ = render(view)
+    after
+      0 -> :ok
+    end
   end
 
   defmodule Keeper do
