@@ -1194,8 +1194,12 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     log_evicted(Collab.document_id(post_uuid, version_number, language), match?({:ok, _}, result))
 
     case result do
+      # Inside a caller's own transaction (a save keeping the body it writes
+      # over) the editors are told once that commits, by the caller.
       {:ok, true} ->
-        Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
+        unless repo.in_transaction?(),
+          do: Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
+
         :ok
 
       {:ok, false} ->

@@ -1028,6 +1028,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         Forms.maybe_update_slug_from_title(socket, title, force: true)
 
       has_changes = Collaborative.pending?(socket, new_form)
+    # The save kept the stored body inside its transaction; the other
+    # editors hear of the copy now that it has committed.
+    if doc = Collaborative.document(socket), do: Collab.live_stash_changed(doc)
+
 
       # Marking dirty without arming autosave meant the regenerated slug sat
       # unsaved until the writer happened to type elsewhere — the same hole
@@ -2762,10 +2766,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       socket.assigns.has_pending_changes and not socket.assigns[:readonly?] ->
         {:noreply, saved} = Persistence.perform_save(socket)
 
-        if saved.assigns.has_pending_changes do
-          {:blocked, saved}
-        else
-          {:ok, saved}
+        cond do
+          # A refused body waits for the writer's choice; leaving would put
+          # it out of sight unsaved.
+          saved.assigns.has_pending_changes and saved.assigns[:body_conflict] ->
+            {:blocked,
+             put_flash(
+               saved,
+               :warning,
+               gettext(
+                 "Choose \"Load theirs\" or \"Keep mine\" first: your text is not saved yet."
+               )
+             )}
+
+          saved.assigns.has_pending_changes ->
+            {:blocked, saved}
+
+          true ->
+            {:ok, saved}
         end
 
       true ->

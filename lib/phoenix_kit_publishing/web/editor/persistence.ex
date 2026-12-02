@@ -99,7 +99,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   end
 
   defp nothing_to_save(socket) do
-    socket = Helpers.mark_clean(socket)
+    socket =
+      if body_withheld?(socket),
+        do: keep_withheld_body(socket),
+        else: Helpers.mark_clean(socket)
 
     if socket.assigns[:is_autosaving],
       do: socket,
@@ -185,10 +188,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       Collaborative.live?(socket) ->
         params
 
+      # "Keep mine": this editor's body, whatever it is.
+      socket.assigns[:force_body_save] ->
+        Map.put(params, "content", content)
+
       # Refused once already: the body waits for the writer's choice (Load
-      # theirs / Keep mine) instead of being refused, and kept, again on
-      # every autosave. The fields still save.
-      socket.assigns[:body_conflict] and not socket.assigns[:force_body_save] ->
+      # theirs / Keep mine) instead of being refused again on every
+      # autosave. The fields still save; the body stays unsaved, and kept
+      # (`keep_withheld_body/1`).
+      socket.assigns[:body_conflict] ->
         params
 
       socket.assigns[:is_new_post] || socket.assigns[:is_new_translation] ->
@@ -764,6 +772,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   # just saved, else the one it had. A re-read may already hold another
   # writer's newer body; taking that would make this editor's next save
   # write over it unchecked.
+  # A body held back while a refusal stands (`put_body/2`): what is on
+  # screen is not saved and differs from the body this editor loaded.
+  defp body_withheld?(socket) do
+    socket.assigns[:body_conflict] == true and not socket.assigns[:force_body_save] and
+      not Collaborative.live?(socket) and
+      (socket.assigns[:content] || "") != (socket.assigns.post[:content] || "")
+  end
+
+  # The page stays unsaved (no Saved, the banner up) and its text is kept
+  # as this editor's copy — replacing its previous one — so nothing typed
+  # while the choice is pending exists only on screen.
+  defp keep_withheld_body(socket) do
+    %{uuid: uuid} = socket.assigns.post
+
+    kept =
+      keep_text(
+        uuid,
+        socket.assigns[:current_version] || 1,
+        socket.assigns.current_language,
+        socket.assigns.content || "",
+        run: socket.assigns[:body_run]
+      )
+
+    socket
+    |> Phoenix.Component.assign(:has_pending_changes, true)
+    |> Phoenix.Component.assign(:body_conflict_unkept, kept != :ok)
+    |> Collaborative.load_stash()
+  end
+
   defp with_body_baseline(refreshed_post, socket) do
     baseline =
       case socket.assigns[:sent_body] do
@@ -777,10 +814,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   end
 
   defp handle_post_save_success(socket, post) do
+    withheld? = body_withheld?(socket)
+
     socket =
-      socket
-      |> Phoenix.Component.assign(:body_conflict, false)
-      |> Phoenix.Component.assign(:body_conflict_unkept, false)
+      if withheld?,
+        do: socket,
+        else:
+          socket
+          |> Phoenix.Component.assign(:body_conflict, false)
+          |> Phoenix.Component.assign(:body_conflict_unkept, false)
 
     group_slug = socket.assigns.group_slug
     saved_fields = fields_to_save(socket)
@@ -794,7 +836,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     socket = Phoenix.LiveView.clear_flash(socket, :error)
 
     flash_message =
-      if socket.assigns.is_autosaving,
+      if socket.assigns.is_autosaving or withheld?,
         do: nil,
         else: gettext("Post saved")
 
@@ -839,7 +881,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       |> Forms.assign_form_with_tracking(form)
       |> Phoenix.Component.assign(:sent_body, nil)
       |> Collaborative.clear_hints(saved_fields)
-      |> Helpers.mark_clean()
+      |> then(&if(withheld?, do: keep_withheld_body(&1), else: Helpers.mark_clean(&1)))
       |> Phoenix.Component.assign(:editing_published_version, is_published)
       |> Phoenix.Component.assign(:saved_status, new_saved_status)
       |> Phoenix.Component.assign(:language_statuses, refreshed_post.language_statuses)

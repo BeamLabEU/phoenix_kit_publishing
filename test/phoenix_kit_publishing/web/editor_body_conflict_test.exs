@@ -310,6 +310,60 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
     assert "Ben DE text." in kept
   end
 
+  @tag live_editing: false
+  test "text typed after a refusal stays unsaved and kept through a fields-only save", ctx do
+    {_ann, ben} = refuse_ben(ctx)
+
+    type_body(ben, "Hello. Ben's line. PLUS LATER TEXT.")
+    render_change(ben, "update_meta", %{"title" => "Ben title", "_target" => ["title"]})
+    send(ben.pid, :autosave)
+    html = render(ben)
+
+    assert stored(ctx).metadata.title == "Ben title"
+    assert stored(ctx).content == "Hello. Ann's paragraph."
+    assert html =~ "body-conflict"
+    assert assigns_of(ben).has_pending_changes
+    assert "Hello. Ben's line. PLUS LATER TEXT." in kept(ctx)
+  end
+
+  @tag live_editing: false
+  test "a switch waits while the choice about a refused text is pending", ctx do
+    enable_german()
+    {:ok, _} = Publishing.add_language_to_post(ctx.slug, ctx.uuid, "de-DE", 1)
+    {_ann, ben} = refuse_ben(ctx)
+
+    render_click(ben, "switch_language", %{"language" => "de-DE"})
+    assert_push_event(ben, "leaf-command:content-editor", %{action: "flush", ref: ref}, 1000)
+
+    send(
+      ben.pid,
+      {:leaf_flushed,
+       %{
+         editor_id: "content-editor",
+         ref: ref,
+         markdown: "Hello. Ben's line.",
+         html: "",
+         dirty: false
+       }}
+    )
+
+    html = render(ben)
+    assert assigns_of(ben).current_language == "en-US"
+    assert html =~ "Keep mine"
+    assert html =~ "body-conflict"
+  end
+
+  @tag live_editing: false
+  test "Keep mine saves the screen's text even when it is the loaded one again", ctx do
+    {_ann, ben} = refuse_ben(ctx)
+    type_body(ben, "Hello.")
+    html = render_click(ben, "body_keep_mine", %{})
+
+    assert stored(ctx).content == "Hello."
+    refute html =~ "body-conflict"
+    assert "Hello. Ann's paragraph." in kept(ctx)
+  end
+
   defmodule Keeper do
     @moduledoc false
     def fail(_post_uuid, _version, _language, _text, _opts), do: {:error, :boom}
