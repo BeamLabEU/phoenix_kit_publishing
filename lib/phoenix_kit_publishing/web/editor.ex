@@ -1061,12 +1061,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     # Save now: a live document's room writes the body at once too. The
     # fields are saved either way; a body the room could not write is said
     # so instead of "Post saved".
+    socket = take_unproven_change(socket)
     body = Collaborative.flush_body(socket)
     {:noreply, socket} = Persistence.perform_save(socket)
 
     case body do
       :ok ->
         {:noreply, socket}
+
+      {:error, :copy_pending} ->
+        {:noreply, put_flash(socket, :warning, copy_pending_message())}
 
       {:error, reason} ->
         {:noreply,
@@ -1746,6 +1750,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       socket
       |> assign(:pending_after_flush, nil)
       |> assign(:flush_slow?, false)
+      |> take_unproven_change()
 
     # The body must be written before the editor moves on: a click that
     # left with the room's write refused would leave the text behind
@@ -1753,6 +1758,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     case Collaborative.flush_body(socket) do
       :ok ->
         action.(socket)
+
+      # The body is written; only a kept copy waits in the room, which
+      # keeps retrying it. Nothing to stay for.
+      {:error, :copy_pending} ->
+        {:noreply, socket} = action.(socket)
+        {:noreply, put_flash(socket, :warning, copy_pending_message())}
 
       {:error, reason} ->
         {:noreply, put_flash(socket, :error, body_not_written_message(reason))}
@@ -5136,6 +5147,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defp body_not_saved_message(_reason),
     do: gettext("The fields were saved, but the text was not. It is kept here; try again.")
+
+  # A page whose Leaf script has not shown it edits live by the time it
+  # acts does not: the editor edits on its own from here, with the change
+  # the script last reported (`Collaborative.settle_client_probe/1`).
+  defp take_unproven_change(socket) do
+    case Collaborative.settle_client_probe(socket) do
+      {socket, %{markdown: markdown}} when is_binary(markdown) ->
+        {:noreply, socket} = apply_leaf_change(socket, markdown)
+        socket
+
+      {socket, _} ->
+        socket
+    end
+  end
+
+  defp copy_pending_message,
+    do:
+      gettext(
+        "The text was saved, but a kept copy of earlier text could not be written yet. It is held and retried."
+      )
 
   defp body_not_written_message(:conflict),
     do:

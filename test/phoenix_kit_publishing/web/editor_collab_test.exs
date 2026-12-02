@@ -794,6 +794,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     )
 
     _ = render(ann)
+    # Not on the first change: a script that edits live gets a moment to
+    # send its operation.
+    assert is_binary(assigns_of(ann).collab_doc)
+    Process.sleep(1_200)
+    _ = render(ann)
     assert assigns_of(ann).collab_doc == nil
     assert assigns_of(ann).content == "Hello. Typed."
 
@@ -843,6 +848,116 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert render(ann) =~
              ~r/id="editor-document-people"[^>]*role="group"[^>]*aria-label="[^"]*is editing"/s or
              render(ann) =~ ~r/role="group"[^>]*aria-label="[^"]*is editing"/
+  end
+
+  defp live_setting(on?) do
+    previous = Application.get_env(:phoenix_kit_publishing, :live_editing, [])
+
+    Application.put_env(
+      :phoenix_kit_publishing,
+      :live_editing,
+      Keyword.delete(previous, :enabled)
+    )
+
+    on_exit(fn -> Application.put_env(:phoenix_kit_publishing, :live_editing, previous) end)
+    {:ok, _} = Settings.update_boolean_setting("publishing_live_editing", on?)
+  end
+
+  test "a page turning live mid-session never writes its screen over an occupied room", ctx do
+    live_setting(false)
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    assert assigns_of(ann).collab_doc == nil
+
+    {:ok, _} = Settings.update_boolean_setting("publishing_live_editing", true)
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+    type(ben, 6, " Ben typed.")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+
+    _ = render_patch(ann, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=en-US&v=1&x=1")
+    assert assigns_of(ann).collab_doc == doc
+    assert %{document: "Hello. Ben typed."} = Room.snapshot(Collab.room(doc))
+  end
+
+  test "a page that turns live mid-session is not dropped on a change before its operation",
+       ctx do
+    live_setting(false)
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {:ok, _} = Settings.update_boolean_setting("publishing_live_editing", true)
+
+    # A language switch joins the German room; the page did not mount again,
+    # so no ready comes.
+    _ = render_patch(ann, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=de-DE&v=1")
+    ref = assigns_of(ann).awaiting_buffer_ref
+
+    send(
+      ann.pid,
+      {:leaf_flushed, %{editor_id: "content-editor", ref: ref, markdown: "Hallo.", dirty: false}}
+    )
+
+    _ = render(ann)
+    assert assigns_of(ann).collab_doc == Collab.document_id(ctx.uuid, 1, "de-DE")
+
+    # A blur pushed the change before the 40 ms operation; the operation
+    # follows.
+    send(
+      ann.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: "Hallo. X", dirty: true}}
+    )
+
+    type(ann, 6, " X")
+    Process.sleep(1_200)
+    _ = render(ann)
+
+    refute assigns_of(ann).collab_unsupported?
+    assert assigns_of(ann).collab_doc == Collab.document_id(ctx.uuid, 1, "de-DE")
+  end
+
+  test "the catch-up after a first save takes nothing once somebody else has edited", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    %{revision: revision} = Room.snapshot(Collab.room(doc))
+
+    :sys.replace_state(ann.pid, fn state ->
+      put_in(state.socket.assigns[:collab_local_revision], revision)
+    end)
+
+    type(ben, 0, "Ben: ")
+    _ = render(ann)
+
+    send(
+      ann.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: "Hello. Stale.", dirty: true}}
+    )
+
+    _ = render(ann)
+    assert %{document: "Ben: Hello."} = Room.snapshot(Collab.room(doc))
+  end
+
+  test "Save says the text was saved when only a kept copy is still unwritten", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Mine.")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    pid = Collab.whereis(doc)
+
+    Application.put_env(:phoenix_kit_publishing, :live_keeper, {__MODULE__.Keeper, :fail})
+    on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :live_keeper) end)
+
+    :sys.replace_state(pid, fn state ->
+      key = {Collab.Store, doc}
+      Process.put(key, %{Process.get(key) | unkept: ["An earlier text."]})
+      state
+    end)
+
+    html = render_click(ann, "save", %{})
+    assert stored(ctx).content == "Hello. Mine."
+    assert html =~ "a kept copy of earlier text could not be written yet"
+    refute html =~ "the text was not"
+  end
+
+  defmodule Keeper do
+    @moduledoc false
+    def fail(_post_uuid, _version, _language, _text, _opts), do: {:error, :boom}
   end
 
   test "HTML mode is not offered while the document is live", ctx do

@@ -112,9 +112,24 @@ defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
   test "the component's send_update actions live editing uses still exist" do
     source = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "lib/leaf.ex"))
 
-    for action <- ~w(set_content revision apply_operation flush) do
+    for action <- ~w(set_content revision apply_operation flush mark_saved) do
       assert source =~ "def update(%{action: :#{action}",
              "Leaf no longer handles send_update action: :#{action}"
     end
+  end
+
+  test "the change event carries the dirty flag the guard decides on" do
+    source = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "lib/leaf.ex"))
+
+    assert source =~ ~s(dirty: Map.get(params, "dirty"),
+           "Leaf's change events no longer carry :dirty"
+  end
+
+  test "the client announces itself with a ready on mount" do
+    script =
+      File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "priv/static/assets/leaf.js"))
+
+    assert script =~ "this._announceState();"
+    assert script =~ ~s(pushEventTo(self.el, "ready")
   end
 end

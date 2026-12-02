@@ -743,7 +743,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
           do: ["title", "slug", "custom_fields"],
           else: ["title", "url_slug", "custom_fields"]
 
-      Map.merge(form, Map.take(socket.assigns.form, preserved_keys))
+      # Only what this editor changed: a field it did not touch takes the
+      # stored value, or a colleague's save of it that the re-read carries
+      # would read as this editor's change and be written back.
+      mine = Collaborative.changed_fields(socket)
+      Map.merge(form, Map.take(socket.assigns.form, Enum.filter(preserved_keys, &(&1 in mine))))
     end
   end
 

@@ -129,8 +129,9 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   # replaced that the caller has already written or kept. Ends the current
   # run too. `{:error, _}` when an edit it had to keep could not be kept:
   # the caller must not adopt then.
-  @spec prepare(Collab.document_id(), String.t(), String.t()) :: :ok | {:error, term()}
-  def prepare(document_id, text, held_text) do
+  @spec prepare(Collab.document_id(), String.t(), String.t(), integer() | nil) ::
+          :ok | {:error, term()}
+  def prepare(document_id, text, held_text, deadline \\ nil) do
     state = Process.get(key(document_id)) || fresh(nil)
 
     # An edit that reached the room after the caller took `held_text`: kept
@@ -140,15 +141,24 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
         do: keep(document_id, state.text),
         else: :ok
 
-    if result == :ok do
-      Process.put(key(document_id), %{
-        state
-        | run: new_run(),
-          pending: %{adopt: digest(text), held: digest(held_text), last: nil}
-      })
-    end
+    cond do
+      result != :ok ->
+        result
 
-    result
+      # The keep took so long that the caller has given up: no adoption
+      # follows, so none is prepared (a copy kept is harmless).
+      is_integer(deadline) and System.monotonic_time(:millisecond) >= deadline ->
+        {:error, :late}
+
+      true ->
+        Process.put(key(document_id), %{
+          state
+          | run: new_run(),
+            pending: %{adopt: digest(text), held: digest(held_text), last: nil}
+        })
+
+        :ok
+    end
   end
 
   @doc false

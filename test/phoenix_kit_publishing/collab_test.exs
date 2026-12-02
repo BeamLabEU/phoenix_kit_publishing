@@ -633,6 +633,7 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
       post: post
     } do
       {:ok, _} = Collab.ensure_room(doc)
+      Room.join(Collab.room(doc), "s-in", self(), %{name: "T"})
       pid = Collab.whereis(doc)
 
       hook = fn
@@ -760,6 +761,14 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
     setup do
       on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :live_keeper) end)
       :ok
+    end
+
+    test "a hand-over the caller has given up on prepares nothing", %{doc: doc} do
+      {:ok, _} = Store.load(doc)
+      past = System.monotonic_time(:millisecond) - 1
+
+      assert {:error, :late} = Store.prepare(doc, "New.", "Hello.", past)
+      assert %{pending: nil} = Process.get({Store, doc})
     end
 
     test "an edit the hand-over cannot keep stops the adoption", %{doc: doc} do

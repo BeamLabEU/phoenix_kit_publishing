@@ -169,6 +169,18 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   """
   @spec ensure_room(document_id()) :: {:ok, GenServer.name()} | {:error, term()}
   def ensure_room(document_id) do
+    case start_room(document_id) do
+      {:ok, name, _started?} -> {:ok, name}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
+  `ensure_room/1`, also saying whether this call started the room (`true`)
+  or found it running (`false`) — a room somebody else may already be in.
+  """
+  @spec start_room(document_id()) :: {:ok, GenServer.name(), boolean()} | {:error, term()}
+  def start_room(document_id) do
     name = room(document_id)
 
     spec = %{
@@ -201,10 +213,10 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
       {:ok, _pid} ->
         arm_idle(name)
         Store.clear_stale_conflict(document_id)
-        {:ok, name}
+        {:ok, name, true}
 
       {:error, {:already_started, _pid}} ->
-        {:ok, name}
+        {:ok, name, false}
 
       {:error, reason} ->
         {:error, reason}
@@ -396,7 +408,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   # replacing the one the run made (`Collab.Store`).
   @spec seal_run(document_id()) :: :ok | {:error, term()}
   def seal_run(document_id) do
-    in_room(document_id, fn -> Store.seal(document_id) end)
+    in_room(document_id, fn _deadline -> Store.seal(document_id) end)
   end
 
   @doc """
@@ -587,7 +599,8 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   # keeps any edit that reached the room after `held` was taken — and when
   # that edit cannot be kept, nothing is adopted.
   defp hand_over(name, document_id, content, held) do
-    with :ok <- in_room(document_id, fn -> Store.prepare(document_id, content, held) end) do
+    with :ok <-
+           in_room(document_id, &Store.prepare(document_id, content, held, &1)) do
       before = Room.snapshot(name)
       result = adopt_in_room(name, content)
 
@@ -658,13 +671,15 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
 
   defp run_before(state, deadline, caller, ref, fun) do
     if System.monotonic_time(:millisecond) < deadline,
-      do: send(caller, {ref, run_in_room(fun)})
+      do: send(caller, {ref, run_in_room(fun, deadline)})
 
     state
   end
 
-  defp run_in_room(fun) do
-    fun.()
+  # `fun` gets the deadline too, to check again before an effect that a
+  # caller who gave up must not see (`Store.prepare/4`).
+  defp run_in_room(fun, deadline) do
+    fun.(deadline)
   rescue
     e -> {:error, {:callback_failed, Exception.message(e)}}
   catch

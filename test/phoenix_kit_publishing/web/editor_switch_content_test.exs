@@ -133,7 +133,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorSwitchContentTest do
   defp switch(view, event, params, markdown, opts \\ []) do
     render_click(view, event, params)
     answer_flush(view, markdown, opts)
-    assert_patch(view, 1000)
+    # A live document waits a moment for the last operations before acting.
+    assert_patch(view, 3000)
   end
 
   defp leaf_payload(markdown, dirty? \\ true) do
@@ -350,7 +351,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorSwitchContentTest do
     assert original.available_versions == [1]
 
     answer_flush(view, "Last keystrokes before copying.", dirty: true)
-    assert_redirect(view, 1000)
+    assert_redirect(view, 3000)
 
     assert {:ok, original} = Publishing.read_post_by_uuid(ctx.uuid, "en-US", 1)
     assert {:ok, copy} = Publishing.read_post_by_uuid(ctx.uuid, "en-US", 2)
