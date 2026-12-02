@@ -35,6 +35,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.EditorFaces do
       :if={@people != []}
       class={["inline-flex items-center align-middle", @class]}
       title={@label}
+      role="group"
+      aria-label={@label}
       {@rest}
     >
       <%= if @core? do %>

@@ -425,6 +425,7 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
       post: post
     } do
       {:ok, _} = Collab.ensure_room(doc)
+      Room.join(Collab.room(doc), "s-in", self(), %{name: "T"})
 
       # Writer A commits "X" and stalls before telling the room…
       write_behind_the_rooms_back(post, "X")
@@ -783,6 +784,27 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
 
       Application.delete_env(:phoenix_kit_publishing, :live_keeper)
       _ = Store.flush(doc, %{document: "New.", revision: 2})
+      assert "Hello. typed" in stash_contents(post)
+    end
+
+    test "a room does not count as written while a kept copy is still unwritten", %{
+      doc: doc,
+      post: post
+    } do
+      {:ok, _} = Store.load(doc)
+      :ok = Store.prepare(doc, "New.", "Hello.")
+      :ok = Store.save(doc, %{document: "Hello. typed", revision: 1})
+      failing_keeper(:fail)
+      :ok = Store.save(doc, %{document: "New.", revision: 2})
+      # The outside write the room adopted.
+      write_behind_the_rooms_back(post, "New.")
+
+      # The body is written, but the room stays unwritten while the copy is.
+      assert {:error, :store} = Store.flush(doc, %{document: "New.", revision: 2})
+      assert body(post).content == "New."
+
+      Application.delete_env(:phoenix_kit_publishing, :live_keeper)
+      assert :ok = Store.flush(doc, %{document: "New.", revision: 2})
       assert "Hello. typed" in stash_contents(post)
     end
 

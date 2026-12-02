@@ -47,6 +47,8 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Posts
 
+  require Logger
+
   # How many texts a room remembers while its writes are refused. The text
   # it last agreed on with the row is kept apart and never dropped.
   @seen_limit 500
@@ -54,12 +56,11 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
   @impl true
   def load(document_id) do
     case read_row(document_id) do
-      {:ok, content, conflict?} ->
+      {:ok, content, _conflict?} ->
+        # A conflict flag an earlier room left on the row is cleared by
+        # `Collab.ensure_room/1` once this room has started, not here: this
+        # runs inside the room's init, which `start_child` waits on.
         agree(document_id, content)
-        # The room starts out holding what the row holds: a conflict a room
-        # before it left on the row is over (its text stays kept). Read
-        # without a lock; the row is locked only when there is a flag.
-        if conflict?, do: clear_stale_conflict(document_id)
         {:ok, %{document: content, revision: 0}}
 
       :error ->
@@ -175,6 +176,31 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
     retry_unkept(document_id)
     state = Process.get(key(document_id))
 
+    case write(document_id, document, snapshot, state) do
+      :ok -> unkept_answer(document_id)
+      other -> other
+    end
+  end
+
+  # A copy that still could not be kept keeps the room "unwritten": the
+  # room stays dirty, its next write (and its last, when it stops) tries
+  # again, and a room stopping with it says so in the log.
+  defp unkept_answer(document_id) do
+    case Process.get(key(document_id)) do
+      %{unkept: [_ | _] = unkept} ->
+        Logger.warning(
+          "[Publishing.Collab] #{document_id}: #{length(unkept)} kept cop(ies) of live text " <>
+            "could not be written yet; retrying"
+        )
+
+        {:error, :store}
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp write(document_id, document, snapshot, state) do
     with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id),
          :ok <-
            Posts.write_live_body(post_uuid, version, language, document, expected(state),
@@ -274,9 +300,17 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
 
   defp expected(%{agreed: agreed, seen: seen}), do: [agreed | seen]
 
-  defp clear_stale_conflict(document_id) do
-    with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
+  @doc false
+  # A room that has just loaded the row holds what the row holds: a conflict
+  # an earlier room left on it is over (its kept text stays). Read without a
+  # lock; the row is locked only to clear a flag that is set.
+  @spec clear_stale_conflict(Collab.document_id()) :: :ok | {:error, term()}
+  def clear_stale_conflict(document_id) do
+    with {:ok, _content, true} <- read_row(document_id),
+         {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
       Posts.clear_live_conflict(post_uuid, version, language)
+    else
+      _ -> :ok
     end
   end
 

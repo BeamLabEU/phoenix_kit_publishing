@@ -235,11 +235,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   `@content` reaches Leaf once, on its first render: the surface is
   `phx-update="ignore"`, so assigning a new value afterwards changes nothing
   on screen. A new document reaches the client through `action: :set_content`
-  alone. Every place that swapped the buffer — a language or version switch,
-  a lock takeover, a reload after someone else saved, a spectator sync — used
-  to push a `"set-content"` event instead, which core's MarkdownEditor hook
-  listened for and Leaf never did; so since the move to Leaf each of them
-  left the previous text in the editor until the page was reloaded.
+  alone: a language or version switch, a reload after someone else saved, a
+  kept text put back. (These once pushed a `"set-content"` event, which only
+  core's old MarkdownEditor hook listened for, and left the previous text on
+  screen.)
 
   `mark_saved` follows `has_pending_changes` as it stands when this is
   called, so the two clean-state trackers (`mark_clean/1`) keep agreeing:

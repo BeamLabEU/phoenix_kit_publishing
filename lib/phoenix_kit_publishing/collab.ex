@@ -200,6 +200,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
     case DynamicSupervisor.start_child(@supervisor, spec) do
       {:ok, _pid} ->
         arm_idle(name)
+        Store.clear_stale_conflict(document_id)
         {:ok, name}
 
       {:error, {:already_started, _pid}} ->
@@ -253,15 +254,15 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   # Past the lock's wait the write goes ahead on its own (the room's check
   # catches it); it never waits forever.
   defp locked_write(document_id, content, write) do
-    case in_order(document_id, fn -> write_and_adopt(document_id, content, write) end) do
-      {:error, :busy} ->
+    case locked(document_id, fn -> write_and_adopt(document_id, content, write) end) do
+      {:locked, result} ->
+        result
+
+      :timeout ->
         result = write.()
         # The room is told once the document is free again, off the
         # writer's path (it adopts only a text the row still holds).
         if match?({:ok, _}, result), do: notify_later(document_id, content)
-        result
-
-      result ->
         result
     end
   end
@@ -465,7 +466,6 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
     :exit, _reason -> :ok
   end
 
-  @doc false
   @setting "publishing_live_editing"
 
   @doc """
@@ -492,6 +492,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   @spec setting_key() :: String.t()
   def setting_key, do: @setting
 
+  @doc false
   # A live-editing option (`config :phoenix_kit_publishing, :live_editing`).
   @spec option(atom()) :: term()
   def option(key) do
@@ -628,7 +629,11 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
 
   # Runs `fun` inside the room's process (its store state lives there) and
   # answers what it answers. Touches only the process dictionary, never
-  # Leaf's own state.
+  # Leaf's own state. A room too busy to run it within @in_room_ms answers
+  # `{:error, :unavailable}`, and `fun` then never runs: a call that arrives
+  # after the caller gave up sees its deadline passed and does nothing.
+  @in_room_ms 2_000
+
   defp in_room(document_id, fun) do
     case whereis(document_id) do
       nil ->
@@ -637,16 +642,23 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
       pid ->
         caller = self()
         ref = make_ref()
+        deadline = System.monotonic_time(:millisecond) + @in_room_ms
 
-        :sys.replace_state(pid, fn state ->
-          send(caller, {ref, run_in_room(fun)})
-          state
-        end)
+        :sys.replace_state(
+          pid,
+          fn state ->
+            if System.monotonic_time(:millisecond) < deadline,
+              do: send(caller, {ref, run_in_room(fun)})
+
+            state
+          end,
+          @in_room_ms
+        )
 
         receive do
           {^ref, result} -> result
         after
-          1_000 -> {:error, :unavailable}
+          0 -> {:error, :unavailable}
         end
     end
   catch
@@ -692,18 +704,38 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   @lock_wait_ms 3_000
 
   defp in_order(document_id, fun) do
-    lock = {{__MODULE__, document_id}, self()}
-    nodes = [node() | Node.list()]
-    deadline = System.monotonic_time(:millisecond) + @lock_wait_ms
+    case locked(document_id, fun) do
+      {:locked, result} -> result
+      :timeout -> {:error, :busy}
+    end
+  end
 
-    if acquire(lock, nodes, deadline) do
-      try do
-        fun.()
-      after
-        :global.del_lock(lock, nodes)
-      end
+  # `{:locked, result}` once `fun` ran holding the document's lock,
+  # `:timeout` when the lock could not be had in time. Re-entrant: a process
+  # already holding it (an outside write handing its body over) runs `fun`
+  # directly, and only the outermost call releases the lock.
+  defp locked(document_id, fun) do
+    held = {__MODULE__, :holding, document_id}
+
+    if Process.get(held) do
+      {:locked, fun.()}
     else
-      {:error, :busy}
+      lock = {{__MODULE__, document_id}, self()}
+      nodes = [node() | Node.list()]
+      deadline = System.monotonic_time(:millisecond) + @lock_wait_ms
+
+      if acquire(lock, nodes, deadline) do
+        Process.put(held, true)
+
+        try do
+          {:locked, fun.()}
+        after
+          Process.delete(held)
+          :global.del_lock(lock, nodes)
+        end
+      else
+        :timeout
+      end
     end
   end
 

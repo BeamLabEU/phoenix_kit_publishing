@@ -836,6 +836,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert %{document: "Hello. Typed meanwhile."} = Room.snapshot(Collab.room(doc))
   end
 
+  test "the faces beside the document say who is editing, for screen readers too", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {_ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    assert render(ann) =~
+             ~r/id="editor-document-people"[^>]*role="group"[^>]*aria-label="[^"]*is editing"/s or
+             render(ann) =~ ~r/role="group"[^>]*aria-label="[^"]*is editing"/
+  end
+
   test "HTML mode is not offered while the document is live", ctx do
     {_ann, html} = open(ctx, @ann, "ann-live@example.com")
     assert html =~ ~s(data-deny-html-mode="true")
