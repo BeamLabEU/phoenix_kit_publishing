@@ -416,7 +416,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
 
     assert assigns_of(ann).leaf_collab.content == "Hallo."
     :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "de-DE"))
-    :ok = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
+    # The English room is empty now and may be idling out (writing first).
+    _ = Collab.flush(Collab.document_id(ctx.uuid, 1, "en-US"))
     assert stored(ctx, "de-DE").content == "Hallo."
     assert stored(ctx, "en-US").content == "Hello. Late."
 
@@ -780,6 +781,59 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
 
     assert_receive {:store, store}
     store
+  end
+
+  test "a Leaf script that does not edit live leaves the room, and its typing is saved", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    assert is_binary(assigns_of(ann).collab_doc)
+
+    # A stale bundle: no ready, no operations, only change events.
+    send(
+      ann.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: "Hello. Typed.", dirty: true}}
+    )
+
+    _ = render(ann)
+    assert assigns_of(ann).collab_doc == nil
+    assert assigns_of(ann).content == "Hello. Typed."
+
+    send(ann.pid, :autosave)
+    _ = render(ann)
+    assert stored(ctx).content == "Hello. Typed."
+  end
+
+  test "a Leaf script that edits live stays in the room", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Typed.")
+
+    send(
+      ann.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: "Hello. Typed.", dirty: true}}
+    )
+
+    _ = render(ann)
+    assert is_binary(assigns_of(ann).collab_doc)
+  end
+
+  test "keystrokes typed while a new document's first save ran reach its room", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    %{revision: revision} = Room.snapshot(Collab.room(doc))
+
+    # What a first save leaves behind (`maybe_adopt_local/3`): the document
+    # has just become live with the text of the save.
+    :sys.replace_state(ann.pid, fn state ->
+      put_in(state.socket.assigns[:collab_local_revision], revision)
+    end)
+
+    send(
+      ann.pid,
+      {:leaf_changed,
+       %{editor_id: "content-editor", markdown: "Hello. Typed meanwhile.", dirty: true}}
+    )
+
+    _ = render(ann)
+    assert %{document: "Hello. Typed meanwhile."} = Room.snapshot(Collab.room(doc))
   end
 
   test "HTML mode is not offered while the document is live", ctx do

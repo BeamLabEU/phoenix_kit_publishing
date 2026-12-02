@@ -77,6 +77,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:collab_left, nil)
     |> assign(:collab_fresh_mount?, fresh_mount?(socket))
     |> assign(:collab_ready_seen?, false)
+    # Whether the page's Leaf script edits live: it says so with its first
+    # `ready` or operation (`guard/2`).
+    |> assign(:collab_client?, false)
+    |> assign(:collab_unsupported?, false)
     |> assign(:body_contributed, MapSet.new())
     |> assign(:body_logged, %{})
     |> assign(:live_stash, [])
@@ -211,6 +215,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   end
 
   defp guard_live({:leaf_operation, op}, socket) do
+    socket =
+      socket
+      |> assign(:collab_client?, true)
+      |> assign(:collab_local_revision, nil)
+
     cond do
       handing_over?(socket) ->
         {:halt, to_previous_room(socket, op)}
@@ -223,10 +232,30 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
-  defp guard_live({:leaf_changed, _payload}, socket) do
+  defp guard_live({:leaf_changed, payload} = message, socket) do
     cond do
       handing_over?(socket) or may_not_write?(socket) ->
         {:halt, socket}
+
+      is_integer(socket.assigns[:collab_local_revision]) ->
+        {:halt, catch_up_local(socket, payload)}
+
+      # Typing reported by a surface that never sent an operation nor a
+      # ready: a Leaf script without live editing (a stale bundle). Its
+      # typing would never reach the room, the body never be written, and
+      # the indicator say Saved. The editor leaves the room and edits on its
+      # own for good; the change is handled again as a plain one.
+      not socket.assigns[:collab_client?] and Map.get(payload, :dirty) == true ->
+        Logger.warning(
+          "[Publishing.Editor] the editor's Leaf script does not edit live; editing on its own"
+        )
+
+        send(self(), message)
+
+        {:halt,
+         socket
+         |> leave()
+         |> assign(:collab_unsupported?, true)}
 
       socket.assigns.leaf_collab.reconcile ->
         # Leaf adopts this session's text wholesale next: the room's run
@@ -243,7 +272,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     first_on_fresh_page? =
       socket.assigns[:collab_fresh_mount?] and not socket.assigns[:collab_ready_seen?]
 
-    socket = assign(socket, :collab_ready_seen?, true)
+    # Only a Leaf script that edits live sends `ready`.
+    socket =
+      socket
+      |> assign(:collab_ready_seen?, true)
+      |> assign(:collab_client?, true)
 
     cond do
       handing_over?(socket) ->
@@ -277,6 +310,44 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   end
 
   defp handing_over?(socket), do: is_binary(socket.assigns[:awaiting_buffer_ref])
+
+  # A new post or translation has just become live with what was on screen
+  # at its first save (`maybe_adopt_local/3`). Keystrokes typed while that
+  # save ran were not in it, and the surface — which only starts sending
+  # operations now — reports them in its next change. Nobody else can have
+  # edited the brand-new document while its revision has not moved, so that
+  # text is the document: the room takes it. Once anything else happens the
+  # window is closed.
+  defp catch_up_local(socket, payload) do
+    %{room: room, session_id: session} = state = socket.assigns.leaf_collab
+    markdown = Map.get(payload, :markdown)
+    snapshot = Room.snapshot(room)
+    socket = assign(socket, :collab_local_revision, nil)
+
+    if is_binary(markdown) and Map.get(payload, :dirty) == true and
+         snapshot.revision == socket.assigns.leaf_collab.revision and
+         snapshot.revision == state.revision and markdown != snapshot.document do
+      result = Room.adopt(room, session, markdown)
+
+      Phoenix.PubSub.broadcast_from(
+        state.pubsub,
+        self(),
+        state.topic,
+        {:leaf_collab_adopted, result}
+      )
+
+      send_revision(result.revision)
+
+      socket
+      |> assign(:leaf_collab, %{state | content: markdown, revision: result.revision})
+      |> assign(:content, markdown)
+      |> contributed(socket.assigns.collab_doc)
+    else
+      socket
+    end
+  catch
+    :exit, _reason -> socket
+  end
 
   defp may_not_write?(socket),
     do: socket.assigns[:readonly?] == true or socket.assigns[:translation_locked?] == true
@@ -391,6 +462,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
+  @doc """
+  The document the editor has open: its live room's, or — not live — the
+  one its post, version and language name (nil for a post or translation
+  not saved yet).
+  """
+  @spec document(Phoenix.LiveView.Socket.t()) :: String.t() | nil
+  def document(socket) do
+    assigns = socket.assigns
+
+    case assigns[:collab_doc] do
+      doc when is_binary(doc) ->
+        doc
+
+      _ ->
+        with false <- assigns[:is_new_post] == true or assigns[:is_new_translation] == true,
+             %{uuid: uuid} when is_binary(uuid) <- assigns[:post],
+             version when is_integer(version) <- assigns[:current_version],
+             language when is_binary(language) <- assigns[:current_language] do
+          Collab.document_id(uuid, version, language)
+        else
+          _ -> nil
+        end
+    end
+  end
+
   defp put_conflict(socket, conflict) do
     case socket.assigns[:leaf_collab] do
       %{} = state -> assign(socket, :leaf_collab, %{state | conflict: conflict})
@@ -461,31 +557,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   end
 
   defp subscribe_post(nil), do: :ok
-
-  @doc """
-  The document the editor has open: its live room's, or — not live — the
-  one its post, version and language name (nil for a post or translation
-  not saved yet).
-  """
-  @spec document(Phoenix.LiveView.Socket.t()) :: String.t() | nil
-  def document(socket) do
-    assigns = socket.assigns
-
-    case assigns[:collab_doc] do
-      doc when is_binary(doc) ->
-        doc
-
-      _ ->
-        with false <- assigns[:is_new_post] == true or assigns[:is_new_translation] == true,
-             %{uuid: uuid} when is_binary(uuid) <- assigns[:post],
-             version when is_integer(version) <- assigns[:current_version],
-             language when is_binary(language) <- assigns[:current_language] do
-          Collab.document_id(uuid, version, language)
-        else
-          _ -> nil
-        end
-    end
-  end
 
   defp subscribe_post({group_slug, post_uuid}) do
     PublishingPubSub.subscribe_to_post_translations(group_slug, post_uuid)
@@ -609,6 +680,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     language = assigns[:current_language]
 
     with true <- enabled?(),
+         false <- assigns[:collab_unsupported?] == true,
          false <- assigns[:is_new_post] == true,
          false <- assigns[:is_new_translation] == true,
          uuid when is_binary(uuid) <- post && post[:uuid],
@@ -664,6 +736,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         socket
         |> assign(:leaf_collab, %{state | content: before, revision: result.revision})
         |> assign(:content, before)
+        |> assign(:collab_local_revision, result.revision)
+
+      %{revision: revision} ->
+        assign(socket, :collab_local_revision, revision)
 
       _ ->
         socket
@@ -791,6 +867,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:collab_left, left)
     |> assign(:live_stash, [])
     |> assign(:focus_kept, %{})
+    |> assign(:collab_local_revision, nil)
   end
 
   defp send_revision(revision) do
