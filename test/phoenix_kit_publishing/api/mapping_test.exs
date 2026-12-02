@@ -166,7 +166,7 @@ defmodule PhoenixKit.Modules.Publishing.API.MappingTest do
           ~w(group_not_active wrong_group no_translated_name not_configured other_library miss comments_unavailable)a ++
           ~w(password login forbidden invalid_kind empty_rule password_too_short rate_limited)a ++
           ~w(password_too_long no_defaults)a ++
-          ~w(conflict unavailable busy stash_failed store)a
+          ~w(conflict unavailable busy stash_failed store late)a
       )
 
     atoms =
