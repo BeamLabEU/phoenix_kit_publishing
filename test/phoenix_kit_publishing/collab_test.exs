@@ -275,6 +275,8 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
       post: post
     } do
       {:ok, _} = Collab.ensure_room(doc)
+      # Somebody is in the document, so the room does not idle out.
+      Room.join(Collab.room(doc), "s-in", self(), %{name: "T"})
 
       {:ok, _} = Posts.update_post(group, post, %{"content" => "Translated."}, publish: false)
       assert %{document: "Translated."} = Room.snapshot(Collab.room(doc))
@@ -288,6 +290,8 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
 
     test "is saved when the room stops right after", %{group: group, doc: doc, post: post} do
       {:ok, _} = Collab.ensure_room(doc)
+      # Somebody is in the document, so the room does not idle out.
+      Room.join(Collab.room(doc), "s-in", self(), %{name: "T"})
       {:ok, _} = Posts.update_post(group, post, %{"content" => "Translated."}, publish: false)
       %{applied: true} = edit(doc, 11, " Typed.")
 
@@ -304,6 +308,8 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
       post: post
     } do
       {:ok, _} = Collab.ensure_room(doc)
+      # Somebody is in the document, so the room does not idle out.
+      Room.join(Collab.room(doc), "s-in", self(), %{name: "T"})
       edit(doc, 6, " Mine.")
       write_behind_the_rooms_back(post, "Theirs.")
       assert {:error, :conflict} = Collab.flush(doc)
@@ -320,6 +326,8 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
       post: post
     } do
       {:ok, _} = Collab.ensure_room(doc)
+      # Somebody is in the document, so the room does not idle out.
+      Room.join(Collab.room(doc), "s-in", self(), %{name: "T"})
       edit(doc, 6, " Mine.")
       write_behind_the_rooms_back(post, "Theirs.")
       assert {:error, :conflict} = Collab.flush(doc)
