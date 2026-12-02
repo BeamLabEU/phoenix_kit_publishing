@@ -11,11 +11,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusSaveTest do
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Settings
+  alias PhoenixKitPublishing.Test.Repo, as: TestRepo
 
   @ann "019cce93-0000-7000-8000-0000000e0aa1"
 
   setup do
-    PhoenixKitPublishing.Test.Repo.query!(
+    TestRepo.query!(
       """
       INSERT INTO phoenix_kit_users (uuid, email, first_name, hashed_password, inserted_at, updated_at)
       VALUES ($1::uuid, 'ann-s@example.com', 'Ann', 'x', now(), now())
@@ -49,10 +51,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusSaveTest do
   end
 
   defp enable_german do
-    {:ok, _} = PhoenixKit.Settings.update_boolean_setting("languages_enabled", true)
+    {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
 
     {:ok, _} =
-      PhoenixKit.Settings.update_json_setting("languages_config", %{
+      Settings.update_json_setting("languages_config", %{
         "languages" => [
           %{
             "code" => "en-US",

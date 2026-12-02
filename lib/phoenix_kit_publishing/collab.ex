@@ -644,16 +644,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
         ref = make_ref()
         deadline = System.monotonic_time(:millisecond) + @in_room_ms
 
-        :sys.replace_state(
-          pid,
-          fn state ->
-            if System.monotonic_time(:millisecond) < deadline,
-              do: send(caller, {ref, run_in_room(fun)})
-
-            state
-          end,
-          @in_room_ms
-        )
+        :sys.replace_state(pid, &run_before(&1, deadline, caller, ref, fun), @in_room_ms)
 
         receive do
           {^ref, result} -> result
@@ -663,6 +654,13 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
     end
   catch
     :exit, _reason -> {:error, :unavailable}
+  end
+
+  defp run_before(state, deadline, caller, ref, fun) do
+    if System.monotonic_time(:millisecond) < deadline,
+      do: send(caller, {ref, run_in_room(fun)})
+
+    state
   end
 
   defp run_in_room(fun) do

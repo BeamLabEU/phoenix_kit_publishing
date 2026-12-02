@@ -824,20 +824,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     else
       expected = socket.assigns.post[:content] || ""
       language = socket.assigns.current_language
-
-      fn _locked_post, version ->
-        case version && DBStorage.get_content(version.uuid, language) do
-          %{content: stored} ->
-            if (stored || "") == expected, do: :ok, else: {:error, :body_changed}
-
-          _ ->
-            :ok
-        end
-      end
+      fn _locked_post, version -> same_body(version, language, expected) end
     end
   end
 
   defp body_check(_socket, _params), do: nil
+
+  defp same_body(nil, _language, _expected), do: :ok
+
+  defp same_body(version, language, expected) do
+    case DBStorage.get_content(version.uuid, language) do
+      %{content: stored} -> if (stored || "") == expected, do: :ok, else: {:error, :body_changed}
+      _ -> :ok
+    end
+  end
 
   defp handle_post_in_place_error(socket, :invalid_format) do
     {:noreply,

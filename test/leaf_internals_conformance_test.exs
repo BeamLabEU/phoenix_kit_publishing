@@ -10,6 +10,7 @@ defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
   use ExUnit.Case, async: true
 
   alias Leaf.Collab.Room
+  alias PhoenixKit.Modules.Publishing.Collab
 
   defmodule RecordingStore do
     @moduledoc false
@@ -30,7 +31,7 @@ defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
 
   setup do
     name = {:global, {__MODULE__, make_ref()}}
-    pubsub = PhoenixKit.Modules.Publishing.Collab.pubsub()
+    pubsub = Collab.pubsub()
     # The store tells this test what the room saved, by the document's id.
     me = :"leaf_internals_#{System.unique_integer([:positive])}"
     Process.register(self(), me)

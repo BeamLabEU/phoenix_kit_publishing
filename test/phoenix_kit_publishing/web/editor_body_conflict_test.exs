@@ -14,13 +14,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Settings
+  alias PhoenixKitPublishing.Test.Repo, as: TestRepo
 
   @ann "019cce93-0000-7000-8000-0000000d0aa1"
   @ben "019cce93-0000-7000-8000-0000000d0bb2"
 
   setup do
     for {uuid, email} <- [{@ann, "ann-o@example.com"}, {@ben, "ben-o@example.com"}] do
-      PhoenixKitPublishing.Test.Repo.query!(
+      TestRepo.query!(
         """
         INSERT INTO phoenix_kit_users (uuid, email, first_name, hashed_password, inserted_at, updated_at)
         VALUES ($1::uuid, $2, 'X', 'x', now(), now())
