@@ -95,13 +95,15 @@ defmodule PhoenixKitPublishing.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour, Settings API, and core infrastructure.
-      # Floor 3.5.0, the ecosystem-wide minimum core; it carries everything this
-      # module compiles against (the machine API `PhoenixKit.API`,
-      # `Storage.ResourceFolders`, `TreePicker`, `PhoenixKitWeb.Actor`,
-      # `Activity.log/3`, the `file_references/0` and `expected_schema/0`
-      # callbacks). Compound form, so the ceiling stays open through every core
-      # 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.5.0 and < 4.0.0"),
+      # Floor 3.7.0: the first core whose own Leaf requirement admits Leaf
+      # 0.13.7, which live editing needs (an older core cannot resolve with
+      # this module at all). It also carries everything this module compiles
+      # against (the machine API `PhoenixKit.API`, `Storage.ResourceFolders`,
+      # `TreePicker`, `PhoenixKitWeb.Actor`, `Activity.log/3`, the
+      # `file_references/0` and `expected_schema/0` callbacks). Compound form,
+      # so the ceiling stays open through every core 3.x (see
+      # test/core_pin_conformance_test.exs).
+      pk_dep(:phoenix_kit, ">= 3.7.0 and < 4.0.0"),
       # PhoenixKitAI owns the generic AI-translation pipeline that this module's
       # `AITranslatable` adapter plugs into. 0.17 ships ai_multilang_tabs/1,
       # which the group editor imports directly.
@@ -122,9 +124,12 @@ defmodule PhoenixKitPublishing.MixProject do
       # for live editing: the editor joins a `Leaf.Collab.Room` per document
       # (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`,
       # `{:leaf_conflict, …}` and `flush_now/1` answering a store conflict).
-      # Keep the ceiling open across later 0.x minors: a three-segment `~>`
-      # would strand hosts resolving a newer Leaf alongside core.
-      {:leaf, ">= 0.13.7 and < 1.0.0"},
+      # Ceiling below 0.14.0: live editing leans on Leaf internals that a minor
+      # may change — the room's process (`:sys.replace_state`), the room's
+      # call shapes, `Leaf.strip_denied/2`, the hook's broadcasts and the
+      # component's `send_update` actions — pinned by
+      # test/leaf_internals_conformance_test.exs. Raise it with that test.
+      {:leaf, ">= 0.13.7 and < 0.14.0"},
 
       # LiveView for admin pages
       {:phoenix_live_view, "~> 1.0"},

@@ -1,0 +1,119 @@
+defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
+  @moduledoc """
+  Live editing (`Publishing.Collab`, `Collab.Store`,
+  `Web.Editor.Collaborative`) leans on parts of Leaf that are not its
+  documented API, which is why `mix.exs` keeps Leaf below 0.14.0. Each such
+  part is pinned here, so a Leaf that changes one fails loudly instead of
+  quietly losing text. Raise the Leaf ceiling only together with this test.
+  """
+
+  use ExUnit.Case, async: true
+
+  alias Leaf.Collab.Room
+
+  defmodule RecordingStore do
+    @moduledoc false
+    @behaviour Leaf.Collab.Store
+
+    @impl true
+    def load(_document_id), do: {:ok, %{document: "Hello.", revision: 0}}
+
+    @impl true
+    def save(document_id, snapshot) do
+      send(String.to_existing_atom(document_id), {:saved, snapshot})
+      :ok
+    end
+
+    @impl true
+    def flush(_document_id, _snapshot), do: :ok
+  end
+
+  setup do
+    name = {:global, {__MODULE__, make_ref()}}
+    pubsub = PhoenixKit.Modules.Publishing.Collab.pubsub()
+    # The store tells this test what the room saved, by the document's id.
+    me = :"leaf_internals_#{System.unique_integer([:positive])}"
+    Process.register(self(), me)
+
+    {:ok, pid} =
+      Room.start_link(
+        name: name,
+        pubsub: pubsub,
+        topic: "leaf-internals-#{System.unique_integer([:positive])}",
+        document_id: Atom.to_string(me),
+        store: RecordingStore
+      )
+
+    # Linked to the test process, the room goes with it; stopping one that is
+    # already gone is fine.
+    on_exit(fn ->
+      try do
+        GenServer.stop(pid)
+      catch
+        :exit, _ -> :ok
+      end
+    end)
+
+    %{room: name, pid: pid}
+  end
+
+  test "the room's calls and their answers keep the shapes live editing reads", %{room: room} do
+    assert %{document: "Hello.", revision: 0, ops: _} = Room.snapshot(room)
+    assert :ok = Room.join(room, "s1", self(), %{name: "T"})
+
+    assert %{applied: true, document: "Hello. A", entry: %{}, revision: 1} =
+             Room.apply_operation(room, "s1", %{at: 6, remove: 0, insert: " A", revision: 0})
+
+    assert_receive {:saved, %{document: "Hello. A", revision: 1}}
+
+    assert %{document: "X.", revision: 2, entry: %{adopted: true}, ops: _} =
+             Room.adopt(room, "outside", "X.")
+
+    # The store hears an adoption through save/2, synchronously, like an edit.
+    assert_receive {:saved, %{document: "X.", revision: 2}}
+    assert :ok = Room.flush_now(room)
+    assert :ok = Room.leave(room, "s1")
+  end
+
+  test "the room is a gen_server whose process takes :sys.replace_state", %{pid: pid} do
+    test = self()
+
+    :sys.replace_state(pid, fn state ->
+      send(test, {:in_room, self()})
+      state
+    end)
+
+    assert_receive {:in_room, ^pid}
+  end
+
+  test "Leaf.strip_denied/2, which the editor's adoption test mirrors, exists" do
+    assert Code.ensure_loaded?(Leaf)
+    assert function_exported?(Leaf, :strip_denied, 2)
+  end
+
+  test "the hook's messages and assigns are the ones the guard handles" do
+    source = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "lib/leaf/collab.ex"))
+
+    for needle <- [
+          "handle_message({:leaf_operation, op}",
+          "handle_message({:leaf_collab_changed, result}",
+          "handle_message({:leaf_collab_adopted, result}",
+          "handle_message({:leaf_ready, %{markdown: markdown, revision: revision}}",
+          "handle_message({:leaf_changed, %{markdown: markdown}}",
+          "handle_message({:leaf_conflict, %{document_id: _}}",
+          "if state.reconcile do",
+          "conflict: false"
+        ] do
+      assert source =~ needle, "Leaf.Collab no longer has #{needle}"
+    end
+  end
+
+  test "the component's send_update actions live editing uses still exist" do
+    source = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "lib/leaf.ex"))
+
+    for action <- ~w(set_content revision apply_operation flush) do
+      assert source =~ "def update(%{action: :#{action}",
+             "Leaf no longer handles send_update action: :#{action}"
+    end
+  end
+end
