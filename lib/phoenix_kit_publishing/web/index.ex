@@ -16,6 +16,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
 
   @group_statuses Constants.group_statuses()
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
+  alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
@@ -83,6 +84,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
       |> assign(:enabled_languages, Publishing.enabled_language_codes())
       |> assign(:default_url_language, Publishing.get_primary_language_base())
       |> assign(:endpoint_url, "")
+      |> assign(:public_url_mode, PublicUrl.mode())
       |> assign(:date_time_settings, date_time_settings)
       |> assign(
         :default_language_name,
@@ -586,10 +588,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         <.icon name="hero-cog-6-tooth" class="w-4 h-4 sm:mr-1" />
                         <span class="hidden sm:inline">{gettext("Settings")}</span>
                       </.button>
-                      <%= if insight.published_count > 0 do %>
-                        <% public_url =
-                          @endpoint_url <>
-                            PublishingHTML.group_listing_path(@default_url_language, insight.slug) %>
+                      <% public_url =
+                        PublicUrl.absolute(
+                          Publishing.public_group_url(insight.slug, @default_url_language,
+                            mode: @public_url_mode
+                          ),
+                          @endpoint_url
+                        ) %>
+                      <%!-- No public page for the group (public pages off and
+                            no host hook): no Public button at all, rather
+                            than one that 404s. --%>
+                      <%= if public_url && insight.published_count > 0 do %>
                         <.button
                           href={public_url}
                           target="_blank"
@@ -602,7 +611,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                           <.icon name="hero-eye" class="w-4 h-4 sm:mr-1" />
                           <span class="hidden sm:inline">{gettext("Public")}</span>
                         </.button>
-                      <% else %>
+                      <% end %>
+                      <%= if public_url && insight.published_count == 0 do %>
                         <%!-- Same place in every card's row: disabled until a
                               post is published, with the reason as its hint --%>
                         <span

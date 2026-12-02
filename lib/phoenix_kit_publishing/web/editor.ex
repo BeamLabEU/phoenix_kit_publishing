@@ -39,6 +39,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.MediaFolders
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SlugHelpers
@@ -3526,7 +3527,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
     <%!-- Public URL (shown for published posts, mirrors the post listing) --%>
     <%= if Constants.published?(@form["status"]) && @public_url do %>
-      <% full_public_url = (assigns[:endpoint_url] || "") <> @public_url %>
+      <% full_public_url = PublicUrl.absolute(@public_url, assigns[:endpoint_url]) %>
       <p class="-mt-2 text-xs text-base-content/50 break-all">
         <span class="font-medium text-base-content/70">{gettext("Public URL")}:</span>
         <a
@@ -4943,7 +4944,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           id="post-access-panel"
           owner={{:post, @post[:uuid]}}
           scope={@phoenix_kit_current_scope}
-          public_url={@public_url && (assigns[:endpoint_url] || "") <> @public_url}
+          public_url={PublicUrl.absolute(@public_url, assigns[:endpoint_url])}
         />
       </div>
     </div>

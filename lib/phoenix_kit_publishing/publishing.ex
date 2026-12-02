@@ -31,6 +31,7 @@ defmodule PhoenixKit.Modules.Publishing do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PermissionBackfill
   alias PhoenixKit.Modules.Publishing.PostAccess.FileGuard
+  alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.SlugHelpers
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
   # ============================================================================
@@ -77,6 +78,18 @@ defmodule PhoenixKit.Modules.Publishing do
           {:ok, %{String.t() => non_neg_integer()}} | {:error, atom()}
   defdelegate category_counts(group_slug, opts \\ []),
     to: PhoenixKit.Modules.Publishing.Web.Controller.Listing
+
+  @doc """
+  The public address the admin links to for a post, or `nil` when it has
+  none: the host's `:public_url` hook when configured, else Publishing's own
+  public path while `publishing_public_enabled` is on. See `PublicUrl`.
+  """
+  defdelegate public_post_url(group_slug, post, language, opts \\ []),
+    to: PublicUrl,
+    as: :post_url
+
+  @doc "The public address of a group's listing, or `nil`; see `public_post_url/4`."
+  defdelegate public_group_url(group_slug, language, opts \\ []), to: PublicUrl, as: :group_url
 
   defdelegate get_language_info(language_code), to: LanguageHelpers
   defdelegate enabled_language_codes(), to: LanguageHelpers

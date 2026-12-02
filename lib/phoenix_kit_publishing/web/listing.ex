@@ -14,6 +14,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.ListingCache
+  alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.StaleFixer
@@ -66,6 +67,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       # Faces of whoever has a post open in the editor (presence).
       |> PostEditors.attach(group_slug)
       |> assign(:endpoint_url, "")
+      # Where the Public button and each row's address point: the host's
+      # `:public_url` hook, Publishing's own pages, or nowhere (`PublicUrl`).
+      |> assign(:public_url_mode, PublicUrl.mode())
       |> assign(:date_time_settings, load_date_time_settings())
       |> assign(:pending_post_updates, %{})
       |> assign(:visible_count, 20)
@@ -1035,6 +1039,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     <div class="container flex-col mx-auto px-4 py-6">
       <% group_slug = (@current_group && @current_group["slug"]) || @group_slug || "your-group" %>
       <% has_published = Map.get(@post_status_counts, Constants.status_published(), 0) > 0 %>
+      <% group_public_url =
+        has_published &&
+          PublicUrl.absolute(
+            Publishing.public_group_url(group_slug, @default_url_language, mode: @public_url_mode),
+            @endpoint_url
+          ) %>
       <%!-- The group's name is the page title, which the admin layout's trail
         already shows (with the way back to Publishing); no second heading.
         The header row's left side carries the post filter instead. --%>
@@ -1080,8 +1090,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             (icon-only) and Create Post takes its own. --%>
           <div class="flex items-center gap-1">
             <.button
-              :if={has_published}
-              href={@endpoint_url <> PublishingHTML.group_listing_path(@default_url_language, group_slug)}
+              :if={group_public_url}
+              href={group_public_url}
               target="_blank"
               rel="noopener"
               variant="ghost"
@@ -1218,13 +1228,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                   "group" %>
               <%!-- Public URLs and edit links use the site's primary URL language. --%>
               <% public_path =
-                PublishingHTML.build_post_url(post_group, post, @default_url_language, date_counts) %>
+                Publishing.public_post_url(post_group, post, @default_url_language,
+                  date_counts: date_counts,
+                  mode: @public_url_mode
+                ) %>
               <.post_row
                 post={post}
                 trashed={@post_view_mode == "trashed"}
                 edit_url={post_edit_url(post_group, post, @default_url_language)}
                 public_path={public_path}
-                public_url={@endpoint_url <> public_path}
+                public_url={PublicUrl.absolute(public_path, @endpoint_url)}
                 date_text={
                   post_date_text(post, @phoenix_kit_current_user, @date_time_settings)
                 }
@@ -1267,8 +1280,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   attr :post, :map, required: true
   attr :trashed, :boolean, default: false
   attr :edit_url, :string, required: true
-  attr :public_path, :string, required: true
-  attr :public_url, :string, required: true
+  attr :public_path, :string, default: nil
+
+  attr :public_url, :string,
+    default: nil,
+    doc: "the post's public address, nil when it has none (`PublicUrl`)"
+
   attr :date_text, :string, default: nil
   attr :activity, :map, default: nil, doc: "`%{updated_at:, editor:}` or nil"
   attr :views, :integer, default: nil
@@ -1352,7 +1369,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             <.icon name="hero-eye" class="w-3.5 h-3.5" /> {@views}
           </span>
           <a
-            :if={Constants.published?(@status) and not @trashed}
+            :if={Constants.published?(@status) and not @trashed and @public_url}
             href={@public_url}
             target="_blank"
             rel="noopener"

@@ -140,7 +140,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   # ============================================================================
 
   @doc """
-  Builds the public URL for a post.
+  The public address the editor shows for a post (`Publishing.public_post_url/4`:
+  the host's `:public_url` hook, else Publishing's own page while public pages
+  are on), or `nil`: not published, no slug or date yet, or no public page.
+  A path (`/…`) or an absolute URL; `PublicUrl.absolute/2` makes it an href.
   """
   @spec build_public_url(map(), String.t() | nil) :: String.t() | nil
   def build_public_url(post, language) do
@@ -165,7 +168,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
 
   defp build_slug_mode_url(group_slug, post, language) do
     if post.slug do
-      PublishingHTML.build_post_url(group_slug, post, language)
+      Publishing.public_post_url(group_slug, post, language)
     else
       nil
     end
@@ -174,7 +177,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   defp build_timestamp_mode_url(group_slug, post, language) do
     if post.metadata.published_at do
       case DateTime.from_iso8601(post.metadata.published_at) do
-        {:ok, _datetime, _} -> PublishingHTML.build_post_url(group_slug, post, language)
+        {:ok, _datetime, _} -> Publishing.public_post_url(group_slug, post, language)
         _ -> nil
       end
     else

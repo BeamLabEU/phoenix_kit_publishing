@@ -2765,6 +2765,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   # language unreachable from listing links — cards on /de/... linked the
   # primary slug. When the language does NOT resolve (post has no content in
   # it), the old chain applies unchanged.
+  @doc """
+  The URL slug a post's public address uses in `language`: the stored
+  per-language slug, else `:url_slug`, else `metadata.url_slug`, else the
+  post's `:slug`. Never derived from the title. `PublicUrl` hands it to the
+  host's `:public_url` hook as the post's `:url_slug`.
+  """
+  @spec post_url_slug(map(), String.t() | nil) :: String.t() | nil
+  def post_url_slug(post, nil), do: post_url_slug_fallback(post)
+  def post_url_slug(post, language), do: get_url_slug_for_language(post, language)
+
+  defp post_url_slug_fallback(post) do
+    Enum.find_value(
+      [
+        Map.get(post, :url_slug),
+        is_map(Map.get(post, :metadata)) && Map.get(post.metadata, :url_slug),
+        Map.get(post, :slug)
+      ],
+      &(&1 not in [nil, "", false] && &1)
+    )
+  end
+
   defp get_url_slug_for_language(post, language) do
     language_slugs = Map.get(post, :language_slugs) || %{}
 
