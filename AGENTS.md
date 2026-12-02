@@ -229,6 +229,22 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `group_listing_path/3`, `build_post_url/4`, `build_public_path_with_time/4`,
   `feed_path/3`, `term_archive_path/3`. Never hand-roll prefix logic in an admin
   template; the prefix, the locale segment and the per-language slug all vary.
+- **An admin "view public" link goes through `PublicUrl`** —
+  `Publishing.public_post_url/4` / `public_group_url/3` (`PublicUrl.post_url/4`,
+  `group_url/3`), made an href with `PublicUrl.absolute/2`, and is hidden when
+  it answers `nil`. The answer is the host's hook
+  (`config :phoenix_kit_publishing, :public_url, MyApp.PublishingUrls`, a module
+  with `@behaviour PhoenixKit.Modules.Publishing.PublicUrl`:
+  `post_url(post, language, group_slug)` and `group_url(group_slug, language)`,
+  each a path, an absolute URL or `nil`; the post map carries `:url_slug`
+  resolved through `Web.HTML.post_url_slug/2`, never title-derived), else
+  `Web.HTML`'s own builders while `publishing_public_enabled` is on, else `nil`
+  (no link rather than a 404). A raising or malformed hook answer is logged
+  and read as `nil`. Lists read `PublicUrl.mode/0` once (`:public_url_mode`
+  assign) and pass it as `mode:`. Public-page rendering (canonical URLs,
+  feeds, redirects, OG) never reads the hook. Admin URL *previews* (the
+  translation slug's "Preview:" line, the new-group URL pattern) are not links
+  and stay on `Web.HTML`. `web/public_url_links_test.exs`.
 - **Routing is the route-module pattern.** `route_module/0` returns
   `PhoenixKitPublishing.Routes`; `admin_routes/0` and `admin_locale_routes/0`
   each declare every admin path (the localized variant adds the `:locale` segment
@@ -875,7 +891,7 @@ Site-wide keys, all read through `PhoenixKit.Settings`.
 | Key | Default | Description |
 |-----|---------|-------------|
 | `publishing_enabled` | `false` | Master on/off switch (via `enable_system/0`) |
-| `publishing_public_enabled` | `true` | Serve public routes |
+| `publishing_public_enabled` | `true` | Serve public routes. Off and no `:public_url` hook: the admin shows no public links (`PublicUrl`) |
 | `publishing_posts_per_page` | `20` | Listing pagination size (clamped 1–200) |
 | `publishing_pagination_style` | `"numbered"` | The listing pager (`Web.HTML.pager/1`): `numbered` (first, last, the current page ±2, ±1 on a phone, Previous/Next), `compact` (Previous, "Page 7 of 62", Next and a GET go-to-page box) or `simple` (Previous/Next only); anything else is `numbered`. Read per request, not part of any cache. Every style wraps rather than widening the page |
 | `publishing_reading_wpm` | `200` | Words per minute for the reading-time estimate (clamped 50–1000) |

@@ -398,6 +398,45 @@ config :phoenix_kit_publishing, public_url_prefix: "/"
 Old URLs under the kit prefix 301 to the new ones. Core's sitemap still lists
 the kit-prefixed URLs until its Publishing source reads this setting.
 
+## Public links in the admin when the host renders posts itself
+
+The editor ("Public URL", View Public, the access panel's links), the group's
+post list (the Public button, each row's address) and the group cards link to
+a post's public page. By default that is Publishing's own page while
+`publishing_public_enabled` is on; with it off they show no public link at
+all, rather than one that 404s.
+
+A host that turns Publishing's public pages off and shows posts at its own URLs
+points those links there with a hook module:
+
+```elixir
+config :phoenix_kit_publishing, :public_url, MyApp.PublishingUrls
+```
+
+```elixir
+defmodule MyApp.PublishingUrls do
+  @behaviour PhoenixKit.Modules.Publishing.PublicUrl
+
+  # post: the admin's post map; :url_slug is the slug its address uses in
+  # `language` (the stored per-language slug, else the post slug).
+  @impl true
+  def post_url(%{url_slug: slug}, _language, "pages"), do: "/choirmasters/#{slug}/"
+  def post_url(_post, _language, _group_slug), do: nil
+
+  @impl true
+  def group_url("pages", _language), do: "/choirmasters/"
+  def group_url(_group_slug, _language), do: nil
+end
+```
+
+Both callbacks answer a path (prefixed with the admin's own scheme and host),
+an absolute URL, or `nil` for no public page (no link shown). The hook wins over
+`publishing_public_enabled` and is read only by the admin: the public pages,
+feeds and sitemap are unaffected. `Publishing.public_post_url/4` and
+`Publishing.public_group_url/3` answer the same addresses from code. Secret
+links and "preview as anonymous" append their query parameter to the post's
+address, so answer `nil` for a protected post if your page does not honour them.
+
 ## Importing posts from code
 
 `PhoenixKit.Modules.Publishing.import_post/3` creates a post with everything it
@@ -554,7 +593,7 @@ Supported components: `Image`, `Hero`, `CTA`, `Headline`, `Subheadline`, `Video`
 | Key | Default | Description |
 |-----|---------|-------------|
 | `publishing_enabled` | `false` | Enable/disable module |
-| `publishing_public_enabled` | `true` | Show public routes |
+| `publishing_public_enabled` | `true` | Show public routes. Off: the admin shows no public links unless a `:public_url` hook gives them (see above) |
 | `publishing_posts_per_page` | `20` | Listing pagination (1–200) |
 | `publishing_pagination_style` | `"numbered"` | The listing pager: `numbered` (windowed page numbers), `compact` ("Page 7 of 62" with a go-to-page box) or `simple` (Previous / Next) |
 | `publishing_reading_wpm` | `200` | Words per minute for the reading time (50–1000) |
