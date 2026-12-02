@@ -256,16 +256,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         {:cont, arm_client_probe(socket, message)}
 
       socket.assigns.leaf_collab.reconcile ->
-        # Leaf adopts this session's text wholesale next: the room's text is
-        # kept and its run ends first (`Collab.Store`). When that cannot be
-        # done, nothing is adopted over it; the session stays reconciling.
-        case Collab.seal_run(socket.assigns.collab_doc) do
-          :ok ->
-            {:cont, contributed(socket, socket.assigns.collab_doc)}
-
-          {:error, _} ->
-            {:halt, Phoenix.LiveView.put_flash(socket, :error, unkept_room_message())}
-        end
+        before_reconcile(socket)
 
       true ->
         {:cont, socket}
@@ -320,6 +311,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   end
 
   defp guard_live(_message, socket), do: {:cont, socket}
+
+  # Leaf adopts this session's text wholesale next: the room's text is kept
+  # and its run ends first (`Collab.Store`). When that cannot be done,
+  # nothing is adopted over it; the session stays reconciling.
+  defp before_reconcile(socket) do
+    case Collab.seal_run(socket.assigns.collab_doc) do
+      :ok -> {:cont, contributed(socket, socket.assigns.collab_doc)}
+      {:error, _} -> {:halt, Phoenix.LiveView.put_flash(socket, :error, unkept_room_message())}
+    end
+  end
 
   defp drop_unsupported(socket) do
     Logger.warning(

@@ -2789,9 +2789,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
              put_flash(
                saved,
                :warning,
-               gettext(
-                 "Choose \"Load theirs\" or \"Keep mine\" first: your text is not saved yet."
-               )
+               gettext(~s(Choose "Load theirs" or "Keep mine" first: your text is not saved yet.))
              )}
 
           saved.assigns.has_pending_changes ->
