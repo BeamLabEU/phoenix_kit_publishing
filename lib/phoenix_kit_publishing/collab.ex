@@ -289,8 +289,14 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
     try do
       Task.Supervisor.start_child(PhoenixKit.TaskSupervisor, notify)
     catch
-      # No task supervisor (a bare host): an unsupervised task then.
-      :exit, _ -> Task.start(notify)
+      # No task supervisor: the room is not told. Nothing is lost — its
+      # next write meets the changed row as a conflict and keeps its text.
+      :exit, reason ->
+        Logger.warning(
+          "[Publishing.Collab] could not hand a late write to the room: #{inspect(reason)}"
+        )
+
+        :ok
     end
   end
 
