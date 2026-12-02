@@ -159,14 +159,14 @@ defmodule PhoenixKit.Modules.Publishing.API.MappingTest do
         # Live editing (`Collab`, `Posts.write_live_body/5`): a room's
         # store refusing a body changed outside it, a room that cannot
         # start, the document's lock not had in time, a kept copy that
-        # could not be written. No API tool writes through a room: a body
+        # could not be written (the room's store answering `:store`). No API tool writes through a room: a body
         # write goes through `Collab.write_body/5`, which answers what the
         # write itself answers.
         @error_atoms ++
           ~w(group_not_active wrong_group no_translated_name not_configured other_library miss comments_unavailable)a ++
           ~w(password login forbidden invalid_kind empty_rule password_too_short rate_limited)a ++
           ~w(password_too_long no_defaults)a ++
-          ~w(conflict unavailable busy stash_failed)a
+          ~w(conflict unavailable busy stash_failed store)a
       )
 
     atoms =
