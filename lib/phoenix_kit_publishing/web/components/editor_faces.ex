@@ -8,7 +8,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.EditorFaces do
   stack of initials (spans only, valid inside the buttons it sits in), so
   the faces show on a released core too.
 
-  `people` is a list of `%{user, name, uuid}` (`PresenceHelpers.faces/2`).
+  `people` is a list of `%{user, name, uuid}` (`PresenceHelpers.faces/2`),
+  each optionally with a `:detail` (e.g. the languages someone is in) that
+  is added to the tooltip and label but never to the name the initials
+  come from.
   """
 
   use Phoenix.Component
@@ -120,10 +123,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.EditorFaces do
   defp initial(_name), do: "?"
 
   defp names_label(people) do
-    case Enum.map(people, & &1.name) do
+    case Enum.map(people, &label_name/1) do
       [] -> nil
       [one] -> gettext("%{name} is editing", name: one)
       names -> gettext("%{names} are editing", names: Enum.join(names, ", "))
     end
   end
+
+  defp label_name(%{detail: detail, name: name}) when is_binary(detail) and detail != "",
+    do: "#{name} (#{detail})"
+
+  defp label_name(%{name: name}), do: name
 end

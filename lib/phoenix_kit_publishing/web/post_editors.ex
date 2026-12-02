@@ -95,7 +95,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
         %{
           user:
             Map.get(assigns.editors[:users] || %{}, first.user_uuid) || %{email: first.user_email},
-          name: name_with_languages(first.user_name, languages),
+          name: first.user_name,
+          detail: Enum.map_join(languages, ", ", &String.upcase/1),
           uuid: first.user_uuid
         }
       end)
@@ -113,9 +114,4 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
     </span>
     """
   end
-
-  defp name_with_languages(name, []), do: name
-
-  defp name_with_languages(name, languages),
-    do: "#{name} (#{Enum.map_join(languages, ", ", &String.upcase/1)})"
 end
