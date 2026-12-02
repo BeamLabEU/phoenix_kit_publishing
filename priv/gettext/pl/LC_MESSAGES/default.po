@@ -441,8 +441,8 @@ msgstr "Nie udało się przywrócić tej grupy."
 msgid "Couldn't restore this post."
 msgstr "Nie udało się przywrócić tego wpisu."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:898
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1011
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:894
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1007
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this post."
 msgstr "Nie udało się zapisać tego wpisu."
@@ -919,8 +919,8 @@ msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyph
 msgstr "Nieprawidłowy format sluga. Używaj tylko małych liter, cyfr i łączników (np. my-group-name)"
 
 #: lib/phoenix_kit_publishing/web/editor/persistence.ex:847
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:973
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1049
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:969
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1045
 #, elixir-autogen, elixir-format
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-post-title)"
 msgstr "Nieprawidłowy format sluga. Używaj tylko małych liter, cyfr i łączników (np. my-post-title)"
@@ -1776,7 +1776,7 @@ msgstr "Przechowuj w :persistent_term, aby odczyty trwały poniżej mikrosekundy
 msgid "That publishing group already exists"
 msgstr "Taka grupa publikacji już istnieje"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1022
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1018
 #, elixir-autogen, elixir-format
 msgid "That slug is already used by another post in this group. Please choose a different one."
 msgstr "Ten slug jest już używany przez inny wpis w tej grupie. Wybierz inny."
@@ -1802,7 +1802,7 @@ msgstr "Nie znaleziono żądanej strony. Wyświetlono najbliższe dopasowanie."
 msgid "The requested group could not be found."
 msgstr "Nie znaleziono żądanej grupy."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1026
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1022
 #, elixir-autogen, elixir-format
 msgid "The slug \"%{slug}\" is already used by another post in this group. Choose a different slug or change the title."
 msgstr "Slug „%{slug}” jest już używany przez inny wpis w tej grupie. Wybierz inny slug lub zmień tytuł."
@@ -1868,7 +1868,7 @@ msgid "This prompt predates the current format and may mistranslate. Click to up
 msgstr "Ten prompt pochodzi sprzed obecnego formatu i może tłumaczyć błędnie. Kliknij, aby go zaktualizować."
 
 #: lib/phoenix_kit_publishing/web/editor/persistence.ex:858
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:984
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:980
 #, elixir-autogen, elixir-format
 msgid "This slug is reserved because it's a language code (like 'en', 'es', 'fr'). Please choose a different slug to avoid routing conflicts."
 msgstr "Ten slug jest zarezerwowany, ponieważ jest kodem języka (np. „en”, „es”, „fr”). Wybierz inny slug, aby uniknąć konfliktów routingu."
@@ -1907,7 +1907,7 @@ msgstr "Do opublikowania wymagany jest tytuł"
 msgid "Title is required to save."
 msgstr "Do zapisania wymagany jest tytuł."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:999
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:995
 #, elixir-autogen, elixir-format
 msgid "Title is required."
 msgstr "Tytuł jest wymagany."
@@ -4641,7 +4641,7 @@ msgstr "%{user} edytuje teraz %{language} (źródło). Edycja zostanie wstrzyman
 msgid "%{language} is being edited by %{user} right now. Their editing pauses while the translation runs, and the translation replaces their text."
 msgstr "%{user} edytuje teraz %{language}. Edycja zostanie wstrzymana na czas tłumaczenia, a tłumaczenie zastąpi tekst."
 
-#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:126
+#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:129
 #, elixir-autogen, elixir-format
 msgid "%{names} are editing"
 msgstr "%{names} edytują"
@@ -4651,7 +4651,7 @@ msgstr "%{names} edytują"
 msgid "%{name} changed this too — your value is kept and will be saved."
 msgstr "%{name} też to zmienił(a) — Twoja wartość zostaje i zostanie zapisana."
 
-#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:125
+#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:128
 #, elixir-autogen, elixir-format
 msgid "%{name} is editing"
 msgstr "%{name} edytuje"
@@ -4724,7 +4724,7 @@ msgstr "Ta wersja już nie istnieje, więc nie można jej edytować."
 msgid "also editing"
 msgstr "też edytują"
 
-#: lib/phoenix_kit_publishing/web/post_editors.ex:112
+#: lib/phoenix_kit_publishing/web/post_editors.ex:113
 #, elixir-autogen, elixir-format
 msgid "editing now"
 msgstr "edytują teraz"
@@ -4855,11 +4855,6 @@ msgstr "Jednoczesna edycja wyłączona — zapis na tekście zapisanym w między
 #, elixir-autogen, elixir-format
 msgid "Simultaneous editing on — editors share each document's text live"
 msgstr "Jednoczesna edycja włączona — edytory współdzielą tekst każdego dokumentu na żywo"
-
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:880
-#, elixir-autogen, elixir-format
-msgid "Someone else saved this text meanwhile, so yours was not saved over it. It is kept — load theirs or keep yours."
-msgstr "Ktoś inny zapisał w międzyczasie ten tekst, więc twój nie został na nim zapisany. Jest zachowany — wczytaj ich tekst albo zachowaj swój."
 
 #: lib/phoenix_kit_publishing/web/editor.ex:3564
 #, elixir-autogen, elixir-format

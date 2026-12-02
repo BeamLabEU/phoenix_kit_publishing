@@ -437,8 +437,8 @@ msgstr "无法恢复此分组。"
 msgid "Couldn't restore this post."
 msgstr "无法恢复此帖子。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:898
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1011
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:894
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1007
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this post."
 msgstr "无法保存此帖子。"
@@ -915,8 +915,8 @@ msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyph
 msgstr "slug 格式无效。请仅使用小写字母、数字和连字符（例如 my-group-name）"
 
 #: lib/phoenix_kit_publishing/web/editor/persistence.ex:847
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:973
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1049
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:969
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1045
 #, elixir-autogen, elixir-format
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-post-title)"
 msgstr "slug 格式无效。请仅使用小写字母、数字和连字符（例如 my-post-title）"
@@ -1772,7 +1772,7 @@ msgstr "存储在 :persistent_term 中，读取耗时不到一微秒"
 msgid "That publishing group already exists"
 msgstr "该发布分组已存在"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1022
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1018
 #, elixir-autogen, elixir-format
 msgid "That slug is already used by another post in this group. Please choose a different one."
 msgstr "此分组中的另一篇帖子已使用该 slug。请选择其他 slug。"
@@ -1798,7 +1798,7 @@ msgstr "未找到您请求的页面。正在显示最接近的匹配项。"
 msgid "The requested group could not be found."
 msgstr "找不到请求的分组。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1026
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1022
 #, elixir-autogen, elixir-format
 msgid "The slug \"%{slug}\" is already used by another post in this group. Choose a different slug or change the title."
 msgstr "此分组中的另一篇帖子已使用 slug“%{slug}”。请选择其他 slug 或更改标题。"
@@ -1864,7 +1864,7 @@ msgid "This prompt predates the current format and may mistranslate. Click to up
 msgstr "此提示词早于当前格式，可能导致翻译错误。点击以更新。"
 
 #: lib/phoenix_kit_publishing/web/editor/persistence.ex:858
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:984
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:980
 #, elixir-autogen, elixir-format
 msgid "This slug is reserved because it's a language code (like 'en', 'es', 'fr'). Please choose a different slug to avoid routing conflicts."
 msgstr "此 slug 为保留值，因为它是语言代码（如“en”、“es”、“fr”）。请选择其他 slug 以避免路由冲突。"
@@ -1903,7 +1903,7 @@ msgstr "发布需要填写标题"
 msgid "Title is required to save."
 msgstr "保存需要填写标题。"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:999
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:995
 #, elixir-autogen, elixir-format
 msgid "Title is required."
 msgstr "标题为必填项。"
@@ -4603,7 +4603,7 @@ msgstr "%{user} 正在编辑 %{language}（源语言）。翻译期间其编辑�
 msgid "%{language} is being edited by %{user} right now. Their editing pauses while the translation runs, and the translation replaces their text."
 msgstr "%{user} 正在编辑 %{language}。翻译期间其编辑将暂停，翻译结果会替换其文本。"
 
-#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:126
+#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:129
 #, elixir-autogen, elixir-format
 msgid "%{names} are editing"
 msgstr "%{names} 正在编辑"
@@ -4613,7 +4613,7 @@ msgstr "%{names} 正在编辑"
 msgid "%{name} changed this too — your value is kept and will be saved."
 msgstr "%{name} 也修改了此项 —— 将保留并保存你的值。"
 
-#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:125
+#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:128
 #, elixir-autogen, elixir-format
 msgid "%{name} is editing"
 msgstr "%{name} 正在编辑"
@@ -4686,7 +4686,7 @@ msgstr "此版本已不存在，无法编辑。"
 msgid "also editing"
 msgstr "也在编辑"
 
-#: lib/phoenix_kit_publishing/web/post_editors.ex:112
+#: lib/phoenix_kit_publishing/web/post_editors.ex:113
 #, elixir-autogen, elixir-format
 msgid "editing now"
 msgstr "正在编辑"
@@ -4815,11 +4815,6 @@ msgstr "同时编辑已关闭——覆盖他人期间已保存的文本时会被
 #, elixir-autogen, elixir-format
 msgid "Simultaneous editing on — editors share each document's text live"
 msgstr "同时编辑已开启——编辑器实时共享每个文档的文本"
-
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:880
-#, elixir-autogen, elixir-format
-msgid "Someone else saved this text meanwhile, so yours was not saved over it. It is kept — load theirs or keep yours."
-msgstr "他人在此期间已保存了这段文本，因此你的文本未覆盖它。你的文本已保留——加载对方的或保留你的。"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:3564
 #, elixir-autogen, elixir-format

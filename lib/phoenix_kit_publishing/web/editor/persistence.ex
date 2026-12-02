@@ -874,13 +874,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     {:noreply,
      socket
      |> Phoenix.Component.assign(:body_conflict, true)
-     |> Collaborative.load_stash()
-     |> Phoenix.LiveView.put_flash(
-       :error,
-       gettext(
-         "Someone else saved this text meanwhile, so yours was not saved over it. It is kept — load theirs or keep yours."
-       )
-     )}
+     # The #body-conflict banner says it and carries the buttons; a toast
+     # on top would repeat it and cover the banner.
+     |> Collaborative.load_stash()}
   end
 
   defp handle_post_in_place_error(socket, :slug_already_exists) do
