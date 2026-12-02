@@ -90,6 +90,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
 
   defp assigns_of(view), do: :sys.get_state(view.pid).socket.assigns
 
+  # What the editor's own timer sends a moment after a change came with no
+  # operation (`Collaborative`), sent now instead of waiting for it.
+  defp fire_probe(view) do
+    %{ref: ref} = assigns_of(view).collab_probe
+    send(view.pid, {:publishing_collab_probe, ref})
+    _ = render(view)
+  end
+
   defp digest(text), do: Base.url_encode64(Collab.Store.digest(text), padding: false)
 
   # What Leaf sends for a keystroke: a splice against the revision it holds.
@@ -797,8 +805,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     # Not on the first change: a script that edits live gets a moment to
     # send its operation.
     assert is_binary(assigns_of(ann).collab_doc)
-    Process.sleep(1_200)
-    _ = render(ann)
+    fire_probe(ann)
     assert assigns_of(ann).collab_doc == nil
     assert assigns_of(ann).content == "Hello. Typed."
 
@@ -904,8 +911,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
       {:leaf_changed, %{editor_id: "content-editor", markdown: "Hallo. X", dirty: true}}
     )
 
+    probe = assigns_of(ann).collab_probe
     type(ann, 6, " X")
-    Process.sleep(1_200)
+    send(ann.pid, {:publishing_collab_probe, probe.ref})
     _ = render(ann)
 
     refute assigns_of(ann).collab_unsupported?
@@ -958,6 +966,119 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
   defmodule Keeper do
     @moduledoc false
     def fail(_post_uuid, _version, _language, _text, _opts), do: {:error, :boom}
+  end
+
+  test "a check armed on one document never applies its change to the next", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+
+    send(
+      ann.pid,
+      {:leaf_changed,
+       %{editor_id: "content-editor", markdown: "Hello. ENGLISH TYPED.", dirty: true}}
+    )
+
+    _ = render(ann)
+    %{ref: ref} = assigns_of(ann).collab_probe
+
+    _ = render_patch(ann, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=de-DE&v=1")
+    flush_ref = assigns_of(ann).awaiting_buffer_ref
+
+    send(
+      ann.pid,
+      {:leaf_flushed,
+       %{editor_id: "content-editor", ref: flush_ref, markdown: "Hallo.", dirty: false}}
+    )
+
+    _ = render(ann)
+    assert assigns_of(ann).collab_probe == nil
+
+    send(ann.pid, {:publishing_collab_probe, ref})
+    _ = render(ann)
+    refute assigns_of(ann).content == "Hello. ENGLISH TYPED."
+    send(ann.pid, :autosave)
+    _ = render(ann)
+    assert stored(ctx, "de-DE").content == "Hallo."
+  end
+
+  test "a Save right after a change does not decide the check of the page's script", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+
+    send(
+      ann.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: "Hello. Typed.", dirty: true}}
+    )
+
+    _ = render(ann)
+    _ = render_click(ann, "save", %{})
+    assert is_binary(assigns_of(ann).collab_doc)
+    assert assigns_of(ann).collab_probe
+
+    # The operation follows: the page is a live one.
+    type(ann, 6, " Typed.")
+    fire_probe(ann)
+    assert is_binary(assigns_of(ann).collab_doc)
+  end
+
+  test "a page whose text cannot be kept does not join an occupied room over it", ctx do
+    live_setting(false)
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type_plain(ann, "Hello. Ann's own.")
+
+    {:ok, _} = Settings.update_boolean_setting("publishing_live_editing", true)
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+    type(ben, 6, " Ben typed.")
+
+    Application.put_env(:phoenix_kit_publishing, :live_keeper, {__MODULE__.Keeper, :fail})
+    on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :live_keeper) end)
+
+    html = render_patch(ann, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=en-US&v=1&x=1")
+    assert assigns_of(ann).collab_doc == nil
+    assert assigns_of(ann).content == "Hello. Ann's own."
+    assert html =~ "could not be kept as a copy"
+  end
+
+  test "a reconciliation that cannot keep the room's text does not replace it", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+    type(ben, 6, " Ben typed.")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    _ = render(ann)
+
+    Application.put_env(:phoenix_kit_publishing, :live_keeper, {__MODULE__.Keeper, :fail})
+    on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :live_keeper) end)
+
+    # An edit Leaf cannot place, then the session's own text for adoption.
+    send(
+      ann.pid,
+      {:leaf_operation,
+       %{
+         editor_id: "content-editor",
+         at: 0,
+         remove: 0,
+         insert: "?",
+         rendered: nil,
+         revision: Room.snapshot(Collab.room(doc)).revision,
+         seq: 1,
+         base_length: 999
+       }}
+    )
+
+    send(
+      ann.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: "Ann's stale text.", dirty: true}}
+    )
+
+    _ = render(ann)
+    assert %{document: "Hello. Ben typed."} = Room.snapshot(Collab.room(doc))
+  end
+
+  defp type_plain(view, text) do
+    send(
+      view.pid,
+      {:leaf_changed, %{editor_id: "content-editor", markdown: text, html: "", dirty: true}}
+    )
+
+    _ = render(view)
   end
 
   test "HTML mode is not offered while the document is live", ctx do

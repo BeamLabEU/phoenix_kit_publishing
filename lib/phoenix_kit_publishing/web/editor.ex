@@ -1062,7 +1062,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     # Save now: a live document's room writes the body at once too. The
     # fields are saved either way; a body the room could not write is said
     # so instead of "Post saved".
-    socket = take_unproven_change(socket)
+    # A pending check of the page's Leaf script is left to run its course
+    # (`Collaborative`): a Save just after a blur may come before the
+    # script's operation, and deciding now would drop a live script.
     body = Collaborative.flush_body(socket)
     {:noreply, socket} = Persistence.perform_save(socket)
 
