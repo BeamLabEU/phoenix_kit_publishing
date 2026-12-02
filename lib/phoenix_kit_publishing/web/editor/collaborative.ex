@@ -957,18 +957,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         :ok
 
       document_id ->
-        case Collab.flush(document_id) do
-          # The room answers this both for a body it could not write and for
-          # one it wrote while a kept copy is still unwritten: told apart by
-          # whether the row now holds the room's text.
-          {:error, :store} ->
-            if body_written?(document_id), do: {:error, :copy_pending}, else: {:error, :store}
-
-          other ->
-            other
-        end
+        document_id |> Collab.flush() |> tell_store_apart(document_id)
     end
   end
+
+  # The room answers `{:error, :store}` both for a body it could not write
+  # and for one it wrote while a kept copy is still unwritten: told apart by
+  # whether the row now holds the room's text.
+  defp tell_store_apart({:error, :store}, document_id) do
+    if body_written?(document_id), do: {:error, :copy_pending}, else: {:error, :store}
+  end
+
+  defp tell_store_apart(result, _document_id), do: result
 
   defp body_written?(document_id) do
     Collab.Store.read(document_id) == {:ok, Room.snapshot(Collab.room(document_id)).document}

@@ -9,6 +9,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
   alias PhoenixKit.Modules.Publishing
+  alias PhoenixKit.Modules.Publishing.Collab.Store
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Errors
@@ -759,6 +760,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     Collaborative.broadcast_fields_saved(socket, fields)
   end
 
+  # The body baseline is what this editor knows the row held: the body it
+  # just saved, else the one it had. A re-read may already hold another
+  # writer's newer body; taking that would make this editor's next save
+  # write over it unchecked.
+  defp with_body_baseline(refreshed_post, socket) do
+    baseline =
+      case socket.assigns[:sent_body] do
+        sent when is_binary(sent) -> sent
+        _ -> socket.assigns.post[:content]
+      end
+
+    if Collaborative.live?(socket) or is_nil(baseline),
+      do: refreshed_post,
+      else: %{refreshed_post | content: baseline}
+  end
+
   defp handle_post_save_success(socket, post) do
     socket =
       socket
@@ -802,20 +819,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
           Map.put(post, :language_statuses, updated_statuses)
       end
 
-    # The body baseline is what this editor knows the row held: the body it
-    # just saved, else the one it had. A re-read may already hold another
-    # writer's newer body; taking that would make this editor's next save
-    # write over it unchecked.
-    baseline =
-      case socket.assigns[:sent_body] do
-        sent when is_binary(sent) -> sent
-        _ -> socket.assigns.post[:content]
-      end
-
-    refreshed_post =
-      if Collaborative.live?(socket) or is_nil(baseline),
-        do: refreshed_post,
-        else: %{refreshed_post | content: baseline}
+    refreshed_post = with_body_baseline(refreshed_post, socket)
 
     form =
       group_slug
@@ -854,7 +858,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   @spec keep_text(String.t(), pos_integer(), String.t(), String.t(), keyword()) ::
           :ok | {:error, term()}
   def keep_text(post_uuid, version, language, text, opts) do
-    {module, function} = PhoenixKit.Modules.Publishing.Collab.Store.keeper()
+    {module, function} = Store.keeper()
     apply(module, function, [post_uuid, version, language, text, opts])
   rescue
     e -> {:error, {:keep_raised, Exception.message(e)}}
