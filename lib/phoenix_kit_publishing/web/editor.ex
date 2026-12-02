@@ -315,7 +315,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   def handle_params(%{"post_uuid" => post_uuid} = params, uri, socket) do
     socket =
       socket
-      |> assign(:endpoint_url, extract_endpoint_url(uri))
+      |> assign(:endpoint_url, extract_endpoint_url(socket, uri))
       |> reset_translation_state(params)
 
     handle_uuid_post_params(socket, post_uuid, params)
@@ -324,7 +324,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   def handle_params(%{"path" => path} = params, uri, socket) do
     socket =
       socket
-      |> assign(:endpoint_url, extract_endpoint_url(uri))
+      |> assign(:endpoint_url, extract_endpoint_url(socket, uri))
       |> reset_translation_state(params)
 
     handle_path_post_params(socket, path, params)
@@ -394,11 +394,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # copy: the same source the public pages use (`site_url`, else the
   # endpoint), and only then the LiveView's own URI — which says http behind
   # a TLS-terminating proxy.
-  defp extract_endpoint_url(uri) when is_binary(uri) do
-    PublishingHTML.public_origin() || origin_from_uri(uri)
+  defp extract_endpoint_url(socket, uri) when is_binary(uri) do
+    PublishingHTML.public_origin() || non_blank(origin_from_uri(uri)) || endpoint_origin(socket)
   end
 
-  defp extract_endpoint_url(_), do: PublishingHTML.public_origin() || ""
+  defp extract_endpoint_url(socket, _),
+    do: PublishingHTML.public_origin() || endpoint_origin(socket)
+
+  defp non_blank(""), do: nil
+  defp non_blank(value), do: value
+
+  # A secret link or a public link handed out must be absolute: the
+  # endpoint's own URL when the request's could not be read.
+  defp endpoint_origin(socket) do
+    case socket.endpoint do
+      nil -> ""
+      endpoint -> endpoint.url()
+    end
+  rescue
+    _ -> ""
+  end
 
   defp origin_from_uri(uri) do
     case URI.parse(uri) do
@@ -1013,6 +1028,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:force_body_save, true)
       |> Persistence.perform_save()
 
+    # The save kept the stored body inside its transaction; the other
+    # editors hear of the copy now that it has committed.
+    if doc = Collaborative.document(socket), do: Collab.live_stash_changed(doc)
+
     {:noreply,
      socket
      |> assign(:force_body_save, false)
@@ -1028,10 +1047,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         Forms.maybe_update_slug_from_title(socket, title, force: true)
 
       has_changes = Collaborative.pending?(socket, new_form)
-    # The save kept the stored body inside its transaction; the other
-    # editors hear of the copy now that it has committed.
-    if doc = Collaborative.document(socket), do: Collab.live_stash_changed(doc)
-
 
       # Marking dirty without arming autosave meant the regenerated slug sat
       # unsaved until the writer happened to type elsewhere — the same hole
