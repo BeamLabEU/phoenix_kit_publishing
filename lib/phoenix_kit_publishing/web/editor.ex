@@ -203,7 +203,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       # Read-only only for a version deleted under the editor (`Versions`).
       |> assign(:readonly?, false)
       |> assign(:body_conflict, false)
+      |> assign(:body_conflict_unkept, false)
       |> assign(:force_body_save, false)
+      # Tags this editor's kept copies of refused saves (`Persistence`).
+      |> assign(:body_run, 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false))
+      |> assign(:sent_body, nil)
       |> Collaborative.assign_defaults()
       |> assign(:form, %{})
       |> assign(:post, nil)
@@ -970,53 +974,48 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # text meanwhile (`Persistence`, `:body_changed`): take theirs…
   def handle_event("body_load_theirs", _params, socket) do
     post = socket.assigns.post
-
-    case Publishing.read_post_by_uuid(
-           post.uuid,
-           socket.assigns.current_language,
-           socket.assigns[:current_version]
-         ) do
-      {:ok, fresh} ->
-        theirs = fresh.content || ""
-
-        socket =
-          socket
-          |> assign(:post, %{post | content: theirs})
-          |> assign(:body_conflict, false)
-          |> Helpers.set_editor_content(theirs)
-
-        {:noreply,
-         socket
-         |> assign(:has_pending_changes, Collaborative.pending?(socket, socket.assigns.form))
-         |> put_flash(:info, gettext("Loaded the saved text."))}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, gettext("Couldn't load the saved text."))}
-    end
-  end
-
-  # …or save this editor's over it, keeping theirs as a copy.
-  def handle_event("body_keep_mine", _params, socket) do
-    post = socket.assigns.post
     version = socket.assigns[:current_version] || 1
     language = socket.assigns.current_language
 
-    with {:ok, fresh} <- Publishing.read_post_by_uuid(post.uuid, language, version),
-         theirs when is_binary(theirs) <- fresh.content,
-         :ok <- Posts.keep_live_text(post.uuid, version, language, theirs, stored: true) do
-      {:noreply, socket} =
+    # What is on screen now — typed after the refused save too — is kept
+    # first; when it cannot be, nothing is replaced.
+    with :ok <-
+           Persistence.keep_text(post.uuid, version, language, socket.assigns.content || "",
+             run: socket.assigns[:body_run]
+           ),
+         {:ok, fresh} <- Publishing.read_post_by_uuid(post.uuid, language, version) do
+      theirs = fresh.content || ""
+
+      socket =
         socket
-        |> assign(:force_body_save, true)
-        |> Persistence.perform_save()
+        |> assign(:post, %{post | content: theirs})
+        |> assign(:body_conflict, false)
+        |> assign(:body_conflict_unkept, false)
+        |> Helpers.set_editor_content(theirs)
 
       {:noreply,
        socket
-       |> assign(:force_body_save, false)
-       |> assign(:body_conflict, false)
-       |> Collaborative.load_stash()}
+       |> assign(:has_pending_changes, Collaborative.pending?(socket, socket.assigns.form))
+       |> Collaborative.load_stash()
+       |> put_flash(:info, gettext("Loaded the saved text."))}
     else
-      _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't save this text."))}
+      _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't load the saved text."))}
     end
+  end
+
+  # …or save this editor's over it. The save keeps whatever the row holds
+  # at that moment as a copy, under the post's lock (`Persistence`); the
+  # banner goes only when the save went through.
+  def handle_event("body_keep_mine", _params, socket) do
+    {:noreply, socket} =
+      socket
+      |> assign(:force_body_save, true)
+      |> Persistence.perform_save()
+
+    {:noreply,
+     socket
+     |> assign(:force_body_save, false)
+     |> Collaborative.load_stash()}
   end
 
   def handle_event("regenerate_slug", _params, socket) do
@@ -2315,8 +2314,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # body again, and only the form can be pending.
   defp settle_on_saved_body(socket) do
     case socket.assigns[:post] do
-      %{content: saved} = post when is_binary(saved) ->
-        pending? = Forms.dirty?(post, socket.assigns.form, saved)
+      %{content: saved} when is_binary(saved) ->
+        pending? = Collaborative.pending?(assign(socket, :content, saved), socket.assigns.form)
 
         {:noreply,
          socket
@@ -3562,9 +3561,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
       <div class="flex-1">
         <span class="font-medium">{gettext("Someone else saved this text meanwhile.")}</span>
-        <span>
+        <span :if={not @body_conflict_unkept}>
           {gettext(
             "Yours was not saved over it and is kept below either way. Load theirs, or keep yours and save it over theirs."
+          )}
+        </span>
+        <span :if={@body_conflict_unkept} class="font-medium" id="body-conflict-unkept">
+          {gettext(
+            "Yours was not saved over it, and a copy of it could not be kept: it is only on this screen. Keep yours, or copy it somewhere before loading theirs."
           )}
         </span>
       </div>

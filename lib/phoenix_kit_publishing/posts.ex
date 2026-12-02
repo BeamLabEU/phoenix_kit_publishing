@@ -1151,11 +1151,14 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     # `stored: true` keeps it even when the row holds it now: the caller is
     # about to write something else over the row.
     stored? = Keyword.get(opts, :stored, false)
+    # `run:` tags the copy: a later copy with the same run replaces it while
+    # it is the newest, instead of piling up.
+    run = Keyword.get(opts, :run)
 
     update_live_stash(post_uuid, version_number, language, fn repo, row ->
       if not stored? and (row.content || "") == text,
         do: false,
-        else: stash_live_body(repo, row, text, nil, false)
+        else: stash_live_body(repo, row, text, run, false)
     end)
   end
 
