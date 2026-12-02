@@ -3634,11 +3634,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           kept on the row so it is never lost (`Posts.live_stash/3`). --%>
     <div
       :if={@live_stash != []}
-      class="alert alert-info shadow-sm flex-col items-stretch"
+      class="rounded-box border border-info/40 bg-info/10 p-4 space-y-3"
       id="collab-stash"
     >
-      <div class="flex items-center gap-2">
-        <.icon name="hero-archive-box" class="w-5 h-5" />
+      <div class="flex items-center gap-2 text-sm">
+        <.icon name="hero-archive-box" class="w-5 h-5 text-info shrink-0" />
         <span class="font-medium">
           {ngettext(
             "Text that could not be saved has been kept.",
@@ -3647,42 +3647,54 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           )}
         </span>
       </div>
-      <details :for={{entry, index} <- Enum.with_index(@live_stash)} class="w-full">
-        <summary class="cursor-pointer text-sm">
-          {gettext("Kept text")}
+      <%!-- One block per copy, newest first and open; a daisyUI `alert`
+            would lay these out as columns from sm up. --%>
+      <details
+        :for={{entry, index} <- Enum.with_index(@live_stash)}
+        class="rounded-box bg-base-100 border border-base-300"
+        open={index == 0}
+        data-kept-copy={index}
+      >
+        <summary class="cursor-pointer list-item px-3 py-2 text-sm">
+          <span class="font-medium">{gettext("Kept text")}</span>
           <span :if={entry.at} class="text-base-content/60">
             ({stash_time(entry.at)})
           </span>
+          <span class="block truncate text-xs text-base-content/60 mt-0.5">
+            {String.slice(entry.content || "", 0, 140)}
+          </span>
         </summary>
-        <textarea
-          readonly
-          class="textarea textarea-bordered w-full mt-2 font-mono text-xs"
-          rows="6"
-          aria-label={gettext("Kept text")}
-        >{entry.content}</textarea>
-        <div class="flex gap-2 mt-2">
-          <.button
-            type="button"
-            size="sm"
-            variant="outline"
-            phx-click="collab_restore_stash"
-            phx-value-index={index}
-            phx-value-digest={entry.digest}
-            data-confirm={gettext("Replace the document's text with this kept text, for everyone?")}
-          >
-            {gettext("Use this text")}
-          </.button>
-          <.button
-            type="button"
-            size="sm"
-            variant="ghost"
-            phx-click="collab_discard_stash"
-            phx-value-index={index}
-            phx-value-digest={entry.digest}
-            data-confirm={gettext("Discard this kept text? It can't be recovered afterwards.")}
-          >
-            {gettext("Discard")}
-          </.button>
+        <div class="px-3 pb-3">
+          <textarea
+            readonly
+            class="textarea textarea-bordered w-full font-mono text-xs"
+            rows="6"
+            aria-label={gettext("Kept text")}
+          >{entry.content}</textarea>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <.button
+              type="button"
+              size="sm"
+              variant="outline"
+              phx-click="collab_restore_stash"
+              phx-value-index={index}
+              phx-value-digest={entry.digest}
+              data-confirm={gettext("Replace the document's text with this kept text, for everyone?")}
+            >
+              {gettext("Use this text")}
+            </.button>
+            <.button
+              type="button"
+              size="sm"
+              variant="ghost"
+              phx-click="collab_discard_stash"
+              phx-value-index={index}
+              phx-value-digest={entry.digest}
+              data-confirm={gettext("Discard this kept text? It can't be recovered afterwards.")}
+            >
+              {gettext("Discard")}
+            </.button>
+          </div>
         </div>
       </details>
     </div>

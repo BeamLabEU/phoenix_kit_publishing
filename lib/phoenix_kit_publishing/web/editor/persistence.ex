@@ -901,7 +901,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
         )
         |> Collaborative.load_stash()
         |> Phoenix.LiveView.put_flash(
-          :info,
+          :warning,
           gettext(
             "Someone saved this text meanwhile. Yours was kept as a copy below — use it to put your version back."
           )
