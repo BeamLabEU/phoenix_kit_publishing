@@ -1178,7 +1178,7 @@ cache's rescue clauses swallow every cache path), a `PhoenixKit.TaskSupervisor`
 (the Listing LV spawns a stale-fixer task and would otherwise crash `:noproc`), a
 supervisor for `Publishing.Presence` (Presence-via-`use` needs a live registry
 before any test runs), `Collab.children/0` (live-editing rooms; `config/test.exs`
-shortens `flush_after`/`idle_after`, LiveCase stops every room before the
+lengthens `flush_after` (rooms write only when a test asks) and shortens `idle_after`, LiveCase stops every room before the
 sandbox owner goes, and `@tag live_editing: false` runs a test with rooms off), and — only when the DB is available — the two test
 endpoints. It also pins `{PhoenixKit.Config, :url_prefix}` to `"/"` in
 `:persistent_term` so public URL builders match the test router.
