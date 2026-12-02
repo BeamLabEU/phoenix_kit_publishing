@@ -252,6 +252,31 @@ defmodule PhoenixKit.Modules.Publishing.Posts.LiveStash do
   end
 
   @doc """
+  Drops the copies whose text is `text`: it has just been saved as the
+  body (a save outside a live room; a room's write does this itself).
+  """
+  @spec settle_live_copy(String.t(), pos_integer(), String.t(), String.t()) ::
+          :ok | {:error, term()}
+  def settle_live_copy(post_uuid, version_number, language, text) when is_binary(text) do
+    update_live_stash(post_uuid, version_number, language, fn repo, row ->
+      stash = data_of(row)[@live_stash_key] || %{}
+      entries = stash["entries"] || []
+      left = Enum.reject(entries, &(&1["content"] == text))
+
+      if left == entries do
+        false
+      else
+        put_live_stash(repo, row, %{
+          "conflict" => stash["conflict"] == true,
+          "entries" => left
+        })
+
+        true
+      end
+    end)
+  end
+
+  @doc """
   Ends a refusal recorded on the row (the conflict flag), keeping the
   copies: a room that has just loaded the row holds what the row holds.
   """

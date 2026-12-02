@@ -205,6 +205,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:readonly?, false)
       # A refused body whose copy could not be kept (`Persistence`).
       |> assign(:body_unkept, false)
+      |> assign(:restoring_body?, false)
       |> assign(:saving_for_switch?, false)
       # Tags this editor's kept copies of refused saves (`Persistence`).
       |> assign(:body_run, 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false))
@@ -319,6 +320,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> reset_translation_state(params)
       # A refusal's state belongs to the document it happened in.
       |> assign(:body_unkept, false)
+      |> assign(:restoring_body?, false)
 
     handle_uuid_post_params(socket, post_uuid, params)
   end
@@ -330,6 +332,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> reset_translation_state(params)
       # A refusal's state belongs to the document it happened in.
       |> assign(:body_unkept, false)
+      |> assign(:restoring_body?, false)
 
     handle_path_post_params(socket, path, params)
   end
@@ -999,13 +1002,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # A refused body whose copy could not be kept: try keeping it again, then
   # load the stored body as the refusal would have.
   def handle_event("body_retry_keep", _params, socket) do
-    case Persistence.keep_screen_body(socket) do
-      :ok ->
-        {:noreply, Persistence.take_stored_body(socket)}
+    # Through Leaf's flush, like the refusal: the click's blur may still
+    # carry keystrokes.
+    after_flush(socket, fn socket ->
+      case Persistence.keep_screen_body(socket) do
+        :ok ->
+          {:noreply, Persistence.take_stored_body(socket)}
 
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, gettext("Still couldn't keep your text."))}
-    end
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, gettext("Still couldn't keep your text."))}
+      end
+    end)
   end
 
   def handle_event("regenerate_slug", _params, socket) do
@@ -2068,12 +2075,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # what was on screen is kept (`Persistence`): Leaf hands over its last
   # keystrokes first, they are kept too, then the stored body is loaded.
   def handle_info(:publishing_body_refused, socket) do
-    after_flush(socket, fn socket ->
-      case Persistence.keep_screen_body(socket) do
-        :ok -> {:noreply, Persistence.take_stored_body(socket)}
-        {:error, _} -> {:noreply, Persistence.unkept(socket)}
-      end
-    end)
+    case socket.assigns[:pending_after_flush] do
+      # A click (switch, preview, translation) is already waiting for Leaf:
+      # the refusal is handled first, on the same flush, then the click goes
+      # on — or, when the text is still on screen only, says it did not.
+      {ref, click} ->
+        {:noreply,
+         assign(socket, :pending_after_flush, {ref, then_click(&take_refused/1, click)})}
+
+      _ ->
+        after_flush(socket, &take_refused/1)
+    end
   end
 
   # The last change of a page whose script turned out not to edit live
@@ -2084,11 +2096,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       handle_info({:leaf_changed, payload}, socket)
     else
       with %{markdown: text} when is_binary(text) <- payload,
-           {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(doc) do
-        Persistence.keep_text(post_uuid, version, language, text, [])
-      end
+           {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(doc),
+           {:error, reason} <- Persistence.keep_text(post_uuid, version, language, text, []) do
+        Logger.warning(
+          "[Publishing.Editor] a late change for #{doc} could not be kept: #{inspect(reason)}"
+        )
 
-      {:noreply, socket}
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("A last change to the text you left could not be kept.")
+         )}
+      else
+        _ -> {:noreply, socket}
+      end
     end
   end
 
@@ -3647,12 +3669,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           )}
         </span>
       </div>
-      <%!-- One block per copy, newest first and open; a daisyUI `alert`
+      <%!-- One block per copy, newest first, closed with a preview line
+            (opening one stays the reader's choice); a daisyUI `alert`
             would lay these out as columns from sm up. --%>
       <details
         :for={{entry, index} <- Enum.with_index(@live_stash)}
         class="rounded-box bg-base-100 border border-base-300"
-        open={index == 0}
         data-kept-copy={index}
       >
         <summary class="cursor-pointer list-item px-3 py-2 text-sm">
@@ -5265,13 +5287,51 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             put_flash(socket, :error, gettext("Couldn't put the kept text back."))
         end
 
+      # Not live: what is on screen is kept first; the kept text then goes
+      # in and is saved by a restore save, which keeps the stored body it
+      # writes over (`Persistence`) and settles the copy once written.
       _ ->
-        socket = Helpers.set_editor_content(socket, content)
+        case Persistence.keep_screen_body(socket) do
+          :ok ->
+            socket =
+              socket
+              |> Persistence.new_body_run()
+              |> assign(:restoring_body?, true)
+              |> assign(:content, content)
 
-        socket
-        |> assign(:has_pending_changes, Collaborative.pending?(socket, socket.assigns.form))
-        |> schedule_autosave()
-        |> put_flash(:info, gettext("The kept text is back in the document."))
+            socket
+            |> assign(:has_pending_changes, Collaborative.pending?(socket, socket.assigns.form))
+            |> Helpers.set_editor_content(content)
+            |> schedule_autosave()
+            |> Collaborative.load_stash()
+            |> put_flash(:info, gettext("The kept text is back in the document."))
+
+          {:error, _} ->
+            put_flash(socket, :error, gettext("Couldn't put the kept text back."))
+        end
+    end
+  end
+
+  defp take_refused(socket) do
+    case Persistence.keep_screen_body(socket) do
+      :ok -> {:noreply, Persistence.take_stored_body(socket)}
+      {:error, _} -> {:noreply, Persistence.unkept(socket)}
+    end
+  end
+
+  defp then_click(first, click) do
+    fn socket ->
+      {:noreply, socket} = first.(socket)
+
+      if socket.assigns[:body_unkept],
+        do:
+          {:noreply,
+           put_flash(
+             socket,
+             :warning,
+             gettext("Your text is not saved and could not be kept: copy it out or retry first.")
+           )},
+        else: click.(socket)
     end
   end
 end

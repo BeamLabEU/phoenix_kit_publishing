@@ -944,6 +944,9 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   defdelegate clear_live_conflict(post_uuid, version_number, language),
     to: __MODULE__.LiveStash
 
+  defdelegate settle_live_copy(post_uuid, version_number, language, text),
+    to: __MODULE__.LiveStash
+
   # Tags are the body's hashtags (see `resolve_tags/2`): a body write
   # re-derives them across every language of the version.
   defp refresh_version_tags(version) do

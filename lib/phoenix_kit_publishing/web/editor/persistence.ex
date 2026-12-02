@@ -13,6 +13,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Errors
+  alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SlugHelpers
@@ -758,6 +759,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   # just saved, else the one it had. A re-read may already hold another
   # writer's newer body; taking that would make this editor's next save
   # write over it unchecked.
+  # A kept copy whose text this save just wrote is not needed any more (as
+  # the live store does for a room's write).
+  defp settle_saved_copy(socket) do
+    case socket.assigns[:sent_body] do
+      sent when is_binary(sent) ->
+        %{uuid: uuid} = socket.assigns.post
+
+        Posts.settle_live_copy(
+          uuid,
+          socket.assigns[:current_version] || 1,
+          socket.assigns.current_language,
+          sent
+        )
+
+        Collaborative.load_stash(socket)
+
+      _ ->
+        socket
+    end
+  end
+
   defp with_body_baseline(refreshed_post, socket) do
     baseline =
       case socket.assigns[:sent_body] do
@@ -828,7 +850,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       |> Editor.assign_page_trail(refreshed_post)
       |> Phoenix.Component.assign(:db_post_slug, refreshed_post[:slug])
       |> Forms.assign_form_with_tracking(form)
+      |> settle_saved_copy()
       |> Phoenix.Component.assign(:sent_body, nil)
+      |> Phoenix.Component.assign(:restoring_body?, false)
       |> Collaborative.clear_hints(saved_fields)
       |> Helpers.mark_clean()
       |> Phoenix.Component.assign(:editing_published_version, is_published)
@@ -859,13 +883,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   # (or last saved): when the stored one has changed since — another editor
   # saved meanwhile — the save is refused under the post's lock instead of
   # writing over it (`handle_post_in_place_error(_, :body_changed)`).
-  defp body_check(socket, %{"content" => _}) do
+  defp body_check(socket, %{"content" => mine}) do
     language = socket.assigns.current_language
-    expected = socket.assigns.post[:content] || ""
-    fn _locked_post, version -> same_body(version, language, expected) end
+
+    if socket.assigns[:restoring_body?] do
+      # "Use this text": written over whatever the row holds, on purpose —
+      # but that body is kept as a copy first, under the same lock.
+      fn locked_post, version -> keep_stored_body(locked_post, version, language, mine) end
+    else
+      expected = socket.assigns.post[:content] || ""
+      fn _locked_post, version -> same_body(version, language, expected) end
+    end
   end
 
   defp body_check(_socket, _params), do: nil
+
+  defp keep_stored_body(_locked_post, nil, _language, _mine), do: :ok
+
+  defp keep_stored_body(locked_post, version, language, mine) do
+    case DBStorage.get_content(version.uuid, language) do
+      %{content: stored} when is_binary(stored) and stored != "" and stored != mine ->
+        case keep_text(locked_post.uuid, version.version_number, language, stored, stored: true) do
+          :ok -> :ok
+          {:error, _} -> {:error, :keep_failed}
+        end
+
+      _ ->
+        :ok
+    end
+  end
 
   defp same_body(nil, _language, _expected), do: :ok
 
@@ -891,14 +937,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
         socket =
           socket
           |> Phoenix.Component.assign(:post, %{post | content: theirs})
+          |> Phoenix.Component.assign(:content, theirs)
           |> Phoenix.Component.assign(:body_unkept, false)
-          |> Helpers.set_editor_content(theirs)
+          # The next refusal keeps a copy of its own instead of replacing
+          # this one (`keep_screen_body/1`).
+          |> new_body_run()
+
+        # Pending only for the fields now, worked out before the body goes
+        # to Leaf, so Leaf takes it as saved (`set_editor_content/2`) and
+        # its own re-serialisation does not read as an edit.
+        pending? = Collaborative.pending?(socket, socket.assigns.form)
+        if pending?, do: Process.send_after(self(), :autosave, 500)
 
         socket
-        |> Phoenix.Component.assign(
-          :has_pending_changes,
-          Collaborative.pending?(socket, socket.assigns.form)
-        )
+        |> Phoenix.Component.assign(:has_pending_changes, pending?)
+        |> Helpers.set_editor_content(theirs)
         |> Collaborative.load_stash()
         |> Phoenix.LiveView.put_flash(
           :warning,
@@ -910,6 +963,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       {:error, _} ->
         unkept(socket)
     end
+  end
+
+  @doc "Starts a new run for this editor's kept copies (`keep_screen_body/1`)."
+  @spec new_body_run(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def new_body_run(socket) do
+    Phoenix.Component.assign(
+      socket,
+      :body_run,
+      6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+    )
   end
 
   @doc """
@@ -979,6 +1042,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       {:error, _} ->
         {:noreply, unkept(socket)}
     end
+  end
+
+  defp handle_post_in_place_error(socket, :keep_failed) do
+    {:noreply,
+     Phoenix.LiveView.put_flash(
+       socket,
+       :error,
+       gettext(
+         "The kept text was not put back: the text it would replace could not be kept as a copy first. Try again."
+       )
+     )}
   end
 
   defp handle_post_in_place_error(socket, :slug_already_exists) do

@@ -332,14 +332,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
-  @doc """
-  Whether a check of the page's Leaf script is under way: a Save then waits
-  for its answer (`defer_save_until_probe/1`), so it neither drops a live
-  script nor says Saved over a change not taken yet.
-  """
-  @spec probe_pending?(Phoenix.LiveView.Socket.t()) :: boolean()
-  def probe_pending?(socket), do: match?(%{}, socket.assigns[:collab_probe])
-
   @doc "Runs the Save the editor was asked for once the check has decided."
   @spec defer_save_until_probe(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def defer_save_until_probe(socket), do: assign(socket, :save_after_probe, true)
