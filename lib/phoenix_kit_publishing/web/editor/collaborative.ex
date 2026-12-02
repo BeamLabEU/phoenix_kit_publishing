@@ -21,9 +21,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
   A document becomes live once it exists: a new post or a new translation is
   saved with its body like before, and joins its room on that first save.
-  `config :phoenix_kit_publishing, :live_editing, enabled: false` turns the
-  rooms off; the body is then saved with the fields (one writer's save at a
-  time, never a lock).
+  Live editing is the Publishing setting `publishing_live_editing` (on by
+  default; the host's `config :phoenix_kit_publishing, :live_editing,
+  enabled:` overrides it). Off — or for a Leaf script that does not edit
+  live — the body is saved with the fields, one writer's save at a time,
+  never a lock, and a save over a body somebody else saved meanwhile is
+  refused and kept (`Persistence`).
 
   HTML mode cannot take a collaborator's edit (Leaf applies remote edits to
   the visual surface and the markdown source only), so it is denied while a
@@ -166,7 +169,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
   @doc false
   @spec enabled?() :: boolean()
-  def enabled?, do: Collab.option(:enabled) != false
+  def enabled?, do: Collab.enabled?()
 
   # ============================================================================
   # The guard in front of Leaf.Collab's hook
@@ -366,7 +369,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   @doc "Re-reads the document's recoverable copies of refused live text."
   @spec load_stash(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def load_stash(socket) do
-    case socket.assigns[:collab_doc] && Collab.parse_document_id(socket.assigns.collab_doc) do
+    case Collab.parse_document_id(document(socket)) do
       {:ok, {post_uuid, version, language}} ->
         stash = Posts.live_stash(post_uuid, version, language)
 
@@ -458,6 +461,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   end
 
   defp subscribe_post(nil), do: :ok
+
+  @doc """
+  The document the editor has open: its live room's, or — not live — the
+  one its post, version and language name (nil for a post or translation
+  not saved yet).
+  """
+  @spec document(Phoenix.LiveView.Socket.t()) :: String.t() | nil
+  def document(socket) do
+    assigns = socket.assigns
+
+    case assigns[:collab_doc] do
+      doc when is_binary(doc) ->
+        doc
+
+      _ ->
+        with false <- assigns[:is_new_post] == true or assigns[:is_new_translation] == true,
+             %{uuid: uuid} when is_binary(uuid) <- assigns[:post],
+             version when is_integer(version) <- assigns[:current_version],
+             language when is_binary(language) <- assigns[:current_language] do
+          Collab.document_id(uuid, version, language)
+        else
+          _ -> nil
+        end
+    end
+  end
 
   defp subscribe_post({group_slug, post_uuid}) do
     PublishingPubSub.subscribe_to_post_translations(group_slug, post_uuid)

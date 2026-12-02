@@ -45,7 +45,8 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   ## Options
 
       config :phoenix_kit_publishing, :live_editing,
-        enabled: true,           # false: no rooms, the body saves with the fields
+        enabled: true,           # overrides the Settings page's switch; false: no
+                                 # rooms, the body saves with the fields
         rooms: :global,          # or :local
         idle_after: 30_000,      # ms an empty room lives on
         flush_after: 2_000,      # ms of quiet before the body is written
@@ -86,7 +87,6 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   @session "publishing"
 
   @defaults [
-    enabled: true,
     rooms: :global,
     idle_after: 30_000,
     flush_after: 2_000,
@@ -466,6 +466,32 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   end
 
   @doc false
+  @setting "publishing_live_editing"
+
+  @doc """
+  Whether documents are edited live. The Publishing setting
+  `publishing_live_editing` (Settings page, on by default), unless the host
+  decides it in config — `config :phoenix_kit_publishing, :live_editing,
+  enabled: false` (or `true`) wins over the setting.
+  """
+  @spec enabled?() :: boolean()
+  def enabled? do
+    case Keyword.fetch(Application.get_env(:phoenix_kit_publishing, :live_editing, []), :enabled) do
+      {:ok, value} -> value != false
+      :error -> PhoenixKit.Settings.get_boolean_setting(@setting, true)
+    end
+  end
+
+  @doc "Whether the host's config decides live editing (the setting is then ignored)."
+  @spec enabled_by_config?() :: boolean()
+  def enabled_by_config?,
+    do:
+      Keyword.has_key?(Application.get_env(:phoenix_kit_publishing, :live_editing, []), :enabled)
+
+  @doc "The Publishing setting that turns live editing on and off."
+  @spec setting_key() :: String.t()
+  def setting_key, do: @setting
+
   # A live-editing option (`config :phoenix_kit_publishing, :live_editing`).
   @spec option(atom()) :: term()
   def option(key) do

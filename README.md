@@ -564,6 +564,7 @@ Supported components: `Image`, `Hero`, `CTA`, `Headline`, `Subheadline`, `Video`
 | `publishing_render_og_tags` | `true` | In-page OpenGraph/Twitter meta tags; turn off once your root layout renders them in `<head>` (see below) |
 | `publishing_render_jsonld` | `true` | schema.org `Article` JSON-LD on post pages; the author is the post's `author` custom field, else the site |
 | `publishing_sitemap_refresh` | `true` | Regenerate core's sitemap shortly after a public URL appears, disappears or moves (needs the Sitemap module with automatic regeneration on) |
+| `publishing_live_editing` | `true` | Simultaneous editing: several people type into one post at once. Off: a save over text somebody else saved meanwhile is refused and kept. `config :phoenix_kit_publishing, :live_editing, enabled:` overrides it |
 | `publishing_feeds_enabled` | `true` | RSS 2.0 per group at `/<group>/feed.xml` |
 | `publishing_unique_views` | `true` | One view per visitor per post per day |
 | `publishing_memory_cache_enabled` | `true` | Listing cache toggle |

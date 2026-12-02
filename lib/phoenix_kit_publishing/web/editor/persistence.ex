@@ -12,6 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Errors
+  alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SlugHelpers
@@ -591,7 +592,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
            scope: scope,
            actor_uuid: Shared.actor_uuid_from_socket(socket),
            # The editor publishes as its own step (handle_successful_update).
-           publish: false
+           publish: false,
+           locked_check: body_check(socket, params)
          }) do
       {:ok, updated_post} ->
         handle_successful_update(
@@ -736,6 +738,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   end
 
   defp handle_post_save_success(socket, post) do
+    socket = Phoenix.Component.assign(socket, :body_conflict, false)
     group_slug = socket.assigns.group_slug
     saved_fields = fields_to_save(socket)
     broadcast_saved(socket, post, saved_fields)
@@ -810,6 +813,32 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       else: Phoenix.Component.assign(socket, :content, content)
   end
 
+  # A body saved outside a live room carries the body this editor loaded
+  # (or last saved): when the stored one has changed since — another editor
+  # saved meanwhile — the save is refused under the post's lock instead of
+  # writing over it (`handle_post_in_place_error(_, :body_changed)`). "Keep
+  # mine" saves once without the check.
+  defp body_check(socket, %{"content" => _}) do
+    if socket.assigns[:force_body_save] do
+      nil
+    else
+      expected = socket.assigns.post[:content] || ""
+      language = socket.assigns.current_language
+
+      fn _locked_post, version ->
+        case version && DBStorage.get_content(version.uuid, language) do
+          %{content: stored} ->
+            if (stored || "") == expected, do: :ok, else: {:error, :body_changed}
+
+          _ ->
+            :ok
+        end
+      end
+    end
+  end
+
+  defp body_check(_socket, _params), do: nil
+
   defp handle_post_in_place_error(socket, :invalid_format) do
     {:noreply,
      Phoenix.LiveView.put_flash(
@@ -828,6 +857,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
        :error,
        gettext(
          "This slug is reserved because it's a language code (like 'en', 'es', 'fr'). Please choose a different slug to avoid routing conflicts."
+       )
+     )}
+  end
+
+  defp handle_post_in_place_error(socket, :body_changed) do
+    content = socket.assigns.content || ""
+    %{uuid: uuid} = socket.assigns.post
+    version = socket.assigns[:current_version] || 1
+    language = socket.assigns.current_language
+
+    # The writer's text stays on screen and is kept on the row as well, so
+    # whatever they choose it is never lost.
+    _ = Posts.keep_live_text(uuid, version, language, content)
+
+    {:noreply,
+     socket
+     |> Phoenix.Component.assign(:body_conflict, true)
+     |> Collaborative.load_stash()
+     |> Phoenix.LiveView.put_flash(
+       :error,
+       gettext(
+         "Someone else saved this text meanwhile, so yours was not saved over it. It is kept — load theirs or keep yours."
        )
      )}
   end

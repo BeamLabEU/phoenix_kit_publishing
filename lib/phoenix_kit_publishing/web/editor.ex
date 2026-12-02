@@ -202,6 +202,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:media_selector_scope, nil)
       # Read-only only for a version deleted under the editor (`Versions`).
       |> assign(:readonly?, false)
+      |> assign(:body_conflict, false)
+      |> assign(:force_body_save, false)
       |> Collaborative.assign_defaults()
       |> assign(:form, %{})
       |> assign(:post, nil)
@@ -921,7 +923,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # A live document's body was changed outside the room and the room's
   # write was refused (`@leaf_collab.conflict`): take the stored text…
   def handle_event(event, _params, socket)
-      when event in ~w(collab_load_saved collab_keep_mine collab_restore_stash collab_discard_stash) and
+      when event in ~w(collab_load_saved collab_keep_mine collab_restore_stash collab_discard_stash
+                       body_load_theirs body_keep_mine) and
              (socket.assigns.readonly? or socket.assigns.translation_locked?) do
     {:noreply,
      put_flash(socket, :error, gettext("The text can't be changed while the editor is locked."))}
@@ -945,15 +948,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # A kept copy of text the row refused (`Posts.live_stash/3`): put it back
   # in the document, for everyone…
   def handle_event("collab_restore_stash", %{"index" => index, "digest" => digest}, socket) do
-    with %{content: content} <- Collaborative.stash_entry(socket, index, digest),
-         doc when is_binary(doc) <- socket.assigns[:collab_doc],
-         :ok <- Collab.restore_body(doc, content) do
-      {:noreply,
-       socket
-       |> Collaborative.load_stash()
-       |> put_flash(:info, gettext("The kept text is back in the document."))}
-    else
-      _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't put the kept text back."))}
+    case Collaborative.stash_entry(socket, index, digest) do
+      %{content: content} -> {:noreply, restore_kept_text(socket, content)}
+      nil -> {:noreply, put_flash(socket, :error, gettext("Couldn't put the kept text back."))}
     end
   end
 
@@ -961,11 +958,64 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   def handle_event("collab_discard_stash", %{"index" => index, "digest" => digest}, socket) do
     with %{content: content, index: index} <- Collaborative.stash_entry(socket, index, digest),
          {:ok, {post_uuid, version, language}} <-
-           Collab.parse_document_id(socket.assigns[:collab_doc]),
+           Collab.parse_document_id(Collaborative.document(socket)),
          :ok <- Posts.discard_live_stash(post_uuid, version, language, index, content) do
       {:noreply, Collaborative.load_stash(socket)}
     else
       _ -> {:noreply, Collaborative.load_stash(socket)}
+    end
+  end
+
+  # A save outside a live room was refused because somebody else saved the
+  # text meanwhile (`Persistence`, `:body_changed`): take theirs…
+  def handle_event("body_load_theirs", _params, socket) do
+    post = socket.assigns.post
+
+    case Publishing.read_post_by_uuid(
+           post.uuid,
+           socket.assigns.current_language,
+           socket.assigns[:current_version]
+         ) do
+      {:ok, fresh} ->
+        theirs = fresh.content || ""
+
+        socket =
+          socket
+          |> assign(:post, %{post | content: theirs})
+          |> assign(:body_conflict, false)
+          |> Helpers.set_editor_content(theirs)
+
+        {:noreply,
+         socket
+         |> assign(:has_pending_changes, Collaborative.pending?(socket, socket.assigns.form))
+         |> put_flash(:info, gettext("Loaded the saved text."))}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, gettext("Couldn't load the saved text."))}
+    end
+  end
+
+  # …or save this editor's over it, keeping theirs as a copy.
+  def handle_event("body_keep_mine", _params, socket) do
+    post = socket.assigns.post
+    version = socket.assigns[:current_version] || 1
+    language = socket.assigns.current_language
+
+    with {:ok, fresh} <- Publishing.read_post_by_uuid(post.uuid, language, version),
+         theirs when is_binary(theirs) <- fresh.content,
+         :ok <- Posts.keep_live_text(post.uuid, version, language, theirs, stored: true) do
+      {:noreply, socket} =
+        socket
+        |> assign(:force_body_save, true)
+        |> Persistence.perform_save()
+
+      {:noreply,
+       socket
+       |> assign(:force_body_save, false)
+       |> assign(:body_conflict, false)
+       |> Collaborative.load_stash()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, gettext("Couldn't save this text."))}
     end
   end
 
@@ -3506,6 +3556,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       </div>
     </div>
 
+    <%!-- Not live: this editor's save was refused because somebody else
+          saved the text meanwhile. Its text is on screen and kept. --%>
+    <div :if={@body_conflict} class="alert alert-warning shadow-sm" id="body-conflict">
+      <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
+      <div class="flex-1">
+        <span class="font-medium">{gettext("Someone else saved this text meanwhile.")}</span>
+        <span>
+          {gettext(
+            "Yours was not saved over it and is kept below either way. Load theirs, or keep yours and save it over theirs."
+          )}
+        </span>
+      </div>
+      <div class="flex gap-2">
+        <.button type="button" size="sm" variant="outline" phx-click="body_load_theirs">
+          {gettext("Load theirs")}
+        </.button>
+        <.button type="button" size="sm" variant="warning" phx-click="body_keep_mine">
+          {gettext("Keep mine")}
+        </.button>
+      </div>
+    </div>
+
     <%!-- Text a live write could not save (the row had changed elsewhere),
           kept on the row so it is never lost (`Posts.live_stash/3`). --%>
     <div
@@ -5078,4 +5150,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   defp stash_time(_at), do: ""
+
+  # "Use this text": a live document's room takes it, for everyone; a
+  # document that is not live gets it in this editor, saved like typing.
+  defp restore_kept_text(socket, content) do
+    case socket.assigns[:collab_doc] do
+      doc when is_binary(doc) ->
+        case Collab.restore_body(doc, content) do
+          :ok ->
+            socket
+            |> Collaborative.load_stash()
+            |> put_flash(:info, gettext("The kept text is back in the document."))
+
+          _ ->
+            put_flash(socket, :error, gettext("Couldn't put the kept text back."))
+        end
+
+      _ ->
+        socket = Helpers.set_editor_content(socket, content)
+
+        socket
+        |> assign(:has_pending_changes, Collaborative.pending?(socket, socket.assigns.form))
+        |> schedule_autosave()
+        |> put_flash(:info, gettext("The kept text is back in the document."))
+    end
+  end
 end

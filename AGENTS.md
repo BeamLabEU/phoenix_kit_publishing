@@ -433,9 +433,17 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   (`phx-focus`/`phx-blur` → `field_focus`/`field_blur`), and shows a hint
   on the ones it keeps. An update_meta takes only its `_target` field from
   the params, so a stale value still on screen is never merged back. A new
-  post or translation is not live until its first save (it has no row);
-  `config :phoenix_kit_publishing, :live_editing, enabled: false` keeps
-  every document that way. HTML mode is denied while live (Leaf cannot
+  post or translation is not live until its first save (it has no row).
+  Live editing is the Publishing setting `publishing_live_editing` (the
+  Settings page, on by default; `Collab.enabled?/0`); the host's
+  `config :phoenix_kit_publishing, :live_editing, enabled: true | false`
+  wins over it. Off — or for an editor whose Leaf script does not edit live
+  (no `ready` and no operation before its first change: it leaves the room
+  for good) — the body saves with the fields, and a save carries the body
+  the editor loaded: when the stored one changed since, the save is
+  refused under the post's lock (`:body_changed`), the writer's text is
+  kept as a copy, and the editor offers "Load theirs / Keep mine"
+  (keeping theirs as a copy in turn). Nothing is silently overwritten. HTML mode is denied while live (Leaf cannot
   apply a peer's edit to its HTML textarea); visual, hybrid and markdown
   collaborate, `preserve_tags` and `wiki_links` included (the server
   renders a peer's edit with the editor's own options). Presence
@@ -880,6 +888,7 @@ Site-wide keys, all read through `PhoenixKit.Settings`.
 | `publishing_render_og_tags` | `true` | Render og/twitter/`name="description"` meta tags **in-page** (inside the public body), so previews work even when the host root layout ignores the forwarded `:og`. **Some scrapers read only `<head>`**: the recommended host setup is `<PhoenixKit.Modules.Publishing.Web.HTML.og_meta_tags og={assigns[:og]} />` in the root layout's `<head>` with this setting off (README, "OpenGraph tags belong in `<head>`"); core's own root layout already prints `@og` in `<head>`. Off avoids duplicates. The default stays on |
 | `publishing_render_jsonld` | `true` | schema.org `Article` JSON-LD in-page on post pages, from the same refined `:og` map; `author` is a `Person` from the post's `author` custom field, else the site as an `Organization`. `escape: :html_safe` on the encode so no value can close the script tag early |
 | `publishing_sitemap_refresh` | `true` | Ask core's Sitemap module for a debounced regeneration when a public URL appears, disappears or moves (`SitemapRefresh`). Also needs core's Sitemap module and its automatic regeneration on |
+| `publishing_live_editing` | `true` | Simultaneous editing (`Publishing.Collab`): editors share each document's body through a live room. Off: the body saves with the fields, and a save over a body somebody else saved meanwhile is refused and kept. The host's `config :phoenix_kit_publishing, :live_editing, enabled:` wins over it (the switch then shows as set by config) |
 | `publishing_feeds_enabled` | `true` | RSS 2.0 per group at `/<group>/feed.xml` (localized variants too; newest 50 published posts for the language). `feed.xml` is a reserved tail segment in `Routing.parse_path/1`. Off → 404, never the smart fallback (a feed URL must not redirect to HTML). Canonical-prefix 301s ARE emitted feed-to-feed, matching `rel="self"` |
 | `publishing_unique_views` | `true` | One view per visitor per post per day: a session carrying the dedup marker is the visitor, a cookieless request is a keyed hash of its address (the LAST `x-forwarded-for` hop, the one the site's proxy appended — the first is the client's to forge — else `remote_ip`) held for the day in `Views.VisitorTable`, capped at 500k rows a day, never the raw address; readers behind one address count once until their browser keeps the marker. Off → every page open counts |
 | `publishing_access_grant_days` | `30` | How long a typed password or a redeemed secret link stays in the reader's access cookie (1–365) |

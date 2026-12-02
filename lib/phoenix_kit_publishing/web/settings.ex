@@ -9,6 +9,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Access
+  alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
@@ -103,6 +104,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
         Settings.get_boolean_setting(@admin_edit_button_key, false)
       )
       |> assign(:feeds_enabled, Settings.get_boolean_setting(@feeds_enabled_key, true))
+      |> assign(:live_editing, Collab.enabled?())
+      |> assign(:live_editing_by_config, Collab.enabled_by_config?())
       |> assign(:access_forbidden_status, Settings.get_setting(@access_forbidden_key, "404"))
       |> assign(:sitemap_refresh, Settings.get_boolean_setting(@sitemap_refresh_key, true))
       |> assign(:render_jsonld, Settings.get_boolean_setting(@render_jsonld_key, true))
@@ -328,6 +331,30 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
            if(new_value,
              do: gettext("The sitemap regenerates shortly after a post goes live or leaves"),
              else: gettext("Publishing no longer asks for a sitemap regeneration")
+           )
+         )}
+
+      {:error, _} ->
+        write_failed(socket)
+    end
+  end
+
+  defp settings_event("toggle_live_editing", _params, socket) do
+    new_value = !socket.assigns.live_editing
+
+    case Settings.update_boolean_setting(Collab.setting_key(), new_value) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(:live_editing, Collab.enabled?())
+         |> put_flash(
+           :info,
+           if(new_value,
+             do: gettext("Simultaneous editing on — editors share each document's text live"),
+             else:
+               gettext(
+                 "Simultaneous editing off — a save over text somebody else saved meanwhile is refused and kept"
+               )
            )
          )}
 
@@ -827,6 +854,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
               class="toggle toggle-primary"
               checked={@show_admin_edit_button}
               phx-click="toggle_show_admin_edit_button"
+            />
+          </div>
+
+          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+            <div class="flex items-center gap-3">
+              <.icon name="hero-users" class="w-5 h-5 text-base-content/70" />
+              <div>
+                <p class="font-medium">{gettext("Simultaneous editing")}</p>
+                <p class="text-xs text-base-content/60">
+                  {gettext(
+                    "Several people type into one post at once and see each other's edits as they happen. Off: each editor saves its own copy, and a save over text somebody else saved meanwhile is refused and kept."
+                  )}
+                </p>
+                <p :if={@live_editing_by_config} class="text-xs text-warning mt-1">
+                  {gettext("Set in the application's configuration, which wins over this switch.")}
+                </p>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              aria-label={gettext("Simultaneous editing")}
+              class="toggle toggle-primary"
+              checked={@live_editing}
+              disabled={@live_editing_by_config}
+              phx-click="toggle_live_editing"
             />
           </div>
 
