@@ -295,4 +295,41 @@ defmodule PhoenixKit.Integration.Publishing.StaleFixerTest do
     assert is_nil(DBStorage.get_post_by_uuid(kept.uuid).trashed_at)
     assert is_nil(DBStorage.get_post_by_uuid(fresh.uuid).trashed_at)
   end
+
+  test "sweep_posts/1 leaves a post that gained content after the chunk was read" do
+    {:ok, group} = Groups.add_group(unique_name(), mode: "timestamp")
+    {:ok, post} = Posts.create_post(group["slug"], %{})
+    age_post(post.uuid, 600)
+    [version] = DBStorage.list_versions(post.uuid)
+    test_pid = self()
+    handler = {__MODULE__, make_ref()}
+
+    # An autosave landing right after the sweep read the chunk's contents
+    # (the batch read is the one query of contents by a list of versions).
+    :telemetry.attach(
+      handler,
+      [:phoenix_kit_publishing, :test, :repo, :query],
+      fn _event, _measurements, %{source: source, query: sql}, _config ->
+        if self() == test_pid and source == "phoenix_kit_publishing_contents" and
+             sql =~ "= ANY(" do
+          :telemetry.detach(handler)
+
+          from(c in PhoenixKit.Modules.Publishing.PublishingContent,
+            where: c.version_uuid == ^version.uuid
+          )
+          |> Repo.update_all(set: [content: "Autosaved text."])
+        end
+      end,
+      nil
+    )
+
+    try do
+      StaleFixer.sweep_posts(DBStorage.list_posts(group["slug"]))
+    after
+      :telemetry.detach(handler)
+    end
+
+    assert [%{content: "Autosaved text."}] = DBStorage.list_contents(version.uuid)
+    assert is_nil(DBStorage.get_post_by_uuid(post.uuid).trashed_at)
+  end
 end

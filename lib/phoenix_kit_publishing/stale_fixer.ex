@@ -284,10 +284,9 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
   # Answers the post as it now stands — trashed when the write went through —
   # so a reader of the result (`Posts.read_post_by_uuid/3`) sees it trashed.
   defp trash_empty_post(post) do
-    Logger.info("[Publishing] Trashing empty post #{post.uuid} (no content in any version)")
-
-    case DBStorage.update_post(post, %{trashed_at: DateTime.utc_now()}) do
-      {:ok, trashed} ->
+    case trash_if_still_empty(post) do
+      {:ok, %DateTime{} = trashed_at} ->
+        Logger.info("[Publishing] Trashed empty post #{post.uuid} (no content in any version)")
         mark_listing_dirty()
 
         # Self-healing, not a person's action: AGENTS.md lists it as `auto`.
@@ -299,9 +298,9 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
           metadata: %{"reason" => "empty_post", "group_uuid" => post.group_uuid}
         })
 
-        trashed
+        %{post | trashed_at: trashed_at}
 
-      {:error, _reason} ->
+      _kept ->
         post
     end
   rescue
@@ -309,6 +308,27 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
       Logger.debug("[Publishing] Empty post #{post.uuid} already removed by a concurrent request")
 
       post
+  end
+
+  # The emptiness the caller decided on may be stale: the listing's sweep
+  # reads a hundred posts' versions and contents before fixing any of them,
+  # and an autosave can land in between. So the decision is taken again on
+  # the post row locked (`lock_post_row!/2`, the lock every content save
+  # takes) with its versions and contents read under it; a post that has
+  # gained content, or was trashed meanwhile, is left alone.
+  defp trash_if_still_empty(post) do
+    repo = RepoHelper.repo()
+
+    repo.transaction(fn ->
+      with %PublishingPost{trashed_at: nil} = locked <- DBStorage.lock_post_row!(repo, post.uuid),
+           true <- empty_post?(build_post_context(locked)),
+           {:ok, trashed} <- DBStorage.update_post(locked, %{trashed_at: DateTime.utc_now()}) do
+        trashed.trashed_at
+      else
+        {:error, reason} -> repo.rollback(reason)
+        _still_in_use -> :kept
+      end
+    end)
   end
 
   defp empty_post?(ctx) do
