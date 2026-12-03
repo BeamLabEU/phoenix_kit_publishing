@@ -13,9 +13,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Views
-  alias PhoenixKit.Settings
-  alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKit.Utils.Routes
 
   @status_published Constants.status_published()
@@ -24,21 +23,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
   def mount(params, _session, socket) do
     group_slug = params["group"]
     post_uuid = params["post_uuid"]
-    group_name = Publishing.group_name(group_slug) || group_slug
+    # One read for the group's name and whether it counts views.
+    group =
+      case is_binary(group_slug) && Publishing.fetch_group(group_slug) do
+        {:ok, group} -> group
+        _ -> %{}
+      end
+
+    group_name = group["name"] || group_slug
 
     if connected?(socket) && group_slug do
       PublishingPubSub.subscribe_to_posts(group_slug)
     end
 
-    date_time_settings =
-      Settings.get_settings_cached(
-        ["date_format", "time_format", "time_zone"],
-        %{
-          "date_format" => "Y-m-d",
-          "time_format" => "H:i",
-          "time_zone" => "0"
-        }
-      )
+    date_time_settings = SiteSettings.date_time_settings()
 
     socket =
       socket
@@ -47,6 +45,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
       |> assign(:post, nil)
       |> assign(:view_total, nil)
       |> assign(:group_name, group_name)
+      |> assign(:views_enabled, group["views_enabled"] == true)
       |> assign(:date_time_settings, date_time_settings)
       |> assign(:enabled_languages, Publishing.enabled_language_codes())
       |> assign(:page_title, gettext("Untitled"))
@@ -73,7 +72,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
           |> assign(:post, post)
           |> assign(:post_uuid, post_uuid)
           |> assign(:page_title, post.metadata.title || gettext("Untitled"))
-          |> assign(:view_total, view_total(group_slug, post_uuid))
+          |> assign(:view_total, view_total(socket.assigns.views_enabled, post_uuid))
 
         {:noreply, socket}
 
@@ -90,12 +89,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
   end
 
   # The post's all-time views when its group counts them, nil when it doesn't.
-  defp view_total(group_slug, post_uuid) do
-    case Publishing.fetch_group(group_slug) do
-      {:ok, %{"views_enabled" => true}} -> Views.total(post_uuid)
-      _ -> nil
-    end
-  end
+  defp view_total(true = _views_enabled, post_uuid), do: Views.total(post_uuid)
+  defp view_total(_views_enabled, _post_uuid), do: nil
 
   @impl true
   def terminate(_reason, socket) do
@@ -136,7 +131,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
   @spec format_version_date(term()) :: String.t()
   def format_version_date(iso) when is_binary(iso) do
     case DateTime.from_iso8601(iso) do
-      {:ok, dt, _offset} -> UtilsDate.format_datetime_with_user_format(dt)
+      {:ok, dt, _offset} -> SiteSettings.format_date(dt)
       _ -> iso
     end
   end
@@ -262,7 +257,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
               <%= if @post[:date] do %>
                 <div class="flex justify-between">
                   <dt class="text-base-content/60">{gettext("Date")}</dt>
-                  <dd class="font-medium">{UtilsDate.format_date_with_user_format(@post.date)}</dd>
+                  <dd class="font-medium">{SiteSettings.format_date(@post.date)}</dd>
                 </div>
               <% end %>
               <div class="flex justify-between">

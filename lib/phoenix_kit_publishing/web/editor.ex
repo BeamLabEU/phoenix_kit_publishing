@@ -42,6 +42,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.SlugHelpers
   alias PhoenixKit.Modules.Publishing.Web.Controller.Language, as: ControllerLanguage
   alias PhoenixKit.Modules.Publishing.Web.CSP
@@ -175,12 +176,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
     socket =
       socket
-      |> assign(:project_title, Settings.get_project_title())
+      |> assign(:project_title, SiteSettings.project_title())
       |> assign(:page_title, gettext("Edit"))
       |> assign(:page_section, gettext("Publishing"))
       |> assign(:page_section_path, Routes.path("/admin/publishing"))
       |> assign(:group_slug, group_slug)
-      |> assign(:group_name, Publishing.group_name(group_slug) || group_slug)
+      # Every handle_params branch that renders reads the group (mode and
+      # name together) and assigns its name; reading it here as well was a
+      # query per mount for a value replaced before the first render.
+      |> assign(:group_name, group_slug)
       |> assign_page_trail(nil)
       |> assign(:show_media_selector, false)
       |> assign(:autosave_blocked, nil)
@@ -476,7 +480,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defp handle_uuid_post_params(socket, post_uuid, params) do
     group_slug = socket.assigns.group_slug
-    group_mode = Publishing.get_group_mode(group_slug)
+    {group_mode, socket} = load_group(socket, group_slug)
 
     version = parse_version_param(params["v"])
     language = params["lang"]
@@ -588,7 +592,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defp handle_path_post_params(socket, path, params) do
     group_slug = socket.assigns.group_slug
-    group_mode = Publishing.get_group_mode(group_slug)
+    {group_mode, socket} = load_group(socket, group_slug)
 
     case Publishing.read_post(group_slug, path) do
       {:ok, post} ->
@@ -644,9 +648,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
+  # The group's mode, with its display name assigned: one read for both.
+  defp load_group(socket, group_slug) do
+    {group_mode, group_name} = Publishing.group_mode_and_name(group_slug)
+    {group_mode, assign(socket, :group_name, group_name || group_slug)}
+  end
+
   defp handle_new_post(socket) do
     group_slug = socket.assigns.group_slug
-    group_mode = Publishing.get_group_mode(group_slug)
+    {group_mode, socket} = load_group(socket, group_slug)
     all_enabled_languages = Publishing.enabled_language_codes()
     primary_language = Publishing.get_primary_language()
 
@@ -665,7 +675,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       socket
       |> assign(:group_mode, group_mode)
       |> assign(:post, virtual_post)
-      |> assign(:group_name, Publishing.group_name(group_slug) || group_slug)
       |> assign_page_trail(nil)
       |> Forms.assign_form_with_tracking(form,
         slug_manually_set: false,
@@ -773,7 +782,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       socket
       |> assign(:group_mode, group_mode)
       |> assign(:post, virtual_post)
-      |> assign(:group_name, Publishing.group_name(group_slug) || group_slug)
       |> assign_page_trail(post)
       |> Forms.assign_form_with_tracking(form,
         slug_manually_set: false,
@@ -826,7 +834,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       socket
       |> assign(:group_mode, group_mode)
       |> assign(:post, %{post | group: group_slug})
-      |> assign(:group_name, Publishing.group_name(group_slug) || group_slug)
       |> assign_page_trail(post)
       |> Forms.assign_loaded_form(form, post)
       |> assign(:content, post.content)
@@ -2621,7 +2628,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           end
       end
 
-    naive && UtilsDate.format_datetime_full_with_user_format(naive)
+    naive && SiteSettings.format_date_time(naive)
   end
 
   defp published_at_preview(_), do: nil

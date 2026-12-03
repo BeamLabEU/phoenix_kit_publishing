@@ -164,6 +164,7 @@ defmodule PhoenixKit.Modules.Publishing do
   defdelegate group_name(slug), to: Groups
   defdelegate translated_group_name(group, lang), to: Groups
   defdelegate get_group_mode(group_slug), to: Groups
+  defdelegate group_mode_and_name(group_slug), to: Groups
   defdelegate preset_types(), to: Groups
   defdelegate valid_types(), to: Groups
   defdelegate restore_group(slug), to: Groups
@@ -181,6 +182,9 @@ defmodule PhoenixKit.Modules.Publishing do
 
   @doc "The admin dashboard's post figures for a group (counts, last publish, languages)."
   defdelegate group_post_stats(group_slug), to: DBStorage
+
+  @doc "`group_post_stats/1` for several groups at once, keyed by slug."
+  defdelegate groups_post_stats(group_slugs), to: DBStorage
   defdelegate list_raw_posts(group_slug, status \\ nil), to: Posts
   defdelegate create_post(group_slug, opts \\ %{}), to: Posts
 

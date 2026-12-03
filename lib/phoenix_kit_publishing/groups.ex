@@ -69,16 +69,65 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
   Returns all publishing groups from the database.
   """
   @spec list_groups() :: [group()]
-  def list_groups do
-    DBStorage.list_groups()
+  def list_groups, do: list_groups("active")
+
+  @doc "Lists groups filtered by status (e.g. 'active', 'trashed'); `nil` lists every status."
+  @spec list_groups(String.t() | nil) :: [group()]
+  def list_groups(status) do
+    case request_groups() do
+      nil -> load_groups(status)
+      groups when is_nil(status) -> groups
+      groups -> Enum.filter(groups, &(&1["status"] == status))
+    end
+  end
+
+  defp load_groups(status) do
+    DBStorage.list_groups(status)
     |> Enum.map(fn group -> group |> StaleFixer.fix_stale_group() |> db_group_to_map() end)
   end
 
-  @doc "Lists groups filtered by status (e.g. 'active', 'trashed')."
-  @spec list_groups(String.t()) :: [group()]
-  def list_groups(status) do
-    DBStorage.list_groups(status)
-    |> Enum.map(fn group -> group |> StaleFixer.fix_stale_group() |> db_group_to_map() end)
+  @request_groups_key {__MODULE__, :request_groups}
+
+  @doc """
+  Runs `fun` with the groups read at most once: inside it, `list_groups/0,1`,
+  `fetch_group/1` and `get_group_mode/1` answer from one read of every group
+  (the first call makes it). A public page asked for its group two or three
+  times per request — the trash check, the listing's group, the post read's
+  mode — each a query.
+
+  For a request that only reads groups (the public controller's GET). The
+  snapshot lives in the calling process and is dropped when `fun` returns,
+  so a process that serves several requests (a keep-alive connection) starts
+  each one fresh. A nested call reuses the outer snapshot.
+  """
+  @spec with_request_snapshot((-> result)) :: result when result: var
+  def with_request_snapshot(fun) when is_function(fun, 0) do
+    if Process.get(@request_groups_key) do
+      fun.()
+    else
+      Process.put(@request_groups_key, :unloaded)
+
+      try do
+        fun.()
+      after
+        Process.delete(@request_groups_key)
+      end
+    end
+  end
+
+  defp request_groups do
+    case Process.get(@request_groups_key) do
+      nil ->
+        nil
+
+      :unloaded ->
+        groups = load_groups(nil)
+        Process.put(@request_groups_key, groups)
+        groups
+
+      groups ->
+        groups
+    end
   end
 
   @doc """
@@ -94,9 +143,18 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
   """
   @spec fetch_group(String.t()) :: {:ok, group()} | {:error, :not_found}
   def fetch_group(slug) when is_binary(slug) do
-    case DBStorage.get_group_by_slug(slug) do
-      nil -> {:error, :not_found}
-      db_group -> {:ok, db_group |> StaleFixer.fix_stale_group() |> db_group_to_map()}
+    case request_groups() do
+      nil ->
+        case DBStorage.get_group_by_slug(slug) do
+          nil -> {:error, :not_found}
+          db_group -> {:ok, db_group |> StaleFixer.fix_stale_group() |> db_group_to_map()}
+        end
+
+      groups ->
+        case Enum.find(groups, &(&1["slug"] == slug)) do
+          nil -> {:error, :not_found}
+          group -> {:ok, group}
+        end
     end
   end
 
@@ -597,13 +655,34 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
   end
 
   @doc """
+  `get_group_mode/1` and `group_name/1` from one read: `{mode, name}`, the
+  default mode and `nil` for a slug with no group.
+  """
+  @spec group_mode_and_name(String.t()) :: {String.t(), String.t() | nil}
+  def group_mode_and_name(slug) do
+    case DBStorage.get_group_by_slug(slug) do
+      nil -> {@default_group_mode, nil}
+      db_group -> {db_group.mode, db_group.name}
+    end
+  end
+
+  @doc """
   Returns the configured post mode for a publishing group slug.
   """
   @spec get_group_mode(String.t()) :: String.t()
   def get_group_mode(group_slug) do
-    case DBStorage.get_group_by_slug(group_slug) do
-      nil -> @default_group_mode
-      db_group -> db_group.mode
+    case request_groups() do
+      nil ->
+        case DBStorage.get_group_by_slug(group_slug) do
+          nil -> @default_group_mode
+          db_group -> db_group.mode
+        end
+
+      groups ->
+        case Enum.find(groups, &(&1["slug"] == group_slug)) do
+          nil -> @default_group_mode
+          group -> group["mode"]
+        end
     end
   end
 

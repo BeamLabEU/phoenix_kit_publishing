@@ -17,6 +17,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.StaleFixer
   alias PhoenixKit.Modules.Publishing.Views
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
@@ -38,15 +39,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
 
     if connected?(socket), do: subscribe_to_pubsub(group_slug)
 
-    # Load initial data in mount so the connected render's join reply matches
-    # the dead render output, preventing the visual flash caused by morphdom
-    # patching empty assigns before handle_params fills them.
+    # Load the posts in mount, not handle_params: the connected render then
+    # never patches an empty list in before handle_params fills it (the
+    # flash it used to show). The dead render shows the rows' skeleton
+    # instead of loading the posts too — the connected mount reads every post,
+    # version and body of the group right after it, so the first page load
+    # read them twice.
     {groups, current_group, filtered_posts, default_mode, status_counts, _all_posts} =
-      load_initial_data(group_slug)
+      if connected?(socket),
+        do: load_initial_data(group_slug),
+        else: load_skeleton_data(group_slug)
 
     socket =
       socket
-      |> assign(:project_title, Settings.get_project_title())
+      |> assign(:project_title, SiteSettings.project_title())
       |> assign(:page_section, gettext("Publishing"))
       |> assign(:page_section_path, Routes.path("/admin/publishing"))
       |> assign(:page_crumbs, [])
@@ -63,7 +69,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
         Helpers.get_language_name(Publishing.get_primary_language())
       )
       |> assign(:posts, filtered_posts)
-      |> assign(:loading, false)
+      |> assign(:loading, not connected?(socket))
       # Faces of whoever has a post open in the editor (presence).
       |> PostEditors.attach(group_slug)
       |> assign(:endpoint_url, "")
@@ -565,7 +571,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   defp sweep_stale_posts(group_slug) do
     active = Publishing.list_raw_posts(group_slug)
     trashed = Publishing.list_raw_posts(group_slug, "trashed")
-    Enum.each(active ++ trashed, &StaleFixer.fix_stale_post/1)
+    StaleFixer.sweep_posts(active ++ trashed)
   rescue
     e ->
       Logger.error(
@@ -750,6 +756,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     filtered_posts = filter_posts_for_mode(group_slug, default_mode, all_posts)
 
     {groups, current_group, filtered_posts, default_mode, status_counts, all_posts}
+  end
+
+  # The dead render's share of `load_initial_data/1`: the groups (the page's
+  # title and the redirect for a missing group), no posts.
+  defp load_skeleton_data(group_slug) do
+    {groups, current_group} = load_groups_and_current(group_slug)
+    {groups, current_group, [], default_tab_mode(%{}), %{}, []}
   end
 
   defp apply_full_reload(socket, group_slug, uri) do

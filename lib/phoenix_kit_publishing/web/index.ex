@@ -12,6 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
   alias PhoenixKit.Modules.Publishing.Access
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.Errors
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
 
   @group_statuses Constants.group_statuses()
@@ -45,7 +46,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
     # the snapshot and the subscription still reaches this LV. A group
     # created later arrives on the global topic and gets its posts topic in
     # refresh_dashboard/1.
-    groups = Publishing.list_groups("active")
+    #
+    # One read for both tabs: the active groups and the trashed count.
+    by_status = Enum.group_by(Publishing.list_groups(nil), & &1["status"])
+    groups = Map.get(by_status, "active", [])
 
     subscribed_slugs =
       if connected?(socket) do
@@ -56,23 +60,30 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
         MapSet.new()
       end
 
+    # The cards' figures are aggregates over every post of every group, and
+    # the connected mount reads them again right after the first render, so
+    # the first render shows the cards' skeleton instead of reading them twice.
     insights =
-      dashboard_insights(
-        groups,
-        socket.assigns[:phoenix_kit_current_user],
-        date_time_settings
-      )
+      if connected?(socket) do
+        dashboard_insights(
+          groups,
+          socket.assigns[:phoenix_kit_current_user],
+          date_time_settings
+        )
+      else
+        []
+      end
 
     socket = assign(socket, :subscribed_group_slugs, subscribed_slugs)
 
     # Count trash before deciding empty-state: 0 active groups with items in
     # Trash is not empty — hiding the tabs behind the empty-state card made
     # those groups unreachable from the dashboard.
-    trashed_count = length(Publishing.list_groups("trashed"))
+    trashed_count = length(Map.get(by_status, "trashed", []))
 
     socket =
       socket
-      |> assign(:project_title, Settings.get_project_title())
+      |> assign(:project_title, SiteSettings.project_title())
       |> assign(:page_title, gettext("Publishing"))
       |> assign(
         :current_path,
@@ -92,7 +103,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
       )
       |> assign(:dashboard_refresh_timer, nil)
       |> assign(:view_mode, "active")
-      |> assign(:loading, false)
+      |> assign(:loading, not connected?(socket))
       |> assign(:trashed_count, trashed_count)
       |> assign(:can_manage_groups, Access.can_manage_groups?(Access.scope(socket)))
 
@@ -295,15 +306,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
   defp refresh_dashboard(socket) do
     view_mode = socket.assigns[:view_mode] || "active"
 
-    {groups, insights} =
-      dashboard_snapshot(
-        socket.assigns.current_locale_base,
+    # Admin side reads from database only; one read for the shown tab's
+    # groups and the trashed count.
+    by_status = Enum.group_by(Publishing.list_groups(nil), & &1["status"])
+    groups = Map.get(by_status, view_mode, [])
+
+    insights =
+      dashboard_insights(
+        groups,
         socket.assigns[:phoenix_kit_current_user],
-        socket.assigns.date_time_settings,
-        view_mode
+        socket.assigns.date_time_settings
       )
 
-    trashed_count = length(Publishing.list_groups("trashed"))
+    trashed_count = length(Map.get(by_status, "trashed", []))
 
     # Subscribe to groups we haven't seen yet. Phoenix.PubSub.subscribe is
     # not idempotent — re-subscribing on every debounced refresh delivered
@@ -338,26 +353,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
   defp empty_dashboard?([], "active", 0), do: true
   defp empty_dashboard?(_groups, _view_mode, _trashed_count), do: false
 
-  defp dashboard_snapshot(_locale, current_user, date_time_settings, view_mode) do
-    # Admin side reads from database only
-    groups = Publishing.list_groups(view_mode)
-    {groups, dashboard_insights(groups, current_user, date_time_settings)}
-  end
-
+  # Always read from the DB (all non-trashed posts, including drafts). The
+  # ListingCache is built from active/published versions only, so a warm-cache
+  # read would silently zero out the draft/scheduled counts this admin insight
+  # exists to show — making the same widget report different numbers depending
+  # on cache warmth. Aggregates, not the posts, and every group's in the same
+  # two queries: this runs on every mount and after every post event anywhere.
   defp dashboard_insights(groups, current_user, date_time_settings) do
-    Enum.map(groups, &build_group_insight(&1, current_user, date_time_settings))
+    stats = Publishing.groups_post_stats(Enum.map(groups, & &1["slug"]))
+
+    Enum.map(groups, fn group ->
+      build_group_insight(
+        group,
+        Map.fetch!(stats, group["slug"]),
+        current_user,
+        date_time_settings
+      )
+    end)
   end
 
-  defp build_group_insight(db_group, current_user, date_time_settings) do
+  defp build_group_insight(db_group, stats, current_user, date_time_settings) do
     group_slug = db_group["slug"]
-
-    # Always read from the DB (all non-trashed posts, including drafts). The
-    # ListingCache is built from active/published versions only, so a warm-cache
-    # read would silently zero out the draft/scheduled counts this admin insight
-    # exists to show — making the same widget report different numbers depending
-    # on cache warmth. Aggregates, not the posts: this runs per group on every
-    # mount and after every post event anywhere.
-    stats = Publishing.group_post_stats(group_slug)
 
     %{
       name: db_group["name"],
