@@ -44,6 +44,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingLiveTest do
     assert html =~ "Sample post for listing"
   end
 
+  test "the first render shows the rows' skeleton and no status tab, the connected one the posts",
+       %{conn: conn, group: group, post: post} do
+    {:ok, _} = Posts.create_post(group["slug"], %{title: "Second draft"})
+    {:ok, _} = Posts.trash_post(group["slug"], post[:uuid])
+    conn = put_test_scope(conn, fake_scope())
+
+    dead = conn |> get("/admin/publishing/#{group["slug"]}") |> html_response(200)
+
+    assert dead =~ "animate-pulse"
+    refute dead =~ "Second draft"
+    # Drafts and Trash both have posts, so the connected page shows tabs; the
+    # skeleton guesses none of them.
+    refute dead =~ ~s|phx-value-tab="published"|
+    refute dead =~ ~s|phx-value-tab="draft"|
+
+    {:ok, _view, html} = live(conn, "/admin/publishing/#{group["slug"]}")
+    assert html =~ "Second draft"
+    assert html =~ ~s|phx-value-tab="draft"|
+  end
+
   test "a live post with newer draft revisions stays on the Published tab", %{
     conn: conn,
     group: group,

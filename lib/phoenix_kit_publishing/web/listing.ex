@@ -759,10 +759,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   end
 
   # The dead render's share of `load_initial_data/1`: the groups (the page's
-  # title and the redirect for a missing group), no posts.
+  # title and the redirect for a missing group), no posts — and no status
+  # tab: which one opens depends on the counts, so a guess (Published) would
+  # flip to Drafts on a drafts-only group once the connected mount knows.
   defp load_skeleton_data(group_slug) do
     {groups, current_group} = load_groups_and_current(group_slug)
-    {groups, current_group, [], default_tab_mode(%{}), %{}, []}
+    {groups, current_group, [], nil, %{}, []}
   end
 
   defp apply_full_reload(socket, group_slug, uri) do
