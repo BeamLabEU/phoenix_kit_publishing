@@ -11,8 +11,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.New do
   alias PhoenixKit.Modules.Publishing.Access
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
-  alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
 
   # Preset types with their default item names
@@ -37,7 +37,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.New do
 
     socket =
       socket
-      |> assign(:project_title, Settings.get_project_title())
+      |> assign(:project_title, SiteSettings.project_title())
       |> assign(:page_title, gettext("New group"))
       |> assign(:page_section, gettext("Publishing"))
       |> assign(:page_section_path, Routes.path("/admin/publishing"))

@@ -32,7 +32,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
   alias PhoenixKit.Modules.Publishing.Access
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.Shared
-  alias PhoenixKit.Settings
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI.Components.AITranslate.FormGlue
 
@@ -78,7 +78,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
 
         {:ok,
          socket
-         |> assign(:project_title, Settings.get_project_title())
+         |> assign(:project_title, SiteSettings.project_title())
          |> assign(:page_title, gettext("Edit"))
          |> assign(:page_section, gettext("Publishing"))
          |> assign(:page_section_path, Routes.path("/admin/publishing"))

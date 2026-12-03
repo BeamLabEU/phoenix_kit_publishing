@@ -36,7 +36,7 @@ defmodule PhoenixKit.Modules.Publishing.TranslationManager do
   """
   @spec default_endpoint_uuid() :: String.t() | nil
   def default_endpoint_uuid do
-    case Settings.get_setting("publishing_translation_endpoint_uuid") do
+    case Settings.get_setting_cached("publishing_translation_endpoint_uuid") do
       nil -> ai_default_endpoint_uuid()
       "" -> ai_default_endpoint_uuid()
       id -> id
@@ -57,7 +57,7 @@ defmodule PhoenixKit.Modules.Publishing.TranslationManager do
   """
   @spec default_prompt_uuid() :: String.t() | nil
   def default_prompt_uuid do
-    case Settings.get_setting("publishing_translation_prompt_uuid") do
+    case Settings.get_setting_cached("publishing_translation_prompt_uuid") do
       nil -> prompt_uuid_by_slug()
       "" -> prompt_uuid_by_slug()
       id -> id

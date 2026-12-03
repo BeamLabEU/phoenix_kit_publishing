@@ -13,11 +13,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.Renderer
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.Controller.PostRendering
   alias PhoenixKit.Modules.Publishing.Web.Controller.Translations
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
-  alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
 
   import PhoenixKitWeb.Components.LanguageSwitcher
@@ -29,7 +29,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
 
     socket =
       socket
-      |> assign(:project_title, Settings.get_project_title())
+      |> assign(:project_title, SiteSettings.project_title())
       |> assign(:page_title, gettext("Preview"))
       |> assign(:page_section, gettext("Publishing"))
       |> assign(:page_section_path, Routes.path("/admin/publishing"))

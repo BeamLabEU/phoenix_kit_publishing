@@ -90,7 +90,7 @@ defmodule PhoenixKit.Modules.Publishing.SlugHelpers do
   """
   @spec slug_style() :: :transliterate | :unicode | :ascii
   def slug_style do
-    case Settings.get_setting(@slug_style_key, @default_slug_style) do
+    case Settings.get_setting_cached(@slug_style_key, @default_slug_style) do
       "unicode" -> :unicode
       "ascii" -> :ascii
       _ -> :transliterate

@@ -20,7 +20,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
   alias PhoenixKit.Modules.Publishing.PublishingCategory
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
-  alias PhoenixKit.Settings
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKit.Utils.Tree
   alias PhoenixKitWeb.Components.TreePicker
@@ -35,7 +35,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
 
         {:ok,
          socket
-         |> assign(:project_title, Settings.get_project_title())
+         |> assign(:project_title, SiteSettings.project_title())
          |> assign(:page_title, gettext("Categories"))
          |> assign(:page_subtitle, group["name"])
          |> assign(:page_section, gettext("Publishing"))

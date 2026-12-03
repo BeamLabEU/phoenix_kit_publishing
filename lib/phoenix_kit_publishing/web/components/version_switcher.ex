@@ -25,7 +25,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
   """
 
   alias PhoenixKit.Modules.Publishing.Constants
-  alias PhoenixKit.Utils.Date, as: UtilsDate
+  alias PhoenixKit.Modules.Publishing.SiteSettings
 
   use Phoenix.Component
   use Gettext, backend: PhoenixKitPublishing.Gettext
@@ -261,7 +261,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
   defp format_version_date(_), do: nil
 
   defp site_date_time(datetime) do
-    UtilsDate.format_datetime_with_user_format(datetime) <>
-      " " <> UtilsDate.format_time_with_user_format(datetime)
+    SiteSettings.format_date_time(datetime)
   end
 end

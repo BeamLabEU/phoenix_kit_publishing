@@ -97,8 +97,10 @@ defmodule PhoenixKit.Modules.Publishing.Constants do
   The site's `time_zone` setting — an IANA id such as `Europe/Tallinn`, or a
   legacy fixed offset such as `"2"` on a site that never touched the picker.
   `"0"` when settings are unreachable (no DB yet, a sandbox without an
-  owner — `Settings.get_setting/2` answers the default itself): UTC is the
-  documented default and a scheduling check must not crash a page.
+  owner — `Settings.get_setting_cached/2` answers the default itself): UTC
+  is the documented default and a scheduling check must not crash a page.
+  Cached, as core reads the zone for its own date formatters: a public page
+  asks for it several times per request.
 
   The one place that reading lives, so post stamping, schedule release and
   feed dates cannot drift apart. It used to be parsed to whole hours with
@@ -107,7 +109,7 @@ defmodule PhoenixKit.Modules.Publishing.Constants do
   saw the site's clock.
   """
   @spec site_tz() :: String.t()
-  def site_tz, do: PhoenixKit.Settings.get_setting("time_zone", "0")
+  def site_tz, do: PhoenixKit.Settings.get_setting_cached("time_zone", "0")
 
   @doc """
   A UTC instant as the site's wall clock, tagged UTC as a carrier — the

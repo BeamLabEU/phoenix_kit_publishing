@@ -14,6 +14,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Renderer
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
@@ -87,7 +88,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
     socket =
       socket
       |> assign(:active_tab, settings_tab(params["tab"]))
-      |> assign(:project_title, Settings.get_project_title())
+      |> assign(:project_title, SiteSettings.project_title())
       |> assign(:module_enabled, Publishing.enabled?())
       |> assign(:cache_groups, cache_groups)
       |> assign(:default_language_no_prefix, LanguageHelpers.default_language_no_prefix?())
@@ -106,23 +107,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
       |> assign(:feeds_enabled, Settings.get_boolean_setting(@feeds_enabled_key, true))
       |> assign(:live_editing, Collab.enabled?())
       |> assign(:live_editing_by_config, Collab.enabled_by_config?())
-      |> assign(:access_forbidden_status, Settings.get_setting(@access_forbidden_key, "404"))
+      |> assign(
+        :access_forbidden_status,
+        Settings.get_setting_cached(@access_forbidden_key, "404")
+      )
       |> assign(:sitemap_refresh, Settings.get_boolean_setting(@sitemap_refresh_key, true))
       |> assign(:render_jsonld, Settings.get_boolean_setting(@render_jsonld_key, true))
       |> assign(:unique_views, Settings.get_boolean_setting(@unique_views_key, true))
-      |> assign(:slug_style, Settings.get_setting(@slug_style_key, "transliterate"))
+      |> assign(:slug_style, Settings.get_setting_cached(@slug_style_key, "transliterate"))
       |> assign(
         :pagination_style,
-        PublishingHTML.pagination_style(Settings.get_setting(@pagination_style_key, "numbered"))
+        PublishingHTML.pagination_style(
+          Settings.get_setting_cached(@pagination_style_key, "numbered")
+        )
       )
       |> assign_numbers()
       |> assign(
         :memory_cache_enabled,
-        Settings.get_setting(@memory_cache_key, "true") == "true"
+        Settings.get_setting_cached(@memory_cache_key, "true") == "true"
       )
       |> assign(
         :render_cache_enabled,
-        Settings.get_setting(@render_cache_key, "true") == "true"
+        Settings.get_setting_cached(@render_cache_key, "true") == "true"
       )
       |> assign(:cache_status, build_cache_status(cache_groups))
       |> assign(:render_cache_stats, get_render_cache_stats())
@@ -624,7 +630,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
   end
 
   defp number_setting(key, default) do
-    case Settings.get_setting(key, nil) do
+    case Settings.get_setting_cached(key, nil) do
       nil ->
         default
 

@@ -15,6 +15,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   alias PhoenixKit.Modules.Publishing.PublishingCategory
   alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.CSP
   alias PhoenixKit.Modules.Storage
   alias PhoenixKit.Settings
@@ -69,7 +70,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <% end %>
       <meta :if={@og[:url]} property="og:url" content={@og[:url]} />
       <meta :if={@og[:locale]} property="og:locale" content={@og[:locale]} />
-      <meta property="og:site_name" content={Settings.get_project_title()} />
+      <meta property="og:site_name" content={SiteSettings.project_title()} />
       <meta
         name="twitter:card"
         content={if @og[:image], do: "summary_large_image", else: "summary"}
@@ -160,7 +161,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       |> maybe_put_jsonld("author", jsonld_author(post))
       |> maybe_put_jsonld("publisher", %{
         "@type" => "Organization",
-        "name" => Settings.get_project_title()
+        "name" => SiteSettings.project_title()
       })
     end
   end
@@ -171,7 +172,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   defp jsonld_author(post) do
     case get_in(post, [:metadata, :custom_fields, "author"]) do
       name when is_binary(name) and name != "" -> %{"@type" => "Person", "name" => name}
-      _ -> %{"@type" => "Organization", "name" => Settings.get_project_title()}
+      _ -> %{"@type" => "Organization", "name" => SiteSettings.project_title()}
     end
   end
 
@@ -2563,7 +2564,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   """
   @spec public_origin() :: String.t() | nil
   def public_origin do
-    case Settings.get_setting("site_url", "") do
+    case Settings.get_setting_cached("site_url", "") do
       url when is_binary(url) and url != "" -> String.trim_trailing(url, "/")
       _ -> configured_endpoint_origin()
     end
