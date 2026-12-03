@@ -240,7 +240,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
       )
 
     settle(ben)
-    # Not a copy: the list is re-read.
+    # Kept after Ben opened, and without a room nothing tells him: a
+    # discard that matches no copy re-reads the list.
     _ = render_click(ben, "collab_discard_stash", %{"index" => "0", "digest" => "x"})
     stash = assigns_of(ben).live_stash
     at = Enum.find_index(stash, &(&1.content == "Hello. Ann's paragraph."))
@@ -277,6 +278,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyConflictTest do
     assert "OLD BODY" in kept(ctx)
     assert :ok = Posts.settle_live_copy(ctx.uuid, 1, lang, "Hello.")
     refute "Hello." in kept(ctx)
+  end
+
+  @tag live_editing: false
+  test "an editor lists the document's kept copies as it opens and switches", ctx do
+    enable_german()
+    {:ok, _} = Publishing.add_language_to_post(ctx.slug, ctx.uuid, "de-DE", 1)
+    :ok = Posts.keep_live_text(ctx.uuid, 1, stored(ctx).language, "ENGLISH COPY")
+    :ok = Posts.keep_live_text(ctx.uuid, 1, "de-DE", "GERMAN COPY")
+
+    ann = open(ctx, @ann, "ann-o@example.com")
+    assert Enum.map(assigns_of(ann).live_stash, & &1.content) == ["ENGLISH COPY"]
+    assert render(ann) =~ "ENGLISH COPY"
+
+    render_click(ann, "switch_language", %{"language" => "de-DE"})
+    settle(ann)
+    assert_patch(ann, 3000)
+    assert assigns_of(ann).current_language == "de-DE"
+    assert Enum.map(assigns_of(ann).live_stash, & &1.content) == ["GERMAN COPY"]
   end
 
   @tag live_editing: false

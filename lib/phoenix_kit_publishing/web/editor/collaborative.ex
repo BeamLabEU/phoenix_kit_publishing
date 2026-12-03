@@ -89,6 +89,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:body_contributed, MapSet.new())
     |> assign(:body_logged, %{})
     |> assign(:live_stash, [])
+    |> assign(:stash_doc, nil)
     # Before `Leaf.Collab.join/2`'s own hook, which every join attaches
     # after it: hooks run in the order attached.
     |> Phoenix.LiveView.attach_hook(:publishing_collab_guard, :handle_info, &guard/2)
@@ -637,8 +638,30 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
       |> sync_subscriptions()
       |> sync_presence()
       |> sync_room(opts)
+      |> sync_stash()
     else
       socket
+    end
+  end
+
+  # The kept copies of the document on screen. A room loads them when it is
+  # joined; without one they are read here whenever the document changes,
+  # so an editor lists them without waiting for a refusal or a save.
+  defp sync_stash(socket) do
+    doc = document(socket)
+
+    cond do
+      socket.assigns[:stash_doc] == doc and not is_nil(doc) ->
+        socket
+
+      live?(socket) ->
+        assign(socket, :stash_doc, doc)
+
+      is_nil(doc) ->
+        socket |> assign(:stash_doc, nil) |> assign(:live_stash, [])
+
+      true ->
+        socket |> assign(:stash_doc, doc) |> load_stash()
     end
   end
 
