@@ -558,7 +558,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
                 event="reorder_categories"
                 enabled={length(@tree) > 1}
               >
-                <.sortable_row :for={{category, depth} <- @tree} item_id={category.uuid}>
+                <%!-- A right-click on the row opens its ⋮ menu at the pointer,
+                  as on the kit's other lists. --%>
+                <.sortable_row
+                  :for={{category, depth} <- @tree}
+                  item_id={category.uuid}
+                  data-row-menu-context
+                >
                   <%= if Map.get(@sibling_counts, category.parent_uuid, 0) > 1 do %>
                     <.drag_handle_cell title={gettext("Drag to reorder (among siblings)")} />
                   <% else %>
