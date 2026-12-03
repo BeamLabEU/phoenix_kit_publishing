@@ -54,26 +54,124 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
     {view, html}
   end
 
-  test "the filter sits in the page header, with the protected toggle", %{
+  test "the filter and the create button sit in the list's toolbar", %{
     conn: conn,
     group: group
   } do
     {view, _html} = listing(conn, group)
 
-    assert has_element?(view, "header [data-post-filters] form#post-search input[name=q]")
-    assert has_element?(view, "header [data-post-filters] [data-protected-filter] input")
-    # One filter, not a second copy under the header.
+    assert has_element?(view, "[data-post-filters] form#post-search input[name=q]")
+    assert has_element?(view, "[data-post-filters] [data-protected-filter] input")
+    refute has_element?(view, "header [data-post-filters]")
+    assert has_element?(view, "button[data-create-post][phx-click=create_post]")
+    refute has_element?(view, "header button[phx-click=create_post]")
+    # One filter, not a second copy elsewhere.
     assert view |> render() |> String.split("Filter posts…") |> length() == 2
   end
 
-  test "each post is one row with its controls", %{conn: conn, group: group, post: post} do
+  test "each post is one table row with a status badge and a row menu", %{
+    conn: conn,
+    group: group,
+    post: post
+  } do
     {view, _html} = listing(conn, group)
 
-    row = "#post-list li[data-post-row='#{post.uuid}']"
+    row = "table[data-post-list] tr[data-post-row='#{post.uuid}']"
+    assert has_element?(view, row <> "[data-row-menu-context]")
     assert has_element?(view, row <> " a", "Getting started")
-    assert has_element?(view, row <> " form#status-#{post.uuid}-draft select[name=status]")
-    assert has_element?(view, row <> " button[phx-click=trash_post]")
+    assert has_element?(view, row <> " [data-post-status=draft] .badge", "Draft")
     assert has_element?(view, row <> " [data-post-version]", "v1")
+    # The status is no longer a select: its changes are menu items.
+    refute has_element?(view, row <> " select")
+    assert has_element?(view, row <> " #post-menu-#{post.uuid} [data-row-menu-trigger]")
+  end
+
+  describe "the row menu" do
+    defp menu(post), do: "tr[data-post-row='#{post.uuid}'] #post-menu-#{post.uuid}-content"
+
+    test "a draft offers open, preview, publish, archive and trash, trash last and confirmed",
+         %{conn: conn, group: group, post: post} do
+      {view, _html} = listing(conn, group)
+      menu = menu(post)
+
+      assert has_element?(view, menu <> " a[href*='/#{post.uuid}/edit']", "Edit")
+      assert has_element?(view, menu <> " a[href$='/#{group["slug"]}/#{post.uuid}']", "Overview")
+      assert has_element?(view, menu <> " a[href$='/#{post.uuid}/preview']", "Preview")
+
+      assert has_element?(
+               view,
+               menu <> " button[phx-click=change_status][phx-value-status=published]",
+               "Publish"
+             )
+
+      assert has_element?(
+               view,
+               menu <> " button[phx-click=change_status][phx-value-status=archived]",
+               "Archive"
+             )
+
+      refute has_element?(view, menu <> " button[phx-value-status=draft]")
+      # Not published: nothing to view on the site.
+      refute has_element?(view, menu <> " a[data-post-menu-public]")
+
+      assert has_element?(
+               view,
+               menu <> " li:last-child button[phx-click=trash_post][data-confirm]",
+               "Move to trash"
+             )
+
+      assert has_element?(view, menu <> " li[role=separator] + li button[phx-click=trash_post]")
+    end
+
+    test "a published post offers unpublish and its public address", %{
+      conn: conn,
+      group: group,
+      post: post
+    } do
+      :ok = Versions.publish_version(group["slug"], post.uuid, 1)
+      {view, _html} = listing(conn, group)
+      menu = menu(post)
+
+      assert has_element?(
+               view,
+               menu <> " a[data-post-menu-public][target=_blank]",
+               "View on site"
+             )
+
+      assert has_element?(
+               view,
+               menu <> " button[phx-click=change_status][phx-value-status=draft]",
+               "Unpublish"
+             )
+
+      refute has_element?(view, menu <> " button[phx-value-status=published]")
+    end
+
+    test "a menu item changes the status", %{conn: conn, group: group, post: post} do
+      {view, _html} = listing(conn, group)
+
+      view
+      |> element(menu(post) <> " button[phx-value-status=archived]")
+      |> render_click()
+
+      assert {:ok, archived} = Posts.read_post(group["slug"], post.uuid)
+      assert archived.metadata.status == "archived"
+    end
+
+    test "a trashed post offers only restore", %{conn: conn, group: group, post: post} do
+      {:ok, _} = Posts.trash_post(group["slug"], post.uuid)
+
+      {view, _html} = listing(conn, group)
+      render_click(view, "switch_post_view", %{"tab" => "trashed"})
+      # The tab switch reloads off a deferred message.
+      render(view)
+      menu = menu(post)
+
+      assert has_element?(view, menu <> " button[phx-click=restore_post]", "Restore")
+      refute has_element?(view, menu <> " button[phx-click=trash_post]")
+      refute has_element?(view, menu <> " button[phx-click=change_status]")
+      assert has_element?(view, "tr[data-post-row='#{post.uuid}'] [data-post-status=trashed]")
+    end
   end
 
   test "a saved slug-mode draft says when it changed, not 'Unsaved draft'", %{
@@ -84,7 +182,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
     {view, html} = listing(conn, group)
 
     refute html =~ "Unsaved draft"
-    assert has_element?(view, "li[data-post-row='#{post.uuid}'] [data-post-updated] time")
+    assert has_element?(view, "tr[data-post-row='#{post.uuid}'] [data-post-updated] time")
   end
 
   test "the row names the post's last editor", %{conn: conn, group: group, post: post} do
@@ -93,7 +191,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
 
     {view, _html} = listing(conn, group)
 
-    assert has_element?(view, "li[data-post-row='#{post.uuid}'] [data-post-editor]", "Mari")
+    assert has_element?(view, "tr[data-post-row='#{post.uuid}'] [data-post-editor]", "Mari")
   end
 
   test "the editor's face asks Gravatar only for a viewer who may see users", %{
@@ -103,7 +201,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
   } do
     insert_user(@editor, "list-editor@example.com")
     set_post_author(post.uuid, @editor)
-    editor = "li[data-post-row='#{post.uuid}'] [data-post-editor]"
+    editor = "tr[data-post-row='#{post.uuid}'] [data-post-editor]"
 
     {:ok, view, _html} =
       conn
@@ -112,7 +210,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
 
     refute view |> element(editor) |> render() =~ "gravatar"
     # A block avatar inside an inline wrapper is invalid HTML.
-    assert has_element?(view, "li[data-post-row='#{post.uuid}'] div[data-post-editor]")
+    assert has_element?(view, "tr[data-post-row='#{post.uuid}'] div[data-post-editor]")
 
     {:ok, view, _html} =
       build_conn()
@@ -127,7 +225,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
 
     {view, _html} = listing(conn, group)
 
-    assert has_element?(view, "li[data-post-row='#{post.uuid}'] a[data-post-public-link]")
+    assert has_element?(view, "tr[data-post-row='#{post.uuid}'] a[data-post-public-link]")
     assert has_element?(view, "header a[data-group-public-link]")
   end
 

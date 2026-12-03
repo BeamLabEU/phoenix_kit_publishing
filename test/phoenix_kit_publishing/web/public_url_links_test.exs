@@ -188,7 +188,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
 
   defp show(conn, group, post), do: mount(conn, "/admin/publishing/#{group["slug"]}/#{post.uuid}")
 
-  defp row(post), do: "li[data-post-row='#{post.uuid}']"
+  defp row(post), do: "tr[data-post-row='#{post.uuid}']"
 
   describe "public pages on, no hook" do
     test "the links point at Publishing's own pages", %{conn: conn, group: group, post: post} do

@@ -1062,48 +1062,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
           ) %>
       <%!-- The group's name is the page title, which the admin layout's trail
         already shows (with the way back to Publishing); no second heading.
-        The header row's left side carries the post filter instead. --%>
+        The header carries the group's own pages (public site, categories,
+        settings); the list's filter and its create button sit in the
+        table's toolbar, as on the kit's other list pages. --%>
       <.admin_page_header class="mb-3 sm:mb-4">
-        <%!-- Admin post filter — in-memory over the already-loaded set (all
-          posts live in assigns; visible_count only truncates display), so it
-          matches across every language title + slug instantly. --%>
-        <div class="flex flex-wrap items-center gap-2" data-post-filters>
-          <.search_toolbar
-            id="post-search"
-            value={@post_search}
-            on_change="search_posts"
-            name="q"
-            placeholder={gettext("Filter posts…")}
-            debounce={200}
-            loading_indicator
-            class="w-full sm:w-72"
-          />
-          <label
-            class={[
-              "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-field border text-xs font-medium cursor-pointer select-none transition-colors",
-              if(@only_protected,
-                do: "border-warning/50 bg-warning/10 text-warning",
-                else: "border-base-300 text-base-content/70 hover:bg-base-200"
-              )
-            ]}
-            title={gettext("Protected posts only")}
-            data-protected-filter
-          >
-            <input
-              type="checkbox"
-              checked={@only_protected}
-              phx-click="toggle_only_protected"
-              class="checkbox checkbox-xs"
-            />
-            <.icon name="hero-lock-closed" class="w-3.5 h-3.5" />
-            <span>{gettext("Protected posts only")}</span>
-          </label>
-        </div>
         <:actions>
           <%!-- One wrapper: the header stretches each direct child to full
-            width on phones, so the secondary buttons share one row there
-            (icon-only) and Create Post takes its own. --%>
-          <div class="flex items-center gap-1">
+            width on phones, so the buttons share one row there (icon-only). --%>
+          <div class="flex items-center gap-1" data-group-actions>
             <.button
               :if={group_public_url}
               href={group_public_url}
@@ -1152,14 +1118,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
               <span class="hidden sm:inline">{gettext("Settings")}</span>
             </.button>
           </div>
-          <.button
-            type="button"
-            size="sm"
-            phx-click="create_post"
-            phx-disable-with={gettext("Creating…")}
-          >
-            <.icon name="hero-plus" class="w-4 h-4" /> {gettext("Create Post")}
-          </.button>
         </:actions>
       </.admin_page_header>
 
@@ -1185,116 +1143,188 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
         class="mb-3"
       />
 
-      <%= if @loading do %>
-        <%!-- Skeleton rows matching the post row layout. bg-base-200 rather
-          than daisyUI's skeleton, which depends on --color-base-300 (white
-          in some themes). --%>
-        <ul class="card bg-base-100 border border-base-200 divide-y divide-base-200 animate-pulse">
-          <li :for={_i <- 1..4} class="flex items-center gap-4 px-4 py-3">
-            <div class="flex-1 space-y-2">
-              <div class="bg-base-200 h-4 w-1/2 rounded"></div>
-              <div class="bg-base-200 h-3 w-1/3 rounded"></div>
-            </div>
-            <div class="bg-base-200 h-6 w-24 rounded-field"></div>
-            <div class="bg-base-200 h-6 w-6 rounded-field"></div>
-          </li>
-        </ul>
-      <% else %>
-        <% filtered_posts =
-          @posts
-          |> filter_posts_by_search(@post_search)
-          |> filter_protected(@only_protected) %>
-        <%= if filtered_posts == [] do %>
-          <%= cond do %>
-            <% (@post_search != "" or @only_protected) and @posts != [] -> %>
-              <.empty_state
-                icon="hero-magnifying-glass"
-                title={gettext("No posts match your filter")}
-                class="py-8"
-              />
-            <% @post_view_mode == "trashed" -> %>
-              <.empty_state icon="hero-trash" title={gettext("Trash is empty")} class="py-8" />
-            <% true -> %>
-              <.empty_state
-                icon="hero-document-text"
-                title={gettext("No posts found")}
-                class="py-8"
-              >
-                <.button
-                  type="button"
-                  size="sm"
-                  phx-click="create_post"
-                  phx-disable-with={gettext("Creating…")}
-                >
-                  <.icon name="hero-plus" class="w-4 h-4" /> {gettext("Create Post")}
-                </.button>
-              </.empty_state>
-          <% end %>
-        <% else %>
+      <%= cond do %>
+        <% @loading -> %>
+          <%!-- Skeleton rows matching the post row layout. bg-base-200 rather
+            than daisyUI's skeleton, which depends on --color-base-300 (white
+            in some themes). --%>
+          <ul class="rounded-lg shadow-md bg-base-100 divide-y divide-base-200 animate-pulse">
+            <li :for={_i <- 1..4} class="flex items-center gap-4 px-4 py-3">
+              <div class="flex-1 space-y-2">
+                <div class="bg-base-200 h-4 w-1/2 rounded"></div>
+                <div class="bg-base-200 h-3 w-1/3 rounded"></div>
+              </div>
+              <div class="bg-base-200 h-6 w-24 rounded-field"></div>
+              <div class="bg-base-200 h-6 w-6 rounded-field"></div>
+            </li>
+          </ul>
+        <% @posts == [] and @post_view_mode == "trashed" -> %>
+          <.empty_state icon="hero-trash" title={gettext("Trash is empty")} class="py-8" />
+        <% @posts == [] -> %>
+          <.empty_state icon="hero-document-text" title={gettext("No posts found")} class="py-8">
+            <.create_post_button />
+          </.empty_state>
+        <% true -> %>
+          <% filtered_posts =
+            @posts
+            |> filter_posts_by_search(@post_search)
+            |> filter_protected(@only_protected) %>
           <% date_counts = PublishingHTML.build_date_counts(@posts) %>
           <% visible_posts = Enum.take(filtered_posts, @visible_count) %>
-          <ul
-            id="post-list"
-            class="card bg-base-100 border border-base-200 shadow-sm divide-y divide-base-200 overflow-hidden"
-          >
-            <%= for post <- visible_posts do %>
-              <% post_group =
-                post.group || (@current_group && @current_group["slug"]) || @group_slug ||
-                  "group" %>
-              <%!-- Public URLs and edit links use the site's primary URL language. --%>
-              <% public_path =
-                Publishing.public_post_url(post_group, post, @default_url_language,
-                  date_counts: date_counts,
-                  mode: @public_url_mode
-                ) %>
-              <.post_row
-                post={post}
-                trashed={@post_view_mode == "trashed"}
-                edit_url={post_edit_url(post_group, post, @default_url_language)}
-                public_path={public_path}
-                public_url={PublicUrl.absolute(public_path, @endpoint_url)}
-                date_text={
-                  post_date_text(post, @phoenix_kit_current_user, @date_time_settings)
-                }
-                activity={@post_activity[post.uuid]}
-                views={@view_totals[post.uuid]}
-                scope={@phoenix_kit_current_scope}
-                languages={
-                  build_post_languages(post, @group_slug, @enabled_languages, @current_locale)
-                }
-              >
-                <:presence :if={@post_view_mode != "trashed"}>
-                  <PostEditors.post_faces
-                    editors={@post_editors}
-                    post_uuid={post.uuid}
-                    scope={@phoenix_kit_current_scope}
+          <%!-- The kit's list shape (core's `table_default`, as in projects,
+            CRM, staff): the filter at the start of the toolbar, the create
+            button in its far-right corner; one row per post with a ⋮ menu
+            that a right-click on the row opens too. `fit` drops Status,
+            then Languages, when the table is too narrow (phones). --%>
+          <.table_default id="post-list" size="sm" fit data-post-list>
+            <:toolbar_title>
+              <%!-- Admin post filter — in-memory over the already-loaded set
+                (all posts live in assigns; visible_count only truncates
+                display), so it matches across every language title + slug
+                instantly. --%>
+              <div class="flex flex-wrap items-center gap-2" data-post-filters>
+                <.search_toolbar
+                  id="post-search"
+                  value={@post_search}
+                  on_change="search_posts"
+                  name="q"
+                  placeholder={gettext("Filter posts…")}
+                  debounce={200}
+                  loading_indicator
+                  class="w-full sm:w-72"
+                />
+                <label
+                  class={[
+                    "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-field border text-xs font-medium cursor-pointer select-none transition-colors",
+                    if(@only_protected,
+                      do: "border-warning/50 bg-warning/10 text-warning",
+                      else: "border-base-300 text-base-content/70 hover:bg-base-200"
+                    )
+                  ]}
+                  title={gettext("Protected posts only")}
+                  data-protected-filter
+                >
+                  <input
+                    type="checkbox"
+                    checked={@only_protected}
+                    phx-click="toggle_only_protected"
+                    class="checkbox checkbox-xs"
                   />
-                </:presence>
-              </.post_row>
-            <% end %>
-          </ul>
+                  <.icon name="hero-lock-closed" class="w-3.5 h-3.5" />
+                  <span>{gettext("Protected posts only")}</span>
+                </label>
+              </div>
+            </:toolbar_title>
+            <:toolbar_primary>
+              <.create_post_button />
+            </:toolbar_primary>
+            <.table_default_header>
+              <.table_default_row>
+                <.table_default_header_cell lead>{gettext("Post")}</.table_default_header_cell>
+                <.table_default_header_cell priority={2}>
+                  {gettext("Languages")}
+                </.table_default_header_cell>
+                <.table_default_header_cell priority={3}>
+                  {gettext("Status")}
+                </.table_default_header_cell>
+                <.table_default_header_cell class="text-right">
+                  <span class="sr-only">{gettext("Actions")}</span>
+                </.table_default_header_cell>
+              </.table_default_row>
+            </.table_default_header>
+            <.table_default_body>
+              <tr :if={filtered_posts == []}>
+                <td colspan="4">
+                  <.empty_state
+                    icon="hero-magnifying-glass"
+                    title={gettext("No posts match your filter")}
+                    class="py-8"
+                  />
+                </td>
+              </tr>
+              <%= for post <- visible_posts do %>
+                <% post_group =
+                  post.group || (@current_group && @current_group["slug"]) || @group_slug ||
+                    "group" %>
+                <%!-- Public URLs and edit links use the site's primary URL language. --%>
+                <% public_path =
+                  Publishing.public_post_url(post_group, post, @default_url_language,
+                    date_counts: date_counts,
+                    mode: @public_url_mode
+                  ) %>
+                <.post_row
+                  post={post}
+                  trashed={@post_view_mode == "trashed"}
+                  edit_url={post_edit_url(post_group, post, @default_url_language)}
+                  overview_url={Helpers.build_post_url(post_group, post)}
+                  preview_url={Helpers.build_preview_url(post_group, post)}
+                  public_path={public_path}
+                  public_url={PublicUrl.absolute(public_path, @endpoint_url)}
+                  date_text={
+                    post_date_text(post, @phoenix_kit_current_user, @date_time_settings)
+                  }
+                  activity={@post_activity[post.uuid]}
+                  views={@view_totals[post.uuid]}
+                  scope={@phoenix_kit_current_scope}
+                  languages={
+                    build_post_languages(post, @group_slug, @enabled_languages, @current_locale)
+                  }
+                >
+                  <:presence :if={@post_view_mode != "trashed"}>
+                    <PostEditors.post_faces
+                      editors={@post_editors}
+                      post_uuid={post.uuid}
+                      scope={@phoenix_kit_current_scope}
+                    />
+                  </:presence>
+                </.post_row>
+              <% end %>
+            </.table_default_body>
+          </.table_default>
           <.load_more
+            :if={filtered_posts != []}
             loaded={length(visible_posts)}
             total={length(filtered_posts)}
             on_load_more="load_more"
             noun_plural={gettext("posts")}
           />
-        <% end %>
       <% end %>
     </div>
     """
   end
 
+  # The list's create button: the toolbar's far-right control, and the
+  # empty state's call to action.
+  defp create_post_button(assigns) do
+    ~H"""
+    <.button
+      type="button"
+      size="sm"
+      phx-click="create_post"
+      phx-disable-with={gettext("Creating…")}
+      data-create-post
+    >
+      <.icon name="hero-plus" class="w-4 h-4" /> {gettext("Create Post")}
+    </.button>
+    """
+  end
+
   @doc """
-  One post in the admin list: title, a meta line (version, date, last
-  change and editor, views, public address) and the row's controls
-  (languages, status, trash/restore). Every row of the list is this one
-  component; the `:presence` slot renders beside the title, for whoever
-  is in the post's editor.
+  One post in the admin list, a `<tr>` of core's `table_default`: the
+  title with a meta line (version, date, last change and editor, views,
+  public address), the post's languages, its status badge, and the ⋮ row
+  menu (`table_row_menu`) that holds every action on the post — open,
+  preview, view on the site, the status changes, and trash or restore,
+  destructive last after a divider. The row is flagged
+  `data-row-menu-context`, so a right-click anywhere on it opens the same
+  menu at the pointer. The `:presence` slot renders beside the title, for
+  whoever is in the post's editor.
   """
   attr :post, :map, required: true
   attr :trashed, :boolean, default: false
   attr :edit_url, :string, required: true
+  attr :overview_url, :string, default: nil, doc: "the post's admin overview page"
+  attr :preview_url, :string, default: nil, doc: "the post's admin preview page"
   attr :public_path, :string, default: nil
 
   attr :public_url, :string,
@@ -1314,9 +1344,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     {display_version, _status, _label} =
       if Constants.slug_mode?(post.mode), do: get_display_version(post), else: {nil, nil, nil}
 
+    status = post.metadata.status
+
     assigns =
       assigns
-      |> assign(:status, post.metadata.status)
+      |> assign(:status, status)
+      |> assign(:published, Constants.published?(status))
       |> assign(:title, post.metadata.title || gettext("Untitled post"))
       |> assign(:display_version, display_version)
       |> assign(:version_count, length(Map.get(post, :available_versions) || []))
@@ -1324,16 +1357,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       |> assign(:updated_at, assigns.activity && assigns.activity[:updated_at])
 
     ~H"""
-    <li
-      class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:gap-4 hover:bg-base-200/40 transition-colors"
-      data-post-row={@post.uuid}
-    >
-      <div class="min-w-0 flex-1">
+    <.table_default_row data-post-row={@post.uuid} data-row-menu-context>
+      <.table_default_cell lead>
         <div class="flex items-center gap-2 min-w-0">
           <%= if @trashed do %>
             <span class="font-medium truncate text-base-content/70">{@title}</span>
           <% else %>
-            <.link navigate={@edit_url} class="font-medium truncate hover:text-primary transition-colors">
+            <.link navigate={@edit_url} class="font-medium truncate link link-hover">
               {@title}
             </.link>
           <% end %>
@@ -1384,7 +1414,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             <.icon name="hero-eye" class="w-3.5 h-3.5" /> {@views}
           </span>
           <a
-            :if={Constants.published?(@status) and not @trashed and @public_url}
+            :if={@published and not @trashed and @public_url}
             href={@public_url}
             target="_blank"
             rel="noopener"
@@ -1396,29 +1426,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             <span class="truncate max-w-60">{@public_path}</span>
           </a>
         </div>
-      </div>
+      </.table_default_cell>
 
-      <div class="flex flex-wrap items-center gap-2 md:flex-nowrap md:justify-end shrink-0">
+      <.table_default_cell>
         <%= if @trashed do %>
           <div class="opacity-60 pointer-events-none">
             <.language_switcher languages={@languages} show_status={true} show_add={false} size={:xs} />
           </div>
-          <button
-            type="button"
-            phx-click="restore_post"
-            phx-value-uuid={@post[:uuid]}
-            phx-disable-with={gettext("Restoring…")}
-            data-confirm={
-              @post[:live_version] &&
-                gettext(
-                  "This post has a live version: restoring it puts it back on the public site. Restore?"
-                )
-            }
-            class="btn btn-ghost btn-xs text-success gap-1"
-            title={gettext("Restore")}
-          >
-            <.icon name="hero-arrow-uturn-left" class="w-3.5 h-3.5" /> {gettext("Restore")}
-          </button>
         <% else %>
           <.language_switcher
             languages={@languages}
@@ -1427,40 +1441,104 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             on_click="language_action"
             size={:xs}
           />
-          <form id={"status-#{@post[:uuid]}-#{@status}"} phx-change="change_status">
-            <input type="hidden" name="uuid" value={@post[:uuid]} />
-            <select
-              name="status"
-              aria-label={gettext("Status")}
-              class={[
-                "select select-xs w-28 font-medium",
-                Constants.published?(@status) && "select-success text-success",
-                @status == "draft" && "select-warning text-warning",
-                @status == "archived" && "text-base-content/60"
-              ]}
-            >
-              <option value="draft" selected={@status == "draft"}>{gettext("Draft")}</option>
-              <option value="published" selected={Constants.published?(@status)}>
-                {gettext("Published")}
-              </option>
-              <option value="archived" selected={@status == "archived"}>{gettext("Archived")}</option>
-            </select>
-          </form>
-          <button
-            type="button"
-            phx-click="trash_post"
-            phx-value-uuid={@post[:uuid]}
-            phx-disable-with={gettext("Trashing…")}
-            class="btn btn-ghost btn-xs btn-square text-base-content/50 hover:text-error hover:bg-error/10"
-            data-confirm={gettext("Move this post to trash?")}
-            aria-label={gettext("Move to trash")}
-            title={gettext("Move to trash")}
-          >
-            <.icon name="hero-trash" class="w-4 h-4" />
-          </button>
         <% end %>
-      </div>
-    </li>
+      </.table_default_cell>
+
+      <.table_default_cell>
+        <%!-- A badge, as on the kit's other lists; the status changes are
+          items of the row menu. Core colours "deleted" as an error, which a
+          trashed post is. --%>
+        <span data-post-status={if @trashed, do: "trashed", else: @status}>
+          <.status_badge
+            :if={@trashed}
+            status="deleted"
+            label={status_label("trashed")}
+            size={:sm}
+          />
+          <.status_badge :if={not @trashed} status={@status} label={status_label(@status)} size={:sm} />
+        </span>
+      </.table_default_cell>
+
+      <.table_default_cell class="text-right">
+        <.table_row_menu id={"post-menu-#{@post.uuid}"} label={gettext("Post actions")}>
+          <%= if @trashed do %>
+            <.table_row_menu_button
+              phx-click="restore_post"
+              phx-value-uuid={@post[:uuid]}
+              phx-disable-with={gettext("Restoring…")}
+              data-confirm={
+                @post[:live_version] &&
+                  gettext(
+                    "This post has a live version: restoring it puts it back on the public site. Restore?"
+                  )
+              }
+              icon="hero-arrow-uturn-left"
+              label={gettext("Restore")}
+              variant="success"
+            />
+          <% else %>
+            <.table_row_menu_link navigate={@edit_url} icon="hero-pencil-square" label={gettext("Edit")} />
+            <.table_row_menu_link
+              :if={@overview_url}
+              navigate={@overview_url}
+              icon="hero-document-text"
+              label={gettext("Overview")}
+            />
+            <.table_row_menu_link
+              :if={@preview_url}
+              navigate={@preview_url}
+              icon="hero-eye"
+              label={gettext("Preview")}
+            />
+            <.table_row_menu_link
+              :if={@published and @public_url}
+              href={@public_url}
+              target="_blank"
+              rel="noopener"
+              icon="hero-arrow-top-right-on-square"
+              label={gettext("View on site")}
+              data-post-menu-public
+            />
+            <.table_row_menu_divider />
+            <.table_row_menu_button
+              :if={not @published}
+              phx-click="change_status"
+              phx-value-uuid={@post[:uuid]}
+              phx-value-status="published"
+              icon="hero-globe-alt"
+              label={gettext("Publish")}
+              variant="success"
+            />
+            <.table_row_menu_button
+              :if={@status != "draft"}
+              phx-click="change_status"
+              phx-value-uuid={@post[:uuid]}
+              phx-value-status="draft"
+              icon="hero-pencil"
+              label={if @published, do: gettext("Unpublish"), else: gettext("Move to drafts")}
+            />
+            <.table_row_menu_button
+              :if={@status != "archived"}
+              phx-click="change_status"
+              phx-value-uuid={@post[:uuid]}
+              phx-value-status="archived"
+              icon="hero-archive-box"
+              label={gettext("Archive")}
+            />
+            <.table_row_menu_divider />
+            <.table_row_menu_button
+              phx-click="trash_post"
+              phx-value-uuid={@post[:uuid]}
+              phx-disable-with={gettext("Trashing…")}
+              data-confirm={gettext("Move this post to trash?")}
+              icon="hero-trash"
+              label={gettext("Move to trash")}
+              variant="error"
+            />
+          <% end %>
+        </.table_row_menu>
+      </.table_default_cell>
+    </.table_default_row>
     """
   end
 end
