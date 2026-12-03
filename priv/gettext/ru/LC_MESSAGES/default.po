@@ -4726,7 +4726,7 @@ msgstr "тоже редактируют"
 msgid "editing now"
 msgstr "сейчас редактируют"
 
-#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:1253
+#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:1276
 #, elixir-autogen, elixir-format
 msgid "someone"
 msgstr "кто-то"
@@ -4849,12 +4849,12 @@ msgstr "Одновременное редактирование включено
 msgid "The text was saved, but a kept copy of earlier text could not be written yet. It is held and retried."
 msgstr "Текст сохранён, но сохранённую копию прежнего текста пока не удалось записать. Она удерживается, попытка будет повторена."
 
-#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:906
+#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:929
 #, elixir-autogen, elixir-format
 msgid "The shared text could not be kept as a copy, so this page's text was not put over it. Try again in a moment."
 msgstr "Общий текст не удалось сохранить копией, поэтому текст этой страницы не был записан поверх. Попробуйте через минуту."
 
-#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:912
+#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:935
 #, elixir-autogen, elixir-format
 msgid "Your text could not be kept as a copy, so it was not replaced by the shared text: this page edits on its own for now."
 msgstr "Ваш текст не удалось сохранить копией, поэтому он не был заменён общим текстом: пока эта страница редактирует отдельно."

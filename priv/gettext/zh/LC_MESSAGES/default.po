@@ -4688,7 +4688,7 @@ msgstr "也在编辑"
 msgid "editing now"
 msgstr "正在编辑"
 
-#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:1253
+#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:1276
 #, elixir-autogen, elixir-format
 msgid "someone"
 msgstr "某人"
@@ -4809,12 +4809,12 @@ msgstr "同时编辑已开启——编辑器实时共享每个文档的文本"
 msgid "The text was saved, but a kept copy of earlier text could not be written yet. It is held and retried."
 msgstr "文本已保存，但较早文本的保留副本尚未能写入。它会被保留并重试。"
 
-#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:906
+#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:929
 #, elixir-autogen, elixir-format
 msgid "The shared text could not be kept as a copy, so this page's text was not put over it. Try again in a moment."
 msgstr "共享文本未能保留为副本，因此此页面的文本未覆盖它。请稍后重试。"
 
-#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:912
+#: lib/phoenix_kit_publishing/web/editor/collaborative.ex:935
 #, elixir-autogen, elixir-format
 msgid "Your text could not be kept as a copy, so it was not replaced by the shared text: this page edits on its own for now."
 msgstr "你的文本未能保留为副本，因此未被共享文本替换：此页面暂时独立编辑。"
