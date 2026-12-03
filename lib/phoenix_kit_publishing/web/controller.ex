@@ -112,8 +112,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
     # `/blog/%FF` decodes to a byte Postgres refuses in a text comparison: a 500
     # from the first lookup, the fallback's included. No slug, language or date
     # holds one, so the answer is a plain 404.
+    # The group is read once for the whole request (`Groups.with_request_snapshot/1`):
+    # the trash check, the listing and the post read each asked for it.
     if valid_path_params?(conn.path_params),
-      do: do_show(conn, conn.params),
+      do: Groups.with_request_snapshot(fn -> do_show(conn, conn.params) end),
       else: render_404(conn)
   end
 
