@@ -44,16 +44,17 @@ defmodule PhoenixKit.Modules.Publishing.Posts.LiveStash do
           entries: [%{content: String.t(), at: String.t() | nil}]
         }
   def live_stash(post_uuid, version_number, language) do
-    with %{uuid: version_uuid} <- DBStorage.get_version(post_uuid, version_number),
-         %{} = row <- DBStorage.get_content(version_uuid, language) do
-      stash = data_of(row)[@live_stash_key] || %{}
+    case DBStorage.get_content_by_version_number(post_uuid, version_number, language) do
+      %{} = row ->
+        stash = data_of(row)[@live_stash_key] || %{}
 
-      %{
-        conflict: stash["conflict"] == true,
-        entries: stash_entries(stash)
-      }
-    else
-      _ -> %{conflict: false, entries: []}
+        %{
+          conflict: stash["conflict"] == true,
+          entries: stash_entries(stash)
+        }
+
+      nil ->
+        %{conflict: false, entries: []}
     end
   end
 

@@ -615,21 +615,12 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
       db_post ->
         db_post = StaleFixer.fix_stale_post(db_post)
-        group_slug = db_post.group.slug
         resolved_language = resolve_language_to_dialect(language)
         version_number = if version, do: normalize_version_number(version), else: nil
 
-        if db_post.post_date && db_post.post_time do
-          DBStorage.read_post_by_datetime(
-            group_slug,
-            db_post.post_date,
-            db_post.post_time,
-            resolved_language,
-            version_number
-          )
-        else
-          DBStorage.read_post(group_slug, db_post.slug, resolved_language, version_number)
-        end
+        # The fixer answers the row as it stands after any repair (group
+        # preloaded); reading the post again by slug or date found the same row.
+        DBStorage.read_loaded_post(db_post, resolved_language, version_number)
     end
   rescue
     e in [Ecto.QueryError, DBConnection.ConnectionError] ->

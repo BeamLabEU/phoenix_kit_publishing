@@ -242,8 +242,8 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
 
   defp read_row(document_id) do
     with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id),
-         %{uuid: version_uuid} <- DBStorage.get_version(post_uuid, version),
-         %{content: content} = row <- DBStorage.get_content(version_uuid, language) do
+         %{content: content} = row <-
+           DBStorage.get_content_by_version_number(post_uuid, version, language) do
       {:ok, content || "", live_conflict?(row)}
     else
       _ -> :error
