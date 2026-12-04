@@ -3741,6 +3741,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # The one label style of the settings column.
   attr :for, :string, default: nil
   attr :class, :string, default: nil
+  attr :inline, :boolean, default: false
   slot :inner_block, required: true
 
   defp side_label(assigns) do
@@ -3748,7 +3749,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     <label
       for={@for}
       class={[
-        "block mb-1.5 text-xs font-semibold uppercase tracking-wide text-base-content/60",
+        "block text-xs font-semibold uppercase tracking-wide text-base-content/60",
+        # A label sharing a row with a control (Custom fields + Add) has no
+        # bottom margin, or it would sit above the control's centre: a class
+        # can't take it away, since `mb-1.5` comes after `mb-0` in the CSS.
+        not @inline && "mb-1.5",
         @class
       ]}
     >
@@ -5237,13 +5242,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             <section data-custom-fields>
               <%!-- "Add" right after the heading, not at the far edge. --%>
               <div class="flex items-center gap-2 mb-1.5">
-                <.side_label class="mb-0">{gettext("Custom fields")}</.side_label>
+                <.side_label inline>{gettext("Custom fields")}</.side_label>
                 <.button
                   type="button"
                   phx-click="add_custom_field"
                   variant="ghost"
                   size="xs"
-                  class="gap-1"
+                  class="gap-1 text-xs"
                   disabled={@edit_disabled? or @viewing_older_version}
                 >
                   <.icon name="hero-plus" class="w-3 h-3" /> {gettext("Add")}

@@ -217,6 +217,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
 
       # Buttons sit next to what they act on, not at the far edge.
       refute has_element?(view, "[data-custom-fields] .justify-between")
+
+      # The heading shares its row with Add: no bottom margin lifting it
+      # above the button's centre.
+      refute has_element?(view, "[data-custom-fields] label.mb-1\\.5")
+      assert has_element?(view, "[data-custom-fields] label", "Custom fields")
     end
   end
 end
