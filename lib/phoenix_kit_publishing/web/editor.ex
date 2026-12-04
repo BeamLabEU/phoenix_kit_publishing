@@ -98,6 +98,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defdelegate datetime_local_value(value), to: Forms
   defdelegate featured_image_preview_url(value), to: Helpers
+  defdelegate audio_preview_url(value), to: Helpers
   defdelegate format_language_list(codes), to: Helpers
 
   defdelegate build_editor_languages(post, enabled_languages, current_language),
@@ -5134,25 +5135,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 </button>
               <% end %>
 
-              <%!-- Advanced: Manual ID Entry. The accordion keeps `open`
-                   client-owned, so a re-render never snaps it shut. --%>
-              <.accordion id="featured-image-advanced" class="mt-3">
-                <:title>{gettext("Advanced: Manual Media ID")}</:title>
-                <:content>
-                  <.input
-                    type="text"
-                    name="featured_image_uuid"
-                    value={@form["featured_image_uuid"]}
-                    class={[
-                      "input-sm font-mono text-xs",
-                      (@edit_disabled? or @viewing_older_version) && "bg-base-200"
-                    ]}
-                    placeholder="018e3c4a-9f6b-7890-abcd-ef1234567890"
-                    readonly={@edit_disabled? or @viewing_older_version}
-                  />
-                  <.side_hint>{gettext("Paste a Phoenix Kit Media ID if you know it.")}</.side_hint>
-                </:content>
-              </.accordion>
+              <%!-- Hidden field carries the UUID; the picker writes it. A
+                   file whose uuid is at hand is picked by ID from the
+                   picker's ⋮ menu ("Enter a media ID…"). --%>
+              <input
+                type="hidden"
+                name="featured_image_uuid"
+                value={@form["featured_image_uuid"]}
+              />
             </section>
 
             <%!-- Options: version-level switches that ride the form. --%>
@@ -5315,21 +5305,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             <%!-- Audio version — a player renders above the post content
                  when set; the RSS feed carries it as an enclosure. --%>
             <section>
-              <.side_label for="post-audio-input">{gettext("Audio version")}</.side_label>
+              <.side_label>{gettext("Audio version")}</.side_label>
+              <%!-- Hidden field carries the UUID; the picker writes it (a
+                   uuid at hand goes in through the picker's ⋮ "Enter a media
+                   ID…"). The player shows which file it is. --%>
+              <input type="hidden" name="audio_uuid" value={@form["audio_uuid"]} />
+              <%= if audio_url = audio_preview_url(@form["audio_uuid"]) do %>
+                <audio
+                  id="post-audio-preview"
+                  controls
+                  preload="none"
+                  src={audio_url}
+                  class="w-full mb-1.5"
+                >
+                </audio>
+              <% end %>
               <div class="flex items-center gap-1.5">
-                <.input
-                  type="text"
-                  id="post-audio-input"
-                  name="audio_uuid"
-                  value={@form["audio_uuid"]}
-                  wrapper_class="flex-1 min-w-0"
-                  class={[
-                    "input-sm font-mono text-xs",
-                    (@edit_disabled? or @viewing_older_version) && "bg-base-200"
-                  ]}
-                  placeholder="018e3c4a-9f6b-7890-abcd-ef1234567890"
-                  readonly={@edit_disabled? or @viewing_older_version}
-                />
                 <%!-- Browsing beats hunting a uuid in the media library:
                       the selector is the same one the featured image uses,
                       targeted at this field. --%>

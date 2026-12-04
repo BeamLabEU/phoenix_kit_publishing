@@ -167,6 +167,42 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       assert :sys.get_state(view.pid).socket.assigns.autosave_timer
     end
 
+    test "media ids are picked, never typed: hidden fields carry them", %{
+      conn: conn,
+      group: group,
+      post: post
+    } do
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope())
+        |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
+
+      # The old "Advanced: Manual Media ID" accordion and the audio text box
+      # are gone; a uuid at hand goes in through the picker's ⋮ menu.
+      refute has_element?(view, "#featured-image-advanced")
+      refute has_element?(view, "#post-audio-input")
+      refute has_element?(view, ~s(input[type="text"][name="featured_image_uuid"]))
+      refute has_element?(view, ~s(input[type="text"][name="audio_uuid"]))
+
+      assert has_element?(
+               view,
+               ~s(#publishing-meta input[type="hidden"][name="featured_image_uuid"])
+             )
+
+      refute has_element?(view, "#post-audio-preview")
+
+      uuid = "019fbc11-2222-7333-8444-555566667777"
+      render_change(view, "update_meta", %{"audio_uuid" => uuid, "_target" => ["audio_uuid"]})
+
+      assert has_element?(
+               view,
+               ~s(#publishing-meta input[type="hidden"][name="audio_uuid"][value="#{uuid}"])
+             )
+
+      # The player shows which file is set, in place of its uuid.
+      assert view |> element("#post-audio-preview") |> render() =~ uuid
+    end
+
     test "a blank title says autosave is blocked instead of a bare 'Unsaved changes'", %{
       conn: conn,
       group: group,

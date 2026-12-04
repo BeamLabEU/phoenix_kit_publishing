@@ -495,6 +495,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   end
 
   @doc """
+  The URL the editor's audio preview plays: the post's audio file as the
+  public page serves it (`Web.HTML`'s player), or `nil` while the field holds
+  no file uuid.
+  """
+  @spec audio_preview_url(term()) :: String.t() | nil
+  def audio_preview_url(value) do
+    with uuid when is_binary(uuid) <- sanitize_featured_image_uuid(value),
+         {:ok, uuid} <- Ecto.UUID.cast(uuid) do
+      PhoenixKit.Modules.Storage.URLSigner.signed_url(uuid, "original")
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
   Sanitizes a featured image ID value.
   """
   @spec sanitize_featured_image_uuid(term()) :: String.t() | nil
