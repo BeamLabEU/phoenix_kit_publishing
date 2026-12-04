@@ -4807,7 +4807,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 </div>
                 <.side_hint>
                   {gettext("Use lowercase letters, numbers, and hyphens only.")}
-                  <span :if={multilingual?}>
+                  <span :if={@multilingual?}>
                     {gettext("Translations keep their own URL slugs.")}
                   </span>
                 </.side_hint>
