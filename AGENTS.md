@@ -350,7 +350,10 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   save; the old slug becomes a 301 through `previous_url_slugs`.
 - **Content format** is Markdown plus inline PHK XML components (`<Image>`,
   `<Hero>`, `<CTA>`, `<Video>`, `<Headline>`, `<Subheadline>`, `<EntityForm>`,
-  `<Audio>`), parsed by Saxy.
+  `<Audio>`), parsed by Saxy. `<Video>` is publishing's
+  `PageBuilder.Components.Video`: YouTube through core's player, plus Vimeo,
+  uploaded files (`file_uuid`) and direct video-file URLs; its `classify/1`
+  is what the editor's Video form accepts.
 - **Hashtags in the body ARE the tag system** — writers type `#elixir` inline and
   tags derive from the prose on save; there is no tags field. `#` must be followed
   immediately by a letter, at line start or after whitespace/`(`, which excludes
@@ -386,6 +389,17 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   operations; `after_flush/2` then waits `@collab_settle_ms` for the last
   operations and has the room write the body (`Collab.flush/1`) before the
   action runs.
+- **PHK components are inserted and edited through a form**
+  (`Web.Editor.ComponentDialog`, one spec per component). Leaf's video
+  button and every `phk-*` toolbar button open it (audio and gallery pick
+  their files first); it inserts with `insert_markdown`. Leaf 0.13.7 has no
+  hook for a preserved tag's double-click (draft request in `leaf-issues/`),
+  so editing is the `phk-edit` button: a click selects a block, the button's
+  `selection.markdown` is its source and the result goes back with
+  `:apply_bookmark` (`{:leaf_bookmark, …}` reports a conflict). Attributes
+  the form does not know are kept. `leaf_internals_conformance_test.exs`
+  pins those Leaf seams. The CTA's styles come from `cta_styles/0`, offered
+  only where core's CTA lists them (`styles/0`).
 - **Live editing** (`Publishing.Collab`, `Collab.Store`,
   `Web.Editor.Collaborative`). A document is one language of one version
   (a content row). While it exists and live editing is on, the editor joins
