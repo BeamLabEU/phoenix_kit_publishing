@@ -4097,9 +4097,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     <div
       id={"editor-skeletons-#{@current_language}"}
       data-translatable="skeletons"
-      class={unless @editor_loading, do: "hidden"}
+      class={["@container", !@editor_loading && "hidden"]}
     >
-      <div class="flex flex-col lg:flex-row gap-6 animate-pulse">
+      <div class="flex flex-col @4xl:flex-row gap-6 animate-pulse">
         <div class="flex-1 space-y-4 p-6">
           <div class="bg-base-200 h-12 w-full rounded-lg"></div>
           <div class="flex items-center justify-between">
@@ -4108,7 +4108,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           </div>
           <div class="bg-base-200 h-[480px] w-full rounded-lg"></div>
         </div>
-        <div class="lg:w-80 space-y-4 p-6">
+        <div class="@4xl:w-80 space-y-4 p-6">
           <div class="space-y-2">
             <div class="bg-base-200 h-4 w-20 rounded"></div>
             <div class="bg-base-200 h-10 w-full rounded-lg"></div>
@@ -4133,9 +4133,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     <div
       id={"editor-fields-#{@current_language}"}
       data-translatable="fields"
-      class={if @editor_loading, do: "hidden"}
+      class={["@container", @editor_loading && "hidden"]}
     >
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
+      <%!-- Laid out by the width this block actually gets (a container
+            query), not the viewport's: the admin menu and the dock both
+            take a column of their own from `lg`, so a viewport breakpoint
+            either squeezed the editor to a strip beside the settings or
+            stacked them on a wide screen.
+
+            From `@4xl` (56rem of room) the settings are a fixed column on
+            the right (20rem, 22rem from `@6xl`) and the editor keeps at
+            least ~34rem. Narrower, the settings drop below the editor and
+            lay out as a two-column grid of sections from `@2xl`, one
+            column under that (phones), always in the same order. --%>
+      <div class="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:grid-rows-[auto_1fr] @6xl:grid-cols-[minmax(0,1fr)_22rem]">
       <%!-- `contents`: the form's two columns are cells of the grid, and
             the Access panel below the settings column sits outside the
             form (it has forms of its own) yet in the same column. --%>
@@ -4147,7 +4158,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         class="contents"
       >
           <%!-- Left column: Language switcher + Title + Content --%>
-          <div class="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1 lg:row-span-2">
+          <div class="min-w-0 space-y-3 @4xl:col-start-1 @4xl:row-start-1 @4xl:row-span-2">
             <%!-- Language Switcher (inside content area). Beside it, the faces
                   of whoever is editing another language of this version — a
                   click goes there. --%>
@@ -4336,11 +4347,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 every section (`side_label/1`), one hint style (`side_hint/1`),
                 small controls throughout, and every direct child a section:
                 the hairline rule below draws the divider and its padding on
-                each child after the first, so a bare button or card placed
-                here would get them INSIDE its own box. --%>
+                each child, so a bare button or card placed here would get
+                them INSIDE its own box.
+
+                Below the editor (narrower than `@4xl`) the sections are cells
+                of a grid — two columns from `@2xl`, read row by row — each
+                with a hairline on top and never wider than `max-w-lg`, so no
+                input, hint or button runs across the page. In the side
+                column it is one column again and the first section drops
+                its hairline. --%>
           <div
             id="editor-side"
-            class="min-w-0 space-y-5 [&>*+*]:border-t [&>*+*]:border-base-200 [&>*+*]:pt-5 lg:col-start-2 lg:row-start-1"
+            class={[
+              "min-w-0 grid grid-cols-1 items-start gap-x-8 gap-y-5",
+              "@2xl:grid-cols-2 @4xl:grid-cols-1 @4xl:col-start-2 @4xl:row-start-1",
+              "[&>*]:min-w-0 [&>*]:max-w-lg [&>*]:border-t [&>*]:border-base-200 [&>*]:pt-5",
+              "@4xl:[&>*:first-child]:border-t-0 @4xl:[&>*:first-child]:pt-0"
+            ]}
           >
             <%!-- Status and publication date (version-level) --%>
             <section class="space-y-4">
@@ -4411,53 +4434,55 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               <%= if @is_primary_language do %>
                 <%!-- Primary language: editable slug used in the post URL --%>
                 <.side_label for="slug-input">{gettext("Slug")}</.side_label>
-                <.input
-                  type="text"
-                  name="slug"
-                  id="slug-input"
-                  value={@form["slug"]}
-                  phx-debounce="300"
-                  phx-focus="field_focus"
-                  phx-blur="field_blur"
-                  phx-value-field="slug"
-                  data-rev={@field_rev}
-                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                  class={[
-                    "input-sm lowercase",
-                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                  ]}
-                  placeholder={gettext("auto-generated from title")}
-                  title={
-                    gettext(
-                      "Use lowercase letters, numbers, and hyphens only. No spaces or special characters."
-                    )
-                  }
-                  readonly={edit_disabled? or @viewing_older_version}
-                />
-                <div class="mt-1 flex items-start justify-between gap-2">
-                  <p class="text-xs text-base-content/60">
-                    {gettext("Use lowercase letters, numbers, and hyphens only.")}
-                    <span :if={multilingual?}>
-                      {gettext("Translations keep their own URL slugs.")}
-                    </span>
-                  </p>
-                  <%!-- The handler existed with no control, so a slug that
-                        drifted from a retitled post could only be fixed by
-                        hand. --%>
+                <%!-- "From title" sits beside the field it rewrites. The
+                      handler existed with no control, so a slug that
+                      drifted from a retitled post could only be fixed by
+                      hand. --%>
+                <div class="flex items-center gap-1.5">
+                  <.input
+                    wrapper_class="flex-1 min-w-0"
+                    type="text"
+                    name="slug"
+                    id="slug-input"
+                    value={@form["slug"]}
+                    phx-debounce="300"
+                    phx-focus="field_focus"
+                    phx-blur="field_blur"
+                    phx-value-field="slug"
+                    data-rev={@field_rev}
+                    pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                    class={[
+                      "input-sm lowercase",
+                      (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                    ]}
+                    placeholder={gettext("auto-generated from title")}
+                    title={
+                      gettext(
+                        "Use lowercase letters, numbers, and hyphens only. No spaces or special characters."
+                      )
+                    }
+                    readonly={edit_disabled? or @viewing_older_version}
+                  />
                   <.button
                     :if={not (edit_disabled? or @viewing_older_version)}
                     type="button"
                     phx-click="regenerate_slug"
                     phx-disable-with={gettext("Working…")}
                     variant="ghost"
-                    size="xs"
-                    class="shrink-0 -mr-2 gap-1"
+                    size="sm"
+                    class="shrink-0 gap-1"
                     title={gettext("Re-derive the slug from the current title")}
                   >
                     <.icon name="hero-arrow-path" class="w-3 h-3" />
                     {gettext("From title")}
                   </.button>
                 </div>
+                <.side_hint>
+                  {gettext("Use lowercase letters, numbers, and hyphens only.")}
+                  <span :if={multilingual?}>
+                    {gettext("Translations keep their own URL slugs.")}
+                  </span>
+                </.side_hint>
                 <.field_hint hints={@field_hints} field="slug" />
                 <.slug_move_notice
                   post={@post}
@@ -4721,14 +4746,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                  data `custom_fields`, read as `metadata.custom_fields`).
                  Rows ride the form; keys are normalised on save. --%>
             <section data-custom-fields>
-              <div class="flex items-center justify-between gap-2 mb-1.5">
+              <%!-- "Add" right after the heading, not at the far edge. --%>
+              <div class="flex items-center gap-2 mb-1.5">
                 <.side_label class="mb-0">{gettext("Custom fields")}</.side_label>
                 <.button
                   type="button"
                   phx-click="add_custom_field"
                   variant="ghost"
                   size="xs"
-                  class="-mr-2 gap-1"
+                  class="gap-1"
                   disabled={edit_disabled? or @viewing_older_version}
                 >
                   <.icon name="hero-plus" class="w-3 h-3" /> {gettext("Add")}
@@ -5038,7 +5064,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           @current_language in (@post[:available_languages] || []) %>
       <div
         :if={(@post && @post[:uuid]) || clear_translation?}
-        class="min-w-0 space-y-5 self-start lg:col-start-2 lg:row-start-2"
+        class={[
+          "min-w-0 grid grid-cols-1 items-start gap-x-8 gap-y-5 self-start [&>*]:min-w-0 [&>*]:max-w-lg",
+          "@2xl:grid-cols-2 @4xl:grid-cols-1 @4xl:col-start-2 @4xl:row-start-2"
+        ]}
         id="editor-side-after"
       >
         <.live_component

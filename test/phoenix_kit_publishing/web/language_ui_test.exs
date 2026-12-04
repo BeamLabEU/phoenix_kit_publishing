@@ -199,5 +199,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       assert has_element?(view, "#editor-side-after #post-access-panel")
       refute has_element?(view, "#publishing-meta #post-access-panel")
     end
+
+    test "the layout follows the room the editor gets, not the viewport", ctx do
+      view = open_editor(ctx.conn, ctx.slug, ctx.post)
+      html = render(view)
+
+      # The fields block is the query container; the sidebar starts at @4xl.
+      assert has_element?(view, "[data-translatable=fields].\\@container")
+      assert html =~ "@4xl:grid-cols-[minmax(0,1fr)_20rem]"
+      refute html =~ "lg:grid-cols-[minmax(0,1fr)_20rem]"
+
+      # Stacked below the editor: a two-column grid of narrow sections.
+      for id <- ["#editor-side", "#editor-side-after"] do
+        assert has_element?(view, "#{id}.grid.\\@2xl\\:grid-cols-2.\\@4xl\\:grid-cols-1")
+        assert has_element?(view, "#{id}.\\[\\&\\>\\*\\]\\:max-w-lg")
+      end
+
+      # Buttons sit next to what they act on, not at the far edge.
+      refute has_element?(view, "[data-custom-fields] .justify-between")
+    end
   end
 end
