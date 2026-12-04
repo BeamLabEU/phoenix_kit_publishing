@@ -1204,7 +1204,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
           <ul class="rounded-lg shadow-md bg-base-100 divide-y divide-base-200 animate-pulse">
             <li :for={_i <- 1..4} class="flex items-center gap-4 px-4 py-3">
               <div class="flex-1 space-y-2">
-                <div class="bg-base-200 h-4 w-1/2 rounded"></div>
+                <div class="bg-base-200 h-5 w-1/2 rounded"></div>
                 <div class="bg-base-200 h-3 w-1/3 rounded"></div>
               </div>
               <div class="bg-base-200 h-6 w-24 rounded-field"></div>
@@ -1517,13 +1517,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       <.table_default_cell lead>
         <div class="flex items-center gap-2 min-w-0">
           <%= if @trashed do %>
-            <span class="text-base font-semibold leading-snug truncate text-base-content/70">
+            <span class="text-lg font-semibold leading-snug truncate text-base-content/70">
               {@title}
             </span>
           <% else %>
             <.link
               navigate={@edit_url}
-              class="text-base font-semibold leading-snug truncate link link-hover"
+              class="text-lg font-semibold leading-snug truncate link link-hover"
               data-post-title
             >
               {@title}
@@ -1613,7 +1613,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
         <%!-- The post's languages, under the meta line across the whole
           cell, wrapping as a line of text does (as before the table
           revamp); dimmed and inert in the trash. None on a one-language
-          site. --%>
+          site. Core's `:xs` switcher (12px, the meta line's size): the
+          title (`text-lg`) stays the most prominent line of the row. --%>
         <div
           :if={@show_languages and @languages != []}
           class={[
@@ -1628,13 +1629,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                 languages={@languages}
                 show_status={true}
                 show_add={false}
-                size={:sm}
+                size={:xs}
               />
             <% @language_faces? -> %>
               <%!-- Each editor's face beside the language they are in. --%>
               <PostEditors.switcher_with_extra
                 languages={@languages}
-                switcher={%{show_status: true, show_add: true, on_click: "language_action", size: :sm}}
+                switcher={%{show_status: true, show_add: true, on_click: "language_action", size: :xs}}
               >
                 <:item_extra :let={lang}>
                   <PostEditors.language_faces
@@ -1657,7 +1658,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                 show_status={true}
                 show_add={true}
                 on_click="language_action"
-                size={:sm}
+                size={:xs}
               />
           <% end %>
         </div>

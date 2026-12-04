@@ -163,6 +163,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
              |> Enum.count() == 3
     end
 
+    test "the title is the row's largest text; the languages are the meta line's size", %{
+      conn: conn,
+      group: group,
+      post: post
+    } do
+      enable_two_languages()
+      {view, _html} = listing(conn, group)
+      row = "tr[data-post-row='#{post.uuid}']"
+
+      assert has_element?(view, row <> " a[data-post-title].text-lg.font-semibold.truncate")
+      refute has_element?(view, row <> " a[data-post-title].text-base")
+      # Core's `:xs` switcher: 12px labels, never the 14px `:sm` ones.
+      assert has_element?(view, row <> " [data-post-languages] .text-xs")
+      refute has_element?(view, row <> " [data-post-languages] .text-sm")
+      refute has_element?(view, row <> " [data-post-languages] .text-base")
+
+      {:ok, _} = Posts.trash_post(group["slug"], post.uuid)
+      render_click(view, "switch_post_view", %{"tab" => "trashed"})
+      render(view)
+
+      assert has_element?(view, row <> " td:first-child span.text-lg.font-semibold.truncate")
+      assert has_element?(view, row <> " [data-post-languages] .text-xs")
+      refute has_element?(view, row <> " [data-post-languages] .text-sm")
+    end
+
     test "whoever is in the editor shows beside the language they edit", %{
       conn: conn,
       group: group,
