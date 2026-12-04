@@ -4293,6 +4293,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   height="480px"
                   debounce={400}
                   toolbar={[:image, :video]}
+                  upload_handler={:media_library}
                   readonly={edit_disabled? or @viewing_older_version}
                   mode={Collaborative.editor_mode(@editor_mode, assigns)}
                   preserve_tags={Renderer.component_tags()}

@@ -866,6 +866,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       assert is_binary(render(view))
     end
 
+    test "the image button asks for the media library, not Leaf's URL dialog",
+         %{conn: conn, group: group, post: post} do
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope())
+        |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
+
+      # Leaf's main image button sends `insert_request` (→ the media
+      # library) only when an upload handler is set; without one it opens
+      # its own by-URL dialog.
+      assert render(view) =~ ~s(data-has-upload="true")
+      send(view.pid, {:leaf_insert_request, %{type: :image}})
+      assert render(view) =~ "media"
+    end
+
     test "an unknown insert type is ignored",
          %{conn: conn, group: group, post: post} do
       {:ok, view, _html} =
