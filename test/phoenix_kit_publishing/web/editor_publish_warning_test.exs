@@ -71,7 +71,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorPublishWarningTest do
 
     # Only the live version is archived — never "the other 3".
     assert html =~ "archive v1"
-    refute html =~ "the other"
+    # (Leaf's own stylesheet comments say "the other attributes".)
+    refute html =~ ~r/the other \d/
   end
 
   test "no warning when nothing is published yet", ctx do
