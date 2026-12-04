@@ -252,7 +252,7 @@ msgstr "Кешований згенерований HTML опублікован�
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:429
 #: lib/phoenix_kit_publishing/web/editor.ex:5665
 #: lib/phoenix_kit_publishing/web/editor.ex:5726
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:871
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:877
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "Скасувати"
@@ -442,8 +442,8 @@ msgstr "Не вдалося відновити цю групу."
 msgid "Couldn't restore this post."
 msgstr "Не вдалося відновити цей допис."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1089
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1202
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1091
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1204
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this post."
 msgstr "Не вдалося зберегти цей допис."
@@ -917,9 +917,9 @@ msgstr "Недійсний slug"
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-group-name)"
 msgstr "Недійсний формат slug. Використовуйте лише малі латинські літери, цифри та дефіси (наприклад, my-group-name)"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1027
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1164
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1240
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1029
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1166
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1242
 #, elixir-autogen, elixir-format
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-post-title)"
 msgstr "Недійсний формат slug. Використовуйте лише малі латинські літери, цифри та дефіси (наприклад, my-post-title)"
@@ -1163,7 +1163,7 @@ msgstr "Немає опублікованої версії"
 msgid "No publishing groups yet"
 msgstr "Груп публікацій ще немає"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:495
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:501
 #: lib/phoenix_kit_publishing/web/index.ex:584
 #, elixir-autogen, elixir-format
 msgid "None"
@@ -1353,7 +1353,7 @@ msgid "Post restored as draft"
 msgstr "Допис відновлено як чернетку"
 
 #: lib/phoenix_kit_publishing/web/editor/persistence.ex:110
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:825
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:830
 #, elixir-autogen, elixir-format
 msgid "Post saved"
 msgstr "Допис збережено"
@@ -1506,7 +1506,7 @@ msgstr "Перебудова…"
 #: lib/phoenix_kit_publishing/web/editor.ex:5076
 #: lib/phoenix_kit_publishing/web/editor.ex:5105
 #: lib/phoenix_kit_publishing/web/editor.ex:5482
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:916
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:922
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr "Прибрати"
@@ -1775,7 +1775,7 @@ msgstr "Зберігати в :persistent_term для читання за час
 msgid "That publishing group already exists"
 msgstr "Така група публікацій уже існує"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1213
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1215
 #, elixir-autogen, elixir-format
 msgid "That slug is already used by another post in this group. Please choose a different one."
 msgstr "Цей slug уже використовує інший допис у цій групі. Виберіть інший."
@@ -1801,7 +1801,7 @@ msgstr "Запитану сторінку не знайдено. Показан�
 msgid "The requested group could not be found."
 msgstr "Запитану групу не знайдено."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1217
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1219
 #, elixir-autogen, elixir-format
 msgid "The slug \"%{slug}\" is already used by another post in this group. Choose a different slug or change the title."
 msgstr "Slug «%{slug}» уже використовує інший допис у цій групі. Виберіть інший slug або змініть заголовок."
@@ -1866,8 +1866,8 @@ msgstr "Ця мова (%{code}) більше не ввімкнена в моду
 msgid "This prompt predates the current format and may mistranslate. Click to update it."
 msgstr "Цей промпт створено до появи поточного формату, і він може перекладати неправильно. Натисніть, щоб оновити його."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1038
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1175
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1040
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1177
 #, elixir-autogen, elixir-format
 msgid "This slug is reserved because it's a language code (like 'en', 'es', 'fr'). Please choose a different slug to avoid routing conflicts."
 msgstr "Цей slug зарезервовано, оскільки це код мови (як-от 'en', 'es', 'fr'). Виберіть інший slug, щоб уникнути конфліктів маршрутизації."
@@ -1906,7 +1906,7 @@ msgstr "Для публікації потрібен заголовок"
 msgid "Title is required to save."
 msgstr "Для збереження потрібен заголовок."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1190
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1192
 #, elixir-autogen, elixir-format
 msgid "Title is required."
 msgstr "Потрібен заголовок."
@@ -2524,7 +2524,7 @@ msgid "What shows on an individual post and how it's laid out."
 msgstr "Що відображається на сторінці окремого допису і як її скомпоновано."
 
 #: lib/phoenix_kit_publishing/web/edit.ex:375
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:475
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:481
 #, elixir-autogen, elixir-format
 msgid "Wide"
 msgstr "Широка"
@@ -4693,7 +4693,7 @@ msgstr "Цієї версії більше немає, її не можна ре
 msgid "also editing"
 msgstr "теж редагують"
 
-#: lib/phoenix_kit_publishing/web/post_editors.ex:231
+#: lib/phoenix_kit_publishing/web/post_editors.ex:234
 #, elixir-autogen, elixir-format
 msgid "editing now"
 msgstr "зараз редагують"
@@ -4846,7 +4846,7 @@ msgstr "Повторити"
 msgid "Someone else saved this text meanwhile, and your text could not be kept."
 msgstr "Хтось інший тим часом зберіг цей текст, а ваш текст не вдалося зберегти."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:977
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:979
 #, elixir-autogen, elixir-format
 msgid "Someone saved this text meanwhile. Yours was kept as a copy below — use it to put your version back."
 msgstr "Хтось тим часом зберіг цей текст. Ваш збережено копією нижче — з її допомогою можна повернути вашу версію."
@@ -4867,7 +4867,7 @@ msgstr "Ваш текст не збережено, і його не вдалос
 msgid "A last change to the text you left could not be kept."
 msgstr "Останню зміну тексту, який ви залишили, не вдалося зберегти."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1071
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1073
 #, elixir-autogen, elixir-format
 msgid "The kept text was not put back: the text it would replace could not be kept as a copy first. Try again."
 msgstr "Збережений текст не повернуто: текст, який він замінив би, не вдалося спершу зберегти копією. Спробуйте ще раз."
@@ -4949,13 +4949,13 @@ msgstr "Для <%{tag}> ще немає форми. Двічі клацніть 
 msgid "A YouTube or Vimeo link, or a link to a video file (.mp4, .webm, .mov)."
 msgstr "Посилання на YouTube чи Vimeo або на відеофайл (.mp4, .webm, .mov)."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:482
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:488
 #, elixir-autogen, elixir-format
 msgid "A little wider (+15%)"
 msgstr "Трохи ширше (+15%)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:638
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:659
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:644
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:665
 #, elixir-autogen, elixir-format
 msgid "A whole number from %{min} to %{max}."
 msgstr "Ціле число від %{min} до %{max}."
@@ -4981,13 +4981,13 @@ msgstr "Будь-яка самостійна сторінка; вона пока
 msgid "Audio file"
 msgstr "Аудіофайл"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:500
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:506
 #, elixir-autogen, elixir-format
 msgid "Automatic"
 msgstr "Автоматично"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:318
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1055
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1061
 #, elixir-autogen, elixir-format
 msgid "Button text"
 msgstr "Текст кнопки"
@@ -4999,17 +4999,17 @@ msgstr "Текст кнопки"
 msgid "Caption"
 msgstr "Підпис"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:696
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:702
 #, elixir-autogen, elixir-format
 msgid "Choose a file or paste a link."
 msgstr "Виберіть файл або вставте посилання."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:907
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:913
 #, elixir-autogen, elixir-format
 msgid "Choose from media library"
 msgstr "Вибрати з медіатеки"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:461
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:467
 #, elixir-autogen, elixir-format
 msgid "Cinema (21:9)"
 msgstr "Кіно (21:9)"
@@ -5024,12 +5024,12 @@ msgstr "Клацніть по компоненту один раз, щоб ви�
 msgid "Components can't be edited this way in HTML mode."
 msgstr "У режимі HTML компоненти так не редагуються."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:493
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:499
 #, elixir-autogen, elixir-format
 msgid "Dark"
 msgstr "Темний"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:506
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:512
 #, elixir-autogen, elixir-format
 msgid "Drift"
 msgstr "Дрейф"
@@ -5044,17 +5044,17 @@ msgstr "Редагування: %{component}"
 msgid "Edit the selected component (click a component once, then this)"
 msgstr "Змінити виділений компонент (спочатку клацніть по компоненту, потім сюди)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:702
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:708
 #, elixir-autogen, elixir-format
 msgid "Enter the page to show."
 msgstr "Вкажіть сторінку для показу."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:506
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:512
 #, elixir-autogen, elixir-format
 msgid "Follow the scroll"
 msgstr "Слідувати прокрутці"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:476
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:482
 #, elixir-autogen, elixir-format
 msgid "Full width"
 msgstr "На всю ширину"
@@ -5075,7 +5075,7 @@ msgstr "Висота (px)"
 msgid "How far the headline reaches past the text column."
 msgstr "Наскільки заголовок виходить за колонку тексту."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:874
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:880
 #, elixir-autogen, elixir-format
 msgid "Insert"
 msgstr "Вставити"
@@ -5086,17 +5086,17 @@ msgid "Insert %{component}"
 msgstr "Вставлення: %{component}"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:385
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:467
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:473
 #, elixir-autogen, elixir-format
 msgid "Large"
 msgstr "Великий"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:488
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:494
 #, elixir-autogen, elixir-format
 msgid "Left"
 msgstr "Ліворуч"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:494
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:500
 #, elixir-autogen, elixir-format
 msgid "Light"
 msgstr "Світлий"
@@ -5117,8 +5117,8 @@ msgid "Markdown."
 msgstr "Markdown."
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:385
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:468
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:502
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:474
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:508
 #, elixir-autogen, elixir-format
 msgid "Medium"
 msgstr "Середня"
@@ -5144,12 +5144,12 @@ msgstr "Або посилання на аудіо"
 msgid "Or an uploaded video"
 msgstr "Або завантажене відео"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:466
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:472
 #, elixir-autogen, elixir-format
 msgid "Original"
 msgstr "Оригінал"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:864
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:870
 #, elixir-autogen, elixir-format
 msgid "Other attributes are kept as they are: %{names}"
 msgstr "Інші атрибути зберігаються як є: %{names}"
@@ -5159,7 +5159,7 @@ msgstr "Інші атрибути зберігаються як є: %{names}"
 msgid "Overlap (%)"
 msgstr "Перекриття (%)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:492
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:498
 #, elixir-autogen, elixir-format
 msgid "Page"
 msgstr "Як сторінка"
@@ -5169,7 +5169,7 @@ msgstr "Як сторінка"
 msgid "Page to show"
 msgstr "Сторінка для показу"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:678
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:684
 #, elixir-autogen, elixir-format
 msgid "Paste a video link or choose an uploaded video."
 msgstr "Вставте посилання на відео або виберіть завантажене відео."
@@ -5195,7 +5195,7 @@ msgstr "Відтворювати автоматично (без звуку)"
 msgid "Radius (px)"
 msgstr "Радіус (px)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:488
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:494
 #, elixir-autogen, elixir-format
 msgid "Right"
 msgstr "Праворуч"
@@ -5210,7 +5210,7 @@ msgstr "Секунд на оберт"
 msgid "Shape"
 msgstr "Формат"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:501
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:507
 #, elixir-autogen, elixir-format
 msgid "Short"
 msgstr "Низька"
@@ -5222,12 +5222,12 @@ msgid "Size"
 msgstr "Розмір"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:385
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:469
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:475
 #, elixir-autogen, elixir-format
 msgid "Small"
 msgstr "Малий"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:460
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:466
 #, elixir-autogen, elixir-format
 msgid "Square (1:1)"
 msgstr "Квадрат (1:1)"
@@ -5242,7 +5242,7 @@ msgstr "Почати з (секунди)"
 msgid "Strands"
 msgstr "Нитки"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:503
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:509
 #, elixir-autogen, elixir-format
 msgid "Tall"
 msgstr "Висока"
@@ -5252,8 +5252,8 @@ msgstr "Висока"
 msgid "Text beside the picture"
 msgstr "Текст поруч із зображенням"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:474
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:481
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:480
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:487
 #, elixir-autogen, elixir-format
 msgid "Text column"
 msgstr "Колонка тексту"
@@ -5278,14 +5278,14 @@ msgstr "Компонент змінився, поки його форма бул
 msgid "The text was replaced while the form was open, so nothing was changed."
 msgstr "Текст було замінено, поки форма була відкрита, тому нічого не змінено."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:708
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:716
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:714
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:722
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:728
 #, elixir-autogen, elixir-format
 msgid "This can't be empty."
 msgstr "Не може бути порожнім."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:684
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:690
 #, elixir-autogen, elixir-format
 msgid "This link is not a video we can play. Use a YouTube or Vimeo link, or a link to a .mp4, .webm, .ogv or .mov file."
 msgstr "За цим посиланням немає відео, яке можна відтворити. Використайте посилання на YouTube чи Vimeo або на файл .mp4, .webm, .ogv чи .mov."
@@ -5301,22 +5301,22 @@ msgstr "Заголовок"
 msgid "Turns"
 msgstr "Витки"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:874
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:880
 #, elixir-autogen, elixir-format
 msgid "Update"
 msgstr "Оновити"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1075
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1081
 #, elixir-autogen, elixir-format
 msgid "Uploaded video file"
 msgstr "Завантажений відеофайл"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:667
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:673
 #, elixir-autogen, elixir-format
 msgid "Use an https:// link or a path starting with /."
 msgstr "Використайте посилання https:// або шлях, що починається з /."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1078
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1084
 #, elixir-autogen, elixir-format
 msgid "Video file"
 msgstr "Відеофайл"
@@ -5331,27 +5331,27 @@ msgstr "Посилання на відео"
 msgid "Vimeo video"
 msgstr "Відео Vimeo"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1077
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1083
 #, elixir-autogen, elixir-format
 msgid "Vimeo video %{id}"
 msgstr "Відео Vimeo %{id}"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:483
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:489
 #, elixir-autogen, elixir-format
 msgid "Wide (+30%)"
 msgstr "Широко (+30%)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:484
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:490
 #, elixir-autogen, elixir-format
 msgid "Wider (+50%)"
 msgstr "Ширше (+50%)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:458
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:464
 #, elixir-autogen, elixir-format
 msgid "Widescreen (16:9)"
 msgstr "Широкоекранний (16:9)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:485
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:491
 #, elixir-autogen, elixir-format
 msgid "Widest (+100%)"
 msgstr "Максимально широко (+100%)"
@@ -5362,7 +5362,7 @@ msgstr "Максимально широко (+100%)"
 msgid "Width"
 msgstr "Ширина"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1076
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1082
 #, elixir-autogen, elixir-format
 msgid "YouTube video %{id}"
 msgstr "Відео YouTube %{id}"
@@ -5468,7 +5468,7 @@ msgstr "М’яка"
 msgid "Text link"
 msgstr "Текстове посилання"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1015
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1021
 #, elixir-autogen, elixir-format
 msgid "An uploaded video is chosen, so this link will not be saved."
 msgstr "Вибрано завантажене відео, тому це посилання не буде збережено."

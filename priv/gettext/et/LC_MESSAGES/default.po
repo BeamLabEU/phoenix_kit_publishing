@@ -250,7 +250,7 @@ msgstr "Avaldatud postituste renderdatud HTML on vahemälus. Kasutab sisu räsil
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:429
 #: lib/phoenix_kit_publishing/web/editor.ex:5665
 #: lib/phoenix_kit_publishing/web/editor.ex:5726
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:871
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:877
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "Tühista"
@@ -440,8 +440,8 @@ msgstr "Seda rühma ei õnnestunud taastada."
 msgid "Couldn't restore this post."
 msgstr "Seda postitust ei õnnestunud taastada."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1089
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1202
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1091
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1204
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this post."
 msgstr "Seda postitust ei õnnestunud salvestada."
@@ -915,9 +915,9 @@ msgstr "Vigane slug"
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-group-name)"
 msgstr "Vigane slugi vorming. Kasutage ainult väiketähti, numbreid ja sidekriipse (nt my-group-name)"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1027
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1164
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1240
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1029
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1166
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1242
 #, elixir-autogen, elixir-format
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-post-title)"
 msgstr "Vigane slugi vorming. Kasutage ainult väiketähti, numbreid ja sidekriipse (nt my-post-title)"
@@ -1161,7 +1161,7 @@ msgstr "Avaldatud versiooni pole"
 msgid "No publishing groups yet"
 msgstr "Avaldamisrühmi pole veel"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:495
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:501
 #: lib/phoenix_kit_publishing/web/index.ex:584
 #, elixir-autogen, elixir-format
 msgid "None"
@@ -1351,7 +1351,7 @@ msgid "Post restored as draft"
 msgstr "Postitus taastati mustandina"
 
 #: lib/phoenix_kit_publishing/web/editor/persistence.ex:110
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:825
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:830
 #, elixir-autogen, elixir-format
 msgid "Post saved"
 msgstr "Postitus salvestatud"
@@ -1504,7 +1504,7 @@ msgstr "Uuesti genereerimine…"
 #: lib/phoenix_kit_publishing/web/editor.ex:5076
 #: lib/phoenix_kit_publishing/web/editor.ex:5105
 #: lib/phoenix_kit_publishing/web/editor.ex:5482
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:916
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:922
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr "Eemalda"
@@ -1773,7 +1773,7 @@ msgstr "Salvesta :persistent_term-isse mikrosekundilisest kiiremateks lugemistek
 msgid "That publishing group already exists"
 msgstr "See avaldamisrühm on juba olemas"
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1213
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1215
 #, elixir-autogen, elixir-format
 msgid "That slug is already used by another post in this group. Please choose a different one."
 msgstr "Seda sluggi kasutab juba teine postitus selles rühmas. Palun valige mõni teine."
@@ -1799,7 +1799,7 @@ msgstr "Soovitud lehte ei leitud. Kuvatakse lähim vaste."
 msgid "The requested group could not be found."
 msgstr "Päritud rühma ei leitud."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1217
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1219
 #, elixir-autogen, elixir-format
 msgid "The slug \"%{slug}\" is already used by another post in this group. Choose a different slug or change the title."
 msgstr "Sluggi „%{slug}“ kasutab juba teine postitus selles rühmas. Valige mõni teine slug või muutke pealkirja."
@@ -1864,8 +1864,8 @@ msgstr "See keel (%{code}) ei ole enam moodulis Keeled lubatud. Vana sisu puhul 
 msgid "This prompt predates the current format and may mistranslate. Click to update it."
 msgstr "See juhis pärineb praegusest vormingust varasemast ajast ja võib tõlkida valesti. Klõpsake selle uuendamiseks."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1038
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1175
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1040
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1177
 #, elixir-autogen, elixir-format
 msgid "This slug is reserved because it's a language code (like 'en', 'es', 'fr'). Please choose a different slug to avoid routing conflicts."
 msgstr "See slug on reserveeritud, kuna see on keelekood (nagu 'en', 'es', 'fr'). Marsruutimise konfliktide vältimiseks valige mõni teine slug."
@@ -1904,7 +1904,7 @@ msgstr "Avaldamiseks on pealkiri kohustuslik"
 msgid "Title is required to save."
 msgstr "Salvestamiseks on pealkiri kohustuslik."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1190
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1192
 #, elixir-autogen, elixir-format
 msgid "Title is required."
 msgstr "Pealkiri on kohustuslik."
@@ -2521,7 +2521,7 @@ msgid "What shows on an individual post and how it's laid out."
 msgstr "Mida üksikul postitusel kuvatakse ja kuidas see on paigutatud."
 
 #: lib/phoenix_kit_publishing/web/edit.ex:375
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:475
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:481
 #, elixir-autogen, elixir-format
 msgid "Wide"
 msgstr "Lai"
@@ -4674,7 +4674,7 @@ msgstr "Seda versiooni enam pole, seega ei saa seda muuta."
 msgid "also editing"
 msgstr "muudavad ka"
 
-#: lib/phoenix_kit_publishing/web/post_editors.ex:231
+#: lib/phoenix_kit_publishing/web/post_editors.ex:234
 #, elixir-autogen, elixir-format
 msgid "editing now"
 msgstr "muudavad praegu"
@@ -4826,7 +4826,7 @@ msgstr "Proovi uuesti"
 msgid "Someone else saved this text meanwhile, and your text could not be kept."
 msgstr "Keegi teine salvestas selle teksti vahepeal ja sinu teksti ei õnnestunud säilitada."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:977
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:979
 #, elixir-autogen, elixir-format
 msgid "Someone saved this text meanwhile. Yours was kept as a copy below — use it to put your version back."
 msgstr "Keegi salvestas selle teksti vahepeal. Sinu oma säilitati allpool koopiana — kasuta seda oma versiooni taastamiseks."
@@ -4847,7 +4847,7 @@ msgstr "Sinu tekst pole salvestatud ega säilitatud: kopeeri see välja või pro
 msgid "A last change to the text you left could not be kept."
 msgstr "Viimast muudatust tekstis, mille juurest lahkusid, ei õnnestunud säilitada."
 
-#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1071
+#: lib/phoenix_kit_publishing/web/editor/persistence.ex:1073
 #, elixir-autogen, elixir-format
 msgid "The kept text was not put back: the text it would replace could not be kept as a copy first. Try again."
 msgstr "Säilitatud teksti ei pandud tagasi: teksti, mille see asendaks, ei õnnestunud enne koopiana säilitada. Proovi uuesti."
@@ -4929,13 +4929,13 @@ msgstr "<%{tag}> jaoks pole veel vormi. Topeltklõpsa, et muuta selle lähteteks
 msgid "A YouTube or Vimeo link, or a link to a video file (.mp4, .webm, .mov)."
 msgstr "YouTube'i või Vimeo link või link videofailile (.mp4, .webm, .mov)."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:482
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:488
 #, elixir-autogen, elixir-format
 msgid "A little wider (+15%)"
 msgstr "Veidi laiem (+15%)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:638
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:659
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:644
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:665
 #, elixir-autogen, elixir-format
 msgid "A whole number from %{min} to %{max}."
 msgstr "Täisarv vahemikus %{min}–%{max}."
@@ -4961,13 +4961,13 @@ msgstr "Iga iseseisev leht; see kuvatakse isoleeritud raamis."
 msgid "Audio file"
 msgstr "Helifail"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:500
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:506
 #, elixir-autogen, elixir-format
 msgid "Automatic"
 msgstr "Automaatne"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:318
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1055
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1061
 #, elixir-autogen, elixir-format
 msgid "Button text"
 msgstr "Nupu tekst"
@@ -4979,17 +4979,17 @@ msgstr "Nupu tekst"
 msgid "Caption"
 msgstr "Allkiri"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:696
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:702
 #, elixir-autogen, elixir-format
 msgid "Choose a file or paste a link."
 msgstr "Vali fail või kleebi link."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:907
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:913
 #, elixir-autogen, elixir-format
 msgid "Choose from media library"
 msgstr "Vali meediateegist"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:461
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:467
 #, elixir-autogen, elixir-format
 msgid "Cinema (21:9)"
 msgstr "Kino (21:9)"
@@ -5004,12 +5004,12 @@ msgstr "Klõpsa komponendil üks kord, et see valida, ja vajuta siis „Muuda ko
 msgid "Components can't be edited this way in HTML mode."
 msgstr "HTML-režiimis ei saa komponente nii muuta."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:493
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:499
 #, elixir-autogen, elixir-format
 msgid "Dark"
 msgstr "Tume"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:506
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:512
 #, elixir-autogen, elixir-format
 msgid "Drift"
 msgstr "Triiv"
@@ -5024,17 +5024,17 @@ msgstr "Muuda: %{component}"
 msgid "Edit the selected component (click a component once, then this)"
 msgstr "Muuda valitud komponenti (klõpsa esmalt komponendil, siis siin)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:702
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:708
 #, elixir-autogen, elixir-format
 msgid "Enter the page to show."
 msgstr "Sisesta kuvatav leht."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:506
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:512
 #, elixir-autogen, elixir-format
 msgid "Follow the scroll"
 msgstr "Järgi kerimist"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:476
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:482
 #, elixir-autogen, elixir-format
 msgid "Full width"
 msgstr "Täislaius"
@@ -5055,7 +5055,7 @@ msgstr "Kõrgus (px)"
 msgid "How far the headline reaches past the text column."
 msgstr "Kui kaugele pealkiri tekstiveerust välja ulatub."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:874
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:880
 #, elixir-autogen, elixir-format
 msgid "Insert"
 msgstr "Lisa"
@@ -5066,17 +5066,17 @@ msgid "Insert %{component}"
 msgstr "Lisa: %{component}"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:385
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:467
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:473
 #, elixir-autogen, elixir-format
 msgid "Large"
 msgstr "Suur"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:488
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:494
 #, elixir-autogen, elixir-format
 msgid "Left"
 msgstr "Vasakul"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:494
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:500
 #, elixir-autogen, elixir-format
 msgid "Light"
 msgstr "Hele"
@@ -5097,8 +5097,8 @@ msgid "Markdown."
 msgstr "Markdown."
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:385
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:468
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:502
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:474
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:508
 #, elixir-autogen, elixir-format
 msgid "Medium"
 msgstr "Keskmine"
@@ -5124,12 +5124,12 @@ msgstr "Või helifaili link"
 msgid "Or an uploaded video"
 msgstr "Või üles laaditud video"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:466
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:472
 #, elixir-autogen, elixir-format
 msgid "Original"
 msgstr "Originaal"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:864
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:870
 #, elixir-autogen, elixir-format
 msgid "Other attributes are kept as they are: %{names}"
 msgstr "Muud atribuudid jäävad muutmata: %{names}"
@@ -5139,7 +5139,7 @@ msgstr "Muud atribuudid jäävad muutmata: %{names}"
 msgid "Overlap (%)"
 msgstr "Ülekate (%)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:492
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:498
 #, elixir-autogen, elixir-format
 msgid "Page"
 msgstr "Leht"
@@ -5149,7 +5149,7 @@ msgstr "Leht"
 msgid "Page to show"
 msgstr "Kuvatav leht"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:678
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:684
 #, elixir-autogen, elixir-format
 msgid "Paste a video link or choose an uploaded video."
 msgstr "Kleebi videolink või vali üles laaditud video."
@@ -5175,7 +5175,7 @@ msgstr "Esita automaatselt (vaigistatult)"
 msgid "Radius (px)"
 msgstr "Raadius (px)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:488
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:494
 #, elixir-autogen, elixir-format
 msgid "Right"
 msgstr "Paremal"
@@ -5190,7 +5190,7 @@ msgstr "Sekundit pöörde kohta"
 msgid "Shape"
 msgstr "Kuju"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:501
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:507
 #, elixir-autogen, elixir-format
 msgid "Short"
 msgstr "Madal"
@@ -5202,12 +5202,12 @@ msgid "Size"
 msgstr "Suurus"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:385
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:469
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:475
 #, elixir-autogen, elixir-format
 msgid "Small"
 msgstr "Väike"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:460
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:466
 #, elixir-autogen, elixir-format
 msgid "Square (1:1)"
 msgstr "Ruut (1:1)"
@@ -5222,7 +5222,7 @@ msgstr "Alusta kohast (sekundites)"
 msgid "Strands"
 msgstr "Ahelad"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:503
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:509
 #, elixir-autogen, elixir-format
 msgid "Tall"
 msgstr "Kõrge"
@@ -5232,8 +5232,8 @@ msgstr "Kõrge"
 msgid "Text beside the picture"
 msgstr "Tekst pildi kõrval"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:474
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:481
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:480
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:487
 #, elixir-autogen, elixir-format
 msgid "Text column"
 msgstr "Tekstiveerg"
@@ -5258,14 +5258,14 @@ msgstr "Komponent muutus vormi avatud olekus, seega jäeti see muutmata."
 msgid "The text was replaced while the form was open, so nothing was changed."
 msgstr "Tekst asendati vormi avatud olekus, seega midagi ei muudetud."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:708
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:716
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:714
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:722
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:728
 #, elixir-autogen, elixir-format
 msgid "This can't be empty."
 msgstr "See ei tohi olla tühi."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:684
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:690
 #, elixir-autogen, elixir-format
 msgid "This link is not a video we can play. Use a YouTube or Vimeo link, or a link to a .mp4, .webm, .ogv or .mov file."
 msgstr "Seda linki ei saa videona esitada. Kasuta YouTube'i või Vimeo linki või linki .mp4-, .webm-, .ogv- või .mov-failile."
@@ -5281,22 +5281,22 @@ msgstr "Pealkiri"
 msgid "Turns"
 msgstr "Pöörded"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:874
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:880
 #, elixir-autogen, elixir-format
 msgid "Update"
 msgstr "Uuenda"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1075
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1081
 #, elixir-autogen, elixir-format
 msgid "Uploaded video file"
 msgstr "Üles laaditud videofail"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:667
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:673
 #, elixir-autogen, elixir-format
 msgid "Use an https:// link or a path starting with /."
 msgstr "Kasuta https://-linki või / algavat rada."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1078
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1084
 #, elixir-autogen, elixir-format
 msgid "Video file"
 msgstr "Videofail"
@@ -5311,27 +5311,27 @@ msgstr "Video link"
 msgid "Vimeo video"
 msgstr "Vimeo video"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1077
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1083
 #, elixir-autogen, elixir-format
 msgid "Vimeo video %{id}"
 msgstr "Vimeo video %{id}"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:483
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:489
 #, elixir-autogen, elixir-format
 msgid "Wide (+30%)"
 msgstr "Lai (+30%)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:484
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:490
 #, elixir-autogen, elixir-format
 msgid "Wider (+50%)"
 msgstr "Laiem (+50%)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:458
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:464
 #, elixir-autogen, elixir-format
 msgid "Widescreen (16:9)"
 msgstr "Laiekraan (16:9)"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:485
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:491
 #, elixir-autogen, elixir-format
 msgid "Widest (+100%)"
 msgstr "Kõige laiem (+100%)"
@@ -5342,7 +5342,7 @@ msgstr "Kõige laiem (+100%)"
 msgid "Width"
 msgstr "Laius"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1076
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1082
 #, elixir-autogen, elixir-format
 msgid "YouTube video %{id}"
 msgstr "YouTube'i video %{id}"
@@ -5448,7 +5448,7 @@ msgstr "Pehme"
 msgid "Text link"
 msgstr "Tekstilink"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1015
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1021
 #, elixir-autogen, elixir-format
 msgid "An uploaded video is chosen, so this link will not be saved."
 msgstr "Valitud on üles laaditud video, seega seda linki ei salvestata."
