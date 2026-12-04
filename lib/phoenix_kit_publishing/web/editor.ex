@@ -189,6 +189,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:group_name, group_slug)
       |> assign_page_trail(nil)
       |> assign(:show_media_selector, false)
+      # Read by the media picker as `@…`; core's admin hook may not set it.
+      |> assign_new(:phoenix_kit_current_user, fn -> nil end)
       |> assign(:autosave_blocked, nil)
       |> assign(:editor_mode, default_editor_mode())
       |> assign(:media_selector_target, "featured_image_uuid")
@@ -3711,6 +3713,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         else: form["url_slug"]
       )
 
+  # The publication date as the public site shows it: a native
+  # datetime-local renders in the BROWSER locale's format, which need not
+  # match the site's Date/Time Format settings.
+  attr :value, :any, default: nil
+
+  defp published_at_hint(assigns) do
+    assigns = assign(assigns, :preview, published_at_preview(assigns.value))
+
+    ~H"""
+    <.side_hint :if={@preview}>{gettext("Displays as:")} {@preview}</.side_hint>
+    """
+  end
+
   # The one label style of the settings column.
   attr :for, :string, default: nil
   attr :class, :string, default: nil
@@ -3847,9 +3862,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       leaf_protect_navigation?: not Collaborative.live?(assigns),
       ai_translate_disabled?: ai_translate_disabled?(assigns),
       version_to_archive: version_to_be_archived(assigns),
+      # Clear translation: a language other than the primary that has a row.
+      clear_translation?: clear_translation?(assigns),
       full_public_url: PublicUrl.absolute(assigns[:public_url], assigns[:endpoint_url])
     })
   end
+
+  defp clear_translation?(%{is_primary_language: false, post: %{} = post} = assigns),
+    do: assigns[:current_language] in (post[:available_languages] || [])
+
+  defp clear_translation?(_assigns), do: false
 
   # The language line above the title: the post's languages and, beside
   # them, the other people in this version. On a core whose language
@@ -4848,10 +4870,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       format, which need not match the site's Date/Time
                       Format settings — so echo the value in the configured
                       format, the way it will appear on the public site. --%>
-                <% published_preview = published_at_preview(@form["published_at"]) %>
-                <.side_hint :if={published_preview}>
-                  {gettext("Displays as:")} {published_preview}
-                </.side_hint>
+                <.published_at_hint value={@form["published_at"]} />
                 <.field_hint hints={@field_hints} field="published_at" />
               </div>
             </section>
@@ -5187,10 +5206,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   <.icon name="hero-plus" class="w-3 h-3" /> {gettext("Add")}
                 </.button>
               </div>
-              <% custom_rows = Forms.custom_field_rows(@form["custom_fields"]) %>
-              <div :if={custom_rows != []} class="space-y-1.5">
+              <div :if={Forms.custom_field_rows(@form["custom_fields"]) != []} class="space-y-1.5">
                 <div
-                  :for={{row, index} <- Enum.with_index(custom_rows)}
+                  :for={{row, index} <- Enum.with_index(Forms.custom_field_rows(@form["custom_fields"]))}
                   class="flex items-center gap-1.5"
                 >
                   <input
@@ -5486,11 +5504,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       <%!-- Below the settings, outside the editor form: Access (the panel
            has forms of its own and saves on its own — rules belong to the
            post, not a version), then the one destructive action. --%>
-      <% clear_translation? =
-        not @is_primary_language and
-          @current_language in (@post[:available_languages] || []) %>
       <div
-        :if={(@post && @post[:uuid]) || clear_translation?}
+        :if={(@post && @post[:uuid]) || @clear_translation?}
         class={[
           "min-w-0 grid grid-cols-1 items-start gap-x-8 gap-y-5 self-start [&>*]:min-w-0 [&>*]:max-w-lg",
           "@2xl:grid-cols-2 @4xl:grid-cols-1 @4xl:col-start-2 @4xl:row-start-2"
@@ -5511,7 +5526,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               refuses it), so the button exists only for another language
               that has a row — on a one-language site, only for legacy
               content in a language that is no longer enabled. --%>
-        <div :if={clear_translation?} class="border-t border-base-200 pt-4">
+        <div :if={@clear_translation?} class="border-t border-base-200 pt-4">
           <.button
             type="button"
             id="clear-translation-button"
@@ -5571,7 +5586,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
           <%!-- Existing versions --%>
           <%= for version <- Enum.sort(@available_versions, :desc) do %>
-            <% status = Map.get(@version_statuses, version, "draft") %>
             <label class="flex items-center gap-3 p-3 rounded-lg border border-base-300 hover:bg-base-200 cursor-pointer">
               <input
                 type="radio"
@@ -5587,8 +5601,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     {gettext("Copy from v%{version}", version: version)}
                   </span>
                   <.status_badge
-                    status={status}
-                    label={version_status_label(status)}
+                    status={Map.get(@version_statuses, version, "draft")}
+                    label={version_status_label(Map.get(@version_statuses, version, "draft"))}
                     size={:xs}
                     class="h-auto"
                   />
@@ -5702,7 +5716,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       @media_selector_target in ["audio_uuid", "audio_component", "gallery"] or
         String.starts_with?(@media_selector_target || "", "component_dialog_")
     }
-    phoenix_kit_current_user={assigns[:phoenix_kit_current_user]}
+    phoenix_kit_current_user={@phoenix_kit_current_user}
     />
 
     <%!-- The PHK component form: Video, and every component's Edit. Closed

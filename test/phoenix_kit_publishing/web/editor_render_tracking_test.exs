@@ -13,7 +13,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.Web.Components.AccessPanel
   alias PhoenixKit.Modules.Publishing.Web.Editor
+  alias PhoenixKit.Settings
   alias PhoenixKitPublishing.Test.Repo, as: TestRepo
 
   @ann "019cce93-0000-7000-8000-0000000c0aa1"
@@ -45,11 +47,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
     %{slug: group["slug"], uuid: post[:uuid]}
   end
 
-  defp open(ctx, user_uuid, email) do
+  defp open(ctx, user_uuid, email, lang \\ "en-US") do
     {:ok, view, _html} =
       build_conn()
       |> put_test_scope(fake_scope(user_uuid: user_uuid, email: email))
-      |> live("/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=en-US&v=1")
+      |> live("/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=#{lang}&v=1")
 
     _ = render(view)
     view
@@ -91,6 +93,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
       {:collected, messages} -> messages
     after
       5_000 -> flunk("no trace report")
+    end
+  end
+
+  # How often `pids` call `mfa` while `fun` runs.
+  defp calls_to(mfa, pids, fun) do
+    test = self()
+    tracer = spawn(fn -> count_calls(test, 0) end)
+    :erlang.trace_pattern(mfa, true, [:local])
+    for pid <- pids, do: :erlang.trace(pid, true, [:call, {:tracer, tracer}])
+    fun.()
+    for pid <- pids, do: :erlang.trace(pid, false, [:call])
+    :erlang.trace_pattern(mfa, false, [:local])
+    send(tracer, :done)
+
+    receive do
+      {:calls, count} -> count
+    after
+      5_000 -> flunk("no trace report")
+    end
+  end
+
+  defp count_calls(test, count) do
+    receive do
+      {:trace, _pid, :call, _mfa} -> count_calls(test, count + 1)
+      :done -> send(test, {:calls, count})
     end
   end
 
@@ -142,6 +169,112 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
     assert typist_bytes < 3 * 2_500
   end
 
+  # The template of `render/1`, as written: the `~H` sigil right after
+  # `def render(assigns)`.
+  defp render_template do
+    source = File.read!("lib/phoenix_kit_publishing/web/editor.ex")
+    [_, after_def] = String.split(source, "  def render(assigns) do\n", parts: 2)
+    [_, template_and_rest] = String.split(after_def, ~s(~H"""\n), parts: 2)
+    [template, _] = String.split(template_and_rest, ~s(\n    """\n), parts: 2)
+    template
+  end
+
+  test "render/1's template has no template variable and hands no helper `assigns`" do
+    template = render_template()
+    assert template =~ "media-selector-modal"
+
+    variables = Regex.scan(~r/<%\s*[a-z_][A-Za-z0-9_]*[?!]?\s*=(?![=>~])/, template)
+    assert variables == [], "template variables in render/1: #{inspect(variables)}"
+
+    handed = Regex.scan(~r/assigns\[|\(assigns\)|assigns\./, template)
+    assert handed == [], "`assigns` read in render/1's template: #{inspect(handed)}"
+  end
+
+  describe "a keystroke in another language" do
+    setup ctx do
+      {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
+
+      {:ok, _} =
+        Settings.update_json_setting("languages_config", %{
+          "languages" => [
+            %{
+              "code" => "en-US",
+              "name" => "English",
+              "is_default" => true,
+              "is_enabled" => true,
+              "position" => 0
+            },
+            %{
+              "code" => "de-DE",
+              "name" => "German",
+              "is_default" => false,
+              "is_enabled" => true,
+              "position" => 1
+            }
+          ]
+        })
+
+      {:ok, _} = Publishing.add_language_to_post(ctx.slug, ctx.uuid, "de-DE", 1)
+      {:ok, german} = Publishing.read_post_by_uuid(ctx.uuid, "de-DE", 1)
+
+      {:ok, _} =
+        Publishing.update_post(
+          ctx.slug,
+          german,
+          %{
+            "title" => "Geteilt",
+            "content" => "Hallo.",
+            "published_at" => "2020-06-01T10:00:00Z",
+            "custom_fields" => %{"package" => "billing"}
+          },
+          publish: false
+        )
+
+      :ok
+    end
+
+    test "re-sends nothing after the settings form either", ctx do
+      ann = open(ctx, @ann, "ann-live@example.com", "de-DE")
+      ben = open(ctx, @ben, "ben-live@example.com", "de-DE")
+      page = render(ann)
+      assert page =~ "clear-translation-button"
+      assert page =~ "Displays as:"
+      assert page =~ "billing"
+      type(ann, 6, "!", 1)
+      _ = render(ben)
+
+      messages =
+        client_messages([ann.pid, ben.pid], fn ->
+          for i <- 2..4, do: type(ann, 6 + i - 1, "!", i)
+          _ = render(ann)
+          _ = render(ben)
+          assert assigns_of(ben).leaf_collab.content == "Hallo.!!!!"
+        end)
+
+      diffs = for {_pid, %{event: "diff", payload: payload}} <- messages, do: inspect(payload)
+      assert diffs != []
+
+      for diff <- diffs do
+        refute diff =~ "Clear translation", "the clear-translation button was re-sent"
+        refute diff =~ "Displays as:", "the published-at preview was re-sent"
+        refute diff =~ "billing", "the custom fields were re-sent"
+        refute diff =~ "Copy from v", "the new-version modal was re-sent"
+        refute diff =~ "Leave without saving", "the cancel modal was re-sent"
+      end
+
+      # The access panel (after the settings form) is not even updated.
+      updates =
+        calls_to({AccessPanel, :update, 2}, [ann.pid, ben.pid], fn ->
+          for i <- 5..7, do: type(ann, 6 + i - 1, "!", i)
+          _ = render(ann)
+          _ = render(ben)
+          assert assigns_of(ben).leaf_collab.content == "Hallo.!!!!!!!"
+        end)
+
+      assert updates == 0, "the access panel was updated #{updates} times on keystrokes"
+    end
+  end
+
   test "Leaf's content attribute stays the text the session joined with", ctx do
     ann = open(ctx, @ann, "ann-live@example.com")
     before = assigns_of(ann)
@@ -179,6 +312,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
     assert derived.leaf_protect_navigation?
 
     assert Editor.render_assigns(%{base | translation_locked?: true}).save_disabled?
+
+    refute Editor.render_assigns(base).clear_translation?
+
+    translated =
+      Map.merge(base, %{
+        is_primary_language: false,
+        current_language: "de-DE",
+        post: %{available_languages: ["en-US", "de-DE"]}
+      })
+
+    assert Editor.render_assigns(translated).clear_translation?
+    refute Editor.render_assigns(%{translated | current_language: "fr-FR"}).clear_translation?
+    refute Editor.render_assigns(%{translated | is_primary_language: true}).clear_translation?
     assert Editor.render_assigns(%{base | is_autosaving: true}).save_disabled?
 
     live = %{
