@@ -218,15 +218,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
     <div class="min-h-screen bg-base-100">
     <%!-- Preview Banner --%>
     <div class="bg-warning text-warning-content py-2 px-4 sticky top-0 z-50 shadow-lg">
-      <div class="container mx-auto flex items-center justify-between">
-        <div class="flex items-center gap-3">
+      <div class="container mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div class="flex min-w-0 items-center gap-3">
           <.icon name="hero-eye" class="w-5 h-5" />
           <span class="font-semibold text-sm">{gettext("Preview Mode")}</span>
-          <span class="text-xs opacity-80">
+          <span class="hidden sm:inline text-xs opacity-80">
             — {gettext("This is how the post will appear to visitors")}
           </span>
         </div>
-        <div class="flex gap-2">
+        <div class="flex shrink-0 gap-2">
           <.button type="button" variant="ghost" size="sm" phx-click="back_to_editor">
             <.icon name="hero-pencil-square" class="w-4 h-4 mr-1" />
             {gettext("Back to Editor")}
@@ -249,7 +249,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
     <% else %>
       <%= if @post && @html_content do %>
         <%!-- Public post interface --%>
-        <article class="post-container max-w-4xl mx-auto px-6 py-8">
+        <article class="post-container max-w-4xl mx-auto px-6 py-8 [overflow-wrap:anywhere]">
           <%!-- Breadcrumb Navigation (non-interactive in preview) --%>
           <div class="breadcrumbs text-sm mb-6">
             <ul>

@@ -132,7 +132,7 @@ content-type: text/html; charset=utf-8
 })();
 
 </script>
-  <article class="post-container mx-auto px-6 py-8 max-w-4xl">
+  <article class="post-container mx-auto px-6 py-8 [overflow-wrap:anywhere] max-w-4xl">
     
     <nav class="mb-1">
       

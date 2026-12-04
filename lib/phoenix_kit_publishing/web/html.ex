@@ -2129,7 +2129,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <.reading_progress enabled={assigns[:scroll_progress_enabled] || false} />
       <.reading_headings enabled={assigns[:scroll_headings_enabled] || false} />
       <.helix_scroll_fallback />
-      <article class={["post-container mx-auto px-6 py-8", post_width_class(assigns[:post_width])]}>
+      <article class={[
+        "post-container mx-auto px-6 py-8 [overflow-wrap:anywhere]",
+        post_width_class(assigns[:post_width])
+      ]}>
         <%!-- Top back link (gated on the group's show_top_back_link setting,
           default on) — a compact muted twin of the footer link, hugging the
           title so it doesn't cost the page a band of empty space. --%>
