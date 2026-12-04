@@ -71,7 +71,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingEditorFacesTest do
   test "the title is bigger and bolder than the meta line" do
     html = row([])
 
-    assert count(html, "a[data-post-title].text-base.font-semibold") == 1
+    assert count(html, "a[data-post-title].text-lg.font-semibold") == 1
   end
 
   describe "on a site with several languages" do

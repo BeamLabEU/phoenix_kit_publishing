@@ -3412,6 +3412,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp media_filter_for_target("component_dialog_video"), do: :video
   defp media_filter_for_target("component_dialog_image"), do: :image
   defp media_filter_for_target("component_dialog_audio"), do: :audio
+  # The featured and OpenGraph images (and an image inserted from the
+  # toolbar, which rides the featured target) are pictures: their pickers,
+  # and a media ID typed into them, take images only.
+  defp media_filter_for_target("featured_image_uuid"), do: :image
+  defp media_filter_for_target("og_image_uuid"), do: :image
   defp media_filter_for_target(_target), do: :all
 
   defp handle_media_selected(socket, file_ids) do
@@ -5751,10 +5756,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     mode={@media_selection_mode}
     selected_uuids={@media_selected_uuids}
     file_type_filter={media_filter_for_target(@media_selector_target)}
-    lock_file_type={
-      @media_selector_target in ["audio_uuid", "audio_component", "gallery"] or
-        String.starts_with?(@media_selector_target || "", "component_dialog_")
-    }
+    lock_file_type={media_filter_for_target(@media_selector_target) != :all}
     phoenix_kit_current_user={@phoenix_kit_current_user}
     />
 

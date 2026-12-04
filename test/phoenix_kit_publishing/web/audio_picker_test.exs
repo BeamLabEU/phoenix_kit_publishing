@@ -48,11 +48,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.AudioPickerTest do
            "a locked picker must not offer its way back to the other types"
   end
 
-  test "the featured image picker still offers the whole library", %{view: view} do
-    render_click(view, "open_media_selector", %{"field" => "featured_image_uuid"})
+  test "the featured and OpenGraph image pickers take images only", %{view: view} do
+    # A featured or social image is shown as a picture; a PDF or a video
+    # there renders broken. Locked, the picker (and a media ID typed into it)
+    # offers and accepts images only.
+    for field <- ["featured_image_uuid", "og_image_uuid"] do
+      render_click(view, "open_media_selector", %{"field" => field})
 
-    assert render(view) =~ "All Files",
-           "only audio is narrowed; taking choices away elsewhere isn't the fix"
+      refute render(view) =~ "All Files", "#{field}: the picker must stay on images"
+    end
   end
 
   test "a non-audio file is still refused if it reaches the handler", %{view: view} do

@@ -1260,4 +1260,109 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
       assert has_element?(list, ~s([data-post-editors="#{post[:uuid]}"]))
     end
   end
+
+  # ── Featured from the post list ──────────────────────────────────────────
+  #
+  # The list's Feature / Unfeature tells the post's open editors as a
+  # colleague's field save does, so each one re-reads the fields it has not
+  # changed (`Collaborative.apply_remote_fields/2`).
+
+  defp post_list(ctx) do
+    {:ok, list, _html} =
+      build_conn()
+      |> put_test_scope(fake_scope(user_uuid: @ben, email: "ben-live@example.com"))
+      |> live("/admin/publishing/#{ctx.slug}")
+
+    list
+  end
+
+  defp list_feature(list, ctx, dir) do
+    list
+    |> element("#post-menu-#{ctx.uuid}-content button[data-post-feature-toggle=#{dir}]")
+    |> render_click()
+  end
+
+  test "a post featured from the list ticks an open editor's checkbox, and unfeatured clears it",
+       ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    refute has_element?(ann, "#post-featured-checkbox[checked]")
+    list = post_list(ctx)
+
+    list_feature(list, ctx, "on")
+    _ = render(ann)
+
+    assert assigns_of(ann).form["featured"] == true
+    assert has_element?(ann, "#post-featured-checkbox[checked]")
+    # Taken as the stored value: nothing for Ann to save.
+    refute assigns_of(ann).has_pending_changes
+
+    list_feature(list, ctx, "off")
+    _ = render(ann)
+
+    assert assigns_of(ann).form["featured"] == false
+    refute has_element?(ann, "#post-featured-checkbox[checked]")
+  end
+
+  test "a list toggle leaves an editor's own unsaved changes alone", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    list = post_list(ctx)
+
+    # Ann has typed a title (unsaved) and has the checkbox focused.
+    render_change(ann, "update_meta", %{"title" => "Ann's title", "_target" => ["title"]})
+    render_click(ann, "field_focus", %{"field" => "featured"})
+
+    list_feature(list, ctx, "on")
+    _ = render(ann)
+
+    # Her title stays; the focused checkbox keeps what it showed until blur.
+    assert assigns_of(ann).form["title"] == "Ann's title"
+    assert assigns_of(ann).form["featured"] == false
+
+    render_click(ann, "field_blur", %{"field" => "featured"})
+    assert assigns_of(ann).form["featured"] == true
+
+    _ = render_click(ann, "save", %{})
+
+    post = stored(ctx)
+    assert post.metadata.title == "Ann's title"
+    assert post.metadata.featured == true
+  end
+
+  test "an editor that ticked the checkbox itself keeps it, and its save writes it", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    list = post_list(ctx)
+
+    # Ann ticks it (unsaved); the list, loaded before, features the post too
+    # and then a crafted Unfeature arrives while Ann's tick is still hers.
+    render_change(ann, "update_meta", %{"featured" => "true", "_target" => ["featured"]})
+
+    render_click(list, "set_featured", %{"uuid" => ctx.uuid, "featured" => "false"})
+    _ = render(ann)
+
+    assert assigns_of(ann).form["featured"] in [true, "true"]
+    assert assigns_of(ann).has_pending_changes
+
+    _ = render_click(ann, "save", %{})
+    assert stored(ctx).metadata.featured == true
+  end
+
+  test "a list toggle on the live version does not reach an editor of a newer draft", ctx do
+    :ok = Publishing.publish_version(ctx.slug, ctx.uuid, 1)
+    {:ok, _} = Publishing.create_version_from(ctx.slug, ctx.uuid, 1)
+
+    {:ok, ann, _html} =
+      build_conn()
+      |> put_test_scope(fake_scope(user_uuid: @ann, email: "ann-live@example.com"))
+      |> live("/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?lang=en-US&v=2")
+
+    _ = render(ann)
+    list = post_list(ctx)
+
+    list_feature(list, ctx, "on")
+    _ = render(ann)
+
+    {:ok, live} = Publishing.read_post_by_uuid(ctx.uuid, "en-US", 1)
+    assert live.metadata.featured == true
+    assert assigns_of(ann).form["featured"] == false
+  end
 end

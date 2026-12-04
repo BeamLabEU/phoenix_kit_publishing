@@ -182,6 +182,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
             label={status_label(@post.metadata[:status] || "draft")}
             size={:md}
           />
+          <%!-- The version this page shows is the live one, else the newest:
+            the one the post list's star follows too. --%>
+          <span
+            :if={@post.metadata[:featured] == true}
+            class="badge badge-sm badge-warning gap-1"
+            title={gettext("Featured: pinned to the top of the group's public listing and shown larger")}
+            data-post-featured
+          >
+            <.icon name="hero-star-solid" class="w-3 h-3" /> {gettext("Featured")}
+          </span>
           <span class="text-sm text-base-content/60">
             {gettext("Slug")}: <code class="font-mono">{@post.slug}</code>
           </span>

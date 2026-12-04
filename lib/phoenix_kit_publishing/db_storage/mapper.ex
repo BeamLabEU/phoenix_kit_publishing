@@ -221,8 +221,17 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
 
     # Present only for published posts: the version number the admin card's
     # edit links pin (published → open the live version; drafts → newest).
-    case Keyword.get(opts, :effective_live_version) do
-      n when is_integer(n) -> Map.put(map, :live_version, n)
+    map =
+      case Keyword.get(opts, :effective_live_version) do
+        n when is_integer(n) -> Map.put(map, :live_version, n)
+        _ -> map
+      end
+
+    # Present only for published posts, beside `:live_version`: whether the
+    # LIVE version is featured (`metadata.featured` stays the mapped
+    # revision's, like the other per-version fields).
+    case Keyword.get(opts, :effective_featured) do
+      featured when is_boolean(featured) -> Map.put(map, :live_featured, featured)
       _ -> map
     end
   end

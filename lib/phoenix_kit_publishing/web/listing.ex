@@ -14,6 +14,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.ListingCache
+  alias PhoenixKit.Modules.Publishing.PresenceHelpers
   alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
@@ -272,6 +273,40 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
 
       _ ->
         {:noreply, socket}
+    end
+  end
+
+  # The row menu's Feature / Unfeature. The value travels with the click
+  # (not a toggle of what the server holds), so a double click or a list
+  # that is a moment behind never flips it back.
+  def handle_event("set_featured", %{"uuid" => post_uuid, "featured" => value}, socket)
+      when is_binary(post_uuid) do
+    featured? = value in [true, "true"]
+
+    if Access.can_edit_posts?(Access.scope(socket)) do
+      case set_featured(socket, post_uuid, featured?) do
+        :ok ->
+          {:noreply,
+           socket
+           |> reload_current_view()
+           |> put_flash(
+             :info,
+             featured_flash(featured?, featured_highlighted?(socket.assigns[:current_group]))
+           )}
+
+        {:error, reason} ->
+          Logger.warning("[Publishing.Listing] Set featured failed: #{inspect(reason)}")
+
+          {:noreply,
+           put_flash(
+             socket,
+             :error,
+             gettext("Couldn't change whether this post is featured.") <>
+               " " <> Errors.message(reason)
+           )}
+      end
+    else
+      {:noreply, put_flash(socket, :error, gettext("You don't have permission to change posts."))}
     end
   end
 
@@ -1012,6 +1047,61 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     end
   end
 
+  # Features or unfeatures the version readers see: the live one, else the
+  # newest revision (what the row shows; `read_post_by_uuid/1` resolves the
+  # same way, fresh, so a version published since the list loaded is the
+  # one written). Through `update_post/4`, as the editor's field save: the
+  # post lock, the activity entry, the listing cache and `:post_updated`.
+  # The editors open on that version are told as by a colleague's field
+  # save, so each takes the value unless it changed the checkbox itself.
+  defp set_featured(socket, post_uuid, featured?) do
+    group_slug = socket.assigns.group_slug
+
+    with {:ok, post} <- Publishing.read_post_by_uuid(post_uuid),
+         true <- post[:group] == group_slug || {:error, :not_found},
+         {:ok, _} <-
+           Publishing.update_post(group_slug, post, %{"featured" => featured?}, %{
+             scope: Access.scope(socket),
+             actor_uuid: Shared.actor_uuid_from_socket(socket),
+             publish: false,
+             locked_check: &refuse_trashed/2
+           }) do
+      user = socket.assigns[:phoenix_kit_current_user]
+
+      PublishingPubSub.broadcast_post_fields_saved(%{
+        post_uuid: post_uuid,
+        version: post[:version],
+        language: nil,
+        fields: ["featured"],
+        by: user && PresenceHelpers.display_name(user),
+        source: socket.id
+      })
+
+      :ok
+    end
+  end
+
+  # A trashed post has no Feature item; a crafted event is refused under
+  # the post lock.
+  defp refuse_trashed(%{trashed_at: nil}, _version), do: :ok
+  defp refuse_trashed(_locked, _version), do: {:error, :post_trashed}
+
+  # The group's "Highlight featured posts" (`featured_enabled`, on unless
+  # turned off). Off, the public listing shows a featured post like any
+  # other, so the list says so where it shows or sets the flag.
+  defp featured_highlighted?(group) when is_map(group), do: group["featured_enabled"] != false
+  defp featured_highlighted?(_group), do: true
+
+  defp featured_flash(true, true), do: gettext("Post featured")
+  defp featured_flash(true, false), do: gettext("Post featured") <> " " <> featured_off_note()
+  defp featured_flash(false, _highlighted), do: gettext("Post no longer featured")
+
+  defp featured_off_note,
+    do:
+      gettext(
+        "Featured posts are not highlighted on this group's public listing: “Highlight featured posts” is off in the group's settings."
+      )
+
   # Translates the four valid post statuses for user-facing display.
   # The raw keys (`"draft"`/`"published"`/`"archived"`/`"trashed"`) flow
   # through to the UI from the DB and from URL params; gettext.extract
@@ -1114,7 +1204,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
           <ul class="rounded-lg shadow-md bg-base-100 divide-y divide-base-200 animate-pulse">
             <li :for={_i <- 1..4} class="flex items-center gap-4 px-4 py-3">
               <div class="flex-1 space-y-2">
-                <div class="bg-base-200 h-4 w-1/2 rounded"></div>
+                <div class="bg-base-200 h-5 w-1/2 rounded"></div>
                 <div class="bg-base-200 h-3 w-1/3 rounded"></div>
               </div>
               <div class="bg-base-200 h-6 w-24 rounded-field"></div>
@@ -1242,6 +1332,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                   activity={@post_activity[post.uuid]}
                   views={@view_totals[post.uuid]}
                   scope={@phoenix_kit_current_scope}
+                  featured_highlighted={featured_highlighted?(@current_group)}
                   show_languages={@multilingual}
                   languages={
                     if @multilingual,
@@ -1389,6 +1480,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
 
   attr :scope, :any, default: nil, doc: "the viewer's scope (Gravatar needs `users` access)"
 
+  attr :featured_highlighted, :boolean,
+    default: true,
+    doc: "the group's \"Highlight featured posts\" setting (`featured_enabled`)"
+
   attr :editors, :list,
     default: [],
     doc:
@@ -1410,6 +1505,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       |> assign(:published, Constants.published?(status))
       |> assign(:status_menus, status_menus?())
       |> assign(:title, post.metadata.title || gettext("Untitled post"))
+      |> assign(:featured, featured?(post))
       |> assign(:display_version, display_version)
       |> assign(:version_count, length(Map.get(post, :available_versions) || []))
       |> assign(:editor, assigns.activity && assigns.activity[:editor])
@@ -1421,18 +1517,32 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       <.table_default_cell lead>
         <div class="flex items-center gap-2 min-w-0">
           <%= if @trashed do %>
-            <span class="text-base font-semibold leading-snug truncate text-base-content/70">
+            <span class="text-lg font-semibold leading-snug truncate text-base-content/70">
               {@title}
             </span>
           <% else %>
             <.link
               navigate={@edit_url}
-              class="text-base font-semibold leading-snug truncate link link-hover"
+              class="text-lg font-semibold leading-snug truncate link link-hover"
               data-post-title
             >
               {@title}
             </.link>
           <% end %>
+          <%!-- Featured: a star, its meaning (and the group's setting, when
+            that is off) in the tooltip. --%>
+          <span
+            :if={@featured}
+            class={[
+              "inline-flex shrink-0",
+              if(@featured_highlighted, do: "text-warning", else: "text-base-content/40")
+            ]}
+            title={featured_title(@featured_highlighted)}
+            data-post-featured
+          >
+            <.icon name="hero-star-solid" class="w-4 h-4" />
+            <span class="sr-only">{gettext("Featured")}</span>
+          </span>
           <span
             :if={@post[:access_protected]}
             class="badge badge-xs badge-warning gap-1 shrink-0"
@@ -1503,7 +1613,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
         <%!-- The post's languages, under the meta line across the whole
           cell, wrapping as a line of text does (as before the table
           revamp); dimmed and inert in the trash. None on a one-language
-          site. --%>
+          site. Core's `:xs` switcher (12px, the meta line's size): the
+          title (`text-lg`) stays the most prominent line of the row. --%>
         <div
           :if={@show_languages and @languages != []}
           class={[
@@ -1518,13 +1629,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                 languages={@languages}
                 show_status={true}
                 show_add={false}
-                size={:sm}
+                size={:xs}
               />
             <% @language_faces? -> %>
               <%!-- Each editor's face beside the language they are in. --%>
               <PostEditors.switcher_with_extra
                 languages={@languages}
-                switcher={%{show_status: true, show_add: true, on_click: "language_action", size: :sm}}
+                switcher={%{show_status: true, show_add: true, on_click: "language_action", size: :xs}}
               >
                 <:item_extra :let={lang}>
                   <PostEditors.language_faces
@@ -1547,7 +1658,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                 show_status={true}
                 show_add={true}
                 on_click="language_action"
-                size={:sm}
+                size={:xs}
               />
           <% end %>
         </div>
@@ -1626,6 +1737,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
               data-post-menu-public
             />
             <.table_row_menu_divider />
+            <.table_row_menu_button
+              phx-click="set_featured"
+              phx-value-uuid={@post[:uuid]}
+              phx-value-featured={to_string(not @featured)}
+              title={if not @featured_highlighted, do: featured_off_note()}
+              icon={if @featured, do: "hero-star", else: "hero-star-solid"}
+              label={if @featured, do: gettext("Unfeature"), else: gettext("Feature")}
+              data-post-feature-toggle={if @featured, do: "off", else: "on"}
+            />
             <.core_submenu
               :if={@status_menus}
               label={gettext("Change status")}
@@ -1674,6 +1794,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     </.table_default_row>
     """
   end
+
+  # The version readers see decides: the live one when the post has one
+  # (`:live_featured`, set beside `:live_version` by the admin list), else
+  # the newest revision the row maps.
+  defp featured?(%{live_featured: featured}) when is_boolean(featured), do: featured
+  defp featured?(post), do: get_in(post, [:metadata, :featured]) == true
+
+  defp featured_title(true),
+    do: gettext("Featured: pinned to the top of the group's public listing and shown larger")
+
+  defp featured_title(false), do: gettext("Featured") <> ". " <> featured_off_note()
 
   # ── The row value picker (core's `table_row_menu` `:trigger` slot,
   # `table_row_menu_submenu/1`, `table_row_menu_choice/1`) ───────────────
