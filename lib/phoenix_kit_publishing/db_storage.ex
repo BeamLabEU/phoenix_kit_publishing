@@ -1736,11 +1736,22 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
         # from what readers see. (Maintainer call 2026-07-27: the admin card
         # must read like the public post; the per-language/per-version maps
         # stay latest-version for editing context.)
-        live_effective_opts(live, all_contents_by_version)
+        live_effective_opts(live, all_contents_by_version) ++
+          admin_featured_opts(public_urls?, live)
       )
       |> maybe_public_url_fields(public_urls? && live, post, all_contents_by_version)
     end)
   end
+
+  # The admin list's Featured star and its Feature/Unfeature act on the
+  # version readers see, and the mapped latest revision may differ: the
+  # live version's flag rides as `:live_featured`. Only on the admin shape
+  # (no `:public_urls`): the facade's language listing, which core's
+  # sitemap reads, keeps its exact shape.
+  defp admin_featured_opts(false, %PublishingVersion{} = live),
+    do: [effective_featured: PublishingVersion.get_featured(live)]
+
+  defp admin_featured_opts(_public_urls?, _live), do: []
 
   defp maybe_public_url_fields(map, falsy, _post, _contents) when falsy in [nil, false], do: map
 
@@ -1761,10 +1772,7 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     base = [
       effective_status: @status_published,
       effective_published_at: live.published_at,
-      effective_live_version: live.version_number,
-      # The row's Featured marker and the list's Feature/Unfeature act on
-      # the version readers see; the mapped latest revision may differ.
-      effective_featured: PublishingVersion.get_featured(live)
+      effective_live_version: live.version_number
     ]
 
     live_contents = Map.get(all_contents_by_version, live.uuid, [])
