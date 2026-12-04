@@ -3411,6 +3411,51 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     """
   end
 
+  # The one hint style of the settings column.
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  defp side_hint(assigns) do
+    ~H"""
+    <p class="mt-1 text-xs text-base-content/60" {@rest}>{render_slot(@inner_block)}</p>
+    """
+  end
+
+  # A version-level switch of the settings column: the checkbox with its
+  # label beside it and the hint under the label text. The hidden "false"
+  # is disabled in lockstep with the checkbox: a disabled checkbox is
+  # left out of the form's serialization while an enabled hidden input is
+  # not, so a still-enabled sibling control (the status select while
+  # viewing an older version) would submit false and clobber the stored
+  # flag.
+  attr :id, :string, required: true
+  attr :name, :string, required: true
+  attr :checked, :boolean, required: true
+  attr :disabled, :boolean, default: false
+  attr :label, :string, required: true
+  attr :hint, :string, default: nil
+
+  defp side_check(assigns) do
+    ~H"""
+    <div>
+      <label for={@id} class="flex items-start gap-2 cursor-pointer">
+        <input type="hidden" name={@name} value="false" disabled={@disabled} />
+        <input
+          type="checkbox"
+          id={@id}
+          name={@name}
+          value="true"
+          checked={@checked}
+          disabled={@disabled}
+          class="checkbox checkbox-primary checkbox-sm mt-px shrink-0"
+        />
+        <span class="text-sm font-medium text-base-content leading-5">{@label}</span>
+      </label>
+      <p :if={@hint} class="mt-0.5 pl-7 text-xs text-base-content/60">{@hint}</p>
+    </div>
+    """
+  end
+
   # "Changed by X": another editor saved this field while it was changed or
   # focused here, so this editor kept its own value (`Collaborative`).
   attr :hints, :map, required: true
@@ -3559,7 +3604,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             {gettext("Saving...")}
           </span>
           <span class="inline-flex items-center gap-1 phx-click-loading:hidden">
-            <.icon name="hero-arrow-down-tray" class="w-3 h-3" /> {gettext("Save now")}
+            <.icon name="hero-arrow-down-tray" class="w-3.5 h-3.5" /> {gettext("Save now")}
           </span>
         </.button>
         <%= unless @is_new_post do %>
@@ -4071,10 +4116,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       data-translatable="fields"
       class={if @editor_loading, do: "hidden"}
     >
-      <.form for={@form} id="publishing-meta" phx-change="update_meta" phx-submit="noop">
-        <div class="flex flex-col lg:flex-row gap-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
+      <%!-- `contents`: the form's two columns are cells of the grid, and
+            the Access panel below the settings column sits outside the
+            form (it has forms of its own) yet in the same column. --%>
+      <.form
+        for={@form}
+        id="publishing-meta"
+        phx-change="update_meta"
+        phx-submit="noop"
+        class="contents"
+      >
           <%!-- Left column: Language switcher + Title + Content --%>
-          <div class="flex-1 min-w-0 space-y-3">
+          <div class="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1 lg:row-span-2">
             <%!-- Language Switcher (inside content area). Beside it, the faces
                   of whoever is editing another language of this version — a
                   click goes there. --%>
@@ -4260,579 +4314,537 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
           <%!-- Right column: the version's settings (shared by every language
                 but the title, URL slug and social fields). One label style for
-                every section (`side_label/1`), sections split by a hairline. --%>
-          <div class="lg:w-80 shrink-0">
-            <div>
-              <div class="space-y-5 [&>*+*]:border-t [&>*+*]:border-base-200 [&>*+*]:pt-5">
-                <%!-- Status and publication date (version-level) --%>
-                <section>
-                <%!-- Status (version-level, applies to all languages) --%>
-                <div>
-                  <.side_label for="post-status-select">{gettext("Status")}</.side_label>
-                  <.select
-                    name="status"
-                    id="post-status-select"
-                    value={status_select_value(@form["status"], @viewing_older_version)}
-                    options={status_options(@viewing_older_version)}
-                    disabled={edit_disabled?}
-                    class={edit_disabled? && "bg-base-200"}
-                  />
-                  <p class="text-xs text-base-content/50 mt-1">
-                    {gettext("Applies to all languages in this version.")}
+                every section (`side_label/1`), one hint style (`side_hint/1`),
+                small controls throughout, and every direct child a section:
+                the hairline rule below draws the divider and its padding on
+                each child after the first, so a bare button or card placed
+                here would get them INSIDE its own box. --%>
+          <div
+            id="editor-side"
+            class="min-w-0 space-y-5 [&>*+*]:border-t [&>*+*]:border-base-200 [&>*+*]:pt-5 lg:col-start-2 lg:row-start-1"
+          >
+            <%!-- Status and publication date (version-level) --%>
+            <section class="space-y-4">
+              <div>
+                <.side_label for="post-status-select">{gettext("Status")}</.side_label>
+                <.select
+                  name="status"
+                  id="post-status-select"
+                  value={status_select_value(@form["status"], @viewing_older_version)}
+                  options={status_options(@viewing_older_version)}
+                  disabled={edit_disabled?}
+                  class={["select-sm", edit_disabled? && "bg-base-200"]}
+                />
+                <.side_hint>
+                  {gettext("Applies to all languages in this version.")}
+                </.side_hint>
+                <.field_hint hints={@field_hints} field="status" />
+                <%!-- Publishing archives the version that is live now
+                      (Persistence calls publish_version, which does that
+                      atomically). A select can't carry a data-confirm, so
+                      say it plainly before the writer saves rather than
+                      after — but only when it is actually true. --%>
+                <p
+                  :if={version_to_be_archived(assigns)}
+                  class="text-xs text-warning mt-1 flex items-start gap-1"
+                >
+                  <.icon name="hero-exclamation-triangle" class="w-3 h-3 mt-0.5 shrink-0" />
+                  {gettext(
+                    "Saving will publish this version and archive v%{version}, which is live now.",
+                    version: version_to_be_archived(assigns)
+                  )}
+                </p>
+              </div>
+
+              <div>
+                <.side_label for="post-published-at-input">
+                  {gettext("Publication Date & Time (UTC)")}
+                </.side_label>
+                <.input
+                  type="datetime-local"
+                  name="published_at"
+                  id="post-published-at-input"
+                  phx-focus="field_focus"
+                  phx-blur="field_blur"
+                  phx-value-field="published_at"
+                  data-rev={@field_rev}
+                  value={datetime_local_value(@form["published_at"])}
+                  class={[
+                    "input-sm",
+                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                  ]}
+                  readonly={edit_disabled? or @viewing_older_version}
+                />
+                <%!-- A native datetime-local renders in the BROWSER locale's
+                      format, which need not match the site's Date/Time
+                      Format settings — so echo the value in the configured
+                      format, the way it will appear on the public site. --%>
+                <% published_preview = published_at_preview(@form["published_at"]) %>
+                <.side_hint :if={published_preview}>
+                  {gettext("Displays as:")} {published_preview}
+                </.side_hint>
+                <.field_hint hints={@field_hints} field="published_at" />
+              </div>
+            </section>
+
+            <%!-- Slug (slug-mode groups only) --%>
+            <section :if={@group_mode == "slug"}>
+              <%= if @is_primary_language do %>
+                <%!-- Primary language: editable slug used in the post URL --%>
+                <.side_label for="slug-input">{gettext("Slug")}</.side_label>
+                <.input
+                  type="text"
+                  name="slug"
+                  id="slug-input"
+                  value={@form["slug"]}
+                  phx-debounce="300"
+                  phx-focus="field_focus"
+                  phx-blur="field_blur"
+                  phx-value-field="slug"
+                  data-rev={@field_rev}
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  class={[
+                    "input-sm lowercase",
+                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                  ]}
+                  placeholder={gettext("auto-generated from title")}
+                  title={
+                    gettext(
+                      "Use lowercase letters, numbers, and hyphens only. No spaces or special characters."
+                    )
+                  }
+                  readonly={edit_disabled? or @viewing_older_version}
+                />
+                <div class="mt-1 flex items-start justify-between gap-2">
+                  <p class="text-xs text-base-content/60">
+                    {gettext("Use lowercase letters, numbers, and hyphens only.")}
+                    <span>
+                      {gettext("Translations keep their own URL slugs.")}
+                    </span>
                   </p>
-                  <.field_hint hints={@field_hints} field="status" />
-                  <%!-- Publishing archives the version that is live now
-                        (Persistence calls publish_version, which does that
-                        atomically). A select can't carry a data-confirm, so
-                        say it plainly before the writer saves rather than
-                        after — but only when it is actually true. --%>
-                  <p
-                    :if={version_to_be_archived(assigns)}
-                    class="text-xs text-warning mt-1 flex items-start gap-1"
+                  <%!-- The handler existed with no control, so a slug that
+                        drifted from a retitled post could only be fixed by
+                        hand. --%>
+                  <.button
+                    :if={not (edit_disabled? or @viewing_older_version)}
+                    type="button"
+                    phx-click="regenerate_slug"
+                    phx-disable-with={gettext("Working…")}
+                    variant="ghost"
+                    size="xs"
+                    class="shrink-0 -mr-2 gap-1"
+                    title={gettext("Re-derive the slug from the current title")}
                   >
-                    <.icon name="hero-exclamation-triangle" class="w-3 h-3 mt-0.5 shrink-0" />
-                    {gettext(
-                      "Saving will publish this version and archive v%{version}, which is live now.",
-                      version: version_to_be_archived(assigns)
-                    )}
-                  </p>
+                    <.icon name="hero-arrow-path" class="w-3 h-3" />
+                    {gettext("From title")}
+                  </.button>
                 </div>
+                <.field_hint hints={@field_hints} field="slug" />
+                <.slug_move_notice
+                  post={@post}
+                  saved={@db_post_slug}
+                  current={@form["slug"]}
+                />
+              <% else %>
+                <%!-- Translation: per-language URL slug for SEO-friendly localized URLs --%>
+                <.side_label for="url-slug-input">
+                  {gettext("URL Slug") <> " (" <> gettext("optional") <> ")"}
+                </.side_label>
+                <.input
+                  type="text"
+                  name="url_slug"
+                  id="url-slug-input"
+                  value={@form["url_slug"] || ""}
+                  phx-debounce="300"
+                  phx-focus="field_focus"
+                  phx-blur="field_blur"
+                  phx-value-field="url_slug"
+                  data-rev={@field_rev}
+                  maxlength="200"
+                  pattern={SlugHelpers.html_input_pattern()}
+                  class={[
+                    "input-sm lowercase",
+                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                  ]}
+                  placeholder={
+                    Forms.default_translation_url_slug(@form["title"], @form["slug"])
+                  }
+                  title={gettext("Use lowercase letters, numbers, and hyphens only.")}
+                  readonly={edit_disabled? or @viewing_older_version}
+                />
+                <.side_hint>
+                  {gettext(
+                    "Leave empty to generate it from this translation's title: %{slug}",
+                    slug: Forms.default_translation_url_slug(@form["title"], @form["slug"])
+                  )}
+                </.side_hint>
+                <.slug_move_notice
+                  post={@post}
+                  saved={@post.metadata[:url_slug] || @db_post_slug}
+                  current={translation_url_slug_after_save(@form)}
+                />
+                <%!-- Through the public builder: a sibling dialect lives
+                      at /en-gb/…, a base owner at /en/…, a prefixless
+                      primary has no segment, and url_prefix applies. --%>
+                <p class="text-xs text-base-content/50 mt-1 break-all">
+                  {gettext("Preview: %{path}",
+                    path:
+                      PublishingHTML.group_listing_path(@current_language, @group_slug) <>
+                        "/" <>
+                        translation_url_slug_after_save(@form)
+                  )}
+                </p>
+              <% end %>
+            </section>
 
-                <%!-- Publication date (version-level) --%>
-                <div class="mt-4">
-                  <.side_label for="post-published-at-input">
-                    {gettext("Publication Date & Time (UTC)")}
-                  </.side_label>
-                  <.input
-                    type="datetime-local"
-                    name="published_at"
-                    id="post-published-at-input"
-                    phx-focus="field_focus"
-                    phx-blur="field_blur"
-                    phx-value-field="published_at"
-                    data-rev={@field_rev}
-                    value={datetime_local_value(@form["published_at"])}
-                    class={
-                      (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                    }
-                    readonly={edit_disabled? or @viewing_older_version}
-                  />
-                  <%!-- A native datetime-local renders in the BROWSER locale's
-                        format, which need not match the site's Date/Time
-                        Format settings — so echo the value in the configured
-                        format, the way it will appear on the public site. --%>
-                  <% published_preview = published_at_preview(@form["published_at"]) %>
-                  <p :if={published_preview} class="text-xs text-base-content/60 mt-1">
-                    {gettext("Displays as:")} {published_preview}
-                  </p>
-                  <.field_hint hints={@field_hints} field="published_at" />
-                </div>
-                </section>
+            <section>
+              <%!-- A heading, not a <label>: there is no control to name. --%>
+              <.side_label>{gettext("Featured Image")}</.side_label>
+              <.field_hint hints={@field_hints} field="featured_image_uuid" />
 
-
-                <%!-- Slug (slug-mode groups only) --%>
-                <%= if @group_mode == "slug" do %>
-                  <%= if @is_primary_language do %>
-                    <%!-- Primary language: editable slug used in the post URL --%>
-                    <div>
-                      <.side_label for="slug-input">{gettext("Slug")}</.side_label>
-                      <.input
-                        type="text"
-                        name="slug"
-                        id="slug-input"
-                        value={@form["slug"]}
-                        phx-debounce="300"
-                        phx-focus="field_focus"
-                        phx-blur="field_blur"
-                        phx-value-field="slug"
-                        data-rev={@field_rev}
-                        pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                        class={[
-                          "lowercase",
-                          (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                        ]}
-                        placeholder={gettext("auto-generated from title")}
-                        title={
-                          gettext(
-                            "Use lowercase letters, numbers, and hyphens only. No spaces or special characters."
-                          )
-                        }
-                        readonly={edit_disabled? or @viewing_older_version}
-                      />
-                      <div class="mt-1 flex items-start justify-between gap-2">
-                        <p class="text-xs text-base-content/60">
-                          {gettext("Use lowercase letters, numbers, and hyphens only.")}
-                          {gettext("Translations keep their own URL slugs.")}
-                        </p>
-                        <%!-- The handler existed with no control, so a slug that
-                              drifted from a retitled post could only be fixed by
-                              hand. --%>
+              <%= if preview_url = featured_image_preview_url(@form["featured_image_uuid"]) do %>
+                <%!-- Image Preview with Actions --%>
+                <div class="space-y-2">
+                  <div class="relative group">
+                    <img
+                      src={preview_url}
+                      alt={
+                        Map.get(@post.metadata, :title) ||
+                          Map.get(@post.metadata, "title") ||
+                          gettext("Featured image")
+                      }
+                      class="w-full rounded-lg border border-base-300 object-cover max-h-56"
+                      loading="lazy"
+                    />
+                    <%!-- Desktop: Hover overlay (hidden when readonly or viewing older version) --%>
+                    <%= if not (edit_disabled? or @viewing_older_version) do %>
+                      <div class="hidden md:flex absolute inset-0 bg-base-content/0 group-hover:bg-base-content/60 group-focus-within:bg-base-content/60 transition-all rounded-lg items-center justify-center gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                         <.button
-                          :if={not (edit_disabled? or @viewing_older_version)}
                           type="button"
-                          phx-click="regenerate_slug"
-                          phx-disable-with={gettext("Working…")}
-                          variant="ghost"
-                          size="xs"
-                          class="shrink-0"
-                          title={gettext("Re-derive the slug from the current title")}
+                          phx-click="open_media_selector"
+                          disabled={edit_disabled? or @viewing_older_version}
+                          variant="primary"
+                          size="sm"
+                          class="shadow-lg gap-1"
                         >
-                          <.icon name="hero-arrow-path" class="w-3 h-3" />
-                          {gettext("From title")}
+                          <.icon name="hero-arrow-path" class="w-4 h-4" />
+                          {gettext("Change")}
+                        </.button>
+                        <.button
+                          type="button"
+                          phx-click="clear_featured_image"
+                          disabled={edit_disabled? or @viewing_older_version}
+                          phx-disable-with={gettext("Removing…")}
+                          variant="error"
+                          size="sm"
+                          class="shadow-lg gap-1"
+                        >
+                          <.icon name="hero-trash" class="w-4 h-4" />
+                          {gettext("Remove")}
                         </.button>
                       </div>
-                      <.field_hint hints={@field_hints} field="slug" />
-                      <.slug_move_notice
-                        post={@post}
-                        saved={@db_post_slug}
-                        current={@form["slug"]}
-                      />
-                    </div>
-                  <% else %>
-                    <%!-- Translation: per-language URL slug for SEO-friendly localized URLs --%>
-                    <div>
-                      <.side_label for="url-slug-input">
-                        {gettext("URL Slug") <> " (" <> gettext("optional") <> ")"}
-                      </.side_label>
-                      <.input
-                        type="text"
-                        name="url_slug"
-                        id="url-slug-input"
-                        value={@form["url_slug"] || ""}
-                        phx-debounce="300"
-                        phx-focus="field_focus"
-                        phx-blur="field_blur"
-                        phx-value-field="url_slug"
-                        data-rev={@field_rev}
-                        maxlength="200"
-                        pattern={SlugHelpers.html_input_pattern()}
-                        class={[
-                          "lowercase",
-                          (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                        ]}
-                        placeholder={
-                          Forms.default_translation_url_slug(@form["title"], @form["slug"])
-                        }
-                        title={gettext("Use lowercase letters, numbers, and hyphens only.")}
-                        readonly={edit_disabled? or @viewing_older_version}
-                      />
-                      <p class="text-xs text-base-content/60 mt-1">
-                        {gettext(
-                          "Leave empty to generate it from this translation's title: %{slug}",
-                          slug: Forms.default_translation_url_slug(@form["title"], @form["slug"])
-                        )}
-                      </p>
-                      <.slug_move_notice
-                        post={@post}
-                        saved={@post.metadata[:url_slug] || @db_post_slug}
-                        current={translation_url_slug_after_save(@form)}
-                      />
-                      <p class="text-xs text-base-content/50 mt-0.5">
-                        <%!-- Through the public builder: a sibling dialect lives
-                              at /en-gb/…, a base owner at /en/…, a prefixless
-                              primary has no segment, and url_prefix applies. --%>
-                        {gettext("Preview: %{path}",
-                          path:
-                            PublishingHTML.group_listing_path(@current_language, @group_slug) <>
-                              "/" <>
-                              translation_url_slug_after_save(@form)
-                        )}
-                      </p>
+                    <% end %>
+                  </div>
+                  <%!-- Mobile: Always visible buttons (hidden when readonly or viewing older version) --%>
+                  <%= if not (edit_disabled? or @viewing_older_version) do %>
+                    <div class="flex md:hidden gap-2">
+                      <.button
+                        type="button"
+                        phx-click="open_media_selector"
+                        disabled={edit_disabled? or @viewing_older_version}
+                        variant="outline"
+                        size="sm"
+                        class="flex-1 gap-1"
+                      >
+                        <.icon name="hero-arrow-path" class="w-4 h-4" />
+                        {gettext("Change")}
+                      </.button>
+                      <.button
+                        type="button"
+                        phx-click="clear_featured_image"
+                        disabled={edit_disabled? or @viewing_older_version}
+                        phx-disable-with={gettext("Removing…")}
+                        variant="outline"
+                        size="sm"
+                        class="btn-error flex-1 gap-1"
+                      >
+                        <.icon name="hero-trash" class="w-4 h-4" />
+                        {gettext("Remove")}
+                      </.button>
                     </div>
                   <% end %>
-                <% end %>
-
-                <div>
-                  <%!-- A heading, not a <label>: there is no control to name. --%>
-                  <.side_label>{gettext("Featured Image")}</.side_label>
-                  <.field_hint hints={@field_hints} field="featured_image_uuid" />
-
-                  <%= if preview_url = featured_image_preview_url(@form["featured_image_uuid"]) do %>
-                    <%!-- Image Preview with Actions --%>
-                    <div class="space-y-3">
-                      <div class="relative group">
-                        <img
-                          src={preview_url}
-                          alt={
-                            Map.get(@post.metadata, :title) ||
-                              Map.get(@post.metadata, "title") ||
-                              gettext("Featured image")
-                          }
-                          class="w-full rounded-lg border-2 border-base-300 object-cover max-h-56"
-                          loading="lazy"
-                        />
-                        <%!-- Desktop: Hover overlay (hidden when readonly or viewing older version) --%>
-                        <%= if not (edit_disabled? or @viewing_older_version) do %>
-                          <div class="hidden md:flex absolute inset-0 bg-base-content/0 group-hover:bg-base-content/60 group-focus-within:bg-base-content/60 transition-all rounded-lg items-center justify-center gap-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                            <.button
-                              type="button"
-                              phx-click="open_media_selector"
-                              disabled={edit_disabled? or @viewing_older_version}
-                              variant="primary"
-                              size="sm"
-                              class="shadow-lg"
-                            >
-                              <.icon name="hero-arrow-path" class="w-4 h-4 mr-1" />
-                              {gettext("Change")}
-                            </.button>
-                            <.button
-                              type="button"
-                              phx-click="clear_featured_image"
-                              disabled={edit_disabled? or @viewing_older_version}
-                              phx-disable-with={gettext("Removing…")}
-                              variant="error"
-                              size="sm"
-                              class="shadow-lg"
-                            >
-                              <.icon name="hero-trash" class="w-4 h-4 mr-1" />
-                              {gettext("Remove")}
-                            </.button>
-                          </div>
-                        <% end %>
-                      </div>
-                      <%!-- Mobile: Always visible buttons (hidden when readonly or viewing older version) --%>
-                      <%= if not (edit_disabled? or @viewing_older_version) do %>
-                        <div class="flex md:hidden gap-2">
-                          <.button
-                            type="button"
-                            phx-click="open_media_selector"
-                            disabled={edit_disabled? or @viewing_older_version}
-                            variant="primary"
-                            size="sm"
-                            class="flex-1"
-                          >
-                            <.icon name="hero-arrow-path" class="w-4 h-4 mr-1" />
-                            {gettext("Change")}
-                          </.button>
-                          <.button
-                            type="button"
-                            phx-click="clear_featured_image"
-                            disabled={edit_disabled? or @viewing_older_version}
-                            phx-disable-with={gettext("Removing…")}
-                            variant="error"
-                            size="sm"
-                            class="flex-1"
-                          >
-                            <.icon name="hero-trash" class="w-4 h-4 mr-1" />
-                            {gettext("Remove")}
-                          </.button>
-                        </div>
-                      <% end %>
-                    </div>
-                  <% else %>
-                    <%!-- No Image Selected - Show Upload Area --%>
-                    <button
-                      type="button"
-                      phx-click="open_media_selector"
-                      disabled={edit_disabled? or @viewing_older_version}
-                      class={"w-full border-2 border-dashed border-base-300 rounded-lg p-8 transition-all group #{if edit_disabled? or @viewing_older_version, do: "opacity-50 cursor-not-allowed", else: "hover:border-primary hover:bg-primary/5"}"}
-                    >
-                      <div class="flex flex-col items-center gap-3 text-base-content/60 group-hover:text-primary transition-colors">
-                        <.icon name="hero-photo" class="w-12 h-12" />
-                        <div class="text-center">
-                          <p class="font-semibold text-sm">
-                            {gettext("Select Featured Image")}
-                          </p>
-                          <p class="text-xs mt-1">
-                            {gettext("Click to choose from media library")}
-                          </p>
-                        </div>
-                      </div>
-                    </button>
-                  <% end %>
-
-                  <%!-- Advanced: Manual ID Entry. The accordion keeps `open`
-                       client-owned, so a re-render never snaps it shut. --%>
-                  <.accordion id="featured-image-advanced" class="mt-3">
-                    <:title>{gettext("Advanced: Manual Media ID")}</:title>
-                    <:content>
-                      <.input
-                        type="text"
-                        name="featured_image_uuid"
-                        value={@form["featured_image_uuid"]}
-                        class={[
-                          "input-sm font-mono text-xs",
-                          (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                        ]}
-                        placeholder="018e3c4a-9f6b-7890-abcd-ef1234567890"
-                        readonly={edit_disabled? or @viewing_older_version}
-                      />
-                      <p class="text-xs text-base-content/60 mt-2">
-                        {gettext("Paste a Phoenix Kit Media ID if you know it.")}
-                      </p>
-                    </:content>
-                  </.accordion>
                 </div>
+              <% else %>
+                <%!-- No Image Selected - Show Upload Area --%>
+                <button
+                  type="button"
+                  phx-click="open_media_selector"
+                  disabled={edit_disabled? or @viewing_older_version}
+                  class={"w-full border-2 border-dashed border-base-300 rounded-lg px-4 py-6 transition-all group #{if edit_disabled? or @viewing_older_version, do: "opacity-50 cursor-not-allowed", else: "cursor-pointer hover:border-primary hover:bg-primary/5"}"}
+                >
+                  <div class="flex flex-col items-center gap-2 text-base-content/60 group-hover:text-primary transition-colors">
+                    <.icon name="hero-photo" class="w-10 h-10" />
+                    <div class="text-center">
+                      <p class="font-semibold text-sm">
+                        {gettext("Select Featured Image")}
+                      </p>
+                      <p class="text-xs mt-0.5">
+                        {gettext("Click to choose from media library")}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              <% end %>
 
+              <%!-- Advanced: Manual ID Entry. The accordion keeps `open`
+                   client-owned, so a re-render never snaps it shut. --%>
+              <.accordion id="featured-image-advanced" class="mt-3">
+                <:title>{gettext("Advanced: Manual Media ID")}</:title>
+                <:content>
+                  <.input
+                    type="text"
+                    name="featured_image_uuid"
+                    value={@form["featured_image_uuid"]}
+                    class={[
+                      "input-sm font-mono text-xs",
+                      (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                    ]}
+                    placeholder="018e3c4a-9f6b-7890-abcd-ef1234567890"
+                    readonly={edit_disabled? or @viewing_older_version}
+                  />
+                  <.side_hint>{gettext("Paste a Phoenix Kit Media ID if you know it.")}</.side_hint>
+                </:content>
+              </.accordion>
+            </section>
+
+            <%!-- Options: version-level switches that ride the form. --%>
+            <section>
+              <.side_label>{gettext("Options")}</.side_label>
+              <div class="space-y-3">
                 <%!-- Featured post: pins to the top of the public listing and
                      renders larger. Whether featured posts show at all (and how
                      they look) is controlled per-group from the group's settings. --%>
-                <section class="space-y-3">
-                <.side_label>{gettext("Options")}</.side_label>
-                <div>
-                  <label class="label cursor-pointer justify-start gap-3 py-1">
-                    <%!-- The hidden "false" must be disabled in lockstep with the
-                         checkbox: a disabled checkbox is excluded from form
-                         serialization while an enabled hidden input is not, so a
-                         still-enabled sibling control (e.g. the status select
-                         while viewing an older version) would submit
-                         featured=false and silently clobber the stored flag. --%>
-                    <input
-                      type="hidden"
-                      name="featured"
-                      value="false"
-                      disabled={edit_disabled? or @viewing_older_version}
-                    />
-                    <input
-                      type="checkbox"
-                      id="post-featured-checkbox"
-                      name="featured"
-                      value="true"
-                      checked={@form["featured"] in [true, "true"]}
-                      disabled={edit_disabled? or @viewing_older_version}
-                      class="checkbox checkbox-primary checkbox-sm"
-                    />
-                    <span class="text-sm font-medium text-base-content">
-                      {gettext("Feature this post")}
-                    </span>
-                  </label>
-                  <p class="text-xs text-base-content/60 mt-1 ml-1">
-                    {gettext(
+                <.side_check
+                  id="post-featured-checkbox"
+                  name="featured"
+                  checked={@form["featured"] in [true, "true"]}
+                  disabled={edit_disabled? or @viewing_older_version}
+                  label={gettext("Feature this post")}
+                  hint={
+                    gettext(
                       "Pins this post to the top of its listing and shows it larger. The group's settings control whether featured posts appear and how they're displayed."
-                    )}
-                  </p>
-                </div>
-
+                    )
+                  }
+                />
                 <%!-- Public version browsing. The public side already honours
-                      this (post_rendering gates `?v=N` on it) and the mapper
-                      reads it, but nothing ever WROTE it and no control existed.
-                      Rides the form exactly like `featured`: a phx-click toggle
-                      inside this form would fire the form's own change event,
-                      and update_meta rebuilds :post from the form — clobbering
+                      this (post_rendering gates `?v=N` on it). Rides the form
+                      exactly like `featured`: a phx-click toggle inside this
+                      form would fire the form's own change event, and
+                      update_meta rebuilds :post from the form — clobbering
                       the value the click had just persisted. --%>
-                <div>
-                  <label class="label cursor-pointer justify-start gap-2 py-1">
-                    <input
-                      type="hidden"
-                      name="allow_version_access"
-                      value="false"
-                      disabled={edit_disabled? or @viewing_older_version}
-                    />
-                    <input
-                      type="checkbox"
-                      id="post-version-access-checkbox"
-                      name="allow_version_access"
-                      value="true"
-                      checked={@form["allow_version_access"] in [true, "true"]}
-                      disabled={edit_disabled? or @viewing_older_version}
-                      class="checkbox checkbox-primary checkbox-sm"
-                    />
-                    <span class="text-sm font-medium text-base-content">
-                      {gettext("Let readers browse older versions")}
-                    </span>
-                  </label>
-                  <p class="text-xs text-base-content/60 mt-1 ml-1">
-                    {gettext(
+                <.side_check
+                  id="post-version-access-checkbox"
+                  name="allow_version_access"
+                  checked={@form["allow_version_access"] in [true, "true"]}
+                  disabled={edit_disabled? or @viewing_older_version}
+                  label={gettext("Let readers browse older versions")}
+                  hint={
+                    gettext(
                       "Adds ?v=N access to this post's published versions. Off by default — only the live version is public."
-                    )}
-                  </p>
-                </div>
-
+                    )
+                  }
+                />
                 <%!-- Sitemap exclusion. Core's Sitemap source reads
-                      `metadata.sitemap_exclude` off the post map; rides the
-                      form exactly like `allow_version_access` above, hidden
-                      false input included. --%>
-                <div>
-                  <label class="label cursor-pointer justify-start gap-2 py-1">
-                    <input
-                      type="hidden"
-                      name="sitemap_exclude"
-                      value="false"
-                      disabled={edit_disabled? or @viewing_older_version}
-                    />
-                    <input
-                      type="checkbox"
-                      id="post-sitemap-exclude-checkbox"
-                      name="sitemap_exclude"
-                      value="true"
-                      checked={@form["sitemap_exclude"] in [true, "true"]}
-                      disabled={edit_disabled? or @viewing_older_version}
-                      class="checkbox checkbox-primary checkbox-sm"
-                    />
-                    <span class="text-sm font-medium text-base-content">
-                      {gettext("Exclude from the sitemap")}
-                    </span>
-                  </label>
-                  <p class="text-xs text-base-content/60 mt-1 ml-1">
-                    {gettext(
+                      `metadata.sitemap_exclude` off the post map. --%>
+                <.side_check
+                  id="post-sitemap-exclude-checkbox"
+                  name="sitemap_exclude"
+                  checked={@form["sitemap_exclude"] in [true, "true"]}
+                  disabled={edit_disabled? or @viewing_older_version}
+                  label={gettext("Exclude from the sitemap")}
+                  hint={
+                    gettext(
                       "Leaves this post out of the site's sitemap. The post stays public at its URL."
-                    )}
-                  </p>
-                </div>
-                </section>
+                    )
+                  }
+                />
+              </div>
+            </section>
 
-                <%!-- A name for this version, shown beside its number in the
-                      public version menu ("v3 · Billing 0.27"). --%>
-                <div>
-                  <.side_label for="post-version-label">{gettext("Version label")}</.side_label>
+            <%!-- A name for this version, shown beside its number in the
+                  public version menu ("v3 · Billing 0.27"). --%>
+            <section>
+              <.side_label for="post-version-label">{gettext("Version label")}</.side_label>
+              <input
+                type="text"
+                id="post-version-label"
+                name="version_label"
+                value={@form["version_label"]}
+                phx-debounce="300"
+                phx-focus="field_focus"
+                phx-blur="field_blur"
+                phx-value-field="version_label"
+                data-rev={@field_rev}
+                maxlength="60"
+                placeholder={gettext("e.g. Billing 0.27")}
+                disabled={edit_disabled? or @viewing_older_version}
+                class="input input-sm w-full"
+              />
+              <.side_hint>
+                {gettext(
+                  "Optional. Shown beside the version number in the public version menu, so a reader can find the version for their release."
+                )}
+              </.side_hint>
+              <.field_hint hints={@field_hints} field="version_label" />
+            </section>
+
+            <%!-- Custom fields — a host's own per-post values (version
+                 data `custom_fields`, read as `metadata.custom_fields`).
+                 Rows ride the form; keys are normalised on save. --%>
+            <section data-custom-fields>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <.side_label class="mb-0">{gettext("Custom fields")}</.side_label>
+                <.button
+                  type="button"
+                  phx-click="add_custom_field"
+                  variant="ghost"
+                  size="xs"
+                  class="-mr-2 gap-1"
+                  disabled={edit_disabled? or @viewing_older_version}
+                >
+                  <.icon name="hero-plus" class="w-3 h-3" /> {gettext("Add")}
+                </.button>
+              </div>
+              <% custom_rows = Forms.custom_field_rows(@form["custom_fields"]) %>
+              <div :if={custom_rows != []} class="space-y-1.5">
+                <div
+                  :for={{row, index} <- Enum.with_index(custom_rows)}
+                  class="flex items-center gap-1.5"
+                >
                   <input
                     type="text"
-                    id="post-version-label"
-                    name="version_label"
-                    value={@form["version_label"]}
-                    phx-debounce="300"
-                    phx-focus="field_focus"
-                    phx-blur="field_blur"
-                    phx-value-field="version_label"
-                    data-rev={@field_rev}
-                    maxlength="60"
-                    placeholder={gettext("e.g. Billing 0.27")}
+                    name={"custom_fields[#{index}][key]"}
+                    value={row["key"]}
+                    placeholder={gettext("name")}
+                    maxlength="40"
+                    aria-label={gettext("Field name")}
                     disabled={edit_disabled? or @viewing_older_version}
-                    class="input input-sm w-full"
+                    class="input input-sm w-2/5 min-w-0"
                   />
-                  <p class="text-xs text-base-content/60 mt-1 ml-1">
-                    {gettext(
-                      "Optional. Shown beside the version number in the public version menu, so a reader can find the version for their release."
-                    )}
-                  </p>
-                  <.field_hint hints={@field_hints} field="version_label" />
-                </div>
-
-                <%!-- Custom fields — a host's own per-post values (version
-                     data `custom_fields`, read as `metadata.custom_fields`).
-                     Rows ride the form; keys are normalised on save. --%>
-                <div data-custom-fields>
-                  <div class="flex items-center justify-between">
-                    <.side_label class="mb-0">{gettext("Custom fields")}</.side_label>
-                    <button
-                      type="button"
-                      phx-click="add_custom_field"
-                      class="btn btn-ghost btn-xs"
-                      disabled={edit_disabled? or @viewing_older_version}
-                    >
-                      <.icon name="hero-plus" class="w-3 h-3" /> {gettext("Add")}
-                    </button>
-                  </div>
-                  <div
-                    :for={{row, index} <- Enum.with_index(Forms.custom_field_rows(@form["custom_fields"]))}
-                    class="mt-1 flex items-center gap-1"
+                  <input
+                    type="text"
+                    name={"custom_fields[#{index}][value]"}
+                    value={row["value"]}
+                    placeholder={gettext("value")}
+                    maxlength="2000"
+                    aria-label={gettext("Field value")}
+                    disabled={edit_disabled? or @viewing_older_version}
+                    class="input input-sm flex-1 min-w-0"
+                  />
+                  <.button
+                    type="button"
+                    phx-click="remove_custom_field"
+                    phx-value-index={index}
+                    variant="ghost"
+                    size="sm"
+                    class="btn-square shrink-0"
+                    aria-label={gettext("Remove field")}
+                    disabled={edit_disabled? or @viewing_older_version}
                   >
-                    <input
-                      type="text"
-                      name={"custom_fields[#{index}][key]"}
-                      value={row["key"]}
-                      placeholder={gettext("name")}
-                      maxlength="40"
-                      aria-label={gettext("Field name")}
-                      disabled={edit_disabled? or @viewing_older_version}
-                      class="input input-sm w-2/5"
-                    />
-                    <input
-                      type="text"
-                      name={"custom_fields[#{index}][value]"}
-                      value={row["value"]}
-                      placeholder={gettext("value")}
-                      maxlength="2000"
-                      aria-label={gettext("Field value")}
-                      disabled={edit_disabled? or @viewing_older_version}
-                      class="input input-sm flex-1"
-                    />
-                    <button
-                      type="button"
-                      phx-click="remove_custom_field"
-                      phx-value-index={index}
-                      class="btn btn-ghost btn-xs btn-square"
-                      aria-label={gettext("Remove field")}
-                      disabled={edit_disabled? or @viewing_older_version}
-                    >
-                      <.icon name="hero-x-mark" class="w-3 h-3" />
-                    </button>
-                  </div>
-                  <p class="text-xs text-base-content/60 mt-1 ml-1">
-                    {gettext(
-                      "Your site's own values for this post (e.g. package, version), for templates and the API."
-                    )}
-                  </p>
+                    <.icon name="hero-x-mark" class="w-4 h-4" />
+                  </.button>
                 </div>
+              </div>
+              <.side_hint>
+                {gettext(
+                  "Your site's own values for this post (e.g. package, version), for templates and the API."
+                )}
+              </.side_hint>
+            </section>
 
-                <%!-- Categories — version-level, edited through the form and
-                     written by the ordinary save (see the component doc). --%>
-                <.live_component
-                  module={PhoenixKit.Modules.Publishing.Web.Components.CategoriesPicker}
-                  id="post-categories-picker"
-                  group_slug={@group_slug}
-                  selected={@form["category_uuids"] || []}
-                  language={@current_language}
-                  disabled={edit_disabled? or @viewing_older_version}
+            <%!-- Categories — version-level, edited through the form and
+                 written by the ordinary save (see the component doc). The
+                 component hides itself while the group has no categories. --%>
+            <.live_component
+              module={PhoenixKit.Modules.Publishing.Web.Components.CategoriesPicker}
+              id="post-categories-picker"
+              group_slug={@group_slug}
+              selected={@form["category_uuids"] || []}
+              language={@current_language}
+              disabled={edit_disabled? or @viewing_older_version}
+            />
+
+            <%!-- Audio version — a player renders above the post content
+                 when set; the RSS feed carries it as an enclosure. --%>
+            <section>
+              <.side_label for="post-audio-input">{gettext("Audio version")}</.side_label>
+              <div class="flex items-center gap-1.5">
+                <.input
+                  type="text"
+                  id="post-audio-input"
+                  name="audio_uuid"
+                  value={@form["audio_uuid"]}
+                  wrapper_class="flex-1 min-w-0"
+                  class={[
+                    "input-sm font-mono text-xs",
+                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                  ]}
+                  placeholder="018e3c4a-9f6b-7890-abcd-ef1234567890"
+                  readonly={edit_disabled? or @viewing_older_version}
                 />
+                <%!-- Browsing beats hunting a uuid in the media library:
+                      the selector is the same one the featured image uses,
+                      targeted at this field. --%>
+                <.button
+                  :if={not (edit_disabled? or @viewing_older_version)}
+                  type="button"
+                  phx-click="open_media_selector"
+                  disabled={edit_disabled? or @viewing_older_version}
+                  phx-value-field="audio_uuid"
+                  variant="outline"
+                  size="sm"
+                  class="shrink-0 gap-1"
+                >
+                  <.icon name="hero-musical-note" class="w-4 h-4" />
+                  {gettext("Choose")}
+                </.button>
+                <.button
+                  :if={
+                    not (edit_disabled? or @viewing_older_version) and
+                      @form["audio_uuid"] not in [nil, ""]
+                  }
+                  type="button"
+                  phx-click="clear_audio"
+                  phx-disable-with={gettext("Removing…")}
+                  disabled={edit_disabled? or @viewing_older_version}
+                  variant="ghost"
+                  size="sm"
+                  class="btn-square shrink-0"
+                  title={gettext("Remove the audio version")}
+                  aria-label={gettext("Remove the audio version")}
+                >
+                  <.icon name="hero-x-mark" class="w-4 h-4" />
+                </.button>
+              </div>
+              <.side_hint>
+                {gettext(
+                  "An audio file (e.g. a narration). Shows a player above the post and rides the RSS feed as a podcast enclosure."
+                )}
+              </.side_hint>
+            </section>
 
-                <%!-- Audio version — a player renders above the post content
-                     when set; the RSS feed carries it as an enclosure. --%>
-                <div>
-                  <.side_label for="post-audio-input">{gettext("Audio version")}</.side_label>
-                  <div class="flex items-center gap-2">
-                    <.input
-                      type="text"
-                      id="post-audio-input"
-                      name="audio_uuid"
-                      value={@form["audio_uuid"]}
-                      wrapper_class="w-full"
-                      class={[
-                        "input-sm font-mono text-xs",
-                        (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                      ]}
-                      placeholder="018e3c4a-9f6b-7890-abcd-ef1234567890"
-                      readonly={edit_disabled? or @viewing_older_version}
-                    />
-                    <%!-- Browsing beats hunting a uuid in the media library:
-                          the selector is the same one the featured image uses,
-                          targeted at this field. --%>
-                    <.button
-                      :if={not (edit_disabled? or @viewing_older_version)}
-                      type="button"
-                      phx-click="open_media_selector"
-                      disabled={edit_disabled? or @viewing_older_version}
-                      phx-value-field="audio_uuid"
-                      variant="outline"
-                      size="sm"
-                      class="shrink-0"
-                    >
-                      <.icon name="hero-musical-note" class="w-4 h-4" />
-                      {gettext("Choose")}
-                    </.button>
-                    <.button
-                      :if={
-                        not (edit_disabled? or @viewing_older_version) and
-                          @form["audio_uuid"] not in [nil, ""]
-                      }
-                      type="button"
-                      phx-click="clear_audio"
-                      phx-disable-with={gettext("Removing…")}
-                      disabled={edit_disabled? or @viewing_older_version}
-                      variant="ghost"
-                      size="sm"
-                      class="shrink-0"
-                      title={gettext("Remove the audio version")}
-                    >
-                      <.icon name="hero-x-mark" class="w-4 h-4" />
-                    </.button>
-                  </div>
-                  <p class="text-xs text-base-content/60 mt-1">
-                    {gettext(
-                      "An audio file (e.g. a narration). Shows a player above the post and rides the RSS feed as a podcast enclosure."
-                    )}
-                  </p>
-                </div>
-
-                <%!-- Social / OpenGraph overrides (per-language). --%>
-                <.accordion id="og-overrides">
-                  <:title>
-                    <span class="flex items-center gap-1.5">
-                      <.icon name="hero-share" class="w-3.5 h-3.5 text-base-content/70" />
-                      {gettext("Social / OpenGraph")}
-                    </span>
-                  </:title>
-                  <:content>
+            <%!-- Social: the OpenGraph overrides (per-language) and, with the
+                  OG plugin on, the image it generates. Collapsible cards,
+                  one section, one gap between them. --%>
+            <section class="space-y-3">
+              <.accordion id="og-overrides">
+                <:title>
+                  <span class="flex items-center gap-1.5">
+                    <.icon name="hero-share" class="w-4 h-4 text-base-content/70" />
+                    {gettext("Social / OpenGraph")}
+                  </span>
+                </:title>
+                <:content>
                   <div class="space-y-3">
                     <p class="text-xs text-base-content/60">
                       {gettext(
@@ -4843,7 +4855,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       :if={@og_module_active?}
                       class="rounded-md border border-info/30 bg-info/5 px-2.5 py-2 text-xs text-base-content/80 flex items-start gap-2"
                     >
-                      <.icon name="hero-share" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-info" />
+                      <.icon name="hero-information-circle" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-info" />
                       <span>
                         {gettext(
                           "The OpenGraph plugin is enabled — the final image is generated from a template. Values you set below feed into that template (title, description, image) in place of the post's own; leave a field blank to use the post default."
@@ -4851,52 +4863,55 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       </span>
                     </div>
 
-                    <.input
-                      type="text"
-                      name="og_title"
-                      id="og-title-input"
-                      phx-focus="field_focus"
-                      phx-blur="field_blur"
-                      phx-value-field="og_title"
-                      data-rev={@field_rev}
-                      label={gettext("OG title")}
-                      value={@form["og_title"]}
-                      class={[
-                        "input-sm",
-                        (edit_disabled? or @viewing_older_version) && "bg-base-200"
-                      ]}
-                      placeholder={
-                        Map.get(@post.metadata, :title) || gettext("Defaults to post title")
-                      }
-                      readonly={edit_disabled? or @viewing_older_version}
-                    />
-
-                    <.textarea
-                      name="og_description"
-                      id="og-description-input"
-                      phx-focus="field_focus"
-                      phx-blur="field_blur"
-                      phx-value-field="og_description"
-                      data-rev={@field_rev}
-                      label={gettext("OG description")}
-                      value={@form["og_description"]}
-                      rows="2"
-                      class={[
-                        "textarea-sm",
-                        (edit_disabled? or @viewing_older_version) &&
-                          "bg-base-200"
-                      ]}
-                      placeholder={
-                        Map.get(@post.metadata, :description) ||
-                          gettext("Defaults to post description")
-                      }
-                      readonly={edit_disabled? or @viewing_older_version}
-                    />
+                    <div>
+                      <.side_label for="og-title-input">{gettext("OG title")}</.side_label>
+                      <.input
+                        type="text"
+                        name="og_title"
+                        id="og-title-input"
+                        phx-focus="field_focus"
+                        phx-blur="field_blur"
+                        phx-value-field="og_title"
+                        data-rev={@field_rev}
+                        value={@form["og_title"]}
+                        class={[
+                          "input-sm",
+                          (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                        ]}
+                        placeholder={
+                          Map.get(@post.metadata, :title) || gettext("Defaults to post title")
+                        }
+                        readonly={edit_disabled? or @viewing_older_version}
+                      />
+                    </div>
 
                     <div>
-                      <div class="label py-1">
-                        <span class="fieldset-legend text-xs font-medium">{gettext("OG image")}</span>
-                      </div>
+                      <.side_label for="og-description-input">
+                        {gettext("OG description")}
+                      </.side_label>
+                      <.textarea
+                        name="og_description"
+                        id="og-description-input"
+                        phx-focus="field_focus"
+                        phx-blur="field_blur"
+                        phx-value-field="og_description"
+                        data-rev={@field_rev}
+                        value={@form["og_description"]}
+                        rows="2"
+                        class={[
+                          "textarea-sm",
+                          (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                        ]}
+                        placeholder={
+                          Map.get(@post.metadata, :description) ||
+                            gettext("Defaults to post description")
+                        }
+                        readonly={edit_disabled? or @viewing_older_version}
+                      />
+                    </div>
+
+                    <div>
+                      <.side_label>{gettext("OG image")}</.side_label>
                       <%!-- Hidden field carries the UUID; the picker writes it. --%>
                       <input type="hidden" name="og_image_uuid" value={@form["og_image_uuid"]} />
                       <%= if preview_url = featured_image_preview_url(@form["og_image_uuid"]) do %>
@@ -4904,7 +4919,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                           <img
                             src={preview_url}
                             alt={gettext("OG image preview")}
-                            class="w-full rounded-lg border-2 border-base-300 object-cover max-h-40"
+                            class="w-full rounded-lg border border-base-300 object-cover max-h-40"
                             loading="lazy"
                           />
                           <%= if not (edit_disabled? or @viewing_older_version) do %>
@@ -4915,10 +4930,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                                 disabled={edit_disabled? or @viewing_older_version}
                                 phx-value-field="og_image_uuid"
                                 variant="outline"
-                                size="xs"
-                                class="flex-1"
+                                size="sm"
+                                class="flex-1 gap-1"
                               >
-                                <.icon name="hero-arrow-path" class="w-3 h-3 mr-1" />
+                                <.icon name="hero-arrow-path" class="w-4 h-4" />
                                 {gettext("Change")}
                               </.button>
                               <.button
@@ -4927,10 +4942,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                                 disabled={edit_disabled? or @viewing_older_version}
                                 phx-disable-with={gettext("Removing…")}
                                 variant="outline"
-                                size="xs"
-                                class="btn-error flex-1"
+                                size="sm"
+                                class="btn-error flex-1 gap-1"
                               >
-                                <.icon name="hero-trash" class="w-3 h-3 mr-1" />
+                                <.icon name="hero-trash" class="w-4 h-4" />
                                 {gettext("Remove")}
                               </.button>
                             </div>
@@ -4948,89 +4963,102 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                             disabled={edit_disabled? or @viewing_older_version}
                             phx-value-field="og_image_uuid"
                             variant="outline"
-                            size="xs"
-                            class="w-full"
+                            size="sm"
+                            class="w-full gap-1"
                           >
-                            <.icon name="hero-photo" class="w-3 h-3 mr-1" />
+                            <.icon name="hero-photo" class="w-4 h-4" />
                             {gettext("Choose OG image")}
                           </.button>
                         <% end %>
                       <% end %>
                     </div>
                   </div>
-                  </:content>
-                </.accordion>
+                </:content>
+              </.accordion>
 
-                <%!-- OpenGraph plugin preview — only visible when the
-                     plugin is enabled AND a template resolves for this
-                     post. Sits below the manual override so the two
-                     surfaces line up visually. --%>
-                <.accordion
-                  :if={@og_module_active? and og_preview_url(@post, @current_language)}
-                  id="og-generated-preview"
-                  open
-                >
-                  <:title>
-                    <span class="flex items-center gap-1.5">
-                      <.icon name="hero-photo" class="w-3.5 h-3.5 text-base-content/70" />
-                      {gettext("Generated OG image")}
-                    </span>
-                  </:title>
-                  <:content>
-                    <div class="space-y-2">
-                      <p class="text-xs text-base-content/60">
-                        {gettext(
-                          "This is the image the OG plugin will show on social shares for this post — rendered from the assigned template using the values set above."
-                        )}
-                      </p>
-                      <img
-                        src={og_preview_url(@post, @current_language)}
-                        alt={gettext("Generated OG image preview")}
-                        class="w-full rounded-lg border-2 border-base-300"
-                        loading="lazy"
-                      />
-                    </div>
-                  </:content>
-                </.accordion>
-
-                <%!-- Clear translation button (for any language with existing content) --%>
-                <% translation_exists = @current_language in (@post[:available_languages] || []) %>
-                <%= if translation_exists do %>
-                  <.button
-                    type="button"
-                    phx-click="clear_translation"
-                    phx-disable-with={gettext("Clearing…")}
-                    disabled={edit_disabled?}
-                    variant="outline"
-                    size="sm"
-                    class="btn-error w-full gap-2"
-                    data-confirm={
-                      gettext(
-                        "Clear the %{language} translation content? You can always add a new translation for this language later.",
-                        language: @current_language_name
-                      )
-                    }
-                  >
-                    <.icon name="hero-trash" class="w-4 h-4" />
-                    {gettext("Clear translation")}
-                  </.button>
-                <% end %>
-              </div>
-            </div>
+              <%!-- OpenGraph plugin preview — only visible when the
+                   plugin is enabled AND a template resolves for this
+                   post. Sits below the manual override so the two
+                   surfaces line up visually. --%>
+              <.accordion
+                :if={@og_module_active? and og_preview_url(@post, @current_language)}
+                id="og-generated-preview"
+                open
+              >
+                <:title>
+                  <span class="flex items-center gap-1.5">
+                    <.icon name="hero-photo" class="w-4 h-4 text-base-content/70" />
+                    {gettext("Generated OG image")}
+                  </span>
+                </:title>
+                <:content>
+                  <div class="space-y-2">
+                    <p class="text-xs text-base-content/60">
+                      {gettext(
+                        "This is the image the OG plugin will show on social shares for this post — rendered from the assigned template using the values set above."
+                      )}
+                    </p>
+                    <img
+                      src={og_preview_url(@post, @current_language)}
+                      alt={gettext("Generated OG image preview")}
+                      class="w-full rounded-lg border border-base-300"
+                      loading="lazy"
+                    />
+                  </div>
+                </:content>
+              </.accordion>
+            </section>
           </div>
-        </div>
       </.form>
-      <%!-- Access — outside the editor form (the panel has forms of its own
-           and saves on its own: rules belong to the post, not a version). --%>
-      <div :if={@post && @post[:uuid]} class="mt-6 lg:ml-auto lg:w-80">
+
+      <%!-- Below the settings, outside the editor form: Access (the panel
+           has forms of its own and saves on its own — rules belong to the
+           post, not a version), then the one destructive action. --%>
+      <% clear_translation? =
+        not @is_primary_language and
+          @current_language in (@post[:available_languages] || []) %>
+      <div
+        :if={(@post && @post[:uuid]) || clear_translation?}
+        class="min-w-0 space-y-5 self-start lg:col-start-2 lg:row-start-2"
+        id="editor-side-after"
+      >
         <.live_component
+          :if={@post && @post[:uuid]}
           module={PhoenixKit.Modules.Publishing.Web.Components.AccessPanel}
           id="post-access-panel"
           owner={{:post, @post[:uuid]}}
           scope={@phoenix_kit_current_scope}
           public_url={PublicUrl.absolute(@public_url, assigns[:endpoint_url])}
         />
+
+        <%!-- Clear translation: removes this language's row from the
+              version. The primary language can't be cleared (the context
+              refuses it), so the button exists only for another language
+              that has a row — on a one-language site, only for legacy
+              content in a language that is no longer enabled. --%>
+        <div :if={clear_translation?} class="border-t border-base-200 pt-4">
+          <.button
+            type="button"
+            id="clear-translation-button"
+            phx-click="clear_translation"
+            phx-disable-with={gettext("Clearing…")}
+            disabled={edit_disabled?}
+            variant="ghost"
+            size="sm"
+            class="w-full gap-2 text-error hover:bg-error/10 hover:border-transparent"
+            data-confirm={
+              gettext(
+                "Clear the %{language} translation content? You can always add a new translation for this language later.",
+                language: @current_language_name
+              )
+            }
+          >
+            <.icon name="hero-trash" class="w-4 h-4" />
+            {gettext("Clear translation")}
+          </.button>
+        </div>
       </div>
+    </div>
     </div>
     </div>
 

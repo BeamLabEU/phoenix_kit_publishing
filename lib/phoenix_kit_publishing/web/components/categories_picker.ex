@@ -173,11 +173,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.CategoriesPicker do
   @impl true
   def render(assigns) do
     ~H"""
-    <div>
+    <div class={@tree == [] && "hidden"} data-categories-picker>
       <%!-- Stateful LC rule: the root tag must be static — the no-categories
-        case renders this outer div empty. --%>
+        case renders this outer div empty, and hidden: in the editor's
+        settings column every child after the first draws a divider, and an
+        empty one drew a second hairline. The heading is the column's own
+        label style (`side_label/1` in the editor). --%>
       <div :if={@tree != []}>
-        <p class="fieldset-legend text-sm font-semibold text-base-content mb-1">
+        <p class="block mb-1.5 text-xs font-semibold uppercase tracking-wide text-base-content/60">
           {gettext("Categories")}
         </p>
 
