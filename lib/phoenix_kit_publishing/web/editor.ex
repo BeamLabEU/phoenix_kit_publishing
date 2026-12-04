@@ -3720,21 +3720,32 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
     <%!-- Text a write could not save (the row had changed elsewhere),
           kept on the row so it is never lost (`Posts.live_stash/3`). --%>
-    <div
+    <%!-- One line until opened: the kept copies would otherwise push the
+          editor down the page. The reader's open/closed choice survives
+          re-renders (`open` is the browser's, not the server's). --%>
+    <details
       :if={@live_stash != []}
-      class="rounded-box border border-info/40 bg-info/10 p-4 space-y-3"
+      class="group/stash rounded-box border border-info/40 bg-info/10 px-4 py-3"
       id="collab-stash"
+      phx-mounted={JS.ignore_attributes(["open"])}
     >
-      <div class="flex items-center gap-2 text-sm">
+      <summary class="flex items-center gap-2 text-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <.icon name="hero-archive-box" class="w-5 h-5 text-info shrink-0" />
-        <span class="font-medium">
+        <span class="font-medium flex-1">
           {ngettext(
             "Text that could not be saved has been kept.",
             "%{count} texts that could not be saved have been kept.",
             length(@live_stash)
           )}
         </span>
-      </div>
+        <span class="text-xs text-base-content/60 group-open/stash:hidden">{gettext("Show")}</span>
+        <span class="text-xs text-base-content/60 hidden group-open/stash:inline">{gettext("Hide")}</span>
+        <.icon
+          name="hero-chevron-down"
+          class="w-4 h-4 text-base-content/60 transition-transform group-open/stash:rotate-180"
+        />
+      </summary>
+      <div class="space-y-3 mt-3">
       <%!-- One block per copy, newest first, closed with a preview line
             (opening one stays the reader's choice); a daisyUI `alert`
             would lay these out as columns from sm up. --%>
@@ -3785,7 +3796,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           </div>
         </div>
       </details>
-    </div>
+      </div>
+    </details>
 
     <%!-- A version deleted under the editor: nothing left to save into. --%>
     <div :if={@readonly?} class="alert alert-warning shadow-sm">
