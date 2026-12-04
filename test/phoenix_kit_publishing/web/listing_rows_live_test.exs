@@ -10,6 +10,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.PresenceHelpers
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Modules.Publishing.Web.Listing
   alias PhoenixKit.Settings
@@ -160,6 +161,54 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
              |> LazyHTML.from_document()
              |> LazyHTML.query("thead th")
              |> Enum.count() == 3
+    end
+
+    test "whoever is in the editor shows beside the language they edit", %{
+      conn: conn,
+      group: group,
+      post: post
+    } do
+      enable_two_languages()
+      parent = self()
+
+      for {uuid, name, language} <- [
+            {"019cce93-0000-7000-8000-0000000000a1", "Anna", "en-US"},
+            {"019cce93-0000-7000-8000-0000000000b2", "Boris", "de-DE"}
+          ] do
+        pid =
+          spawn(fn ->
+            PresenceHelpers.track_editor(
+              "socket-#{name}",
+              %{uuid: uuid, email: "#{name}@example.com", first_name: name},
+              %{group_slug: group["slug"], post_uuid: post.uuid, version: 1, language: language}
+            )
+
+            send(parent, :tracked)
+            Process.sleep(:infinity)
+          end)
+
+        on_exit(fn -> Process.exit(pid, :kill) end)
+        assert_receive :tracked
+      end
+
+      {view, _html} = listing(conn, group)
+      row = "tr[data-post-row='#{post.uuid}']"
+
+      if Listing.language_slot?() do
+        assert has_element?(
+                 view,
+                 row <> ~s( [data-post-languages] [data-language-editors="en-US"])
+               )
+
+        assert has_element?(
+                 view,
+                 row <> ~s( [data-post-languages] [data-language-editors="de-DE"])
+               )
+
+        refute has_element?(view, row <> " [data-post-editors]")
+      else
+        assert has_element?(view, row <> " [data-post-editors]", "editing now")
+      end
     end
 
     test "in the trash they are dimmed and inert", %{conn: conn, group: group, post: post} do

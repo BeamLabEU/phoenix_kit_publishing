@@ -1,16 +1,18 @@
 defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
   @moduledoc """
-  Who is editing which post, for the group's post list: a small face stack
-  on every post row somebody has open in the editor.
+  Who is editing which post, for the group's post list: the faces of the
+  people who have a post open in the editor, beside the language each of
+  them is editing (`language_faces/1`, on the row's language line), or
+  beside the title (`post_faces/1`: a one-language site, or a core whose
+  language switcher has no `:item_extra` slot).
 
-  Self-contained so the list page needs two lines: `attach/2` in `mount/3`
+  Self-contained so the list page needs little: `attach/2` in `mount/3`
   (subscribes to the group's presence topic and handles its diffs through a
-  `handle_info` hook of its own) and `post_faces/1` in the row.
+  `handle_info` hook of its own) and `post_people/2` for a row.
 
       socket |> PostEditors.attach(group_slug)
 
-      <PostEditors.post_faces editors={@post_editors} post_uuid={post.uuid}
-        scope={@phoenix_kit_current_scope} />
+      <.post_row editors={PostEditors.post_people(@post_editors, post.uuid)} … />
 
   The presence entries come from the editor (`PresenceHelpers`); pictures
   are looked up once per person and kept on the socket.
@@ -76,41 +78,145 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
   end
 
   @doc """
+  Who is in `post_uuid`'s editor: one entry per person and language,
+  `%{user, name, uuid, language}`, in the order they joined.
+  """
+  @spec post_people(map(), String.t()) :: [map()]
+  def post_people(editors, post_uuid) do
+    users = editors[:users] || %{}
+
+    (editors[:by_post] || %{})
+    |> Map.get(post_uuid, [])
+    |> Enum.map(fn entry ->
+      %{
+        user: Map.get(users, entry.user_uuid) || %{email: entry[:user_email]},
+        name: entry.user_name,
+        uuid: entry.user_uuid,
+        language: entry[:language]
+      }
+    end)
+  end
+
+  @doc """
+  The people of `post_people/2` in the language `code` (case-insensitive),
+  each once.
+  """
+  @spec in_language([map()], String.t() | nil) :: [map()]
+  def in_language(people, code) do
+    people
+    |> Enum.filter(&same_language?(&1.language, code))
+    |> Enum.uniq_by(& &1.uuid)
+  end
+
+  @doc """
+  The people of `post_people/2` in a language not among `codes` (one the
+  row's language line does not show), grouped by that language:
+  `[{language | nil, people}]`.
+  """
+  @spec outside_languages([map()], [String.t()]) :: [{String.t() | nil, [map()]}]
+  def outside_languages(people, codes) do
+    people
+    |> Enum.reject(fn person -> Enum.any?(codes, &same_language?(person.language, &1)) end)
+    |> Enum.group_by(&normalize(&1.language))
+    |> Enum.map(fn {_key, [first | _] = list} ->
+      {first.language, Enum.uniq_by(list, & &1.uuid)}
+    end)
+    |> Enum.sort_by(fn {language, _} -> language || "" end)
+  end
+
+  defp same_language?(a, b) when is_binary(a) and is_binary(b), do: normalize(a) == normalize(b)
+  defp same_language?(_a, _b), do: false
+
+  defp normalize(code) when is_binary(code), do: String.downcase(code)
+  defp normalize(_code), do: nil
+
+  @doc """
   The faces of whoever is editing `post_uuid`, with the languages they are
-  in. Renders nothing when nobody is.
+  in, followed by "editing now". Renders nothing when nobody is. The list
+  page's row uses `title_faces/1` on the same people.
   """
   attr :editors, :map, required: true
   attr :post_uuid, :string, required: true
   attr :scope, :any, default: nil
 
   def post_faces(assigns) do
-    entries = Map.get(assigns.editors[:by_post] || %{}, assigns.post_uuid, [])
+    assigns = assign(assigns, :people, post_people(assigns.editors, assigns.post_uuid))
+
+    ~H"""
+    <.title_faces people={@people} post_uuid={@post_uuid} scope={@scope} />
+    """
+  end
+
+  @doc """
+  The faces of the people of `post_people/2`, each once, for beside the
+  post's title: followed by "editing now" (`caption`), each person's
+  languages in the tooltip (`languages`). Renders nothing when nobody is.
+  """
+  attr :people, :list, required: true
+  attr :post_uuid, :string, default: nil
+  attr :scope, :any, default: nil
+  attr :caption, :boolean, default: true, doc: "shows \"editing now\" after the faces"
+  attr :languages, :boolean, default: true, doc: "names each person's languages in the tooltip"
+
+  def title_faces(assigns) do
+    by_person = Enum.group_by(assigns.people, & &1.uuid)
 
     people =
-      entries
-      |> Enum.group_by(& &1.user_uuid)
-      |> Enum.map(fn {_uuid, [first | _] = list} ->
-        languages = list |> Enum.map(& &1.language) |> Enum.uniq() |> Enum.reject(&is_nil/1)
+      assigns.people
+      |> Enum.uniq_by(& &1.uuid)
+      |> Enum.map(fn first ->
+        languages =
+          by_person[first.uuid]
+          |> Enum.map(& &1.language)
+          |> Enum.uniq()
+          |> Enum.reject(&is_nil/1)
 
-        %{
-          user:
-            Map.get(assigns.editors[:users] || %{}, first.user_uuid) || %{email: first.user_email},
-          name: first.user_name,
-          detail: Enum.map_join(languages, ", ", &String.upcase/1),
-          uuid: first.user_uuid
-        }
+        detail = if assigns.languages, do: Enum.map_join(languages, ", ", &String.upcase/1)
+
+        first |> Map.delete(:language) |> Map.put(:detail, detail)
       end)
 
-    assigns = assign(assigns, :people, people)
+    assigns = assign(assigns, :faces, people)
+
+    ~H"""
+    <span
+      :if={@faces != []}
+      class="inline-flex items-center gap-1.5 text-xs text-base-content/60 shrink-0"
+      data-post-editors={@post_uuid}
+    >
+      <.editor_faces people={@faces} scope={@scope} size="xs" />
+      <span :if={@caption}>{gettext("editing now")}</span>
+    </span>
+    """
+  end
+
+  @doc """
+  The faces of the people editing one language of a post, for its place on
+  the row's language line; nothing when nobody is. With `show_code` the
+  language's code follows the faces (a language the line does not show).
+  """
+  attr :people, :list, required: true
+  attr :language, :string, default: nil
+  attr :scope, :any, default: nil
+  attr :show_code, :boolean, default: false
+
+  def language_faces(assigns) do
+    assigns =
+      if assigns.show_code and is_binary(assigns.language),
+        do:
+          update(assigns, :people, fn people ->
+            Enum.map(people, &Map.put(&1, :detail, String.upcase(assigns.language)))
+          end),
+        else: assigns
 
     ~H"""
     <span
       :if={@people != []}
-      class="inline-flex items-center gap-1.5 text-xs text-base-content/60"
-      data-post-editors={@post_uuid}
+      class="inline-flex items-center gap-1 text-xs text-base-content/60"
+      data-language-editors={@language || ""}
     >
       <.editor_faces people={@people} scope={@scope} size="xs" />
-      <span>{gettext("editing now")}</span>
+      <span :if={@show_code and @language} class="font-mono">{String.upcase(@language)}</span>
     </span>
     """
   end
