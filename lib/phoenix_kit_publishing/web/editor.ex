@@ -218,6 +218,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:body_run, 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false))
       |> assign(:sent_body, nil)
       |> Collaborative.assign_defaults()
+      |> Phoenix.LiveView.attach_hook(:render_assigns, :after_render, &remember_render_assigns/1)
       |> assign(:form, %{})
       |> assign(:post, nil)
       |> assign(:content, "")
@@ -3746,14 +3747,76 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     """
   end
 
+  # ============================================================================
+  # Render-time values
+  # ============================================================================
+
+  # Values the template derives from several assigns. They are computed here
+  # and read as `@…`, never as template variables or helpers handed
+  # `assigns`: either one switches off LiveView's change tracking for
+  # everything it touches, and in a live document every keystroke (each one
+  # changes `@leaf_collab`) re-rendered and re-sent the whole page — the
+  # toolbar, the metadata form, every Leaf attribute — to every editor.
+  # `remember_render_assigns/1` (an `:after_render` hook) keeps the values on
+  # the socket, so the next render marks only a value that changed.
+  defp put_render_assigns(assigns) do
+    Enum.reduce(render_assigns(assigns), assigns, fn {key, value}, acc ->
+      assign(acc, key, value)
+    end)
+  end
+
+  defp remember_render_assigns(socket),
+    do: assign(socket, render_assigns(socket.assigns))
+
+  @doc false
+  @spec render_assigns(map()) :: map()
+  def render_assigns(assigns) do
+    edit_disabled? = assigns[:readonly?] == true or assigns[:translation_locked?] == true
+    leaf_collab = assigns[:leaf_collab]
+    {leaf_content, pin} = leaf_content(assigns, leaf_collab)
+
+    %{
+      edit_disabled?: edit_disabled?,
+      save_disabled?: edit_disabled? or assigns[:is_autosaving] == true,
+      collab_others: Collaborative.others(assigns),
+      # One enabled language (or the Languages module off): nothing to
+      # translate to, so the language-only controls and texts go.
+      multilingual?: multilingual?(assigns),
+      body_pending?: Collaborative.body_pending?(assigns),
+      leaf_conflict?: is_map(leaf_collab) and leaf_collab.conflict == true,
+      leaf_collaboration: leaf_collab && leaf_collab.collaboration,
+      leaf_content: leaf_content,
+      leaf_content_pin: pin,
+      leaf_deny: Collaborative.deny(assigns),
+      leaf_mode: Collaborative.editor_mode(assigns[:editor_mode], assigns),
+      leaf_protect_navigation?: not Collaborative.live?(assigns),
+      ai_translate_disabled?: ai_translate_disabled?(assigns),
+      version_to_archive: version_to_be_archived(assigns),
+      full_public_url: PublicUrl.absolute(assigns[:public_url], assigns[:endpoint_url])
+    }
+  end
+
+  # The text handed to Leaf's `content`. Leaf reads it once, when the
+  # surface mounts; a value that changes afterwards is taken as a new
+  # document. In a live document the room's text changes with every
+  # keystroke, so it is pinned to the session it was joined with: a new
+  # join (a switch, a reconnect) passes the room's text again, and the
+  # text is otherwise replaced through `send_update` (`Leaf.Collab`,
+  # `Helpers.set_editor_content/2`), never through this attribute.
+  defp leaf_content(assigns, %{session_id: session, content: content}) do
+    case assigns[:leaf_content_pin] do
+      {^session, pinned} -> {pinned, {session, pinned}}
+      _ -> {content, {session, content}}
+    end
+  end
+
+  defp leaf_content(assigns, _leaf_collab), do: {assigns[:content], nil}
+
   @impl true
   def render(assigns) do
+    assigns = put_render_assigns(assigns)
+
     ~H"""
-    <% edit_disabled? = @readonly? or @translation_locked? %>
-    <% others = Collaborative.others(assigns) %>
-    <%!-- One enabled language (or the Languages module off): nothing to
-          translate to, so the language-only controls and texts go. --%>
-    <% multilingual? = multilingual?(assigns) %>
 
     <div class="w-full px-4 py-4 space-y-4">
     <%!-- One toolbar row under the page header: versions and their actions on
@@ -3769,7 +3832,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             current_version={@current_version}
             on_click="switch_version"
             size={:sm}
-            faces={others.versions}
+            faces={@collab_others.versions}
             scope={@phoenix_kit_current_scope}
           />
         <% else %>
@@ -3782,15 +3845,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           type="button"
           variant="ghost"
           size="xs"
-          class={["gap-1", edit_disabled? && "btn-disabled opacity-60"]}
+          class={["gap-1", @edit_disabled? && "btn-disabled opacity-60"]}
           phx-click="open_new_version_modal"
-          disabled={edit_disabled?}
+          disabled={@edit_disabled?}
         >
           <.icon name="hero-plus" class="w-3 h-3" />
           {gettext("New Version")}
         </.button>
         <.button
-          :if={@ai_enabled and multilingual?}
+          :if={@ai_enabled and @multilingual?}
           type="button"
           variant="ghost"
           size="xs"
@@ -3806,11 +3869,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         <%!-- The other people in this very document: their carets are in the
               text, their faces here. --%>
         <span
-          :if={others.document != []}
+          :if={@collab_others.document != []}
           class="inline-flex items-center gap-1.5 text-xs text-base-content/60"
           id="editor-document-people"
         >
-          <.editor_faces people={others.document} scope={@phoenix_kit_current_scope} size="xs" />
+          <.editor_faces people={@collab_others.document} scope={@phoenix_kit_current_scope} size="xs" />
           <span class="hidden sm:inline">{gettext("also editing")}</span>
         </span>
         <%!-- Save-state text is deliberately quiet: it flips on every
@@ -3824,7 +3887,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               <span class="loading loading-spinner loading-xs"></span>
               {gettext("Collecting your edits…")}
             </span>
-          <% @leaf_collab && @leaf_collab.conflict -> %>
+          <% @leaf_conflict? -> %>
             <span class="badge badge-error badge-sm h-auto gap-1">
               <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
               {gettext("Text not saved")}
@@ -3846,7 +3909,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               label={gettext("Unsaved changes")}
               class="text-base-content/50"
             />
-          <% Collaborative.body_pending?(assigns) -> %>
+          <% @body_pending? -> %>
             <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
               <span class="loading loading-spinner loading-xs"></span>
               {gettext("Saving...")}
@@ -3859,7 +3922,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               {gettext("Saved")}
             </span>
         <% end %>
-        <% save_disabled = edit_disabled? || @is_autosaving %>
         <.button
           type="button"
           phx-click="save"
@@ -3868,9 +3930,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           size="xs"
           class={[
             "shadow-none gap-1",
-            save_disabled && "btn-disabled pointer-events-none opacity-60"
+            @save_disabled? && "btn-disabled pointer-events-none opacity-60"
           ]}
-          disabled={save_disabled}
+          disabled={@save_disabled?}
         >
           <span class="hidden phx-click-loading:inline-flex items-center gap-1">
             <span class="loading loading-spinner loading-xs"></span>
@@ -3926,15 +3988,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
     <%!-- Public URL (shown for published posts, mirrors the post listing) --%>
     <%= if Constants.published?(@form["status"]) && @public_url do %>
-      <% full_public_url = PublicUrl.absolute(@public_url, assigns[:endpoint_url]) %>
       <p class="-mt-2 text-xs text-base-content/50 break-all">
         <span class="font-medium text-base-content/70">{gettext("Public URL")}:</span>
         <a
-          href={full_public_url}
+          href={@full_public_url}
           target="_blank"
           class="link link-hover font-mono text-xs"
         >
-          {full_public_url}
+          {@full_public_url}
         </a>
       </p>
     <% end %>
@@ -3943,7 +4004,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           API, another database client) and the room's write was refused, so
           nothing is overwritten. Somebody decides which text stays. --%>
     <div
-      :if={@leaf_collab && @leaf_collab.conflict}
+      :if={@leaf_conflict?}
       class="alert alert-warning shadow-sm"
       id="collab-conflict"
     >
@@ -4113,7 +4174,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     <% end %>
 
     <%!-- AI Translation Modal --%>
-    <%= if @ai_enabled and multilingual? and not @is_new_post do %>
+    <%= if @ai_enabled and @multilingual? and not @is_new_post do %>
       <.modal
         id="ai-translation-modal"
         show={@show_ai_translation}
@@ -4193,7 +4254,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     size="xs"
                     class="gap-1 [&.phx-click-loading]:pointer-events-none"
                     phx-click="generate_default_translation_prompt"
-                    disabled={edit_disabled?}
+                    disabled={@edit_disabled?}
                   >
                     <.icon name="hero-sparkles" class="w-3 h-3 [.phx-click-loading_&]:hidden" />
                     <span class="hidden loading loading-spinner loading-xs [.phx-click-loading_&]:inline-block">
@@ -4208,7 +4269,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     size="xs"
                     class="btn-warning gap-1 [&.phx-click-loading]:pointer-events-none"
                     phx-click="regenerate_default_translation_prompt"
-                    disabled={edit_disabled?}
+                    disabled={@edit_disabled?}
                     title={gettext("This prompt predates the current format and may mistranslate. Click to update it.")}
                   >
                     <.icon name="hero-arrow-path" class="w-3 h-3 [.phx-click-loading_&]:hidden" />
@@ -4271,11 +4332,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   type="button"
                   variant="primary"
                   size="sm"
-                  class={ai_translate_disabled?(assigns) && "btn-disabled"}
+                  class={@ai_translate_disabled? && "btn-disabled"}
                   phx-click="translate_to_all_languages"
                   phx-disable-with={gettext("Enqueueing…")}
                   disabled={
-                    edit_disabled? or
+                    @edit_disabled? or
                       @ai_selected_endpoint_uuid == nil or
                       @ai_selected_prompt_uuid == nil or
                       @ai_translation_status in [:enqueued, :in_progress]
@@ -4289,11 +4350,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   type="button"
                   variant="outline"
                   size="sm"
-                  class={ai_translate_disabled?(assigns) && "btn-disabled"}
+                  class={@ai_translate_disabled? && "btn-disabled"}
                   phx-click="translate_missing_languages"
                   phx-disable-with={gettext("Enqueueing…")}
                   disabled={
-                    edit_disabled? or
+                    @edit_disabled? or
                       @ai_selected_endpoint_uuid == nil or
                       @ai_selected_prompt_uuid == nil or
                       @ai_translation_status in [:enqueued, :in_progress]
@@ -4307,11 +4368,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   type="button"
                   variant="primary"
                   size="sm"
-                  class={ai_translate_disabled?(assigns) && "btn-disabled"}
+                  class={@ai_translate_disabled? && "btn-disabled"}
                   phx-click="translate_to_this_language"
                   phx-disable-with={gettext("Translating…")}
                   disabled={
-                    edit_disabled? or
+                    @edit_disabled? or
                       @ai_selected_endpoint_uuid == nil or
                       @ai_selected_prompt_uuid == nil or
                       @ai_translation_status in [:enqueued, :in_progress]
@@ -4445,7 +4506,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   size={:sm}
                 />
                 <% language_faces =
-                  others.languages
+                  @collab_others.languages
                   |> Map.delete(@current_language)
                   |> Enum.sort_by(fn {lang, _} -> lang end) %>
                 <span
@@ -4493,11 +4554,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       "w-full bg-transparent border-0 border-b border-transparent px-0 py-1",
                       "text-2xl sm:text-3xl font-bold leading-tight tracking-tight",
                       "placeholder:text-base-content/30 focus:outline-none focus:border-base-300",
-                      (edit_disabled? or @viewing_older_version) && "opacity-70 cursor-not-allowed"
+                      (@edit_disabled? or @viewing_older_version) && "opacity-70 cursor-not-allowed"
                     ]}
                     placeholder={gettext("Post title")}
                     aria-label={gettext("Post title")}
-                    readonly={edit_disabled? or @viewing_older_version}
+                    readonly={@edit_disabled? or @viewing_older_version}
                   />
                   <.field_hint hints={@field_hints} field="title" />
                 </div>
@@ -4552,19 +4613,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   id="content-editor"
                   script_nonce={CSP.nonce(:script) || ""}
                   style_nonce={CSP.nonce(:style)}
-                  content={(@leaf_collab && @leaf_collab.content) || @content}
-                  collaboration={@leaf_collab && @leaf_collab.collaboration}
-                  deny={Collaborative.deny(assigns)}
+                  content={@leaf_content}
+                  collaboration={@leaf_collaboration}
+                  deny={@leaf_deny}
                   placeholder={gettext("Write your content here...")}
                   height="480px"
                   debounce={400}
                   toolbar={[:image, :video]}
                   upload_handler={:media_library}
-                  readonly={edit_disabled? or @viewing_older_version}
-                  mode={Collaborative.editor_mode(@editor_mode, assigns)}
+                  readonly={@edit_disabled? or @viewing_older_version}
+                  mode={@leaf_mode}
                   preserve_tags={Renderer.component_tags()}
                   gettext_backend={PhoenixKitPublishing.Gettext}
-                  protect_navigation={not Collaborative.live?(assigns)}
+                  protect_navigation={@leaf_protect_navigation?}
                   toolbar_extra={component_toolbar_buttons()}
                   media_url={&Helpers.component_media_url/2}
                   tag_previews={Helpers.component_tag_previews()}
@@ -4641,10 +4702,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   id="post-status-select"
                   value={status_select_value(@form["status"], @viewing_older_version)}
                   options={status_options(@viewing_older_version)}
-                  disabled={edit_disabled?}
-                  class={["select-sm", edit_disabled? && "bg-base-200"]}
+                  disabled={@edit_disabled?}
+                  class={["select-sm", @edit_disabled? && "bg-base-200"]}
                 />
-                <.side_hint :if={multilingual?}>
+                <.side_hint :if={@multilingual?}>
                   {gettext("Applies to all languages in this version.")}
                 </.side_hint>
                 <.field_hint hints={@field_hints} field="status" />
@@ -4654,13 +4715,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       say it plainly before the writer saves rather than
                       after — but only when it is actually true. --%>
                 <p
-                  :if={version_to_be_archived(assigns)}
+                  :if={@version_to_archive}
                   class="text-xs text-warning mt-1 flex items-start gap-1"
                 >
                   <.icon name="hero-exclamation-triangle" class="w-3 h-3 mt-0.5 shrink-0" />
                   {gettext(
                     "Saving will publish this version and archive v%{version}, which is live now.",
-                    version: version_to_be_archived(assigns)
+                    version: @version_to_archive
                   )}
                 </p>
               </div>
@@ -4680,9 +4741,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   value={datetime_local_value(@form["published_at"])}
                   class={[
                     "input-sm",
-                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                    (@edit_disabled? or @viewing_older_version) && "bg-base-200"
                   ]}
-                  readonly={edit_disabled? or @viewing_older_version}
+                  readonly={@edit_disabled? or @viewing_older_version}
                 />
                 <%!-- A native datetime-local renders in the BROWSER locale's
                       format, which need not match the site's Date/Time
@@ -4720,7 +4781,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     pattern="[a-z0-9]+(-[a-z0-9]+)*"
                     class={[
                       "input-sm lowercase",
-                      (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                      (@edit_disabled? or @viewing_older_version) && "bg-base-200"
                     ]}
                     placeholder={gettext("auto-generated from title")}
                     title={
@@ -4728,10 +4789,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                         "Use lowercase letters, numbers, and hyphens only. No spaces or special characters."
                       )
                     }
-                    readonly={edit_disabled? or @viewing_older_version}
+                    readonly={@edit_disabled? or @viewing_older_version}
                   />
                   <.button
-                    :if={not (edit_disabled? or @viewing_older_version)}
+                    :if={not (@edit_disabled? or @viewing_older_version)}
                     type="button"
                     phx-click="regenerate_slug"
                     phx-disable-with={gettext("Working…")}
@@ -4775,13 +4836,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   pattern={SlugHelpers.html_input_pattern()}
                   class={[
                     "input-sm lowercase",
-                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                    (@edit_disabled? or @viewing_older_version) && "bg-base-200"
                   ]}
                   placeholder={
                     Forms.default_translation_url_slug(@form["title"], @form["slug"])
                   }
                   title={gettext("Use lowercase letters, numbers, and hyphens only.")}
-                  readonly={edit_disabled? or @viewing_older_version}
+                  readonly={@edit_disabled? or @viewing_older_version}
                 />
                 <.side_hint>
                   {gettext(
@@ -4828,12 +4889,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       loading="lazy"
                     />
                     <%!-- Desktop: Hover overlay (hidden when readonly or viewing older version) --%>
-                    <%= if not (edit_disabled? or @viewing_older_version) do %>
+                    <%= if not (@edit_disabled? or @viewing_older_version) do %>
                       <div class="hidden md:flex absolute inset-0 bg-base-content/0 group-hover:bg-base-content/60 group-focus-within:bg-base-content/60 transition-all rounded-lg items-center justify-center gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                         <.button
                           type="button"
                           phx-click="open_media_selector"
-                          disabled={edit_disabled? or @viewing_older_version}
+                          disabled={@edit_disabled? or @viewing_older_version}
                           variant="primary"
                           size="sm"
                           class="shadow-lg gap-1"
@@ -4844,7 +4905,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                         <.button
                           type="button"
                           phx-click="clear_featured_image"
-                          disabled={edit_disabled? or @viewing_older_version}
+                          disabled={@edit_disabled? or @viewing_older_version}
                           phx-disable-with={gettext("Removing…")}
                           variant="error"
                           size="sm"
@@ -4857,12 +4918,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     <% end %>
                   </div>
                   <%!-- Mobile: Always visible buttons (hidden when readonly or viewing older version) --%>
-                  <%= if not (edit_disabled? or @viewing_older_version) do %>
+                  <%= if not (@edit_disabled? or @viewing_older_version) do %>
                     <div class="flex md:hidden gap-2">
                       <.button
                         type="button"
                         phx-click="open_media_selector"
-                        disabled={edit_disabled? or @viewing_older_version}
+                        disabled={@edit_disabled? or @viewing_older_version}
                         variant="outline"
                         size="sm"
                         class="flex-1 gap-1"
@@ -4873,7 +4934,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       <.button
                         type="button"
                         phx-click="clear_featured_image"
-                        disabled={edit_disabled? or @viewing_older_version}
+                        disabled={@edit_disabled? or @viewing_older_version}
                         phx-disable-with={gettext("Removing…")}
                         variant="outline"
                         size="sm"
@@ -4890,8 +4951,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 <button
                   type="button"
                   phx-click="open_media_selector"
-                  disabled={edit_disabled? or @viewing_older_version}
-                  class={"w-full border-2 border-dashed border-base-300 rounded-lg px-4 py-6 transition-all group #{if edit_disabled? or @viewing_older_version, do: "opacity-50 cursor-not-allowed", else: "cursor-pointer hover:border-primary hover:bg-primary/5"}"}
+                  disabled={@edit_disabled? or @viewing_older_version}
+                  class={"w-full border-2 border-dashed border-base-300 rounded-lg px-4 py-6 transition-all group #{if @edit_disabled? or @viewing_older_version, do: "opacity-50 cursor-not-allowed", else: "cursor-pointer hover:border-primary hover:bg-primary/5"}"}
                 >
                   <div class="flex flex-col items-center gap-2 text-base-content/60 group-hover:text-primary transition-colors">
                     <.icon name="hero-photo" class="w-10 h-10" />
@@ -4918,10 +4979,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     value={@form["featured_image_uuid"]}
                     class={[
                       "input-sm font-mono text-xs",
-                      (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                      (@edit_disabled? or @viewing_older_version) && "bg-base-200"
                     ]}
                     placeholder="018e3c4a-9f6b-7890-abcd-ef1234567890"
-                    readonly={edit_disabled? or @viewing_older_version}
+                    readonly={@edit_disabled? or @viewing_older_version}
                   />
                   <.side_hint>{gettext("Paste a Phoenix Kit Media ID if you know it.")}</.side_hint>
                 </:content>
@@ -4939,7 +5000,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   id="post-featured-checkbox"
                   name="featured"
                   checked={@form["featured"] in [true, "true"]}
-                  disabled={edit_disabled? or @viewing_older_version}
+                  disabled={@edit_disabled? or @viewing_older_version}
                   label={gettext("Feature this post")}
                   hint={
                     gettext(
@@ -4957,7 +5018,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   id="post-version-access-checkbox"
                   name="allow_version_access"
                   checked={@form["allow_version_access"] in [true, "true"]}
-                  disabled={edit_disabled? or @viewing_older_version}
+                  disabled={@edit_disabled? or @viewing_older_version}
                   label={gettext("Let readers browse older versions")}
                   hint={
                     gettext(
@@ -4971,7 +5032,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   id="post-sitemap-exclude-checkbox"
                   name="sitemap_exclude"
                   checked={@form["sitemap_exclude"] in [true, "true"]}
-                  disabled={edit_disabled? or @viewing_older_version}
+                  disabled={@edit_disabled? or @viewing_older_version}
                   label={gettext("Exclude from the sitemap")}
                   hint={
                     gettext(
@@ -4998,7 +5059,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 data-rev={@field_rev}
                 maxlength="60"
                 placeholder={gettext("e.g. Billing 0.27")}
-                disabled={edit_disabled? or @viewing_older_version}
+                disabled={@edit_disabled? or @viewing_older_version}
                 class="input input-sm w-full"
               />
               <.side_hint>
@@ -5022,7 +5083,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   variant="ghost"
                   size="xs"
                   class="gap-1"
-                  disabled={edit_disabled? or @viewing_older_version}
+                  disabled={@edit_disabled? or @viewing_older_version}
                 >
                   <.icon name="hero-plus" class="w-3 h-3" /> {gettext("Add")}
                 </.button>
@@ -5040,7 +5101,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     placeholder={gettext("name")}
                     maxlength="40"
                     aria-label={gettext("Field name")}
-                    disabled={edit_disabled? or @viewing_older_version}
+                    disabled={@edit_disabled? or @viewing_older_version}
                     class="input input-sm w-2/5 min-w-0"
                   />
                   <input
@@ -5050,7 +5111,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     placeholder={gettext("value")}
                     maxlength="2000"
                     aria-label={gettext("Field value")}
-                    disabled={edit_disabled? or @viewing_older_version}
+                    disabled={@edit_disabled? or @viewing_older_version}
                     class="input input-sm flex-1 min-w-0"
                   />
                   <.button
@@ -5061,7 +5122,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     size="sm"
                     class="btn-square shrink-0"
                     aria-label={gettext("Remove field")}
-                    disabled={edit_disabled? or @viewing_older_version}
+                    disabled={@edit_disabled? or @viewing_older_version}
                   >
                     <.icon name="hero-x-mark" class="w-4 h-4" />
                   </.button>
@@ -5083,7 +5144,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               group_slug={@group_slug}
               selected={@form["category_uuids"] || []}
               language={@current_language}
-              disabled={edit_disabled? or @viewing_older_version}
+              disabled={@edit_disabled? or @viewing_older_version}
             />
 
             <%!-- Audio version — a player renders above the post content
@@ -5099,19 +5160,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   wrapper_class="flex-1 min-w-0"
                   class={[
                     "input-sm font-mono text-xs",
-                    (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                    (@edit_disabled? or @viewing_older_version) && "bg-base-200"
                   ]}
                   placeholder="018e3c4a-9f6b-7890-abcd-ef1234567890"
-                  readonly={edit_disabled? or @viewing_older_version}
+                  readonly={@edit_disabled? or @viewing_older_version}
                 />
                 <%!-- Browsing beats hunting a uuid in the media library:
                       the selector is the same one the featured image uses,
                       targeted at this field. --%>
                 <.button
-                  :if={not (edit_disabled? or @viewing_older_version)}
+                  :if={not (@edit_disabled? or @viewing_older_version)}
                   type="button"
                   phx-click="open_media_selector"
-                  disabled={edit_disabled? or @viewing_older_version}
+                  disabled={@edit_disabled? or @viewing_older_version}
                   phx-value-field="audio_uuid"
                   variant="outline"
                   size="sm"
@@ -5122,13 +5183,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 </.button>
                 <.button
                   :if={
-                    not (edit_disabled? or @viewing_older_version) and
+                    not (@edit_disabled? or @viewing_older_version) and
                       @form["audio_uuid"] not in [nil, ""]
                   }
                   type="button"
                   phx-click="clear_audio"
                   phx-disable-with={gettext("Removing…")}
-                  disabled={edit_disabled? or @viewing_older_version}
+                  disabled={@edit_disabled? or @viewing_older_version}
                   variant="ghost"
                   size="sm"
                   class="btn-square shrink-0"
@@ -5188,12 +5249,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                         value={@form["og_title"]}
                         class={[
                           "input-sm",
-                          (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                          (@edit_disabled? or @viewing_older_version) && "bg-base-200"
                         ]}
                         placeholder={
                           Map.get(@post.metadata, :title) || gettext("Defaults to post title")
                         }
-                        readonly={edit_disabled? or @viewing_older_version}
+                        readonly={@edit_disabled? or @viewing_older_version}
                       />
                     </div>
 
@@ -5212,13 +5273,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                         rows="2"
                         class={[
                           "textarea-sm",
-                          (edit_disabled? or @viewing_older_version) && "bg-base-200"
+                          (@edit_disabled? or @viewing_older_version) && "bg-base-200"
                         ]}
                         placeholder={
                           Map.get(@post.metadata, :description) ||
                             gettext("Defaults to post description")
                         }
-                        readonly={edit_disabled? or @viewing_older_version}
+                        readonly={@edit_disabled? or @viewing_older_version}
                       />
                     </div>
 
@@ -5234,12 +5295,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                             class="w-full rounded-lg border border-base-300 object-cover max-h-40"
                             loading="lazy"
                           />
-                          <%= if not (edit_disabled? or @viewing_older_version) do %>
+                          <%= if not (@edit_disabled? or @viewing_older_version) do %>
                             <div class="flex gap-2">
                               <.button
                                 type="button"
                                 phx-click="open_media_selector"
-                                disabled={edit_disabled? or @viewing_older_version}
+                                disabled={@edit_disabled? or @viewing_older_version}
                                 phx-value-field="og_image_uuid"
                                 variant="outline"
                                 size="sm"
@@ -5251,7 +5312,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                               <.button
                                 type="button"
                                 phx-click="clear_og_image"
-                                disabled={edit_disabled? or @viewing_older_version}
+                                disabled={@edit_disabled? or @viewing_older_version}
                                 phx-disable-with={gettext("Removing…")}
                                 variant="outline"
                                 size="sm"
@@ -5264,7 +5325,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                           <% end %>
                         </div>
                       <% else %>
-                        <%= if edit_disabled? or @viewing_older_version do %>
+                        <%= if @edit_disabled? or @viewing_older_version do %>
                           <p class="text-xs text-base-content/60">
                             {gettext("No OG image set.")}
                           </p>
@@ -5272,7 +5333,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                           <.button
                             type="button"
                             phx-click="open_media_selector"
-                            disabled={edit_disabled? or @viewing_older_version}
+                            disabled={@edit_disabled? or @viewing_older_version}
                             phx-value-field="og_image_uuid"
                             variant="outline"
                             size="sm"
@@ -5343,7 +5404,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           id="post-access-panel"
           owner={{:post, @post[:uuid]}}
           scope={@phoenix_kit_current_scope}
-          public_url={PublicUrl.absolute(@public_url, assigns[:endpoint_url])}
+          public_url={@full_public_url}
         />
 
         <%!-- Clear translation: removes this language's row from the
@@ -5357,7 +5418,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             id="clear-translation-button"
             phx-click="clear_translation"
             phx-disable-with={gettext("Clearing…")}
-            disabled={edit_disabled?}
+            disabled={@edit_disabled?}
             variant="ghost"
             size="sm"
             class="w-full gap-2 text-error hover:bg-error/10 hover:border-transparent"
@@ -5452,7 +5513,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             variant="primary"
             phx-click="create_version_from_source"
             phx-disable-with={gettext("Creating…")}
-            disabled={edit_disabled?}
+            disabled={@edit_disabled?}
           >
             <.icon name="hero-plus" class="w-4 h-4" />
             {gettext("Create Version")}

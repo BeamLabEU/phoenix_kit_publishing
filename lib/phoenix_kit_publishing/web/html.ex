@@ -2999,10 +2999,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         |> List.first()
         |> String.trim()
       else
-        # Get first paragraph (content before first double newline)
+        # The first paragraph with words in it: a gap left at the top of
+        # the body (an `&nbsp;` paragraph) is not the excerpt.
         content
-        |> String.split(~r/\n\s*\n/, parts: 2)
-        |> List.first()
+        |> String.split(~r/\n\s*\n/)
+        |> Enum.find("", &(not blank_paragraph?(&1)))
         |> String.trim()
       end
 
@@ -3028,6 +3029,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   end
 
   def extract_excerpt(_), do: ""
+
+  # Whitespace and non-breaking spaces only — what an empty line of the
+  # editor is stored as (`&nbsp;` on a line of its own).
+  defp blank_paragraph?(paragraph),
+    do:
+      paragraph |> String.replace(~r/&nbsp;|&#160;|&#xa0;|\x{00A0}/iu, "") |> String.trim() == ""
 
   # A fence holding a blank line is cut open by the paragraph split above;
   # closed again, its text stays code (as the page shows it) instead of a

@@ -116,6 +116,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTMLHelpersTest do
       refute HTML.extract_excerpt(content) =~ "Second para"
     end
 
+    test "skips a gap left at the top of the body (`&nbsp;` paragraphs)" do
+      content = "&nbsp;\n\n&nbsp;\n\nFirst words.\n\nSecond para."
+      assert HTML.extract_excerpt(content) == "First words."
+    end
+
+    test "a gap between paragraphs does not change the excerpt" do
+      assert HTML.extract_excerpt("Lead.\n\n&nbsp;\n\nNext.") == "Lead."
+    end
+
     test "returns empty string for non-binary input" do
       assert HTML.extract_excerpt(nil) == ""
       assert HTML.extract_excerpt(123) == ""

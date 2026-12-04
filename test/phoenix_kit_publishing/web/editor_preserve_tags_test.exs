@@ -38,7 +38,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorPreserveTagsTest do
     # mount — never left at Leaf's :hybrid default by omission. When the
     # setting is unavailable the fallback stays :markdown, the mode PHK
     # components are actually editable in.
-    assert source =~ "mode={Collaborative.editor_mode(@editor_mode, assigns)}",
+    assert source =~ "mode={@leaf_mode}" and
+             source =~ "leaf_mode: Collaborative.editor_mode(assigns[:editor_mode], assigns)",
            "the body editor must pass the resolved site-wide editor mode; " <>
              "leaving Leaf's default renders PHK components as uneditable blocks"
 

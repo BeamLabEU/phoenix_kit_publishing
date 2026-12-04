@@ -151,6 +151,8 @@ defmodule PhoenixKit.Modules.Publishing.API.TextScanTest do
     "Hours: 9-5. Note: sms:+123 skype:abc tel:+123 foo:bar ftp:/x ://h",
     "[x](https://h/p?a=1&b=2)",
     "[r]: https://h/p",
+    # An empty line of the editor: `&nbsp;` on a line of its own.
+    "Para one.\n\n&nbsp;\n\n&nbsp;\n\nPara two.",
     ""
   ]
 
