@@ -441,8 +441,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
         %{"primary" => "true"}
 
       core_styles ->
-        first = Enum.find_value(cta_styles(), "", fn {v, _} -> if v in core_styles, do: v end)
-        %{"style" => first}
+        %{"style" => first_cta_style(core_styles)}
     end
   end
 
@@ -452,6 +451,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     do: %{"side" => "left", "overlap" => "18", "height" => "medium"}
 
   defp default_values(_tag), do: %{}
+
+  defp first_cta_style(core_styles) do
+    case Enum.find(cta_styles(), fn {value, _label} -> value in core_styles end) do
+      {value, _label} -> value
+      nil -> ""
+    end
+  end
 
   defp ratio_options,
     do: [

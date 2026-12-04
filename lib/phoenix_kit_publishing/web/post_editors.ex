@@ -63,22 +63,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
         socket
 
       %{group: old} = state ->
-        if Phoenix.LiveView.connected?(socket) do
-          if is_binary(old), do: PresenceHelpers.unsubscribe(PresenceHelpers.group_topic(old))
-          socket = assign(socket, :post_editors, %{state | group: group_slug, by_post: %{}})
+        socket = assign(socket, :post_editors, %{state | group: group_slug, by_post: %{}})
 
-          if is_binary(group_slug) do
-            PresenceHelpers.subscribe(PresenceHelpers.group_topic(group_slug))
-            socket |> ensure_hook(old) |> refresh()
-          else
-            socket
-          end
-        else
-          assign(socket, :post_editors, %{state | group: group_slug, by_post: %{}})
-        end
+        if Phoenix.LiveView.connected?(socket),
+          do: follow_group(socket, old, group_slug),
+          else: socket
 
       _ ->
         attach(socket, group_slug)
+    end
+  end
+
+  defp follow_group(socket, old, new) do
+    if is_binary(old), do: PresenceHelpers.unsubscribe(PresenceHelpers.group_topic(old))
+
+    if is_binary(new) do
+      PresenceHelpers.subscribe(PresenceHelpers.group_topic(new))
+      socket |> ensure_hook(old) |> refresh()
+    else
+      socket
     end
   end
 
