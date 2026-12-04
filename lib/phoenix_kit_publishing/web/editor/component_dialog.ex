@@ -170,20 +170,38 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       | mode: :edit,
         values: values,
         extra: Enum.reject(attrs, fn {k, _} -> k in names end),
-        # The form's own body field, or a Video's caption, replaces the body;
-        # any other body (a gallery's pictures) is kept as it was.
-        inner: if("body" in names or tag == "Video", do: nil, else: inner),
+        inner: kept_inner(tag, names, attr_map, inner),
         bookmark: Keyword.get(opts, :bookmark)
     }
   end
 
+  # The form's own body field replaces the body, and so does a Video's
+  # caption when the body is the caption; any other body (a gallery's
+  # pictures, a video body beside a caption attribute) is kept as it was.
+  defp kept_inner(_tag, _names, _attr_map, nil), do: nil
+
+  defp kept_inner("Video", _names, attr_map, inner) do
+    if blank?(attr_map["caption"]) or blank?(inner), do: nil, else: inner
+  end
+
+  defp kept_inner(_tag, names, _attr_map, inner),
+    do: if("body" in names, do: nil, else: inner)
+
   # Under a core with CTA styles, an older `primary="true"` (or its absence,
   # the outline button) opens as the matching style and is written as one.
+  # A `primary=` beside a `style=` is dropped: the style is what is written.
   defp migrate_cta("CTA", attrs, attr_map, names) do
-    if "style" in names and not Map.has_key?(attr_map, "style") do
-      style = if attr_map["primary"] == "true", do: "primary", else: "outline"
-      attrs = Enum.reject(attrs, &(elem(&1, 0) == "primary"))
-      {attrs, attrs |> Map.new() |> Map.put("style", style)}
+    if "style" in names do
+      without_primary = Enum.reject(attrs, &(elem(&1, 0) == "primary"))
+
+      style =
+        cond do
+          Map.has_key?(attr_map, "style") -> attr_map["style"]
+          attr_map["primary"] == "true" -> "primary"
+          true -> "outline"
+        end
+
+      {without_primary, without_primary |> Map.new() |> Map.put("style", style)}
     else
       {attrs, attr_map}
     end
@@ -416,8 +434,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   defp default_values("Embed"), do: %{"height" => "480"}
   defp default_values("Headline"), do: %{"stretch" => "30"}
 
+  # A fresh CTA starts on the first style the dialog offers for this core.
   defp default_values("CTA") do
-    if core_cta_styles(), do: %{"style" => "primary"}, else: %{"primary" => "true"}
+    case core_cta_styles() do
+      nil ->
+        %{"primary" => "true"}
+
+      core_styles ->
+        first = Enum.find_value(cta_styles(), "", fn {v, _} -> if v in core_styles, do: v end)
+        %{"style" => first}
+    end
   end
 
   defp default_values("Gallery"), do: %{"height" => "520", "radius" => "420", "turns" => "2"}
@@ -507,6 +533,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     validate(%{state | values: values})
   end
 
+  # Params that are not a map (a client sending `component=x`) change nothing.
+  def change(state, _params), do: state
+
   @doc "Sets a media field to a picked file (and clears its link alternative)."
   @spec put_media(t(), String.t(), String.t(), String.t() | nil) :: t()
   def put_media(state, field, file_uuid, file_label) do
@@ -527,7 +556,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   @doc "Empties a media field."
   @spec clear_media(t(), String.t()) :: t()
   def clear_media(state, field) do
-    validate(%{state | values: Map.put(state.values, field, "")})
+    validate(%{
+      state
+      | values: Map.put(state.values, field, ""),
+        labels: Map.delete(state.labels, field)
+    })
   end
 
   @doc "The media kind of a field (`:video`, `:image`, `:audio`), or nil."
@@ -552,8 +585,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     if state.errors == %{}, do: {:ok, state}, else: {:error, state}
   end
 
+  # An uploaded video wins over a link: the link is not written (the form
+  # says so while both are there).
   defp normalise(%{tag: "Video", values: values} = state) do
     case {blank?(values["file_uuid"]), Video.classify(values["url"])} do
+      {false, _} ->
+        %{state | values: Map.put(values, "url", "")}
+
       {true, {:youtube, _id, url}} ->
         start =
           if blank?(values["start"]),
@@ -604,6 +642,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   end
 
   defp check_field(acc, %{type: :url, name: "url"}, _value), do: acc
+
+  # The renderer reads `stretch` as a whole percent from 0 to 100.
+  defp check_field(acc, %{name: "stretch"}, value) do
+    case Integer.parse(String.trim(value || "")) do
+      _ when value in [nil, ""] ->
+        acc
+
+      {n, ""} when n in 0..100 ->
+        acc
+
+      _ ->
+        Map.put(
+          acc,
+          "stretch",
+          gettext("A whole number from %{min} to %{max}.", min: 0, max: 100)
+        )
+    end
+  end
 
   defp check_field(acc, %{type: :url, name: name}, value) do
     if blank?(value) or link_ok?(value),
@@ -690,12 +746,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   def to_markup(%{tag: tag, values: values} = state) do
     fields = spec(tag)
 
-    attrs =
+    # The form's values trimmed and empty ones left out; the attributes it
+    # does not know exactly as they were, an empty one included.
+    form_attrs =
       fields
       |> Enum.reject(&(&1.name == "body"))
       |> Enum.map(&{&1.name, values[&1.name]})
-      |> Enum.concat(state.extra)
       |> Enum.reject(fn {_k, v} -> blank?(v) end)
+      |> Enum.map(fn {k, v} -> {k, String.trim(v)} end)
+
+    attrs =
+      (form_attrs ++ state.extra)
       |> Enum.map_join("", fn {k, v} -> ~s( #{k}="#{attr_value(v)}") end)
 
     body =
@@ -724,7 +785,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   # the renderer's scanners, and a line break has no place in an attribute.
   defp attr_value(value) do
     value
-    |> String.trim()
     |> String.replace(~r/[\r\n]+/, " ")
     |> String.replace("\"", "”")
     |> String.replace(["<", ">"], "")
@@ -901,6 +961,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       assign(assigns,
         value: assigns.dialog.values[assigns.field.name] || "",
         error: assigns.dialog.errors[assigns.field.name],
+        note: field_note(assigns.dialog, assigns.field.name),
         id: "component-dialog-field-#{assigns.field.name}"
       )
 
@@ -942,10 +1003,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
           />
       <% end %>
       <p :if={@error} class="text-xs text-error" data-error={@field.name}>{@error}</p>
+      <p :if={@note} class="text-xs text-warning" data-note={@field.name}>{@note}</p>
       <p :if={!@error && @field[:help]} class="text-xs text-base-content/60">{@field.help}</p>
     </div>
     """
   end
+
+  # A Video with both an uploaded file and a link writes the file only.
+  defp field_note(%{tag: "Video", values: values}, "url") do
+    if not blank?(values["file_uuid"]) and not blank?(values["url"]),
+      do: gettext("An uploaded video is chosen, so this link will not be saved.")
+  end
+
+  defp field_note(_dialog, _field), do: nil
 
   # A value written by hand that the select does not list (`stretch="20"`)
   # stays selectable, so opening the form never changes it.

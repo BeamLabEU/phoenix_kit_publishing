@@ -62,4 +62,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialogCtaStylesTest 
     {:ok, dialog} = ComponentDialog.from_markup(~s(<CTA>Go</CTA>))
     assert dialog.values["style"] == "outline"
   end
+
+  test "a CTA with a style keeps no primary= beside it" do
+    Application.put_env(:phoenix_kit_publishing, :cta_component, StyledCTA)
+
+    {:ok, dialog} =
+      ComponentDialog.from_markup(~s(<CTA style="banner" primary="true" action="/x">Go</CTA>))
+
+    assert dialog.extra == []
+    assert ComponentDialog.to_markup(dialog) == ~s(<CTA action="/x" style="banner">Go</CTA>)
+  end
+
+  defmodule OutlineOnlyCTA do
+    @moduledoc false
+    def styles, do: [:outline, :banner]
+  end
+
+  test "a fresh CTA starts on the first style the core lists" do
+    Application.put_env(:phoenix_kit_publishing, :cta_component, OutlineOnlyCTA)
+
+    dialog = ComponentDialog.new("CTA") |> ComponentDialog.change(%{"body" => "Go"})
+    assert dialog.values["style"] == "outline"
+    assert ComponentDialog.to_markup(dialog) == ~s(<CTA style="outline">Go</CTA>)
+  end
 end

@@ -6,6 +6,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialogTest do
   """
   use ExUnit.Case, async: true
 
+  import Phoenix.LiveViewTest
+
   alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
 
   describe "parse/1" do
@@ -174,6 +176,87 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialogTest do
 
         dialog = ComponentDialog.change(dialog, %{"primary" => ""})
         assert ComponentDialog.to_markup(dialog) == ~s(<CTA>Go</CTA>)
+      end
+    end
+  end
+
+  describe "nothing is lost or let through" do
+    @file_uuid "0198aaaa-0000-7000-8000-000000000000"
+
+    test "a video's body beside a caption attribute is kept" do
+      {:ok, dialog} =
+        ComponentDialog.from_markup(
+          ~s(<Video file_uuid="#{@file_uuid}" caption="Shown">Separate body</Video>)
+        )
+
+      assert dialog.values["caption"] == "Shown"
+      {:ok, dialog} = ComponentDialog.submit(dialog)
+
+      assert ComponentDialog.to_markup(dialog) ==
+               ~s(<Video file_uuid="#{@file_uuid}" caption="Shown">Separate body</Video>)
+    end
+
+    test "a headline's width is one the renderer reads" do
+      for bad <- ["wide", "-5", "101", "20px"] do
+        dialog =
+          ComponentDialog.new("Headline")
+          |> ComponentDialog.change(%{"body" => "Hi", "stretch" => bad})
+
+        assert {:error, %{errors: %{"stretch" => _}}} = ComponentDialog.submit(dialog), bad
+      end
+
+      for good <- ["", "0", "20", "100"] do
+        dialog =
+          ComponentDialog.new("Headline")
+          |> ComponentDialog.change(%{"body" => "Hi", "stretch" => good})
+
+        assert {:ok, _} = ComponentDialog.submit(dialog), good
+      end
+    end
+
+    test "an uploaded video wins over a link, which is dropped" do
+      {:ok, dialog} =
+        ComponentDialog.from_markup(~s(<Video file_uuid="#{@file_uuid}" url="oops" />))
+
+      assert {:ok, dialog} = ComponentDialog.submit(dialog)
+      assert ComponentDialog.to_markup(dialog) == ~s(<Video file_uuid="#{@file_uuid}" />)
+
+      # The form says so while both are there.
+      {:ok, dialog} =
+        ComponentDialog.from_markup(~s(<Video file_uuid="#{@file_uuid}" url="oops" />))
+
+      html = render_component(&ComponentDialog.dialog/1, dialog: dialog)
+
+      assert html =~ "data-note=\"url\""
+    end
+
+    test "clearing a picked file clears its name" do
+      dialog =
+        ComponentDialog.new("Image")
+        |> ComponentDialog.put_media("file_uuid", @file_uuid, "old.jpg")
+        |> ComponentDialog.clear_media("file_uuid")
+
+      assert dialog.labels == %{}
+
+      dialog = ComponentDialog.put_media(dialog, "file_uuid", @file_uuid, nil)
+      refute Map.has_key?(dialog.labels, "file_uuid")
+    end
+
+    test "attributes the form does not know round-trip as written, empty ones too" do
+      {:ok, dialog} =
+        ComponentDialog.from_markup(
+          ~s(<Embed src="/d" data-x="  spaced  " empty="" class="a  b" />)
+        )
+
+      assert ComponentDialog.to_markup(dialog) ==
+               ~s(<Embed src="/d" data-x="  spaced  " empty="" class="a  b" />)
+    end
+
+    test "params that are not a map change nothing" do
+      dialog = ComponentDialog.new("Embed") |> ComponentDialog.change(%{"src" => "/d"})
+
+      for params <- [nil, [], "x", ["a"]] do
+        assert ComponentDialog.change(dialog, params).values == dialog.values
       end
     end
   end
