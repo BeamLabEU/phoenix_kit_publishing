@@ -18,13 +18,19 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Video do
       with `dnt=1`.
     * **An uploaded file** (`file_uuid`): a native `<video controls>` on the
       file's signed kit URL, the way `<Audio>` plays its file.
-    * **A direct file URL** (`http(s)://…` or root-relative, ending in
-      `.mp4`, `.webm`, `.ogv`, `.ogg`, `.mov` or `.m4v`): a native `<video>`.
+    * **A direct file URL** (`http(s)://…` or root-relative, whose path
+      ends in `.mp4`, `.webm`, `.ogv`, `.ogg`, `.mov` or `.m4v`; a query or
+      fragment may follow): a native `<video>`.
+
+  A URL holding a backslash, whitespace or a control character is refused
+  whatever it looks like: a browser reads `/\\host` (and `/` + tab + `/host`)
+  as `//host`, another site.
 
   `file_uuid` wins over `url`. The caption is the `caption` attribute or the
   block body (`<Video url="…">Caption</Video>`). `ratio` (`16:9`, `4:3`,
   `1:1`, `21:9`) shapes the Vimeo frame as it shapes YouTube's; `autoplay`,
-  `muted`, `loop` and `start` apply to a file and to Vimeo. Every element
+  `muted`, `loop` and `start` apply to a file and to Vimeo (`start` on a
+  file is a media fragment, `#t=<seconds>`, on its address). Every element
   and attribute emitted is in the sanitiser's page profile (`video`,
   `iframe` with `allow`/`allowfullscreen`).
 
@@ -79,7 +85,8 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Video do
 
     cond do
       url == "" -> :error
-      String.starts_with?(url, "/") and not String.starts_with?(url, "//") -> classify_path(url)
+      unsafe_characters?(url) -> :error
+      root_relative?(url) -> classify_path(url)
       true -> classify_absolute(url)
     end
   end
@@ -95,8 +102,9 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Video do
   def start_seconds(url) when is_binary(url) do
     with %URI{query: query} when is_binary(query) <- URI.parse(String.trim(url)),
          params = URI.decode_query(query),
-         value when is_binary(value) <- params["t"] || params["start"] do
-      parse_offset(value)
+         seconds when is_integer(seconds) <-
+           parse_offset(params["t"]) || parse_offset(params["start"]) do
+      seconds
     else
       _ -> nil
     end
@@ -122,8 +130,25 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Video do
     end
   end
 
-  defp classify_path(path) do
-    if file_path?(path), do: {:file, path, path}, else: :error
+  # A backslash, whitespace or a control character anywhere: a browser
+  # drops tabs and newlines and reads `\` as `/`, so `/\evil.example/a.mp4`
+  # or `/<tab>/evil.example/a.mp4` would load from another site.
+  defp unsafe_characters?(url), do: Regex.match?(~r/[\\\s\x00-\x1F\x7F]/u, url)
+
+  # `/path`, never `//host` (a protocol-relative link to another site).
+  defp root_relative?("/" <> rest), do: not String.starts_with?(rest, "/")
+  defp root_relative?(_url), do: false
+
+  # Only the path decides: `/clip.mp4?x=1` and `/clip.mp4#t=5` are files,
+  # `/clip.html?name=clip.mp4` is not.
+  defp classify_path(url) do
+    case URI.parse(url) do
+      %URI{scheme: nil, host: nil, path: path} ->
+        if file_path?(path), do: {:file, url, url}, else: :error
+
+      _ ->
+        :error
+    end
   end
 
   defp classify_absolute(url) do
@@ -165,18 +190,36 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Video do
     end
   end
 
-  # vimeo.com/<id>, vimeo.com/<id>/<hash>, vimeo.com/channels/<c>/<id>,
-  # player.vimeo.com/video/<id>?h=<hash>.
+  # vimeo.com/<id>, vimeo.com/<id>/<hash> (an unlisted video),
+  # vimeo.com/channels/<c>/<id>, /groups/<g>/videos/<id>,
+  # /showcase/<n>/video/<id>, /album/<n>/video/<id>,
+  # player.vimeo.com/video/<id>?h=<hash>. A path hash exists only in the
+  # `<id>/<hash>` form; elsewhere the video is the LAST number in the path
+  # (a showcase's or channel's own number comes before it) and a hash only
+  # comes as `h=`.
   defp vimeo(%URI{path: path, query: query}) do
     segments = String.split(path || "", "/", trim: true)
     query_hash = query && URI.decode_query(query)["h"]
 
-    case Enum.drop_while(segments, &(not Regex.match?(~r/^\d+$/, &1))) do
-      [id, path_hash | _] -> vimeo_ok(id, vimeo_hash(path_hash) || vimeo_hash(query_hash))
-      [id] -> vimeo_ok(id, vimeo_hash(query_hash))
-      [] -> :error
+    case segments do
+      [id, path_hash] ->
+        if numeric?(id),
+          do: vimeo_ok(id, vimeo_hash(path_hash) || vimeo_hash(query_hash)),
+          else: vimeo_last(segments, query_hash)
+
+      _ ->
+        vimeo_last(segments, query_hash)
     end
   end
+
+  defp vimeo_last(segments, query_hash) do
+    case segments |> Enum.filter(&numeric?/1) |> List.last() do
+      nil -> :error
+      id -> vimeo_ok(id, vimeo_hash(query_hash))
+    end
+  end
+
+  defp numeric?(segment), do: Regex.match?(~r/^\d+$/, segment)
 
   defp vimeo_hash(hash) when is_binary(hash) do
     if Regex.match?(~r/^[0-9a-f]{6,20}$/, hash), do: hash
@@ -270,7 +313,7 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Video do
   defp render_file(assigns, src, attributes) do
     assigns =
       assigns
-      |> assign(:src, src)
+      |> assign(:src, with_start(src, parse_offset(Map.get(attributes, "start"))))
       |> assign(:caption, caption(assigns, attributes))
       |> assign(:autoplay, truthy?(Map.get(attributes, "autoplay")))
       # A browser only autoplays a muted video, so autoplay implies muted.
@@ -300,6 +343,15 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Components.Video do
     </figure>
     """
   end
+
+  # `start` on a file: a media fragment (`#t=<seconds>`), which every
+  # browser's player seeks to. It replaces a fragment the address had.
+  defp with_start(src, seconds) when is_integer(seconds) and seconds > 0 do
+    [base | _] = String.split(src, "#", parts: 2)
+    base <> "#t=" <> Integer.to_string(seconds)
+  end
+
+  defp with_start(src, _seconds), do: src
 
   defp render_vimeo(assigns, embed, attributes) do
     assigns =

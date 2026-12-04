@@ -62,12 +62,59 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.VideoComponentTest do
       end
     end
 
+    test "refuses a link a browser would read as another site's" do
+      for url <- [
+            "/\\evil.example/a.mp4",
+            "/\\/evil.example/a.mp4",
+            "/\t/evil.example/a.mp4",
+            "/\n/evil.example/a.mp4",
+            "/ /evil.example/a.mp4",
+            "/media/cl ip.mp4",
+            "/media/clip.mp4\u0000",
+            "https://cdn.example.com\\@evil.example/a.mp4",
+            "https://cdn.example.com/a\tb.mp4"
+          ] do
+        assert Video.classify(url) == :error, inspect(url)
+      end
+
+      # An encoded backslash is a path on this site, not a host.
+      assert {:file, "/%5Cevil.example/a.mp4", _} = Video.classify("/%5Cevil.example/a.mp4")
+    end
+
+    test "a root-relative file is read by its path, a query or fragment after it" do
+      assert {:file, "/clip.mp4?x=1", _} = Video.classify("/clip.mp4?x=1")
+      assert {:file, "/clip.mp4#t", _} = Video.classify("/clip.mp4#t")
+      assert Video.classify("/clip.html?name=clip.mp4") == :error
+      assert Video.classify("/clip.html#clip.mp4") == :error
+    end
+
+    test "a Vimeo video is the last number in the path, not a channel's or album's" do
+      for {url, id} <- [
+            {"https://vimeo.com/channels/123/76979871", "76979871"},
+            {"https://vimeo.com/groups/shortfilms/videos/76979871", "76979871"},
+            {"https://vimeo.com/showcase/123/video/76979871", "76979871"},
+            {"https://vimeo.com/album/123/video/76979871", "76979871"},
+            {"https://player.vimeo.com/video/76979871", "76979871"}
+          ] do
+        assert Video.classify(url) == {:vimeo, id, "https://vimeo.com/" <> id}, url
+      end
+
+      # A hash rides the path only as `<id>/<hash>`; elsewhere as `h=`.
+      assert Video.classify("https://vimeo.com/showcase/123/video/76979871?h=abc123ff") ==
+               {:vimeo, "76979871", "https://vimeo.com/76979871/abc123ff"}
+
+      assert Video.classify("https://vimeo.com/76979871/12345678") ==
+               {:vimeo, "76979871", "https://vimeo.com/76979871/12345678"}
+    end
+
     test "start_seconds/1 reads YouTube's t= forms" do
       assert Video.start_seconds("https://youtu.be/x?t=90") == 90
       assert Video.start_seconds("https://youtu.be/x?t=1m30s") == 90
       assert Video.start_seconds("https://youtu.be/x?t=1h2m3s") == 3723
       assert Video.start_seconds("https://youtu.be/x") == nil
       assert Video.start_seconds("https://youtu.be/x?t=soon") == nil
+      # An unreadable `t` does not hide a readable `start`.
+      assert Video.start_seconds("https://youtu.be/x?t=soon&start=42") == 42
     end
   end
 
@@ -108,6 +155,25 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.VideoComponentTest do
       assert html =~ "autoplay"
       assert html =~ "muted"
       assert html =~ "loop"
+    end
+
+    test "start on a file seeks through a media fragment" do
+      html = Renderer.render_markdown(~s|<Video url="/media/clip.mp4" start="90" />|)
+      assert html =~ ~s|<video src="/media/clip.mp4#t=90"|
+
+      html = Renderer.render_markdown(~s|<Video url="/media/clip.mp4#t=5" start="1m" />|)
+      assert html =~ ~s|<video src="/media/clip.mp4#t=60"|
+
+      html = Renderer.render_markdown(~s|<Video url="/media/clip.mp4" start="soon" />|)
+      assert html =~ ~s|<video src="/media/clip.mp4" |
+    end
+
+    test "start on an uploaded file follows its signed address" do
+      uuid = "0198a5f0-0000-7000-8000-000000000001"
+      html = Renderer.render_markdown(~s|<Video file_uuid="#{uuid}" start="30" />|)
+      assert [_, src] = Regex.run(~r/<video src="([^"]+)"/, html)
+      assert src =~ uuid
+      assert String.ends_with?(src, "#t=30")
     end
 
     test "an unplayable link keeps core's message" do
