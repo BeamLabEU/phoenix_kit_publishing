@@ -144,11 +144,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
 
   use PhoenixKitPublishing.LiveCase
 
+  alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Settings
   alias PhoenixKitPublishing.Test.PublicUrlHook
+  alias PhoenixKitPublishing.Test.Repo, as: TestRepo
+
+  @ann "019cce93-0000-7000-8000-0000000c0aa1"
+  @ben "019cce93-0000-7000-8000-0000000c0bb2"
 
   setup do
     {:ok, _} = Settings.update_boolean_setting("languages_enabled", false)
@@ -211,6 +216,89 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
       assert conn
              |> mount("/admin/publishing")
              |> has_element?("a[aria-label='View public site']")
+    end
+  end
+
+  describe "the editor's Public URL follows the slug" do
+    setup do
+      for {uuid, email} <- [{@ann, "ann-url@example.com"}, {@ben, "ben-url@example.com"}] do
+        TestRepo.query!(
+          """
+          INSERT INTO phoenix_kit_users (uuid, email, first_name, hashed_password, inserted_at, updated_at)
+          VALUES ($1::uuid, $2, 'X', 'x', now(), now())
+          ON CONFLICT (email) DO NOTHING
+          """,
+          [Ecto.UUID.dump!(uuid), email]
+        )
+      end
+
+      :ok
+    end
+
+    defp public_url_of(view), do: :sys.get_state(view.pid).socket.assigns.public_url
+
+    defp editor_as(conn, group, post, user_uuid) do
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope(user_uuid: user_uuid))
+        |> live("/admin/publishing/#{group["slug"]}/#{post.uuid}/edit")
+
+      view
+    end
+
+    test "after a save that settles another slug", %{conn: conn, group: group, post: post} do
+      {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
+
+      {:ok, _} =
+        Settings.update_json_setting("languages_config", %{
+          "languages" => [
+            %{"code" => "en", "name" => "English", "is_default" => true, "is_enabled" => true},
+            %{"code" => "de", "name" => "German", "is_default" => false, "is_enabled" => true}
+          ]
+        })
+
+      {:ok, _} = Publishing.add_language_to_post(group["slug"], post.uuid, "de", 1)
+      {:ok, german} = Publishing.read_post_by_uuid(post.uuid, "de", 1)
+
+      {:ok, _} =
+        Publishing.update_post(group["slug"], german, %{"title" => "Chor", "url_slug" => "chor"},
+          publish: false
+        )
+
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope(user_uuid: @ann))
+        |> live("/admin/publishing/#{group["slug"]}/#{post.uuid}/edit?lang=de&v=1")
+
+      # An emptied url_slug saves as the title's.
+      render_change(view, "update_meta", %{"title" => "Chorleiter", "_target" => ["title"]})
+      render_change(view, "update_meta", %{"url_slug" => "", "_target" => ["url_slug"]})
+      _ = render_click(view, "save", %{})
+
+      assert :sys.get_state(view.pid).socket.assigns.post.url_slug == "chorleiter"
+      assert public_url_of(view) =~ "/chorleiter"
+    end
+
+    test "after regenerating the slug", %{conn: conn, group: group, post: post} do
+      view = editor_as(conn, group, post, @ann)
+      render_change(view, "update_meta", %{"title" => "Choir leader", "_target" => ["title"]})
+      _ = render_click(view, "regenerate_slug", %{})
+
+      assert :sys.get_state(view.pid).socket.assigns.form["slug"] == "choir-leader"
+      assert public_url_of(view) =~ "/#{group["slug"]}/choir-leader"
+    end
+
+    test "after a colleague renames the slug", %{conn: conn, group: group, post: post} do
+      ann = editor_as(conn, group, post, @ann)
+      ben = editor_as(build_conn(), group, post, @ben)
+
+      render_change(ben, "update_meta", %{"slug" => "moved-master", "_target" => ["slug"]})
+      _ = render_click(ben, "save", %{})
+      assert :sys.get_state(ben.pid).socket.assigns.post.slug == "moved-master"
+      _ = render(ann)
+
+      assert :sys.get_state(ann.pid).socket.assigns.post.slug == "moved-master"
+      assert public_url_of(ann) =~ "/#{group["slug"]}/moved-master"
     end
   end
 

@@ -46,6 +46,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
 
   require Logger
 
@@ -1262,6 +1263,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     socket
     |> assign(:post, keep_body(fresh, post))
     |> assign(:db_post_slug, fresh[:slug])
+    # A colleague's slug rename moves the public link too.
+    |> assign(
+      :public_url,
+      Helpers.build_public_url(fresh, fresh[:language] || assigns[:current_language])
+    )
     |> Forms.assign_form_with_tracking(merged)
     |> assign(:available_languages, fresh.available_languages)
     |> assign(:version_statuses, fresh[:version_statuses] || assigns[:version_statuses])

@@ -1046,12 +1046,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
       has_changes = Collaborative.pending?(socket, new_form)
 
+      # The public link follows the new slug as it does a typed one
+      # (`update_meta`).
+      {updated_post, public_url} =
+        update_post_from_form(
+          socket.assigns.post,
+          new_form,
+          Helpers.editor_language(socket.assigns),
+          socket.assigns[:db_post_slug]
+        )
+
       # Marking dirty without arming autosave meant the regenerated slug sat
       # unsaved until the writer happened to type elsewhere — the same hole
       # clear_audio had.
       socket =
         socket
         |> assign(:form, new_form)
+        |> assign(:post, updated_post)
+        |> assign(:public_url, public_url)
         |> assign(:has_pending_changes, has_changes)
 
       socket = if has_changes, do: schedule_autosave(socket), else: socket

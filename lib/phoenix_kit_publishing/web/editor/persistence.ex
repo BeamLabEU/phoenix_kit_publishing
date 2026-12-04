@@ -862,6 +862,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       |> Phoenix.Component.assign(:post, refreshed_post)
       |> Editor.assign_page_trail(refreshed_post)
       |> Phoenix.Component.assign(:db_post_slug, refreshed_post[:slug])
+      # The save may have settled another slug than the one typed (an
+      # emptied url_slug takes the title's): the link follows the stored one.
+      |> Phoenix.Component.assign(
+        :public_url,
+        Helpers.build_public_url(refreshed_post, refreshed_post[:language] || current_language)
+      )
       |> Forms.assign_form_with_tracking(form)
       |> then(&if(is_binary(&1.assigns[:sent_body]), do: Collaborative.load_stash(&1), else: &1))
       |> Phoenix.Component.assign(:sent_body, nil)
