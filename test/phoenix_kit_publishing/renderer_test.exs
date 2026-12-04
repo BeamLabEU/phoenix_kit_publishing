@@ -173,6 +173,58 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
     end
   end
 
+  # Leaf writes an empty line of the editor as `&nbsp;` on a line of its own
+  # (the proposed Leaf fix for dropped empty paragraphs); such a paragraph
+  # must reach the page as a gap of its own, keep its height (a paragraph
+  # holding U+00A0 gets the normal paragraph classes) and survive the
+  # sanitiser.
+  describe "render_markdown/1 keeps `&nbsp;` paragraphs" do
+    test "each `&nbsp;` paragraph renders as its own styled paragraph" do
+      html = Renderer.render_markdown("One.\n\n&nbsp;\n\n&nbsp;\n\nTwo.")
+
+      assert length(Regex.scan(~r/<p class="[^"]*my-4[^"]*">\x{00A0}<\/p>/u, html)) == 2
+      assert html =~ "One."
+      assert html =~ "Two."
+    end
+
+    test "a body without them renders as before" do
+      refute Renderer.render_markdown("One.\n\nTwo.") =~ "\u00A0"
+    end
+  end
+
+  describe "render_markdown/1 renders spoilers" do
+    test "`||text||` is hidden behind a spoiler span" do
+      html = Renderer.render_markdown("one ||two|| three")
+
+      assert html =~ ~r{<span class="pk-spoiler [^"]*">two</span>}
+      refute html =~ "||"
+    end
+
+    test "inside code it stays code" do
+      html = Renderer.render_markdown("use `a||b||c` and\n\n```\n||x||\n```")
+
+      refute html =~ "pk-spoiler"
+      assert html =~ "a||b||c"
+      assert html =~ "||x||"
+    end
+
+    test "pipes that are not a pair, or hug whitespace, stay text" do
+      assert Renderer.render_markdown("a || b") =~ "a || b"
+      refute Renderer.render_markdown("a || b ||") =~ "pk-spoiler"
+    end
+
+    test "a table's cell pipes are not spoilers" do
+      html = Renderer.render_markdown("| a | b |\n|---|---|\n| 1 | 2 |")
+      assert html =~ "<table"
+      refute html =~ "pk-spoiler"
+    end
+
+    test "the spoiler's markup is not escaped by the sanitiser" do
+      html = Renderer.render_markdown("||<b>bold</b> secret|| and ||plain||")
+      assert html =~ ~r{<span class="pk-spoiler [^"]*">plain</span>}
+    end
+  end
+
   # ============================================================================
   # Edge Cases
   # ============================================================================

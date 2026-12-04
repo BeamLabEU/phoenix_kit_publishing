@@ -56,7 +56,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   #      kind instead of ending at it.
   # v12: `<Image dark_src|dark_file_uuid>` renders a light/dark pair plus its
   #      stylesheet; a cached v11 entry would keep showing the light image only.
-  @cache_version "v13"
+  # v13: (undocumented above).
+  # v14: `||text||` renders as a spoiler (Leaf's toolbar writes it); a cached
+  #      v13 entry would keep showing the pipes.
+  @cache_version "v14"
 
   @generated_styles_key :pk_publishing_generated_styles
 
@@ -1135,6 +1138,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
       {:ok, html} ->
         html
         |> Sanitizer.author()
+        |> render_spoilers()
         |> add_tailwind_classes()
 
       {:error, _reason} ->
@@ -1146,6 +1150,50 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
         ~s(<p class="text-error">) <> escaped <> ~s(</p>)
     end
   end
+
+  # `||text||` — the spoiler Leaf's toolbar writes (Discord's syntax; comrak
+  # has no extension for it, so it arrives as text). Hidden behind a block of
+  # colour until hovered or focused. Only text outside tags and outside
+  # `<code>`/`<pre>` is touched: a spoiler inside a code span is code, and a
+  # pair split by a tag (`||a **b**||`) stays text, as Leaf's own render does.
+  @spoiler_classes "rounded px-0.5 bg-base-content text-base-content " <>
+                     "hover:bg-transparent hover:text-inherit transition-colors"
+  @spoiler_re ~r/\|\|(?=\S)(.+?)(?<=\S)\|\|/s
+  @spoiler_split_re ~r/(<[^>]*>)/
+  @code_open_re ~r/^<(code|pre)\b/i
+  @code_close_re ~r/^<\/(code|pre)>/i
+
+  @doc false
+  @spec render_spoilers(String.t()) :: String.t()
+  def render_spoilers(html) when is_binary(html) do
+    if String.contains?(html, "||") do
+      html
+      |> then(&Regex.split(@spoiler_split_re, &1, include_captures: true))
+      |> Enum.map_reduce(0, &spoiler_chunk/2)
+      |> elem(0)
+      |> IO.iodata_to_binary()
+    else
+      html
+    end
+  end
+
+  # `depth`: how many `<code>`/`<pre>` the chunk sits inside.
+  defp spoiler_chunk(chunk, depth) do
+    cond do
+      Regex.match?(@code_open_re, chunk) -> {chunk, depth + 1}
+      Regex.match?(@code_close_re, chunk) -> {chunk, max(depth - 1, 0)}
+      String.starts_with?(chunk, "<") or depth > 0 -> {chunk, depth}
+      true -> {spoiler_text(chunk), depth}
+    end
+  end
+
+  defp spoiler_text(text),
+    do:
+      Regex.replace(
+        @spoiler_re,
+        text,
+        ~s(<span class="pk-spoiler #{@spoiler_classes}">\\1</span>)
+      )
 
   defp normalize_markdown(content) when is_binary(content) do
     # Apply the prose normalizers ONLY outside code regions. Run over the whole
