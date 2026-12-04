@@ -1761,7 +1761,10 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     base = [
       effective_status: @status_published,
       effective_published_at: live.published_at,
-      effective_live_version: live.version_number
+      effective_live_version: live.version_number,
+      # The row's Featured marker and the list's Feature/Unfeature act on
+      # the version readers see; the mapped latest revision may differ.
+      effective_featured: PublishingVersion.get_featured(live)
     ]
 
     live_contents = Map.get(all_contents_by_version, live.uuid, [])
