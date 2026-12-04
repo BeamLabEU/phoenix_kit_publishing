@@ -184,5 +184,7 @@ end
 # Integration tests are excluded only when the database cannot be reached. Every
 # core API the suite probes for ships in the locked core, so nothing else is
 # excluded.
-exclude = if(repo_available, do: [], else: [:integration])
+# `:collab_bench` is a measurement, not a test (collab_perf_bench_test.exs):
+# run it with `--only collab_bench`.
+exclude = if(repo_available, do: [:collab_bench], else: [:integration, :collab_bench])
 ExUnit.start(exclude: exclude)
