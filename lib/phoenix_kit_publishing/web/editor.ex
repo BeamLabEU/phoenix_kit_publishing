@@ -63,6 +63,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   alias PhoenixKit.Modules.Publishing.Web.Editor.Translation
   alias PhoenixKit.Modules.Publishing.Web.Editor.Versions
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
+  alias PhoenixKit.Modules.Publishing.Web.PostEditors
   alias PhoenixKit.Utils.Date, as: UtilsDate
 
   # Import publishing-specific components
@@ -3624,6 +3625,57 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # Issue #54: a slug change on a post that has been public moves a live URL,
   # so the writer sees it before saving. The old slug is filed under
   # previous_url_slugs by the save and 301s to the new one.
+  # The faces of the other people in one language of this version, on the
+  # language line. A click goes to that language; in the language being
+  # edited (the same document) they are only shown. With `show_code` the
+  # language's code follows the faces (a language the line does not name).
+  attr :lang, :string, required: true
+  attr :faces, :list, required: true
+  attr :current_language, :string, default: nil
+  attr :scope, :any, default: nil
+  attr :show_code, :boolean, default: false
+
+  defp language_people(assigns) do
+    ~H"""
+    <span
+      :if={@faces != [] and @lang == @current_language}
+      id={"language-people-#{@lang}"}
+      data-language-editors={@lang}
+      class="inline-flex items-center gap-1 py-0.5"
+      title={language_people_title(@lang, @faces)}
+    >
+      <.editor_faces people={@faces} scope={@scope} size="xs" />
+      <span :if={@show_code} class="text-xs font-medium text-base-content/60">
+        {String.upcase(@lang)}
+      </span>
+    </span>
+    <button
+      :if={@faces != [] and @lang != @current_language}
+      type="button"
+      id={"language-people-#{@lang}"}
+      data-language-editors={@lang}
+      phx-click={switch_lang_js(@lang, @current_language)}
+      class={[
+        "inline-flex items-center gap-1 rounded-full py-0.5 hover:bg-base-200 transition-colors",
+        if(@show_code, do: "pl-0.5 pr-2", else: "px-0.5")
+      ]}
+      title={language_people_title(@lang, @faces)}
+    >
+      <.editor_faces people={@faces} scope={@scope} size="xs" />
+      <span :if={@show_code} class="text-xs font-medium text-base-content/60">
+        {String.upcase(@lang)}
+      </span>
+    </button>
+    """
+  end
+
+  defp language_people_title(lang, faces) do
+    gettext("Editing %{language}: %{names}",
+      language: String.upcase(lang),
+      names: Enum.map_join(faces, ", ", & &1.name)
+    )
+  end
+
   attr :post, :map, required: true
   attr :saved, :string, default: nil
   attr :current, :string, default: nil
@@ -3774,11 +3826,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     edit_disabled? = assigns[:readonly?] == true or assigns[:translation_locked?] == true
     leaf_collab = assigns[:leaf_collab]
     {leaf_content, pin} = leaf_content(assigns, leaf_collab)
+    others = Collaborative.others(assigns)
 
-    %{
+    assigns
+    |> language_line(others)
+    |> Map.merge(%{
       edit_disabled?: edit_disabled?,
       save_disabled?: edit_disabled? or assigns[:is_autosaving] == true,
-      collab_others: Collaborative.others(assigns),
+      collab_others: others,
       # One enabled language (or the Languages module off): nothing to
       # translate to, so the language-only controls and texts go.
       multilingual?: multilingual?(assigns),
@@ -3793,6 +3848,38 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       ai_translate_disabled?: ai_translate_disabled?(assigns),
       version_to_archive: version_to_be_archived(assigns),
       full_public_url: PublicUrl.absolute(assigns[:public_url], assigns[:endpoint_url])
+    })
+  end
+
+  # The language line above the title: the post's languages and, beside
+  # them, the other people in this version. On a core whose language
+  # switcher has the `:item_extra` slot each face sits right after the
+  # language that person is in (`@language_faces_on_line?`, read in the
+  # slot from `@collab_others.languages`); a language the line does not
+  # show, and every other language on an older core, gets a face button
+  # after the line (`@languages_elsewhere`, `[{code, faces}]`).
+  defp language_line(assigns, others) do
+    enabled = assigns[:all_enabled_languages] || []
+    post = assigns[:post]
+    current = assigns[:current_language]
+
+    line? =
+      is_map(post) and
+        (length(enabled) > 1 or assigns[:current_language_enabled] == false or
+           assigns[:current_language_known] == false)
+
+    languages = if line?, do: build_editor_languages(post, enabled, current), else: []
+    on_line? = line? and PostEditors.language_slot?()
+    shown = if on_line?, do: [current | Enum.map(languages, & &1.code)], else: [current]
+
+    %{
+      language_line?: line?,
+      editor_languages: languages,
+      language_faces_on_line?: on_line?,
+      languages_elsewhere:
+        others.languages
+        |> Map.drop(shown)
+        |> Enum.sort_by(fn {lang, _} -> lang end)
     }
   end
 
@@ -4489,52 +4576,54 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             <%!-- Language Switcher (inside content area). Beside it, the faces
                   of whoever is editing another language of this version — a
                   click goes there. --%>
-            <%= if length(@all_enabled_languages) > 1 or not @current_language_enabled or not @current_language_known do %>
-              <% all_languages =
-                build_editor_languages(
-                  @post,
-                  @all_enabled_languages,
-                  @current_language
-                ) %>
-              <div class="flex items-center gap-2 flex-wrap">
+            <div :if={@language_line?} class="flex items-center gap-2 flex-wrap" id="editor-language-line">
+              <%= if @language_faces_on_line? do %>
+                <PostEditors.switcher_with_extra
+                  languages={@editor_languages}
+                  switcher={
+                    %{
+                      current_language: @current_language,
+                      show_status: true,
+                      show_add: true,
+                      on_click_js: &switch_lang_js(&1, @current_language),
+                      size: :sm
+                    }
+                  }
+                >
+                  <:item_extra :let={lang}>
+                    <.language_people
+                      lang={lang.code}
+                      faces={Map.get(@collab_others.languages, lang.code, [])}
+                      current_language={@current_language}
+                      scope={@phoenix_kit_current_scope}
+                    />
+                  </:item_extra>
+                </PostEditors.switcher_with_extra>
+              <% else %>
                 <.language_switcher
-                  languages={all_languages}
+                  languages={@editor_languages}
                   current_language={@current_language}
                   show_status={true}
                   show_add={true}
                   on_click_js={&switch_lang_js(&1, @current_language)}
                   size={:sm}
                 />
-                <% language_faces =
-                  @collab_others.languages
-                  |> Map.delete(@current_language)
-                  |> Enum.sort_by(fn {lang, _} -> lang end) %>
-                <span
-                  :if={language_faces != []}
-                  class="w-px h-4 bg-base-content/15"
-                  aria-hidden="true"
-                >
-                </span>
-                <button
-                  :for={{lang, faces} <- language_faces}
-                  type="button"
-                  id={"language-people-#{lang}"}
-                  phx-click={switch_lang_js(lang, @current_language)}
-                  class="inline-flex items-center gap-1 rounded-full pl-0.5 pr-2 py-0.5 hover:bg-base-200 transition-colors"
-                  title={
-                    gettext("Editing %{language}: %{names}",
-                      language: String.upcase(lang),
-                      names: Enum.map_join(faces, ", ", & &1.name)
-                    )
-                  }
-                >
-                  <.editor_faces people={faces} scope={@phoenix_kit_current_scope} size="xs" />
-                  <span class="text-xs font-medium text-base-content/60">
-                    {String.upcase(lang)}
-                  </span>
-                </button>
-              </div>
-            <% end %>
+              <% end %>
+              <span
+                :if={@languages_elsewhere != []}
+                class="w-px h-4 bg-base-content/15"
+                aria-hidden="true"
+              >
+              </span>
+              <.language_people
+                :for={{lang, faces} <- @languages_elsewhere}
+                lang={lang}
+                faces={faces}
+                current_language={@current_language}
+                scope={@phoenix_kit_current_scope}
+                show_code
+              />
+            </div>
 
             <div class="space-y-3">
                 <%!-- Title: set like the page's own title, not a boxed field --%>

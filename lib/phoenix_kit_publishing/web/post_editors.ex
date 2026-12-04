@@ -24,6 +24,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
   import PhoenixKit.Modules.Publishing.Web.Components.EditorFaces, only: [editor_faces: 1]
 
   alias PhoenixKit.Modules.Publishing.PresenceHelpers
+  alias PhoenixKitWeb.Components.LanguageSwitcher
+
+  import PhoenixKitWeb.Components.LanguageSwitcher, only: [language_switcher: 1]
+
+  @language_switcher LanguageSwitcher
 
   @doc """
   Assigns `@post_editors` (`%{faces_by_post, users}`) and keeps it current.
@@ -218,6 +223,38 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
       <.editor_faces people={@people} scope={@scope} size="xs" />
       <span :if={@show_code and @language} class="font-mono">{String.upcase(@language)}</span>
     </span>
+    """
+  end
+
+  @doc """
+  Whether core's `language_switcher` takes the `:item_extra` slot (core
+  after 3.10), so faces can sit beside each language. The slot is handed
+  on in a dynamic attribute map by `switcher_with_extra/1`, so an older
+  core never sees it named.
+  """
+  @spec language_slot?() :: boolean()
+  def language_slot? do
+    Code.ensure_loaded?(@language_switcher) and
+      function_exported?(@language_switcher, :language_switcher_slots, 0) and
+      :item_extra in core_switcher_slots()
+  end
+
+  # Never named at compile time: an older core has no such function.
+  # credo:disable-for-next-line Credo.Check.Refactor.Apply
+  defp core_switcher_slots, do: apply(@language_switcher, :language_switcher_slots, [])
+
+  @doc """
+  Core's `language_switcher/1` with an `:item_extra` slot, passed in the
+  attribute map so the call compiles on a core without the slot. Only
+  for when `language_slot?/0` holds.
+  """
+  attr :languages, :list, required: true
+  attr :switcher, :map, default: %{}, doc: "the switcher's other attributes"
+  slot :item_extra, required: true
+
+  def switcher_with_extra(assigns) do
+    ~H"""
+    <.language_switcher languages={@languages} {Map.put(@switcher, :item_extra, @item_extra)} />
     """
   end
 end

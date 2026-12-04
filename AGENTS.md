@@ -500,7 +500,11 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   topic: faces beside each language and version in the editor
   (`EditorFaces`, core's `user_avatar_group/1` when the loaded core has
   it, else a `user_avatar/1` stack), and on the group's post list
-  (`Web.PostEditors`). Read-only now means only a version deleted under the
+  (`Web.PostEditors`). On the language line (editor and list) each face
+  sits right after its language through core's `language_switcher`
+  `:item_extra` slot, feature-detected by `PostEditors.language_slot?/0`
+  and passed in an attribute map (`PostEditors.switcher_with_extra/1`), so
+  a core without the slot compiles and keeps the faces after the line. Read-only now means only a version deleted under the
   editor; `translation_locked?` still pauses editing while an AI
   translation writes the document.
 - **Admin LiveView assigns available on every admin page:**
@@ -1373,10 +1377,11 @@ newest-created release as Latest and demotes the current one.
   `enabled_language_codes/0`) answer the same question with different tie-breaks;
   a `Languages.resolve_in/3` with a `:tie_break` opt would close it. Trigger: the
   next refactor touching either layer.
-- **Faces inside the language tabs.** Core's `language_switcher/1` has no
-  per-language slot, so the editor draws the faces of whoever edits another
-  language as a chip beside the switcher (`#language-people-<code>`). A
-  slot in core would put them on the tab itself.
+- **Drop the editor's and the post list's language-line fallback** once the
+  core floor has `language_switcher`'s `:item_extra` slot
+  (`PostEditors.language_slot?/0`): on an older core the editor draws the
+  faces of whoever edits another language as a chip after the switcher
+  (`#language-people-<code>` with the code), the list beside the title.
 - **Centralize the `"published"` status string** (~75 sites across
   `db_storage.ex`, `stale_fixer.ex`, `versions.ex`, controllers and LVs) into
   `Constants.status_published/0`. Use `ast-grep`; missing one of 75 by hand is

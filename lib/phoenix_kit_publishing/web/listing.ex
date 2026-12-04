@@ -1518,7 +1518,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
               />
             <% @language_faces? -> %>
               <%!-- Each editor's face beside the language they are in. --%>
-              <.switcher_with_extra
+              <PostEditors.switcher_with_extra
                 languages={@languages}
                 switcher={%{show_status: true, show_add: true, on_click: "language_action", size: :sm}}
               >
@@ -1529,7 +1529,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                     scope={@scope}
                   />
                 </:item_extra>
-              </.switcher_with_extra>
+              </PostEditors.switcher_with_extra>
               <PostEditors.language_faces
                 :for={{language, people} <- @editors_elsewhere}
                 people={people}
@@ -1707,32 +1707,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     )
   end
 
-  @language_switcher LanguageSwitcher
-
   @doc false
-  # Whether core's `language_switcher` takes the `:item_extra` slot (core
-  # after 3.7). The slot is handed on in a dynamic attribute map by
-  # `switcher_with_extra/1`, so an older core never sees it named.
+  # Kept for callers and tests that asked the list page; the check lives
+  # with the faces in `PostEditors`.
   @spec language_slot?() :: boolean()
-  def language_slot? do
-    Code.ensure_loaded?(@language_switcher) and
-      function_exported?(@language_switcher, :language_switcher_slots, 0) and
-      :item_extra in core_switcher_slots()
-  end
-
-  # Never named at compile time: an older core has no such function.
-  # credo:disable-for-next-line Credo.Check.Refactor.Apply
-  defp core_switcher_slots, do: apply(@language_switcher, :language_switcher_slots, [])
-
-  attr :languages, :list, required: true
-  attr :switcher, :map, default: %{}, doc: "the switcher's other attributes"
-  slot :item_extra, required: true
-
-  defp switcher_with_extra(assigns) do
-    ~H"""
-    <.language_switcher languages={@languages} {Map.put(@switcher, :item_extra, @item_extra)} />
-    """
-  end
+  defdelegate language_slot?, to: PostEditors
 
   @doc false
   @spec status_menus?() :: boolean()
