@@ -38,7 +38,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
       Publishing.update_post(
         group["slug"],
         post,
-        %{"content" => "Hello there.", "status" => "draft"}, publish: false)
+        %{"content" => "Hello there.", "status" => "draft"},
+        publish: false
+      )
 
     %{slug: group["slug"], uuid: post[:uuid]}
   end
