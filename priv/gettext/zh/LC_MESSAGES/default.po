@@ -45,7 +45,7 @@ msgid "%{count} post"
 msgid_plural "%{count} posts"
 msgstr[0] "%{count} 篇帖子"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1418
+#: lib/phoenix_kit_publishing/web/listing.ex:1419
 #, elixir-autogen, elixir-format
 msgid "%{count} version"
 msgid_plural "%{count} versions"
@@ -647,7 +647,7 @@ msgstr "复制版本 %{version} 的所有内容和翻译"
 #: lib/phoenix_kit_publishing/web/editor.ex:300
 #: lib/phoenix_kit_publishing/web/html.ex:845
 #: lib/phoenix_kit_publishing/web/html.ex:2242
-#: lib/phoenix_kit_publishing/web/listing.ex:1512
+#: lib/phoenix_kit_publishing/web/listing.ex:1530
 #: lib/phoenix_kit_publishing/web/post_show.ex:191
 #, elixir-autogen, elixir-format
 msgid "Edit"
@@ -1082,14 +1082,14 @@ msgstr "模式"
 msgid "Move this group to trash?"
 msgstr "将此分组移至回收站？"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1565
+#: lib/phoenix_kit_publishing/web/listing.ex:1590
 #, elixir-autogen, elixir-format
 msgid "Move this post to trash?"
 msgstr "将此帖子移至回收站？"
 
 #: lib/phoenix_kit_publishing/web/index.ex:663
 #: lib/phoenix_kit_publishing/web/index.ex:664
-#: lib/phoenix_kit_publishing/web/listing.ex:1567
+#: lib/phoenix_kit_publishing/web/listing.ex:1592
 #, elixir-autogen, elixir-format
 msgid "Move to trash"
 msgstr "移至回收站"
@@ -1372,7 +1372,7 @@ msgid "Posts, news articles, and updates. Items called \"%{plural}\"."
 msgstr "帖子、新闻文章和动态。条目称为“%{plural}”。"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:3579
-#: lib/phoenix_kit_publishing/web/listing.ex:1523
+#: lib/phoenix_kit_publishing/web/listing.ex:1541
 #: lib/phoenix_kit_publishing/web/post_show.ex:198
 #: lib/phoenix_kit_publishing/web/preview.ex:33
 #, elixir-autogen, elixir-format
@@ -1568,13 +1568,13 @@ msgstr "未找到资源"
 
 #: lib/phoenix_kit_publishing/web/index.ex:675
 #: lib/phoenix_kit_publishing/web/index.ex:681
-#: lib/phoenix_kit_publishing/web/listing.ex:1508
+#: lib/phoenix_kit_publishing/web/listing.ex:1526
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "恢复"
 
 #: lib/phoenix_kit_publishing/web/index.ex:674
-#: lib/phoenix_kit_publishing/web/listing.ex:1500
+#: lib/phoenix_kit_publishing/web/listing.ex:1518
 #, elixir-autogen, elixir-format
 msgid "Restoring…"
 msgstr "正在恢复…"
@@ -2000,7 +2000,7 @@ msgid "Trashed"
 msgstr "已移至回收站"
 
 #: lib/phoenix_kit_publishing/web/index.ex:658
-#: lib/phoenix_kit_publishing/web/listing.ex:1564
+#: lib/phoenix_kit_publishing/web/listing.ex:1589
 #, elixir-autogen, elixir-format
 msgid "Trashing…"
 msgstr "正在移至回收站…"
@@ -2102,7 +2102,7 @@ msgstr "未保存的草稿"
 msgid "Untitled"
 msgstr "无标题"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1385
+#: lib/phoenix_kit_publishing/web/listing.ex:1386
 #, elixir-autogen, elixir-format
 msgid "Untitled post"
 msgstr "无标题帖子"
@@ -3796,7 +3796,7 @@ msgstr "该帖子没有线上版本"
 msgid "The post has no version"
 msgstr "该帖子没有版本"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1503
+#: lib/phoenix_kit_publishing/web/listing.ex:1521
 #, elixir-autogen, elixir-format
 msgid "This post has a live version: restoring it puts it back on the public site. Restore?"
 msgstr "此帖子有线上版本：恢复后它将重新出现在公开网站上。确定恢复吗？"
@@ -4369,7 +4369,7 @@ msgstr "不可用"
 msgid "Note (optional)"
 msgstr "备注（可选）"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1405
+#: lib/phoenix_kit_publishing/web/listing.ex:1406
 #, elixir-autogen, elixir-format
 msgid "Only some readers can open this post"
 msgstr "只有部分读者可以打开这篇文章"
@@ -4391,7 +4391,7 @@ msgstr "密码"
 msgid "Preview as anonymous"
 msgstr "以匿名身份预览"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1408
+#: lib/phoenix_kit_publishing/web/listing.ex:1409
 #, elixir-autogen, elixir-format
 msgid "Protected"
 msgstr "受保护"
@@ -4684,12 +4684,12 @@ msgstr "正在编辑"
 msgid "someone"
 msgstr "某人"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1435
+#: lib/phoenix_kit_publishing/web/listing.ex:1436
 #, elixir-autogen, elixir-format
 msgid "Last edited by %{name}"
 msgstr "最后编辑：%{name}"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1428
+#: lib/phoenix_kit_publishing/web/listing.ex:1429
 #, elixir-autogen, elixir-format
 msgid "Updated"
 msgstr "更新于"
@@ -4851,17 +4851,17 @@ msgstr "未能保留你离开的文本中的最后一次修改。"
 msgid "The kept text was not put back: the text it would replace could not be kept as a copy first. Try again."
 msgstr "保留的文本未恢复：将被替换的文本未能先保留为副本。请重试。"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1558
+#: lib/phoenix_kit_publishing/web/listing.ex:1583
 #, elixir-autogen, elixir-format
 msgid "Archive"
 msgstr "归档"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1550
+#: lib/phoenix_kit_publishing/web/listing.ex:1575
 #, elixir-autogen, elixir-format
 msgid "Move to drafts"
 msgstr "移至草稿"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1517
+#: lib/phoenix_kit_publishing/web/listing.ex:1535
 #, elixir-autogen, elixir-format
 msgid "Overview"
 msgstr "概览"
@@ -4871,22 +4871,22 @@ msgstr "概览"
 msgid "Post"
 msgstr "文章"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1495
+#: lib/phoenix_kit_publishing/web/listing.ex:1513
 #, elixir-autogen, elixir-format
 msgid "Post actions"
 msgstr "文章操作"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1541
+#: lib/phoenix_kit_publishing/web/listing.ex:1566
 #, elixir-autogen, elixir-format
 msgid "Publish"
 msgstr "发布"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1550
+#: lib/phoenix_kit_publishing/web/listing.ex:1575
 #, elixir-autogen, elixir-format
 msgid "Unpublish"
 msgstr "取消发布"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1531
+#: lib/phoenix_kit_publishing/web/listing.ex:1549
 #, elixir-autogen, elixir-format
 msgid "View on site"
 msgstr "在网站上查看"
@@ -4901,3 +4901,9 @@ msgstr "仅受保护"
 #, elixir-autogen, elixir-format
 msgid "Show only protected posts: posts with access rules (signed-in readers, roles, chosen users, a password or secret links)"
 msgstr "仅显示受保护的文章：设有访问规则的文章（已登录读者、角色、指定用户、密码或秘密链接）"
+
+#: lib/phoenix_kit_publishing/web/listing.ex:1498
+#: lib/phoenix_kit_publishing/web/listing.ex:1555
+#, elixir-autogen, elixir-format
+msgid "Change status"
+msgstr "更改状态"

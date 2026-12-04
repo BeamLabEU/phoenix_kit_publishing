@@ -1382,6 +1382,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       assigns
       |> assign(:status, status)
       |> assign(:published, Constants.published?(status))
+      |> assign(:status_menus, status_menus?())
       |> assign(:title, post.metadata.title || gettext("Untitled post"))
       |> assign(:display_version, display_version)
       |> assign(:version_count, length(Map.get(post, :available_versions) || []))
@@ -1477,9 +1478,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       </.table_default_cell>
 
       <.table_default_cell>
-        <%!-- A badge, as on the kit's other lists; the status changes are
-          items of the row menu. Core colours "deleted" as an error, which a
-          trashed post is. --%>
+        <%!-- A badge, as on the kit's other lists. Core colours "deleted" as
+          an error, which a trashed post is. On a core with the row value
+          picker the badge opens the statuses (everything on a row
+          clickable, the boss 2026-11-02); on an older one it is plain and
+          the status changes are items of the row menu. --%>
         <span data-post-status={if @trashed, do: "trashed", else: @status}>
           <.status_badge
             :if={@trashed}
@@ -1487,7 +1490,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             label={status_label("trashed")}
             size={:sm}
           />
-          <.status_badge :if={not @trashed} status={@status} label={status_label(@status)} size={:sm} />
+          <%= cond do %>
+            <% @trashed -> %>
+            <% @status_menus -> %>
+              <.core_row_menu
+                id={"post-status-#{@post.uuid}"}
+                label={gettext("Change status")}
+                data-post-status-menu
+              >
+                <:trigger>
+                  <.status_badge status={@status} label={status_label(@status)} size={:sm} />
+                </:trigger>
+                <.status_choices post={@post} status={@status} />
+              </.core_row_menu>
+            <% true -> %>
+              <.status_badge status={@status} label={status_label(@status)} size={:sm} />
+          <% end %>
         </span>
       </.table_default_cell>
 
@@ -1532,8 +1550,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
               data-post-menu-public
             />
             <.table_row_menu_divider />
+            <.core_submenu
+              :if={@status_menus}
+              label={gettext("Change status")}
+              icon="hero-arrow-path"
+            >
+              <.status_choices post={@post} status={@status} />
+            </.core_submenu>
             <.table_row_menu_button
-              :if={not @published}
+              :if={not @status_menus and not @published}
               phx-click="change_status"
               phx-value-uuid={@post[:uuid]}
               phx-value-status="published"
@@ -1542,7 +1567,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
               variant="success"
             />
             <.table_row_menu_button
-              :if={@status != "draft"}
+              :if={not @status_menus and @status != "draft"}
               phx-click="change_status"
               phx-value-uuid={@post[:uuid]}
               phx-value-status="draft"
@@ -1550,7 +1575,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
               label={if @published, do: gettext("Unpublish"), else: gettext("Move to drafts")}
             />
             <.table_row_menu_button
-              :if={@status != "archived"}
+              :if={not @status_menus and @status != "archived"}
               phx-click="change_status"
               phx-value-uuid={@post[:uuid]}
               phx-value-status="archived"
@@ -1573,4 +1598,102 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     </.table_default_row>
     """
   end
+
+  # ── The row value picker (core's `table_row_menu` `:trigger` slot,
+  # `table_row_menu_submenu/1`, `table_row_menu_choice/1`) ───────────────
+  #
+  # Core 3.7 (this module's floor) has none of them, so they are detected at
+  # runtime and called through `apply/3`: a direct call, or a `:trigger`
+  # slot on `<.table_row_menu>`, would not compile warning-free against an
+  # older core. The three arrived together, so the two functions stand for
+  # the slot as well. Without them the badge is plain and the ⋮ menu keeps
+  # its flat Publish / Unpublish / Archive items.
+  @row_menu PhoenixKitWeb.Components.Core.TableRowMenu
+  @status_choices ~w(published draft archived)
+
+  @doc false
+  @spec status_menus?() :: boolean()
+  def status_menus? do
+    Code.ensure_loaded?(@row_menu) and
+      function_exported?(@row_menu, :table_row_menu_submenu, 1) and
+      function_exported?(@row_menu, :table_row_menu_choice, 1)
+  end
+
+  # Called through `apply/3`, so core's attribute defaults (filled in at a
+  # compiled call site) are given here.
+  defp core(fun, assigns), do: apply(@row_menu, fun, [assigns])
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  attr :rest, :global
+  slot :trigger, required: true
+  slot :inner_block, required: true
+
+  defp core_row_menu(assigns) do
+    # `data-post-status-menu` and the like go on a wrapper span: core's
+    # menu takes no global attributes.
+    ~H"""
+    <span class="inline-flex" {@rest}>
+      {core(:table_row_menu, %{
+        __changed__: nil,
+        id: @id,
+        label: @label,
+        mode: "dropdown",
+        class: nil,
+        trigger_class: nil,
+        trigger_size: "xs",
+        trigger: @trigger,
+        inner_block: @inner_block
+      })}
+    </span>
+    """
+  end
+
+  attr :label, :string, required: true
+  attr :icon, :string, default: nil
+  slot :inner_block, required: true
+
+  defp core_submenu(assigns) do
+    ~H"""
+    {core(:table_row_menu_submenu, %{
+      __changed__: nil,
+      label: @label,
+      icon: @icon,
+      variant: "default",
+      class: nil,
+      inner_block: @inner_block
+    })}
+    """
+  end
+
+  attr :post, :map, required: true
+  attr :status, :string, required: true
+
+  # Published / Draft / Archived, the dot in the badge's colour (core's
+  # `status_badge`: success, warning, ghost), the current one ticked.
+  defp status_choices(assigns) do
+    assigns = assign(assigns, :choices, @status_choices)
+
+    ~H"""
+    <%= for choice <- @choices do %>
+      {core(:table_row_menu_choice, %{
+        __changed__: nil,
+        label: status_label(choice),
+        dot_class: status_dot_class(choice),
+        selected: choice == @status,
+        disabled: false,
+        rest: %{
+          "phx-click": "change_status",
+          "phx-value-uuid": @post[:uuid],
+          "phx-value-status": choice,
+          "data-post-status-choice": choice
+        }
+      })}
+    <% end %>
+    """
+  end
+
+  defp status_dot_class("published"), do: "bg-success"
+  defp status_dot_class("draft"), do: "bg-warning"
+  defp status_dot_class(_), do: "bg-base-content/30"
 end

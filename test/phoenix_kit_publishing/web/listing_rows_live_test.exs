@@ -11,6 +11,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
+  alias PhoenixKit.Modules.Publishing.Web.Listing
   alias PhoenixKit.Settings
   alias PhoenixKitPublishing.Test.Repo
 
@@ -76,7 +77,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
     assert has_element?(view, "button[data-create-post][phx-click=create_post]")
     refute has_element?(view, "header button[phx-click=create_post]")
     # One filter, not a second copy elsewhere.
-    assert view |> render() |> String.split("Filter posts…") |> length() == 2
+    # (Counted by its placeholder: a newer core labels the field with the
+    # same text.)
+    assert view |> render() |> String.split(~s(placeholder="Filter posts…")) |> length() == 2
   end
 
   test "each post is one table row with a status badge and a row menu", %{
@@ -108,19 +111,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
       assert has_element?(view, menu <> " a[href$='/#{group["slug"]}/#{post.uuid}']", "Overview")
       assert has_element?(view, menu <> " a[href$='/#{post.uuid}/preview']", "Preview")
 
-      assert has_element?(
-               view,
-               menu <> " button[phx-click=change_status][phx-value-status=published]",
-               "Publish"
-             )
+      if Listing.status_menus?() do
+        # "Change status ›": the three statuses, the current one ticked.
+        assert has_element?(view, menu <> " [data-pk-submenu-toggle]", "Change status")
+        assert_choices(view, menu <> " [data-pk-submenu-list]", "draft")
+      else
+        assert has_element?(
+                 view,
+                 menu <> " button[phx-click=change_status][phx-value-status=published]",
+                 "Publish"
+               )
 
-      assert has_element?(
-               view,
-               menu <> " button[phx-click=change_status][phx-value-status=archived]",
-               "Archive"
-             )
+        assert has_element?(
+                 view,
+                 menu <> " button[phx-click=change_status][phx-value-status=archived]",
+                 "Archive"
+               )
 
-      refute has_element?(view, menu <> " button[phx-value-status=draft]")
+        refute has_element?(view, menu <> " button[phx-value-status=draft]")
+      end
+
       # Not published: nothing to view on the site.
       refute has_element?(view, menu <> " a[data-post-menu-public]")
 
@@ -148,13 +158,47 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
                "View on site"
              )
 
-      assert has_element?(
-               view,
-               menu <> " button[phx-click=change_status][phx-value-status=draft]",
-               "Unpublish"
-             )
+      if Listing.status_menus?() do
+        assert_choices(view, menu <> " [data-pk-submenu-list]", "published")
+      else
+        assert has_element?(
+                 view,
+                 menu <> " button[phx-click=change_status][phx-value-status=draft]",
+                 "Unpublish"
+               )
 
-      refute has_element?(view, menu <> " button[phx-value-status=published]")
+        refute has_element?(view, menu <> " button[phx-value-status=published]")
+      end
+    end
+
+    test "the status badge opens the statuses on a core that has the picker", %{
+      conn: conn,
+      group: group,
+      post: post
+    } do
+      {view, _html} = listing(conn, group)
+      cell = "tr[data-post-row='#{post.uuid}'] [data-post-status=draft]"
+
+      if Listing.status_menus?() do
+        status_menu = "#post-status-#{post.uuid}"
+        assert has_element?(view, cell <> " [data-post-status-menu] " <> status_menu)
+        # The badge is the trigger; this menu is not the row's right-click one.
+        assert has_element?(view, status_menu <> " [data-row-menu-trigger] .badge", "Draft")
+        assert has_element?(view, status_menu <> "[data-row-menu-no-context]")
+        refute has_element?(view, "#post-menu-#{post.uuid}[data-row-menu-no-context]")
+        assert_choices(view, status_menu <> "-content", "draft")
+
+        view
+        |> element(status_menu <> "-content button[phx-value-status=published]")
+        |> render_click()
+
+        assert {:ok, published} = Posts.read_post(group["slug"], post.uuid)
+        assert published.metadata.status == "published"
+      else
+        # Older core: a plain badge, no menu of its own.
+        assert has_element?(view, cell <> " .badge", "Draft")
+        refute has_element?(view, cell <> " [data-row-menu-trigger]")
+      end
     end
 
     test "a menu item changes the status", %{conn: conn, group: group, post: post} do
@@ -180,7 +224,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
       assert has_element?(view, menu <> " button[phx-click=restore_post]", "Restore")
       refute has_element?(view, menu <> " button[phx-click=trash_post]")
       refute has_element?(view, menu <> " button[phx-click=change_status]")
+      refute has_element?(view, menu <> " [data-pk-submenu]")
       assert has_element?(view, "tr[data-post-row='#{post.uuid}'] [data-post-status=trashed]")
+      # A trashed post's badge opens nothing.
+      refute has_element?(view, "#post-status-#{post.uuid}")
+    end
+
+    # The three statuses as choices inside `scope`: dot, label, the current
+    # one disabled, ticked and aria-checked; each sends `change_status`.
+    defp assert_choices(view, scope, current) do
+      for {status, label} <- [
+            {"published", "Published"},
+            {"draft", "Draft"},
+            {"archived", "Archived"}
+          ] do
+        choice =
+          scope <>
+            " button[role=menuitemradio][phx-click=change_status][phx-value-status=#{status}]"
+
+        assert has_element?(view, choice, label)
+        assert has_element?(view, choice <> " span.rounded-full")
+
+        if status == current do
+          assert has_element?(view, choice <> "[disabled][aria-checked=true]")
+          assert has_element?(view, choice <> " .hero-check")
+        else
+          assert has_element?(view, choice <> "[aria-checked=false]:not([disabled])")
+          refute has_element?(view, choice <> " .hero-check")
+        end
+      end
     end
   end
 
