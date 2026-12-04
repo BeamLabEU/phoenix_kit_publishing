@@ -28,6 +28,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
             "is_default" => true,
             "is_enabled" => true,
             "position" => 0
+          },
+          # Two languages: the prefix and switcher rows only show on a
+          # multilingual site (`language_ui_test.exs` pins the one-language
+          # page).
+          %{
+            "code" => "de-DE",
+            "name" => "German",
+            "is_default" => false,
+            "is_enabled" => true,
+            "position" => 1
           }
         ]
       })

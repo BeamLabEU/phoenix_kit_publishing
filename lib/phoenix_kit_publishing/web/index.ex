@@ -555,7 +555,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                     </div>
                   </div>
 
-                  <div class="hidden sm:block">
+                  <%!-- Only where there is more than one language to tell
+                        apart: a one-language site shows it for a group
+                        that still holds legacy content in another. --%>
+                  <div
+                    :if={length(@enabled_languages) > 1 or length(insight.languages) > 1}
+                    class="hidden sm:block"
+                  >
                     <.accordion
                       id={"languages-#{insight.slug}"}
                       title_class="text-xs font-medium uppercase text-base-content/60"

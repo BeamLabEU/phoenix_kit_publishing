@@ -3456,6 +3456,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     """
   end
 
+  # More than one enabled language (`Publishing.enabled_language_codes/0`
+  # answers the content language alone while the Languages module is off).
+  defp multilingual?(assigns), do: length(assigns[:all_enabled_languages] || []) > 1
+
   # "Changed by X": another editor saved this field while it was changed or
   # focused here, so this editor kept its own value (`Collaborative`).
   attr :hints, :map, required: true
@@ -3481,6 +3485,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     ~H"""
     <% edit_disabled? = @readonly? or @translation_locked? %>
     <% others = Collaborative.others(assigns) %>
+    <%!-- One enabled language (or the Languages module off): nothing to
+          translate to, so the language-only controls and texts go. --%>
+    <% multilingual? = multilingual?(assigns) %>
 
     <div class="w-full px-4 py-4 space-y-4">
     <%!-- One toolbar row under the page header: versions and their actions on
@@ -3517,7 +3524,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           {gettext("New Version")}
         </.button>
         <.button
-          :if={@ai_enabled}
+          :if={@ai_enabled and multilingual?}
           type="button"
           variant="ghost"
           size="xs"
@@ -3828,7 +3835,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     <% end %>
 
     <%!-- AI Translation Modal --%>
-    <%= if @ai_enabled and not @is_new_post do %>
+    <%= if @ai_enabled and multilingual? and not @is_new_post do %>
       <.modal
         id="ai-translation-modal"
         show={@show_ai_translation}
@@ -4335,7 +4342,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   disabled={edit_disabled?}
                   class={["select-sm", edit_disabled? && "bg-base-200"]}
                 />
-                <.side_hint>
+                <.side_hint :if={multilingual?}>
                   {gettext("Applies to all languages in this version.")}
                 </.side_hint>
                 <.field_hint hints={@field_hints} field="status" />
@@ -4418,7 +4425,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 <div class="mt-1 flex items-start justify-between gap-2">
                   <p class="text-xs text-base-content/60">
                     {gettext("Use lowercase letters, numbers, and hyphens only.")}
-                    <span>
+                    <span :if={multilingual?}>
                       {gettext("Translations keep their own URL slugs.")}
                     </span>
                   </p>

@@ -92,6 +92,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
       |> assign(:module_enabled, Publishing.enabled?())
       |> assign(:cache_groups, cache_groups)
       |> assign(:default_language_no_prefix, LanguageHelpers.default_language_no_prefix?())
+      # One enabled language: no prefix to drop and no switcher to show, so
+      # the two language rows (and their notes) are left out.
+      |> assign(:multilingual?, not LanguageHelpers.single_language_mode?())
       |> assign(
         :show_language_switcher,
         Settings.get_boolean_setting(@show_language_switcher_key, true)
@@ -748,7 +751,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
           %{
             id: "general",
             label: gettext("General"),
-            icon: "hero-language",
+            icon: if(@multilingual?, do: "hero-language", else: "hero-cog-6-tooth"),
             patch: settings_tab_path("general")
           },
           %{
@@ -771,7 +774,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
         <div class="card-body space-y-4">
           <%!-- The tab names the card; no second heading. --%>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div
+            :if={@multilingual?}
+            class="flex items-center justify-between p-4 bg-base-200 rounded-lg"
+            id="setting-default-language-no-prefix"
+          >
             <div class="flex items-center gap-3">
               <.icon name="hero-link" class="w-5 h-5 text-base-content/70" />
               <div>
@@ -800,7 +807,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             </.button>
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div
+            :if={@multilingual?}
+            class="flex items-center justify-between p-4 bg-base-200 rounded-lg"
+            id="setting-language-switcher"
+          >
             <div class="flex items-center gap-3">
               <.icon name="hero-language" class="w-5 h-5 text-base-content/70" />
               <div>
@@ -1096,7 +1107,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             max="1000"
           />
 
-          <div class="text-xs text-base-content/50">
+          <div :if={@multilingual?} class="text-xs text-base-content/50" id="language-settings-notes">
             <p>
               <.icon name="hero-information-circle" class="w-3 h-3 inline" />
               {gettext(

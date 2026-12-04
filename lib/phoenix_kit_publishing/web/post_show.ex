@@ -138,6 +138,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
 
   def format_version_date(_), do: ""
 
+  # More than one enabled language, or a post holding more than one.
+  defp multilingual?(enabled_languages, post),
+    do: length(enabled_languages) > 1 or length(post[:available_languages] || []) > 1
+
   # `<.status_dot>` variants — the neutral dot stands in for the old
   # `bg-base-content/20` for archived and unknown alike.
   @spec language_status_variant(term()) :: :success | :warning | :neutral
@@ -226,8 +230,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
           </div>
         </div>
 
-        <%!-- Languages card --%>
-        <div class="card bg-base-100 border border-base-200 shadow-sm">
+        <%!-- Languages card — only where there is more than one language
+              (a one-language site still lists legacy content in another). --%>
+        <div
+          :if={multilingual?(@enabled_languages, @post)}
+          class="card bg-base-100 border border-base-200 shadow-sm"
+          id="post-languages"
+        >
           <div class="card-body p-4">
             <h2 class="card-title text-base">{gettext("Languages")}</h2>
             <div class="flex flex-wrap gap-2 mt-2">
@@ -260,7 +269,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
                   <dd class="font-medium">{SiteSettings.format_date(@post.date)}</dd>
                 </div>
               <% end %>
-              <div class="flex justify-between">
+              <div :if={length(@enabled_languages) > 1} class="flex justify-between">
                 <dt class="text-base-content/60">{gettext("Default Language")}</dt>
                 <dd class="font-medium">{LanguageHelpers.get_primary_language()}</dd>
               </div>
