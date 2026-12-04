@@ -14,6 +14,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
 
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
   alias PhoenixKitPublishing.Test.MediaFixtures
 
   setup do
@@ -248,9 +249,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
     test "writes the edited tag back over the bookmark", %{view: view} do
       edit_action(view, ~s(<CTA action="/old" class="x">Go</CTA>))
 
+      # A core whose CTA lists its styles reads `style`; an older one
+      # `primary="true"`.
+      {style, written} =
+        if ComponentDialog.core_cta_styles(),
+          do: {%{"style" => "primary"}, ~s(style="primary")},
+          else: {%{"primary" => "true"}, ~s(primary="true")}
+
       view
       |> form("#component-dialog-form",
-        component: %{"body" => "Sign up", "action" => "/signup", "primary" => "true"}
+        component: Map.merge(%{"body" => "Sign up", "action" => "/signup"}, style)
       )
       |> render_submit()
 
@@ -261,7 +269,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       })
 
       # The attribute the form does not know stays.
-      assert markdown == ~s(<CTA action="/signup" primary="true" class="x">Sign up</CTA>)
+      assert markdown =~ ~s(<CTA action="/signup" )
+      assert markdown =~ written
+      assert markdown =~ ~s( class="x")
+      assert String.ends_with?(markdown, ">Sign up</CTA>")
     end
 
     test "cancelling an edit lets Leaf forget the bookmark", %{view: view} do

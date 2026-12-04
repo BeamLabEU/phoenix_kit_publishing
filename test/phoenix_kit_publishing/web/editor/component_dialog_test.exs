@@ -156,15 +156,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialogTest do
                ~s(<Showcase src="/a.jpg" side="right" overlap="18" height="medium">\n### Hi\n\nText\n</Showcase>\n\n)
     end
 
-    test "the CTA style writes primary=\"true\" or nothing" do
-      dialog =
-        ComponentDialog.new("CTA")
-        |> ComponentDialog.change(%{"body" => "Go", "primary" => "true"})
+    # The loaded core decides: `style=` where core's CTA lists its styles,
+    # else `primary="true"` or nothing (the outline default).
+    test "the CTA style writes style=, or primary=\"true\" or nothing on an older core" do
+      if ComponentDialog.core_cta_styles() do
+        dialog =
+          ComponentDialog.new("CTA")
+          |> ComponentDialog.change(%{"body" => "Go", "style" => "secondary"})
 
-      assert ComponentDialog.to_markup(dialog) == ~s(<CTA primary="true">Go</CTA>)
+        assert ComponentDialog.to_markup(dialog) == ~s(<CTA style="secondary">Go</CTA>)
+      else
+        dialog =
+          ComponentDialog.new("CTA")
+          |> ComponentDialog.change(%{"body" => "Go", "primary" => "true"})
 
-      dialog = ComponentDialog.change(dialog, %{"primary" => ""})
-      assert ComponentDialog.to_markup(dialog) == ~s(<CTA>Go</CTA>)
+        assert ComponentDialog.to_markup(dialog) == ~s(<CTA primary="true">Go</CTA>)
+
+        dialog = ComponentDialog.change(dialog, %{"primary" => ""})
+        assert ComponentDialog.to_markup(dialog) == ~s(<CTA>Go</CTA>)
+      end
     end
   end
 end
