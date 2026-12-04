@@ -393,7 +393,7 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   (`Web.Editor.ComponentDialog`, one spec per component). Leaf's video
   button and every `phk-*` toolbar button open it (audio and gallery pick
   their files first); it inserts with `insert_markdown`. Leaf 0.13.7 has no
-  hook for a preserved tag's double-click (draft request in `leaf-issues/`),
+  hook for a preserved tag's double-click (requested in alexdont/leaf#28),
   so editing is the `phk-edit` button: a click selects a block, the button's
   `selection.markdown` is its source and the result goes back with
   `:apply_bookmark` (`{:leaf_bookmark, …}` reports a conflict). Attributes
