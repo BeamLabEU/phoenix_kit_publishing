@@ -29,6 +29,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   alias PhoenixKit.Users.Auth.User
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKit.Utils.Routes
+  alias PhoenixKitWeb.Components.LanguageSwitcher
 
   import PhoenixKitWeb.Components.Core.EmptyState
   import PhoenixKitWeb.Components.LanguageSwitcher
@@ -1244,15 +1245,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                         build_post_languages(post, @group_slug, @enabled_languages, @current_locale),
                       else: []
                   }
-                >
-                  <:presence :if={@post_view_mode != "trashed"}>
-                    <PostEditors.post_faces
-                      editors={@post_editors}
-                      post_uuid={post.uuid}
-                      scope={@phoenix_kit_current_scope}
-                    />
-                  </:presence>
-                </.post_row>
+                  editors={
+                    if @post_view_mode == "trashed",
+                      do: [],
+                      else: PostEditors.post_people(@post_editors, post.uuid)
+                  }
+                />
               <% end %>
             </.table_default_body>
           </.table_default>
@@ -1354,8 +1352,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   preview, view on the site, the status changes, and trash or restore,
   destructive last after a divider. The row is flagged
   `data-row-menu-context`, so a right-click anywhere on it opens the same
-  menu at the pointer. The `:presence` slot renders beside the title, for
-  whoever is in the post's editor.
+  menu at the pointer.
+
+  Whoever is in the post's editor (`editors`, `PostEditors.post_people/2`)
+  shows as faces beside the language they are editing, on the language
+  line (through core's `language_switcher` `:item_extra` slot); someone in
+  a language the line does not show sits at its end with that language's
+  code. With no language line (a one-language site, a post in one
+  language) the faces sit beside the title; on a core whose switcher has
+  no `:item_extra` slot they do too, followed by "editing now". The
+  `:presence` slot, when given, also renders beside the title.
   """
   attr :post, :map, required: true
   attr :trashed, :boolean, default: false
@@ -1378,6 +1384,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     doc: "false on a one-language site: no language switcher on the row"
 
   attr :scope, :any, default: nil, doc: "the viewer's scope (Gravatar needs `users` access)"
+
+  attr :editors, :list,
+    default: [],
+    doc:
+      "who is in the post's editor, one entry per person and language (`PostEditors.post_people/2`)"
+
   slot :presence
 
   def post_row(assigns) do
@@ -1398,15 +1410,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       |> assign(:version_count, length(Map.get(post, :available_versions) || []))
       |> assign(:editor, assigns.activity && assigns.activity[:editor])
       |> assign(:updated_at, assigns.activity && assigns.activity[:updated_at])
+      |> assign_editor_places()
 
     ~H"""
     <.table_default_row data-post-row={@post.uuid} data-row-menu-context>
       <.table_default_cell lead>
         <div class="flex items-center gap-2 min-w-0">
           <%= if @trashed do %>
-            <span class="font-medium truncate text-base-content/70">{@title}</span>
+            <span class="text-base font-semibold leading-snug truncate text-base-content/70">
+              {@title}
+            </span>
           <% else %>
-            <.link navigate={@edit_url} class="font-medium truncate link link-hover">
+            <.link
+              navigate={@edit_url}
+              class="text-base font-semibold leading-snug truncate link link-hover"
+              data-post-title
+            >
               {@title}
             </.link>
           <% end %>
@@ -1418,6 +1437,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
           >
             <.icon name="hero-lock-closed" class="w-3 h-3" /> {gettext("Protected")}
           </span>
+          <PostEditors.title_faces
+            :if={@title_faces?}
+            people={@editors}
+            post_uuid={@post.uuid}
+            scope={@scope}
+            caption={@title_caption?}
+            languages={@show_languages}
+          />
           {render_slot(@presence)}
         </div>
         <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/60">
@@ -1475,19 +1502,49 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
           site. --%>
         <div
           :if={@show_languages and @languages != []}
-          class={["mt-2", @trashed && "opacity-60 pointer-events-none"]}
+          class={[
+            "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1",
+            @trashed && "opacity-60 pointer-events-none"
+          ]}
           data-post-languages
         >
-          <%= if @trashed do %>
-            <.language_switcher languages={@languages} show_status={true} show_add={false} size={:sm} />
-          <% else %>
-            <.language_switcher
-              languages={@languages}
-              show_status={true}
-              show_add={true}
-              on_click="language_action"
-              size={:sm}
-            />
+          <%= cond do %>
+            <% @trashed -> %>
+              <.language_switcher
+                languages={@languages}
+                show_status={true}
+                show_add={false}
+                size={:sm}
+              />
+            <% @language_faces? -> %>
+              <%!-- Each editor's face beside the language they are in. --%>
+              <.switcher_with_extra
+                languages={@languages}
+                switcher={%{show_status: true, show_add: true, on_click: "language_action", size: :sm}}
+              >
+                <:item_extra :let={lang}>
+                  <PostEditors.language_faces
+                    people={PostEditors.in_language(@editors, lang.code)}
+                    language={lang.code}
+                    scope={@scope}
+                  />
+                </:item_extra>
+              </.switcher_with_extra>
+              <PostEditors.language_faces
+                :for={{language, people} <- @editors_elsewhere}
+                people={people}
+                language={language}
+                scope={@scope}
+                show_code
+              />
+            <% true -> %>
+              <.language_switcher
+                languages={@languages}
+                show_status={true}
+                show_add={true}
+                on_click="language_action"
+                size={:sm}
+              />
           <% end %>
         </div>
       </.table_default_cell>
@@ -1625,6 +1682,57 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   # its flat Publish / Unpublish / Archive items.
   @row_menu PhoenixKitWeb.Components.Core.TableRowMenu
   @status_choices ~w(published draft archived)
+
+  # Where a row shows who is editing it. On the language line, beside each
+  # language, when the line shows (two languages or more: core's inline
+  # switcher hides a lone one) and core's switcher has the `:item_extra`
+  # slot; else beside the title.
+  defp assign_editor_places(assigns) do
+    line? = assigns.show_languages and length(assigns.languages) > 1
+    slot? = language_slot?()
+    on_line? = line? and slot?
+    # Nobody edits a trashed post.
+    anyone? = assigns.editors != [] and not assigns.trashed
+    codes = Enum.map(assigns.languages, &LanguageSwitcher.lang_code/1)
+
+    assigns
+    |> assign(:language_faces?, on_line? and anyone?)
+    |> assign(:title_faces?, not on_line? and anyone?)
+    # "editing now" only where it always was: a several-language site on a
+    # core without the slot.
+    |> assign(:title_caption?, assigns.show_languages and not slot?)
+    |> assign(
+      :editors_elsewhere,
+      if(on_line?, do: PostEditors.outside_languages(assigns.editors, codes), else: [])
+    )
+  end
+
+  @language_switcher LanguageSwitcher
+
+  @doc false
+  # Whether core's `language_switcher` takes the `:item_extra` slot (core
+  # after 3.7). The slot is handed on in a dynamic attribute map by
+  # `switcher_with_extra/1`, so an older core never sees it named.
+  @spec language_slot?() :: boolean()
+  def language_slot? do
+    Code.ensure_loaded?(@language_switcher) and
+      function_exported?(@language_switcher, :language_switcher_slots, 0) and
+      :item_extra in core_switcher_slots()
+  end
+
+  # Never named at compile time: an older core has no such function.
+  # credo:disable-for-next-line Credo.Check.Refactor.Apply
+  defp core_switcher_slots, do: apply(@language_switcher, :language_switcher_slots, [])
+
+  attr :languages, :list, required: true
+  attr :switcher, :map, default: %{}, doc: "the switcher's other attributes"
+  slot :item_extra, required: true
+
+  defp switcher_with_extra(assigns) do
+    ~H"""
+    <.language_switcher languages={@languages} {Map.put(@switcher, :item_extra, @item_extra)} />
+    """
+  end
 
   @doc false
   @spec status_menus?() :: boolean()

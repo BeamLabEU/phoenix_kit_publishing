@@ -18,6 +18,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
+  alias PhoenixKit.Modules.Publishing.Web.Listing
   alias PhoenixKit.Settings
   alias PhoenixKitPublishing.Test.Repo, as: TestRepo
 
@@ -1215,6 +1216,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
       |> put_test_scope(fake_scope(user_uuid: @ben, email: "ben-live@example.com"))
       |> live("/admin/publishing/#{ctx.slug}")
 
-    assert has_element?(list, ~s([data-post-editors="#{ctx.uuid}"]))
+    # Beside the language Ann edits, on a core whose language switcher has
+    # the `:item_extra` slot; beside the title on an older one.
+    if Listing.language_slot?() do
+      assert has_element?(
+               list,
+               ~s(tr[data-post-row="#{ctx.uuid}"] [data-language-editors="en-US"])
+             )
+    else
+      assert has_element?(list, ~s([data-post-editors="#{ctx.uuid}"]))
+    end
   end
 end
