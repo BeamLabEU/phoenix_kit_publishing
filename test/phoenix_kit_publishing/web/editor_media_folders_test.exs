@@ -151,6 +151,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorMediaFoldersTest do
 
       send(view.pid, {:leaf_toolbar_action, %{id: "phk-audio", selection: %{}}})
       choose(view, [audio.uuid])
+      # The pick opens the player's form; the file is filed on Insert.
+      view |> form("#component-dialog-form") |> render_submit()
 
       assert_filed(audio, slug)
     end
@@ -161,9 +163,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorMediaFoldersTest do
 
       send(view.pid, {:leaf_toolbar_action, %{id: "phk-gallery", selection: %{}}})
       choose(view, [first.uuid, second.uuid])
+      view |> form("#component-dialog-form") |> render_submit()
 
       assert_filed(first, slug)
       assert_filed(second, slug)
+    end
+
+    test "a video picked in the Video form lands there on Insert",
+         %{conn: conn, slug: slug, post: post} do
+      video = file!(%{mime_type: "video/mp4", file_type: "video", ext: "mp4"})
+      view = open_editor(conn, slug, post)
+
+      send(view.pid, {:leaf_insert_request, %{type: :video}})
+      render_click(view, "component_dialog_pick_media", %{"field" => "file_uuid"})
+      choose(view, [video.uuid])
+      view |> form("#component-dialog-form") |> render_submit()
+
+      assert_filed(video, slug)
     end
 
     test "a refused choice files nothing", %{conn: conn, slug: slug, post: post} do

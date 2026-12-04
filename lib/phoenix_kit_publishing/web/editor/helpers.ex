@@ -292,16 +292,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   """
   @spec gallery_markup(list()) :: String.t()
   def gallery_markup(file_uuids) when is_list(file_uuids) do
-    lines =
-      file_uuids
-      |> Enum.filter(&is_binary/1)
-      |> Enum.map_join("\n", fn uuid ->
-        safe = String.replace(uuid, ~r/[^0-9a-fA-F-]/, "")
-        ~s(<Image file_uuid="#{safe}" alt="#{alt_from_file(uuid)}"/>)
-      end)
-
-    ~s(\n<Gallery height="520" radius="420" turns="2">\n#{lines}\n</Gallery>\n)
+    ~s(\n<Gallery height="520" radius="420" turns="2">\n#{gallery_images(file_uuids)}\n</Gallery>\n)
   end
+
+  @doc "One `<Image>` line per chosen file: a gallery's body."
+  @spec gallery_images(list()) :: String.t()
+  def gallery_images(file_uuids) when is_list(file_uuids) do
+    file_uuids
+    |> Enum.filter(&is_binary/1)
+    |> Enum.map_join("\n", fn uuid ->
+      safe = String.replace(uuid, ~r/[^0-9a-fA-F-]/, "")
+      ~s(<Image file_uuid="#{safe}" alt="#{alt_from_file(uuid)}"/>)
+    end)
+  end
+
+  @doc """
+  A title for a picked file, from its original name (`"Image"` when it has
+  none), safe inside an attribute.
+  """
+  @spec media_title(String.t()) :: String.t()
+  def media_title(file_uuid) when is_binary(file_uuid), do: alt_from_file(file_uuid)
 
   @doc """
   An inline `<Audio>` player for a chosen file. Distinct from the sidebar's

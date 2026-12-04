@@ -1,0 +1,302 @@
+defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
+  @moduledoc """
+  The editor's PHK component form (`Web.Editor.ComponentDialog`).
+
+  Leaf's video button used to insert `<Video url="">Optional caption
+  text</Video>`, a block whose only editor was Leaf's raw source box. It now
+  opens a form that asks for the link (or an uploaded file) and inserts a
+  finished component; Cancel inserts nothing. The Edit component button
+  takes a selected component's source from Leaf's selection and writes the
+  edited tag back over its bookmark.
+  """
+
+  use PhoenixKitPublishing.LiveCase, async: false
+
+  alias PhoenixKit.Modules.Publishing.Groups
+  alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKitPublishing.Test.MediaFixtures
+
+  setup do
+    slug = "dialog-#{System.unique_integer([:positive])}"
+    {:ok, _} = Groups.add_group(slug, mode: "slug")
+    {:ok, post} = Posts.create_post(slug, %{title: "P", slug: "p", content: "Body"})
+
+    {:ok, view, _html} =
+      build_conn()
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{slug}/#{post[:uuid]}/edit")
+
+    %{view: view}
+  end
+
+  defp assigns_of(view) do
+    view.pid |> :sys.get_state() |> get_in([Access.key(:socket), Access.key(:assigns)])
+  end
+
+  defp open_video_dialog(view) do
+    send(view.pid, {:leaf_insert_request, %{editor_id: "content-editor", type: :video}})
+    render(view)
+  end
+
+  defp edit_action(view, markdown, bookmark \\ "bm-1") do
+    send(
+      view.pid,
+      {:leaf_toolbar_action,
+       %{
+         editor_id: "content-editor",
+         id: "phk-edit",
+         selection: %{text: "", range: nil, markdown: markdown, bookmark: bookmark}
+       }}
+    )
+
+    render(view)
+  end
+
+  describe "the video button" do
+    test "opens the form instead of inserting an empty template", %{view: view} do
+      html = open_video_dialog(view)
+
+      assert html =~ ~s(id="component-dialog-form")
+      assert html =~ "Choose from media library"
+      refute_push_event(view, "leaf-command:content-editor", %{action: "insert_markdown"})
+    end
+
+    test "refuses an empty or unplayable link and inserts nothing", %{view: view} do
+      open_video_dialog(view)
+
+      html =
+        view
+        |> form("#component-dialog-form", component: %{"url" => ""})
+        |> render_submit()
+
+      assert html =~ "Paste a video link or choose an uploaded video."
+
+      html =
+        view
+        |> form("#component-dialog-form", component: %{"url" => "https://example.com/page"})
+        |> render_change()
+
+      assert html =~ "not a video we can play"
+
+      view
+      |> form("#component-dialog-form", component: %{"url" => "javascript:alert(1)"})
+      |> render_submit()
+
+      assert assigns_of(view)[:component_dialog]
+      refute_push_event(view, "leaf-command:content-editor", %{action: "insert_markdown"})
+    end
+
+    test "inserts a normalised, filled component as its own block", %{view: view} do
+      open_video_dialog(view)
+
+      view
+      |> form("#component-dialog-form",
+        component: %{"url" => "https://youtu.be/dQw4w9WgXcQ?t=90", "caption" => "The talk"}
+      )
+      |> render_submit()
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "insert_markdown",
+        text: text
+      })
+
+      assert text ==
+               ~s(<Video url="https://www.youtube.com/watch?v=dQw4w9WgXcQ" caption="The talk" start="90" />\n\n)
+
+      refute assigns_of(view)[:component_dialog]
+    end
+
+    test "shows what the link was read as", %{view: view} do
+      open_video_dialog(view)
+
+      html =
+        view
+        |> form("#component-dialog-form", component: %{"url" => "https://vimeo.com/76979871"})
+        |> render_change()
+
+      assert html =~ "Vimeo video 76979871"
+    end
+
+    test "cancel inserts nothing", %{view: view} do
+      open_video_dialog(view)
+      render_click(view, "component_dialog_cancel", %{})
+
+      refute assigns_of(view)[:component_dialog]
+      refute render(view) =~ ~s(id="component-dialog-form")
+      refute_push_event(view, "leaf-command:content-editor", %{action: "insert_markdown"})
+    end
+
+    test "an uploaded video comes from a video-only media picker", %{view: view} do
+      open_video_dialog(view)
+      render_click(view, "component_dialog_pick_media", %{"field" => "file_uuid"})
+
+      a = assigns_of(view)
+      assert a[:show_media_selector]
+      assert a[:media_selector_target] == "component_dialog_video"
+      # The form steps aside while the picker is open, and keeps its state.
+      assert a[:component_dialog].picking == "file_uuid"
+
+      file =
+        MediaFixtures.file!(%{
+          original_file_name: "clip.mp4",
+          mime_type: "video/mp4",
+          file_type: "video",
+          ext: "mp4"
+        })
+
+      send(view.pid, {:media_selected, [file.uuid]})
+      html = render(view)
+
+      assert html =~ "clip.mp4"
+      assert html =~ "Uploaded video file"
+      refute assigns_of(view)[:show_media_selector]
+
+      view |> form("#component-dialog-form", component: %{"caption" => ""}) |> render_submit()
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "insert_markdown",
+        text: text
+      })
+
+      assert text == ~s(<Video file_uuid="#{file.uuid}" />\n\n)
+    end
+
+    test "a picked file that is not a video is refused", %{view: view} do
+      open_video_dialog(view)
+      render_click(view, "component_dialog_pick_media", %{"field" => "file_uuid"})
+
+      image = MediaFixtures.file!()
+      send(view.pid, {:media_selected, [image.uuid]})
+      html = render(view)
+
+      assert html =~ "isn&#39;t a video" or html =~ "isn't a video"
+      assert assigns_of(view)[:component_dialog].values["file_uuid"] == ""
+    end
+
+    test "a read-only editor opens no form", %{view: view} do
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns, &Map.put(&1, :translation_locked?, true))
+      end)
+
+      open_video_dialog(view)
+      refute assigns_of(view)[:component_dialog]
+    end
+  end
+
+  describe "the headline button" do
+    test "asks for the text and width, the selection as its text", %{view: view} do
+      send(
+        view.pid,
+        {:leaf_toolbar_action,
+         %{
+           editor_id: "content-editor",
+           id: "phk-headline",
+           selection: %{text: "Big news", range: nil}
+         }}
+      )
+
+      html = render(view)
+      assert html =~ "Insert headline"
+      assert assigns_of(view)[:component_dialog].values["body"] == "Big news"
+      refute_push_event(view, "leaf-command:content-editor", %{action: "insert_markdown"})
+
+      view
+      |> form("#component-dialog-form", component: %{"body" => "Big news", "stretch" => "50"})
+      |> render_submit()
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "insert_markdown",
+        text: ~s(<Headline stretch="50">Big news</Headline>\n\n)
+      })
+    end
+
+    test "an empty headline is refused", %{view: view} do
+      send(
+        view.pid,
+        {:leaf_toolbar_action,
+         %{editor_id: "content-editor", id: "phk-headline", selection: %{text: "", range: nil}}}
+      )
+
+      render(view)
+
+      html =
+        view
+        |> form("#component-dialog-form", component: %{"body" => "  "})
+        |> render_submit()
+
+      assert html =~ "can&#39;t be empty" or html =~ "can't be empty"
+      refute_push_event(view, "leaf-command:content-editor", %{action: "insert_markdown"})
+    end
+
+    test "editing keeps a hand-written width the list does not offer", %{view: view} do
+      html = edit_action(view, ~s(<Headline stretch="20">Hi</Headline>))
+      assert html =~ ~s(<option value="20" selected)
+    end
+  end
+
+  describe "edit component" do
+    test "opens the form filled from the selected component", %{view: view} do
+      html = edit_action(view, ~s(<Video url="">\n  Optional caption text\n</Video>))
+
+      dialog = assigns_of(view)[:component_dialog]
+      assert dialog.mode == :edit
+      assert dialog.bookmark == "bm-1"
+      assert dialog.values["caption"] == "Optional caption text"
+      assert html =~ "Edit video"
+    end
+
+    test "writes the edited tag back over the bookmark", %{view: view} do
+      edit_action(view, ~s(<CTA action="/old" class="x">Go</CTA>))
+
+      view
+      |> form("#component-dialog-form",
+        component: %{"body" => "Sign up", "action" => "/signup", "primary" => "true"}
+      )
+      |> render_submit()
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "apply_bookmark",
+        bookmark: "bm-1",
+        markdown: markdown
+      })
+
+      # The attribute the form does not know stays.
+      assert markdown == ~s(<CTA action="/signup" primary="true" class="x">Sign up</CTA>)
+    end
+
+    test "cancelling an edit lets Leaf forget the bookmark", %{view: view} do
+      edit_action(view, ~s(<Headline stretch="30">Hi</Headline>))
+      render_click(view, "component_dialog_cancel", %{})
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "discard_bookmark",
+        bookmark: "bm-1"
+      })
+
+      refute_push_event(view, "leaf-command:content-editor", %{action: "apply_bookmark"})
+    end
+
+    test "without a selected component it explains how", %{view: view} do
+      html = edit_action(view, "just some prose")
+
+      refute assigns_of(view)[:component_dialog]
+      assert html =~ "Click a component once to select it"
+    end
+
+    test "a component without a form points at its source editor", %{view: view} do
+      html = edit_action(view, ~s(<EntityForm slug="contact" />))
+
+      refute assigns_of(view)[:component_dialog]
+      assert html =~ "has no form yet"
+    end
+
+    test "a write-back Leaf could not apply is reported", %{view: view} do
+      send(
+        view.pid,
+        {:leaf_bookmark, %{editor_id: "content-editor", bookmark: "b", status: :conflict}}
+      )
+
+      assert render(view) =~ "left as it is"
+    end
+  end
+end

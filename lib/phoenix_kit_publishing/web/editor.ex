@@ -56,6 +56,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # Submodule aliases
   alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
+  alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
   alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
   alias PhoenixKit.Modules.Publishing.Web.Editor.Persistence
@@ -205,6 +206,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:leaf_dirty, false)
       |> assign(:handover_retried?, false)
       |> assign(:media_selector_scope, nil)
+      # The PHK component form (`ComponentDialog`), nil while closed.
+      |> assign(:component_dialog, nil)
       # Read-only only for a version deleted under the editor (`Versions`).
       |> assign(:readonly?, false)
       # A refused body whose copy could not be kept (`Persistence`).
@@ -1134,6 +1137,60 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # Handle Events - Media
   # ============================================================================
 
+  # -- the PHK component form (`ComponentDialog`) ------------------------------
+
+  def handle_event("component_dialog_change", params, socket) do
+    case socket.assigns.component_dialog do
+      nil ->
+        {:noreply, socket}
+
+      dialog ->
+        changed = ComponentDialog.change(dialog, Map.get(params, "component", %{}))
+        {:noreply, assign(socket, :component_dialog, changed)}
+    end
+  end
+
+  def handle_event("component_dialog_submit", params, socket) do
+    case socket.assigns.component_dialog do
+      nil ->
+        {:noreply, socket}
+
+      dialog ->
+        dialog = ComponentDialog.change(dialog, Map.get(params, "component", %{}))
+        {:noreply, submit_component_dialog(assign(socket, :component_dialog, dialog))}
+    end
+  end
+
+  def handle_event("component_dialog_cancel", _params, socket) do
+    {:noreply, close_component_dialog(socket)}
+  end
+
+  def handle_event("component_dialog_pick_media", %{"field" => field}, socket) do
+    with %{} = dialog <- socket.assigns.component_dialog,
+         kind when not is_nil(kind) <- ComponentDialog.media_kind(dialog, field) do
+      {:noreply,
+       socket
+       |> assign(:component_dialog, %{dialog | picking: field})
+       |> assign(:media_selection_mode, :single)
+       |> assign(:media_selected_uuids, [])
+       |> assign(:media_selector_target, "component_dialog_#{kind}")
+       |> assign(:media_selector_scope, editor_scope(socket))
+       |> assign(:show_media_selector, true)}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("component_dialog_clear_media", %{"field" => field}, socket) do
+    case socket.assigns.component_dialog do
+      nil ->
+        {:noreply, socket}
+
+      dialog ->
+        {:noreply, assign(socket, :component_dialog, ComponentDialog.clear_media(dialog, field))}
+    end
+  end
+
   def handle_event("open_media_selector", params, socket) do
     target = Map.get(params, "field", "featured_image_uuid")
 
@@ -1871,19 +1928,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       do: {:noreply, socket}
 
   def handle_info({:leaf_insert_request, %{type: :video}}, socket) do
-    # Insert the renderer-supported `<Video>` component (the markdown renderer
-    # only embeds `<Video ...>`; a bare `![Video](url)` becomes a broken <img>).
-    # Matches the image toolbar path and the insert_component/insert_video_component
-    # handlers, all of which use component markup.
-    # Leaf has no prompt-and-insert command, so ask here and insert the result.
-    # (A prompt-less path is better UX and is tracked separately.)
-    send_update(Leaf,
-      id: "content-editor",
-      action: :insert_markdown,
-      text: "\n<Video url=\"\">\n  Optional caption text\n</Video>\n"
-    )
-
-    {:noreply, socket}
+    # Leaf's video button. It used to drop an empty `<Video url="">` template,
+    # whose only editor was Leaf's raw source box; the dialog asks for the
+    # link (or an uploaded file) first and inserts a finished component.
+    if socket.assigns.translation_locked?,
+      do: {:noreply, socket},
+      else:
+        {:noreply,
+         open_component_dialog(
+           socket,
+           ComponentDialog.new("Video", %{}, scope: editor_scope(socket))
+         )}
   end
 
   def handle_info({:leaf_insert_request, _}, socket), do: {:noreply, socket}
@@ -1899,43 +1954,39 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     if socket.assigns[:readonly?] or socket.assigns[:translation_locked?] do
       {:noreply, socket}
     else
-      selected = Map.get(selection || %{}, :text, "") |> to_string()
-
-      case component_snippet(id, selected) do
-        # A gallery with no pictures renders as nothing at all, so a skeleton
-        # would look like the button had failed. It opens the picker instead,
-        # in multi-select, and arrives already full.
-        :pick_audio ->
-          {:noreply,
-           socket
-           |> assign(:media_selection_mode, :single)
-           |> assign(:media_selected_uuids, [])
-           |> assign(:media_selector_target, "audio_component")
-           |> assign(:media_selector_scope, editor_scope(socket))
-           |> assign(:inserting_audio, true)
-           |> assign(:show_media_selector, true)}
-
-        :pick_images ->
-          {:noreply,
-           socket
-           |> assign(:media_selection_mode, :multiple)
-           |> assign(:media_selected_uuids, [])
-           |> assign(:media_selector_target, "gallery")
-           |> assign(:media_selector_scope, editor_scope(socket))
-           |> assign(:inserting_gallery, true)
-           |> assign(:show_media_selector, true)}
-
-        nil ->
-          {:noreply, socket}
-
-        text ->
-          send_update(Leaf, id: "content-editor", action: :insert_markdown, text: text)
-          {:noreply, socket}
-      end
+      selection = selection || %{}
+      selected = Map.get(selection, :text, "") |> to_string()
+      {:noreply, component_button(socket, component_snippet(id, selected), selection)}
     end
   end
 
   def handle_info({:leaf_toolbar_action, _}, socket), do: {:noreply, socket}
+
+  # The outcome of an Edit-component write-back (`:apply_bookmark`).
+  def handle_info({:leaf_bookmark, %{status: :applied}}, socket), do: {:noreply, socket}
+
+  def handle_info({:leaf_bookmark, %{status: :conflict}}, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("The component changed while its form was open, so it was left as it is.")
+     )}
+  end
+
+  def handle_info({:leaf_bookmark, %{status: :unsupported}}, socket) do
+    {:noreply,
+     put_flash(socket, :error, gettext("Components can't be edited this way in HTML mode."))}
+  end
+
+  def handle_info({:leaf_bookmark, _}, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("The text was replaced while the form was open, so nothing was changed.")
+     )}
+  end
 
   # The category picker changed the selection. It's a LiveComponent, so it
   # can't write the parent's form itself — and the form is where this has to
@@ -2983,6 +3034,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # Only the audio slot is type-checked: the image slots already point at an
   # image-filtered selector, and a wrong image is visible at a glance whereas a
   # wrong audio file is silent.
+  defp media_allowed_for_target?(file_uuid, "component_dialog_video"),
+    do: file_of_kind?(file_uuid, "video")
+
+  defp media_allowed_for_target?(file_uuid, "component_dialog_audio"),
+    do: file_of_kind?(file_uuid, "audio")
+
   defp media_allowed_for_target?(file_uuid, target)
        when target in ["audio_uuid", "audio_component"] do
     case Storage.get_file(file_uuid) do
@@ -2996,6 +3053,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   defp media_allowed_for_target?(_file_uuid, _target), do: true
+
+  defp file_of_kind?(file_uuid, kind) do
+    case Storage.get_file(file_uuid) do
+      %{file_type: ^kind} -> true
+      %{mime_type: mime} when is_binary(mime) -> String.starts_with?(mime, kind <> "/")
+      _ -> false
+    end
+  rescue
+    _ -> true
+  end
 
   # The PHK block components, as toolbar buttons.
   #
@@ -3067,6 +3134,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp component_toolbar_buttons do
     [
       %{
+        id: "phk-edit",
+        title: gettext("Edit the selected component (click a component once, then this)"),
+        icon: toolbar_glyph("✎"),
+        collapse: false
+      },
+      %{
         id: "phk-headline",
         title: gettext("Headline (wide)"),
         icon: toolbar_glyph("H")
@@ -3111,45 +3184,199 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # The markup each button inserts. Placeholder text is deliberate: an empty
   # component renders as nothing, which reads as "the button is broken", so
   # each one arrives with something visible to edit over.
+  # A headline asks for its text and width first; the selection is the text.
   defp component_snippet("phk-headline", selected) do
-    body = fallback(selected, gettext("Headline text"))
-    ~s(<Headline stretch="30">#{body}</Headline>\n\n)
+    {:dialog, "Headline", %{"body" => String.trim(selected)}}
   end
 
+  # A showcase without a picture renders as bare text, so it asks for the
+  # picture first; the selection becomes the text beside it.
   defp component_snippet("phk-showcase", selected) do
-    body = fallback(selected, gettext("Words beside the picture."))
+    body =
+      fallback(selected, "### #{gettext("Heading")}\n\n#{gettext("Words beside the picture.")}")
 
-    """
-    <Showcase src="" side="left" overlap="18" height="medium" alt="">
-    ### #{gettext("Heading")}
-
-    #{body}
-    </Showcase>
-
-    """
+    {:dialog, "Showcase", %{"body" => body}}
   end
+
+  defp component_snippet("phk-edit", _selected), do: :edit
 
   # Wraps the selection rather than replacing it: a note is an annotation ON
   # a phrase, so the phrase has to survive.
   defp component_snippet("phk-note", selected) do
-    phrase = fallback(selected, gettext("the phrase"))
-    ~s(<Note note="#{gettext("Your note here")}">#{phrase}</Note>)
+    {:dialog, "Note", %{"body" => String.trim(selected)}}
   end
 
   defp component_snippet("phk-gallery", _selected), do: :pick_images
   defp component_snippet("phk-audio", _selected), do: :pick_audio
 
   defp component_snippet("phk-cta", selected) do
-    body = fallback(selected, gettext("What should the reader do next?"))
-    ~s(<CTA>#{body}</CTA>\n\n)
+    {:dialog, "CTA", %{"body" => String.trim(selected)}}
   end
 
+  # An embed with no page renders as nothing: ask for the address first.
   defp component_snippet("phk-embed", selected) do
-    title = fallback(selected, gettext("Try it"))
-    ~s(<Embed src="" height="480" title="#{title}" />\n\n)
+    {:dialog, "Embed", %{"title" => fallback(selected, gettext("Try it"))}}
   end
 
   defp component_snippet(_unknown, _selected), do: nil
+
+  defp component_button(socket, :edit, selection), do: edit_selected_component(socket, selection)
+
+  defp component_button(socket, {:dialog, tag, values}, _selection),
+    do:
+      open_component_dialog(socket, ComponentDialog.new(tag, values, scope: editor_scope(socket)))
+
+  # A gallery or a player with no file renders as nothing at all, so these
+  # pick their files first (a gallery several) and then open their form.
+  defp component_button(socket, :pick_audio, _selection),
+    do: open_picker(socket, "audio_component", :single, :inserting_audio)
+
+  defp component_button(socket, :pick_images, _selection),
+    do: open_picker(socket, "gallery", :multiple, :inserting_gallery)
+
+  defp component_button(socket, nil, _selection), do: socket
+
+  defp open_picker(socket, target, mode, armed) do
+    socket
+    |> assign(:media_selection_mode, mode)
+    |> assign(:media_selected_uuids, [])
+    |> assign(:media_selector_target, target)
+    |> assign(:media_selector_scope, editor_scope(socket))
+    |> assign(armed, true)
+    |> assign(:show_media_selector, true)
+  end
+
+  defp open_component_dialog(socket, dialog) do
+    if socket.assigns[:readonly?] or socket.assigns[:translation_locked?],
+      do: socket,
+      else: assign(socket, :component_dialog, dialog)
+  end
+
+  # Edit: Leaf hands a toolbar button the selection as markdown with a
+  # bookmark on it. A click on a component block selects the whole block, so
+  # the markdown is the component's source, and the bookmark is where the
+  # edited one goes back (`:apply_bookmark`), wherever the document has
+  # moved meanwhile.
+  defp edit_selected_component(socket, selection) do
+    markdown = Map.get(selection, :markdown)
+    bookmark = Map.get(selection, :bookmark)
+
+    case ComponentDialog.from_markup(markdown, bookmark: bookmark, scope: editor_scope(socket)) do
+      {:ok, dialog} when is_binary(bookmark) ->
+        open_component_dialog(socket, dialog)
+
+      {:error, {:unsupported, tag}} ->
+        discard_bookmark(bookmark)
+
+        put_flash(
+          socket,
+          :info,
+          gettext("<%{tag}> has no form yet. Double-click it to edit its source.", tag: tag)
+        )
+
+      _ ->
+        discard_bookmark(bookmark)
+
+        put_flash(
+          socket,
+          :info,
+          gettext("Click a component once to select it, then press Edit component.")
+        )
+    end
+  end
+
+  defp discard_bookmark(bookmark) when is_binary(bookmark),
+    do: send_update(Leaf, id: "content-editor", action: :discard_bookmark, bookmark: bookmark)
+
+  defp discard_bookmark(_bookmark), do: :ok
+
+  defp submit_component_dialog(socket) do
+    dialog = socket.assigns.component_dialog
+
+    cond do
+      socket.assigns[:readonly?] or socket.assigns[:translation_locked?] ->
+        close_component_dialog(socket)
+
+      # Opened for another version or language: a switch replaced the text
+      # (and with it every bookmark) while the form was open.
+      dialog.scope != editor_scope(socket) ->
+        close_component_dialog(socket)
+
+      true ->
+        case ComponentDialog.submit(dialog) do
+          {:ok, dialog} ->
+            write_component(dialog)
+            file_into_group_folder(socket, dialog_files(dialog))
+            assign(socket, :component_dialog, nil)
+
+          {:error, dialog} ->
+            assign(socket, :component_dialog, dialog)
+        end
+    end
+  end
+
+  defp write_component(%{mode: :edit, bookmark: bookmark} = dialog) when is_binary(bookmark) do
+    send_update(Leaf,
+      id: "content-editor",
+      action: :apply_bookmark,
+      bookmark: bookmark,
+      markdown: ComponentDialog.to_markup(dialog)
+    )
+  end
+
+  defp write_component(dialog) do
+    send_update(Leaf,
+      id: "content-editor",
+      action: :insert_markdown,
+      text: ComponentDialog.insert_text(dialog)
+    )
+  end
+
+  # The files an inserted component uses, filed into the post's folder: its
+  # own `file_uuid`, and a gallery's pictures.
+  defp dialog_files(%{values: values} = dialog) do
+    own =
+      case values["file_uuid"] do
+        uuid when is_binary(uuid) and uuid != "" -> [uuid]
+        _ -> []
+      end
+
+    inner =
+      if dialog.mode == :insert and is_binary(dialog.inner),
+        do:
+          ~r/file_uuid="([0-9a-fA-F-]{36})"/ |> Regex.scan(dialog.inner) |> Enum.map(&List.last/1),
+        else: []
+
+    own ++ inner
+  end
+
+  defp close_component_dialog(socket) do
+    case socket.assigns[:component_dialog] do
+      %{mode: :edit, bookmark: bookmark} -> discard_bookmark(bookmark)
+      _ -> :ok
+    end
+
+    assign(socket, :component_dialog, nil)
+  end
+
+  defp picking_for_dialog?(socket) do
+    match?(%{picking: field} when is_binary(field), socket.assigns[:component_dialog]) and
+      String.starts_with?(socket.assigns[:media_selector_target] || "", "component_dialog_")
+  end
+
+  defp file_label(file_uuid) do
+    case Storage.get_file(file_uuid) do
+      %{original_file_name: name} when is_binary(name) and name != "" -> name
+      _ -> nil
+    end
+  rescue
+    _ -> nil
+  end
+
+  defp wrong_media_message("component_dialog_video"),
+    do: gettext("That file isn't a video — pick a video file.")
+
+  defp wrong_media_message(_target), do: gettext("That file isn't audio — pick an audio file.")
 
   defp fallback(selected, default) do
     case String.trim(selected) do
@@ -3165,6 +3392,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp media_filter_for_target("audio_uuid"), do: :audio
   defp media_filter_for_target("audio_component"), do: :audio
   defp media_filter_for_target("gallery"), do: :image
+  defp media_filter_for_target("component_dialog_video"), do: :video
+  defp media_filter_for_target("component_dialog_image"), do: :image
+  defp media_filter_for_target("component_dialog_audio"), do: :audio
   defp media_filter_for_target(_target), do: :all
 
   defp handle_media_selected(socket, file_ids) do
@@ -3190,10 +3420,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # The files a selection actually puts into the post: every image of a
   # gallery, the first pick otherwise, nothing for a refused one.
-  defp files_used_by(:gallery, file_ids), do: file_ids
+
+  # A file picked inside the component form is filed when the component is
+  # inserted (`submit_component_dialog/1`), not when it is picked.
+  defp files_used_by(:component_dialog, _file_ids), do: []
+  defp files_used_by(:gallery, _file_ids), do: []
+  defp files_used_by(:audio_component, _file_ids), do: []
 
   defp files_used_by(kind, [file_uuid | _])
-       when kind in [:slot, :image_component, :audio_component],
+       when kind in [:slot, :image_component],
        do: [file_uuid]
 
   defp files_used_by(_kind, _file_ids), do: []
@@ -3241,9 +3476,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # outcome is its own clause below — the branch order is load-bearing (an
   # in-flight insertion mode wins over the plain slot assignment).
   defp media_selection_kind(socket, file_ids) do
-    case insertion_mode(socket, file_ids) do
-      nil -> slot_selection_kind(socket, List.first(file_ids))
-      mode -> mode
+    cond do
+      picking_for_dialog?(socket) and file_ids != [] -> :component_dialog
+      mode = insertion_mode(socket, file_ids) -> mode
+      true -> slot_selection_kind(socket, List.first(file_ids))
     end
   end
 
@@ -3269,28 +3505,49 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       else: :wrong_type
   end
 
-  defp apply_media_selection(socket, :audio_component, file_ids) do
-    send_update(Leaf,
-      id: "content-editor",
-      action: :insert_markdown,
-      text: Helpers.audio_component_markup(List.first(file_ids))
-    )
+  defp apply_media_selection(socket, :component_dialog, [file_uuid | _]) do
+    dialog = socket.assigns.component_dialog
+    field = dialog.picking
+
+    if media_allowed_for_target?(file_uuid, socket.assigns[:media_selector_target]) do
+      label = file_label(file_uuid)
+
+      {socket
+       |> assign(:component_dialog, ComponentDialog.put_media(dialog, field, file_uuid, label))
+       |> close_media_selector(), false}
+    else
+      {socket
+       |> assign(:component_dialog, %{dialog | picking: nil})
+       |> close_media_selector()
+       |> put_flash(:error, wrong_media_message(socket.assigns[:media_selector_target])), false}
+    end
+  end
+
+  # The audio and gallery buttons pick their files first (a player or a
+  # gallery without them is nothing), then open the component's form with
+  # the files in it: title and caption, or the helix's size and motion.
+  defp apply_media_selection(socket, :audio_component, [file_uuid | _]) do
+    dialog =
+      "Audio"
+      |> ComponentDialog.new(%{"title" => Helpers.media_title(file_uuid)},
+        scope: editor_scope(socket)
+      )
+      |> ComponentDialog.put_media("file_uuid", file_uuid, file_label(file_uuid))
 
     {socket
      |> close_media_selector()
-     |> put_flash(:info, gettext("Audio player inserted")), false}
+     |> open_component_dialog(dialog), false}
   end
 
   defp apply_media_selection(socket, :gallery, file_ids) do
-    send_update(Leaf,
-      id: "content-editor",
-      action: :insert_markdown,
-      text: Helpers.gallery_markup(file_ids)
-    )
+    dialog =
+      "Gallery"
+      |> ComponentDialog.new(%{}, scope: editor_scope(socket))
+      |> ComponentDialog.put_inner("\n" <> Helpers.gallery_images(file_ids) <> "\n")
 
     {socket
      |> close_media_selector()
-     |> put_flash(:info, gettext("Gallery inserted")), false}
+     |> open_component_dialog(dialog), false}
   end
 
   defp apply_media_selection(socket, :image_component, file_ids) do
@@ -3340,6 +3597,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # an `<Audio>` component.
   defp close_media_selector(socket) do
     socket
+    |> then(fn socket ->
+      case socket.assigns[:component_dialog] do
+        %{picking: field} = dialog when not is_nil(field) ->
+          assign(socket, :component_dialog, %{dialog | picking: nil})
+
+        _ ->
+          socket
+      end
+    end)
     |> assign(:show_media_selector, false)
     |> assign(:media_selector_target, "featured_image_uuid")
     |> assign(:media_selector_scope, nil)
@@ -5272,9 +5538,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     mode={@media_selection_mode}
     selected_uuids={@media_selected_uuids}
     file_type_filter={media_filter_for_target(@media_selector_target)}
-    lock_file_type={@media_selector_target in ["audio_uuid", "audio_component", "gallery"]}
+    lock_file_type={
+      @media_selector_target in ["audio_uuid", "audio_component", "gallery"] or
+        String.starts_with?(@media_selector_target || "", "component_dialog_")
+    }
     phoenix_kit_current_user={assigns[:phoenix_kit_current_user]}
     />
+
+    <%!-- The PHK component form: Video, and every component's Edit. Closed
+         (state kept) while the media picker is open over it. --%>
+    <ComponentDialog.dialog dialog={@component_dialog} hidden={@show_media_selector} />
     """
   end
 

@@ -118,6 +118,38 @@ defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
     end
   end
 
+  # The component form's Edit button (`Web.Editor.ComponentDialog`): a click
+  # selects a preserved-tag block by parking the DOM selection on it, a host
+  # toolbar button sends that selection as markdown with a bookmark, the
+  # block serialises as its verbatim source, and the edited tag goes back
+  # through `:apply_bookmark` (or the bookmark is dropped).
+  test "the selection, bookmark and preserved-tag seams the component form uses" do
+    deps = Mix.Project.deps_paths()[:leaf]
+    ex = File.read!(Path.join(deps, "lib/leaf.ex"))
+    js = File.read!(Path.join(deps, "priv/static/assets/leaf.js"))
+
+    for action <- ~w(insert_markdown apply_bookmark discard_bookmark) do
+      assert ex =~ "def update(%{action: :#{action}",
+             "Leaf no longer handles send_update action: :#{action}"
+    end
+
+    for needle <- [
+          ~s[markdown: Map.get(params, "markdown")],
+          ~s[bookmark: Map.get(params, "bookmark")],
+          "{:leaf_bookmark, %{editor_id: socket.assigns.id, bookmark: bookmark, status: status}}"
+        ] do
+      assert ex =~ needle, "Leaf's toolbar/bookmark messages changed: #{needle}"
+    end
+
+    for needle <- [
+          "range.selectNode(chip);",
+          ~s|return node.getAttribute("data-leaf-raw") \|\| "";|,
+          "markdown: mark ? mark.selected : null,"
+        ] do
+      assert js =~ needle, "Leaf's chip selection / serialisation changed: #{needle}"
+    end
+  end
+
   test "the change event carries the dirty flag the guard decides on" do
     source = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "lib/leaf.ex"))
 
