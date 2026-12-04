@@ -386,6 +386,16 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   operations; `after_flush/2` then waits `@collab_settle_ms` for the last
   operations and has the room write the body (`Collab.flush/1`) before the
   action runs.
+- **The editor's template stays change-tracked.** No template variables
+  (`<% x = … %>`) and no helper handed `assigns` in `Web.Editor.render/1`:
+  either switches off LiveView's change tracking for everything after it,
+  and in a live document `@leaf_collab` changes on every keystroke, so the
+  whole page (toolbar, metadata form, Leaf's attributes) was re-rendered and
+  re-sent to every editor per keystroke. A value derived from several
+  assigns goes into `render_assigns/1` (computed in `render/1`, kept on the
+  socket by an `:after_render` hook, read as `@…`).
+  `editor_render_tracking_test.exs` pins it; `collab_perf_bench_test.exs`
+  (`mix test --only collab_bench`) measures the per-keystroke cost.
 - **Live editing** (`Publishing.Collab`, `Collab.Store`,
   `Web.Editor.Collaborative`). A document is one language of one version
   (a content row). While it exists and live editing is on, the editor joins
