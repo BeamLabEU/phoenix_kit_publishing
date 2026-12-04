@@ -186,4 +186,90 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLanguageFacesTest do
     refute derived.language_line?
     assert derived.editor_languages == []
   end
+
+  defp entry(uuid, lang) do
+    %{user_uuid: uuid, user_email: "x@example.com", user_name: "X", version: 1, language: lang}
+  end
+
+  defp derive(extra) do
+    Editor.render_assigns(
+      Map.merge(
+        %{
+          ai_selected_endpoint_uuid: nil,
+          ai_selected_prompt_uuid: nil,
+          ai_translation_status: nil,
+          post: %{uuid: "p", available_languages: ["en-US", "de-DE"], language_statuses: %{}},
+          all_enabled_languages: ["en-US", "de-DE"],
+          current_language: "en-US",
+          current_language_enabled: true,
+          current_language_known: true,
+          current_version: 1,
+          people_users: %{}
+        },
+        extra
+      )
+    )
+  end
+
+  test "presence in another spelling of a language finds that language" do
+    derived = derive(%{post_editors: [entry(@ann, "EN-us"), entry(@ben, "de-de")]})
+
+    # The document is Ann's language whatever its case.
+    assert [_] = derived.collab_others.document
+
+    if PostEditors.language_slot?() do
+      assert [_] = derived.language_faces["de-DE"]
+      assert [_] = derived.language_faces["en-US"]
+      assert derived.languages_elsewhere == []
+    else
+      assert [{"de-de", [_]}] = derived.languages_elsewhere
+    end
+  end
+
+  test "a presence without a language goes on no language" do
+    derived = derive(%{post_editors: [entry(@ann, nil), entry(@ben, "de-DE")]})
+
+    assert derived.collab_others.document == []
+    refute Map.has_key?(derived.collab_others.languages, nil)
+    refute Enum.any?(derived.languages_elsewhere, fn {lang, _} -> is_nil(lang) end)
+    # With the version's faces it still is.
+    assert length(derived.collab_others.versions[1]) == 2
+  end
+
+  test "a lone language on the line: the faces go after it with the code" do
+    derived =
+      derive(%{
+        post: %{uuid: "p", available_languages: ["en-US"], language_statuses: %{}},
+        all_enabled_languages: ["en-US"],
+        current_language_known: false,
+        post_editors: [entry(@ben, "de-DE")]
+      })
+
+    assert derived.language_line?
+    assert length(derived.editor_languages) == 1
+    refute derived.language_faces_on_line?
+    assert [{"de-DE", [_]}] = derived.languages_elsewhere
+  end
+
+  test "no language line: someone in another language still shows", ctx do
+    _ben = open(ctx, @ben, "ben-live@example.com", "de-DE")
+
+    {:ok, _} =
+      Settings.update_json_setting("languages_config", %{
+        "languages" => [
+          %{
+            "code" => "en-US",
+            "name" => "English",
+            "is_default" => true,
+            "is_enabled" => true,
+            "position" => 0
+          }
+        ]
+      })
+
+    ann = open(ctx, @ann, "ann-live@example.com")
+    refute assigns_of(ann).language_line?
+    refute has_element?(ann, "#editor-language-line")
+    assert has_element?(ann, "#editor-languages-elsewhere #language-people-de-DE", "DE-DE")
+  end
 end

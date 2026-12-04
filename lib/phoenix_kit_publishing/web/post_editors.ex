@@ -173,8 +173,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
         languages =
           by_person[first.uuid]
           |> Enum.map(& &1.language)
-          |> Enum.uniq()
-          |> Enum.reject(&is_nil/1)
+          |> Enum.filter(&is_binary/1)
+          |> Enum.uniq_by(&String.downcase/1)
 
         detail = if assigns.languages, do: Enum.map_join(languages, ", ", &String.upcase/1)
 

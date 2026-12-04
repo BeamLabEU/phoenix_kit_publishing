@@ -42,4 +42,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.EditorFacesTest do
     refute html =~ ~r/>\s*\(\s*</
     refute html =~ ~r/>\s*E[NE]?\s*</
   end
+
+  test "a person in one language under two spellings names it once" do
+    html =
+      render_component(&PostEditors.title_faces/1,
+        people: [
+          %{user: nil, name: "Anna Tamm", uuid: "u-anna", language: "de-DE"},
+          %{user: nil, name: "Anna Tamm", uuid: "u-anna", language: "de-de"},
+          %{user: nil, name: "Anna Tamm", uuid: "u-anna", language: nil}
+        ]
+      )
+
+    assert html =~ "Anna Tamm (DE-DE) is editing"
+  end
 end

@@ -3877,9 +3877,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # them, the other people in this version. On a core whose language
   # switcher has the `:item_extra` slot each face sits right after the
   # language that person is in (`@language_faces_on_line?`, read in the
-  # slot from `@collab_others.languages`); a language the line does not
-  # show, and every other language on an older core, gets a face button
-  # after the line (`@languages_elsewhere`, `[{code, faces}]`).
+  # slot from `@language_faces`, matched case-insensitively); a language
+  # the line does not show, and every other language on an older core or
+  # on a line of one language (core's switcher hides it), gets a face
+  # button after the line (`@languages_elsewhere`, `[{code, faces}]`), or
+  # in the toolbar when there is no line.
   defp language_line(assigns, others) do
     enabled = assigns[:all_enabled_languages] || []
     post = assigns[:post]
@@ -3891,16 +3893,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
            assigns[:current_language_known] == false)
 
     languages = if line?, do: build_editor_languages(post, enabled, current), else: []
-    on_line? = line? and PostEditors.language_slot?()
-    shown = if on_line?, do: [current | Enum.map(languages, & &1.code)], else: [current]
+    # Core's switcher hides a lone language, and its slot with it.
+    on_line? = line? and length(languages) > 1 and PostEditors.language_slot?()
+    codes = if on_line?, do: Enum.map(languages, & &1.code), else: []
+    shown = [current | codes]
 
     %{
       language_line?: line?,
       editor_languages: languages,
       language_faces_on_line?: on_line?,
+      # The faces beside each language of the line, by the line's own code
+      # (a presence's code may differ in case).
+      language_faces:
+        Map.new(codes, fn code ->
+          {code,
+           others.languages
+           |> Enum.filter(fn {lang, _} -> Collaborative.same_language?(lang, code) end)
+           |> Enum.flat_map(fn {_lang, faces} -> faces end)}
+        end),
       languages_elsewhere:
         others.languages
-        |> Map.drop(shown)
+        |> Enum.reject(fn {lang, _} ->
+          Enum.any?(shown, &Collaborative.same_language?(lang, &1))
+        end)
         |> Enum.sort_by(fn {lang, _} -> lang end)
     }
   end
@@ -3984,6 +3999,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         >
           <.editor_faces people={@collab_others.document} scope={@phoenix_kit_current_scope} size="xs" />
           <span class="hidden sm:inline">{gettext("also editing")}</span>
+        </span>
+        <%!-- Without a language line (one language enabled), whoever is in
+              another language of this version shows here, with its code. --%>
+        <span
+          :if={not @language_line? and @languages_elsewhere != []}
+          class="inline-flex items-center gap-1"
+          id="editor-languages-elsewhere"
+        >
+          <.language_people
+            :for={{lang, faces} <- @languages_elsewhere}
+            lang={lang}
+            faces={faces}
+            current_language={@current_language}
+            scope={@phoenix_kit_current_scope}
+            show_code
+          />
         </span>
         <%!-- Save-state text is deliberately quiet: it flips on every
               keystroke (unsaved) and every debounce settle (saved), so a
@@ -4615,7 +4646,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   <:item_extra :let={lang}>
                     <.language_people
                       lang={lang.code}
-                      faces={Map.get(@collab_others.languages, lang.code, [])}
+                      faces={Map.get(@language_faces, lang.code, [])}
                       current_language={@current_language}
                       scope={@phoenix_kit_current_scope}
                     />

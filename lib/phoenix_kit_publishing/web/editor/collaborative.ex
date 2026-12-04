@@ -783,20 +783,33 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     same_version = Enum.filter(entries, &(&1.version == version))
 
     %{
+      # By language, case-insensitively (a presence may carry `de-de` for
+      # `de-DE`), under the first spelling seen; a presence without a
+      # language is in none.
       languages:
         same_version
-        |> Enum.group_by(& &1.language)
-        |> Map.new(fn {lang, list} -> {lang, PresenceHelpers.faces(list, users)} end),
+        |> Enum.filter(&is_binary(&1.language))
+        |> Enum.group_by(&String.downcase(&1.language))
+        |> Map.new(fn {_key, [first | _] = list} ->
+          {first.language, PresenceHelpers.faces(list, users)}
+        end),
       versions:
         entries
         |> Enum.group_by(& &1.version)
         |> Map.new(fn {v, list} -> {v, PresenceHelpers.faces(list, users)} end),
       document:
         same_version
-        |> Enum.filter(&(&1.language == language))
+        |> Enum.filter(&same_language?(&1.language, language))
         |> PresenceHelpers.faces(users)
     }
   end
+
+  @doc "Whether two language codes name the same language (case-insensitive)."
+  @spec same_language?(term(), term()) :: boolean()
+  def same_language?(a, b) when is_binary(a) and is_binary(b),
+    do: String.downcase(a) == String.downcase(b)
+
+  def same_language?(_a, _b), do: false
 
   # The document this editor should be in: an existing row of an existing
   # post, while live editing is on.
