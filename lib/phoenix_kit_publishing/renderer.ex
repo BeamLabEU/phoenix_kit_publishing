@@ -17,12 +17,12 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Audio, as: AudioComponent
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Embed, as: EmbedComponent
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Image
+  alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Video
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Renderer.Sanitizer
   alias PhoenixKit.Modules.Publishing.RenderSignal
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
-  alias PhoenixKit.Modules.Shared.Components.Video
   alias PhoenixKit.Modules.Storage.URLSigner
   alias PhoenixKit.Settings
   # Optional dependency — available when phoenix_kit_entities is installed
@@ -56,7 +56,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   #      kind instead of ending at it.
   # v12: `<Image dark_src|dark_file_uuid>` renders a light/dark pair plus its
   #      stylesheet; a cached v11 entry would keep showing the light image only.
-  @cache_version "v13"
+  # v14: `<Video>` plays Vimeo links, uploaded files (`file_uuid`) and direct
+  #      video-file URLs (publishing's own `Components.Video`); a cached v13
+  #      entry would keep showing core's "Unable to load video" box for them.
+  @cache_version "v14"
 
   @generated_styles_key :pk_publishing_generated_styles
 

@@ -51,7 +51,10 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Renderer do
   defp resolve_component(:image),
     do: {:ok, PhoenixKit.Modules.Publishing.PageBuilder.Components.Image}
 
-  defp resolve_component(:video), do: {:ok, PhoenixKit.Modules.Shared.Components.Video}
+  # Publishing's wrapper: core's YouTube player unchanged, plus Vimeo,
+  # uploaded files and direct file URLs.
+  defp resolve_component(:video),
+    do: {:ok, PhoenixKit.Modules.Publishing.PageBuilder.Components.Video}
 
   defp resolve_component(:audio),
     do: {:ok, PhoenixKit.Modules.Publishing.PageBuilder.Components.Audio}
