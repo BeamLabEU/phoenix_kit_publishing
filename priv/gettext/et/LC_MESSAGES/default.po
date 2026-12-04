@@ -46,7 +46,7 @@ msgid_plural "%{count} posts"
 msgstr[0] "%{count} postitus"
 msgstr[1] "%{count} postitust"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1386
+#: lib/phoenix_kit_publishing/web/listing.ex:1418
 #, elixir-autogen, elixir-format
 msgid "%{count} version"
 msgid_plural "%{count} versions"
@@ -117,7 +117,7 @@ msgstr "Ainult ASCII"
 msgid "ASCII only — strip"
 msgstr "Ainult ASCII — eemaldamine"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1231
+#: lib/phoenix_kit_publishing/web/listing.ex:1202
 #: lib/phoenix_kit_publishing/web/settings.ex:1206
 #: lib/phoenix_kit_publishing/web/settings.ex:1392
 #, elixir-autogen, elixir-format
@@ -174,7 +174,7 @@ msgstr "aprill"
 #: lib/phoenix_kit_publishing/web/editor.ex:3035
 #: lib/phoenix_kit_publishing/web/editor.ex:3041
 #: lib/phoenix_kit_publishing/web/listing.ex:1014
-#: lib/phoenix_kit_publishing/web/listing.ex:1128
+#: lib/phoenix_kit_publishing/web/listing.ex:1083
 #: lib/phoenix_kit_publishing/web/post_show.ex:155
 #, elixir-autogen, elixir-format
 msgid "Archived"
@@ -465,7 +465,7 @@ msgstr "Postituse olekut ei õnnestunud uuendada."
 msgid "Create New Version"
 msgstr "Loo uus versioon"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1307
+#: lib/phoenix_kit_publishing/web/listing.ex:1339
 #, elixir-autogen, elixir-format
 msgid "Create Post"
 msgstr "Loo postitus"
@@ -514,7 +514,7 @@ msgid "Created:"
 msgstr "Loodud:"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:5111
-#: lib/phoenix_kit_publishing/web/listing.ex:1304
+#: lib/phoenix_kit_publishing/web/listing.ex:1336
 #: lib/phoenix_kit_publishing/web/new.ex:578
 #, elixir-autogen, elixir-format
 msgid "Creating…"
@@ -632,7 +632,7 @@ msgstr "Kas soovite tõlkimist jätkata?"
 #: lib/phoenix_kit_publishing/web/editor.ex:2385
 #: lib/phoenix_kit_publishing/web/editor.ex:3039
 #: lib/phoenix_kit_publishing/web/listing.ex:1012
-#: lib/phoenix_kit_publishing/web/listing.ex:1127
+#: lib/phoenix_kit_publishing/web/listing.ex:1082
 #: lib/phoenix_kit_publishing/web/post_show.ex:154
 #, elixir-autogen, elixir-format
 msgid "Draft"
@@ -649,7 +649,7 @@ msgstr "Dubleeri kogu sisu ja tõlked versioonist %{version}"
 #: lib/phoenix_kit_publishing/web/editor.ex:300
 #: lib/phoenix_kit_publishing/web/html.ex:845
 #: lib/phoenix_kit_publishing/web/html.ex:2242
-#: lib/phoenix_kit_publishing/web/listing.ex:1480
+#: lib/phoenix_kit_publishing/web/listing.ex:1512
 #: lib/phoenix_kit_publishing/web/post_show.ex:191
 #, elixir-autogen, elixir-format
 msgid "Edit"
@@ -981,7 +981,7 @@ msgstr "juuni"
 msgid "Keep editing"
 msgstr "Jätka redigeerimist"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1225
+#: lib/phoenix_kit_publishing/web/listing.ex:1196
 #: lib/phoenix_kit_publishing/web/post_show.ex:232
 #, elixir-autogen, elixir-format
 msgid "Languages"
@@ -1084,14 +1084,14 @@ msgstr "Režiim"
 msgid "Move this group to trash?"
 msgstr "Kas liigutada see rühm prügikasti?"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1533
+#: lib/phoenix_kit_publishing/web/listing.ex:1565
 #, elixir-autogen, elixir-format
 msgid "Move this post to trash?"
 msgstr "Kas liigutada see postitus prügikasti?"
 
 #: lib/phoenix_kit_publishing/web/index.ex:663
 #: lib/phoenix_kit_publishing/web/index.ex:664
-#: lib/phoenix_kit_publishing/web/listing.ex:1535
+#: lib/phoenix_kit_publishing/web/listing.ex:1567
 #, elixir-autogen, elixir-format
 msgid "Move to trash"
 msgstr "Liiguta prügikasti"
@@ -1136,7 +1136,7 @@ msgstr "Postitust pole"
 msgid "No post specified"
 msgstr "Postitust pole määratud"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1164
+#: lib/phoenix_kit_publishing/web/listing.ex:1119
 #, elixir-autogen, elixir-format
 msgid "No posts found"
 msgstr "Postitusi ei leitud"
@@ -1374,7 +1374,7 @@ msgid "Posts, news articles, and updates. Items called \"%{plural}\"."
 msgstr "Postitused, uudisartiklid ja värskendused. Üksuste nimetus: „%{plural}“."
 
 #: lib/phoenix_kit_publishing/web/editor.ex:3579
-#: lib/phoenix_kit_publishing/web/listing.ex:1491
+#: lib/phoenix_kit_publishing/web/listing.ex:1523
 #: lib/phoenix_kit_publishing/web/post_show.ex:198
 #: lib/phoenix_kit_publishing/web/preview.ex:33
 #, elixir-autogen, elixir-format
@@ -1393,7 +1393,7 @@ msgstr "Eelvaate režiim"
 
 #: lib/phoenix_kit_publishing/web/index.ex:628
 #: lib/phoenix_kit_publishing/web/index.ex:649
-#: lib/phoenix_kit_publishing/web/listing.ex:1085
+#: lib/phoenix_kit_publishing/web/listing.ex:1290
 #, elixir-autogen, elixir-format
 msgid "Public"
 msgstr "Avalik"
@@ -1416,7 +1416,7 @@ msgstr "Avaldamise kuupäev ja kellaaeg (UTC)"
 #: lib/phoenix_kit_publishing/web/editor.ex:3040
 #: lib/phoenix_kit_publishing/web/index.ex:550
 #: lib/phoenix_kit_publishing/web/listing.ex:1013
-#: lib/phoenix_kit_publishing/web/listing.ex:1126
+#: lib/phoenix_kit_publishing/web/listing.ex:1081
 #: lib/phoenix_kit_publishing/web/post_show.ex:153
 #, elixir-autogen, elixir-format
 msgid "Published"
@@ -1460,14 +1460,14 @@ msgstr "Loe edasi →"
 msgid "Reasoning (\"thinking\") models are slower and may return unstructured output — a standard model is recommended for translation."
 msgstr "Arutlevad („mõtlevad“) mudelid on aeglasemad ja võivad tagastada struktureerimata väljundi — tõlkimiseks on soovitatav kasutada tavamudelit."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1093
-#: lib/phoenix_kit_publishing/web/listing.ex:1094
-#: lib/phoenix_kit_publishing/web/listing.ex:1097
+#: lib/phoenix_kit_publishing/web/listing.ex:1299
+#: lib/phoenix_kit_publishing/web/listing.ex:1300
+#: lib/phoenix_kit_publishing/web/listing.ex:1303
 #, elixir-autogen, elixir-format
 msgid "Refresh"
 msgstr "Värskenda"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1092
+#: lib/phoenix_kit_publishing/web/listing.ex:1298
 #, elixir-autogen, elixir-format
 msgid "Refreshing…"
 msgstr "Värskendamine…"
@@ -1570,13 +1570,13 @@ msgstr "Ressurssi ei leitud"
 
 #: lib/phoenix_kit_publishing/web/index.ex:675
 #: lib/phoenix_kit_publishing/web/index.ex:681
-#: lib/phoenix_kit_publishing/web/listing.ex:1476
+#: lib/phoenix_kit_publishing/web/listing.ex:1508
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "Taasta"
 
 #: lib/phoenix_kit_publishing/web/index.ex:674
-#: lib/phoenix_kit_publishing/web/listing.ex:1468
+#: lib/phoenix_kit_publishing/web/listing.ex:1500
 #, elixir-autogen, elixir-format
 msgid "Restoring…"
 msgstr "Taastamine…"
@@ -1643,9 +1643,9 @@ msgstr "september"
 
 #: lib/phoenix_kit_publishing/web/index.ex:599
 #: lib/phoenix_kit_publishing/web/index.ex:605
-#: lib/phoenix_kit_publishing/web/listing.ex:1114
-#: lib/phoenix_kit_publishing/web/listing.ex:1115
-#: lib/phoenix_kit_publishing/web/listing.ex:1118
+#: lib/phoenix_kit_publishing/web/listing.ex:1320
+#: lib/phoenix_kit_publishing/web/listing.ex:1321
+#: lib/phoenix_kit_publishing/web/listing.ex:1324
 #: lib/phoenix_kit_publishing/web/settings.ex:76
 #, elixir-autogen, elixir-format
 msgid "Settings"
@@ -1751,7 +1751,7 @@ msgid "Stats"
 msgstr "Statistika"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:4271
-#: lib/phoenix_kit_publishing/web/listing.ex:1228
+#: lib/phoenix_kit_publishing/web/listing.ex:1199
 #, elixir-autogen, elixir-format
 msgid "Status"
 msgstr "Olek"
@@ -1984,13 +1984,13 @@ msgid "Transliterate — privet"
 msgstr "Translitereerimine — privet"
 
 #: lib/phoenix_kit_publishing/web/index.ex:472
-#: lib/phoenix_kit_publishing/web/listing.ex:1129
+#: lib/phoenix_kit_publishing/web/listing.ex:1084
 #, elixir-autogen, elixir-format
 msgid "Trash"
 msgstr "Prügikast"
 
 #: lib/phoenix_kit_publishing/web/index.ex:729
-#: lib/phoenix_kit_publishing/web/listing.ex:1162
+#: lib/phoenix_kit_publishing/web/listing.ex:1117
 #, elixir-autogen, elixir-format
 msgid "Trash is empty"
 msgstr "Prügikast on tühi"
@@ -2002,7 +2002,7 @@ msgid "Trashed"
 msgstr "Prügikastis"
 
 #: lib/phoenix_kit_publishing/web/index.ex:658
-#: lib/phoenix_kit_publishing/web/listing.ex:1532
+#: lib/phoenix_kit_publishing/web/listing.ex:1564
 #, elixir-autogen, elixir-format
 msgid "Trashing…"
 msgstr "Prügikasti liigutamine…"
@@ -2104,7 +2104,7 @@ msgstr "Salvestamata mustand"
 msgid "Untitled"
 msgstr "Pealkirjata"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1353
+#: lib/phoenix_kit_publishing/web/listing.ex:1385
 #, elixir-autogen, elixir-format
 msgid "Untitled post"
 msgstr "Pealkirjata postitus"
@@ -2175,8 +2175,8 @@ msgid "View Public"
 msgstr "Vaata avalikku"
 
 #: lib/phoenix_kit_publishing/web/index.ex:625
-#: lib/phoenix_kit_publishing/web/listing.ex:1080
-#: lib/phoenix_kit_publishing/web/listing.ex:1081
+#: lib/phoenix_kit_publishing/web/listing.ex:1285
+#: lib/phoenix_kit_publishing/web/listing.ex:1286
 #, elixir-autogen, elixir-format
 msgid "View public site"
 msgstr "Vaata avalikku saiti"
@@ -2640,9 +2640,9 @@ msgstr "Kõik postitused"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:39
 #: lib/phoenix_kit_publishing/web/components/categories_picker.ex:181
-#: lib/phoenix_kit_publishing/web/listing.ex:1103
-#: lib/phoenix_kit_publishing/web/listing.ex:1104
-#: lib/phoenix_kit_publishing/web/listing.ex:1107
+#: lib/phoenix_kit_publishing/web/listing.ex:1309
+#: lib/phoenix_kit_publishing/web/listing.ex:1310
+#: lib/phoenix_kit_publishing/web/listing.ex:1313
 #, elixir-autogen, elixir-format
 msgid "Categories"
 msgstr "Kategooriad"
@@ -2724,7 +2724,7 @@ msgstr "Muuda kategooriat"
 msgid "Emit a schema.org Article script on post pages for richer search results. Disable if your host builds its own structured data."
 msgstr "Lisab postituste lehtedele schema.org Article skripti rikkalikumate otsitulemuste jaoks. Lülitage välja, kui teie rakendus koostab ise struktureeritud andmeid."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1191
+#: lib/phoenix_kit_publishing/web/listing.ex:1146
 #, elixir-autogen, elixir-format
 msgid "Filter posts…"
 msgstr "Filtreeri postitusi…"
@@ -2789,7 +2789,7 @@ msgstr "Uus kategooria"
 msgid "Newer"
 msgstr "Uuemad"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1240
+#: lib/phoenix_kit_publishing/web/listing.ex:1211
 #, elixir-autogen, elixir-format
 msgid "No posts match your filter"
 msgstr "Ükski postitus ei vasta filtrile"
@@ -3530,7 +3530,7 @@ msgstr "Kleebi rühma slug selle vahekaardi seadetesse projekti paneelil „Mood
 msgid "Showing %{shown} of %{total} — the full list lives in the Publishing admin."
 msgstr "Kuvatud %{shown} / %{total} — täielik loend on Publishingu haldusalas."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1289
+#: lib/phoenix_kit_publishing/web/listing.ex:1260
 #, elixir-autogen, elixir-format
 msgid "posts"
 msgstr "postitust"
@@ -3808,7 +3808,7 @@ msgstr "Postitusel pole avaldatud versiooni"
 msgid "The post has no version"
 msgstr "Postitusel pole versiooni"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1471
+#: lib/phoenix_kit_publishing/web/listing.ex:1503
 #, elixir-autogen, elixir-format
 msgid "This post has a live version: restoring it puts it back on the public site. Restore?"
 msgstr "Sellel postitusel on avaldatud versioon: taastamisel ilmub see uuesti avalikule saidile. Kas taastada?"
@@ -4388,7 +4388,7 @@ msgstr "Pole saadaval"
 msgid "Note (optional)"
 msgstr "Märkus (valikuline)"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1373
+#: lib/phoenix_kit_publishing/web/listing.ex:1405
 #, elixir-autogen, elixir-format
 msgid "Only some readers can open this post"
 msgstr "Seda postitust saavad avada ainult mõned lugejad"
@@ -4410,7 +4410,7 @@ msgstr "Parool"
 msgid "Preview as anonymous"
 msgstr "Eelvaade anonüümsena"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1376
+#: lib/phoenix_kit_publishing/web/listing.ex:1408
 #, elixir-autogen, elixir-format
 msgid "Protected"
 msgstr "Kaitstud"
@@ -4419,12 +4419,6 @@ msgstr "Kaitstud"
 #, elixir-autogen, elixir-format
 msgid "Protected page"
 msgstr "Kaitstud leht"
-
-#: lib/phoenix_kit_publishing/web/listing.ex:1204
-#: lib/phoenix_kit_publishing/web/listing.ex:1214
-#, elixir-autogen, elixir-format
-msgid "Protected posts only"
-msgstr "Ainult kaitstud postitused"
 
 #: lib/phoenix_kit_publishing/post_access.ex:869
 #, elixir-autogen, elixir-format
@@ -4709,12 +4703,12 @@ msgstr "muudavad praegu"
 msgid "someone"
 msgstr "keegi"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1403
+#: lib/phoenix_kit_publishing/web/listing.ex:1435
 #, elixir-autogen, elixir-format
 msgid "Last edited by %{name}"
 msgstr "Viimati muutis %{name}"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1396
+#: lib/phoenix_kit_publishing/web/listing.ex:1428
 #, elixir-autogen, elixir-format
 msgid "Updated"
 msgstr "Muudetud"
@@ -4877,42 +4871,53 @@ msgstr "Viimast muudatust tekstis, mille juurest lahkusid, ei õnnestunud säili
 msgid "The kept text was not put back: the text it would replace could not be kept as a copy first. Try again."
 msgstr "Säilitatud teksti ei pandud tagasi: teksti, mille see asendaks, ei õnnestunud enne koopiana säilitada. Proovi uuesti."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1526
+#: lib/phoenix_kit_publishing/web/listing.ex:1558
 #, elixir-autogen, elixir-format
 msgid "Archive"
 msgstr "Arhiveeri"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1518
+#: lib/phoenix_kit_publishing/web/listing.ex:1550
 #, elixir-autogen, elixir-format
 msgid "Move to drafts"
 msgstr "Teisalda mustanditesse"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1485
+#: lib/phoenix_kit_publishing/web/listing.ex:1517
 #, elixir-autogen, elixir-format
 msgid "Overview"
 msgstr "Ülevaade"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1223
+#: lib/phoenix_kit_publishing/web/listing.ex:1194
 #, elixir-autogen, elixir-format
 msgid "Post"
 msgstr "Postitus"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1463
+#: lib/phoenix_kit_publishing/web/listing.ex:1495
 #, elixir-autogen, elixir-format
 msgid "Post actions"
 msgstr "Postituse toimingud"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1509
+#: lib/phoenix_kit_publishing/web/listing.ex:1541
 #, elixir-autogen, elixir-format
 msgid "Publish"
 msgstr "Avalda"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1518
+#: lib/phoenix_kit_publishing/web/listing.ex:1550
 #, elixir-autogen, elixir-format
 msgid "Unpublish"
 msgstr "Tühista avaldamine"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1499
+#: lib/phoenix_kit_publishing/web/listing.ex:1531
 #, elixir-autogen, elixir-format
 msgid "View on site"
 msgstr "Vaata saidil"
+
+#: lib/phoenix_kit_publishing/web/listing.ex:1175
+#: lib/phoenix_kit_publishing/web/listing.ex:1178
+#, elixir-autogen, elixir-format
+msgid "Protected only"
+msgstr "Ainult kaitstud"
+
+#: lib/phoenix_kit_publishing/web/listing.ex:1164
+#, elixir-autogen, elixir-format
+msgid "Show only protected posts: posts with access rules (signed-in readers, roles, chosen users, a password or secret links)"
+msgstr "Näita ainult kaitstud postitusi: juurdepääsureeglitega postitused (sisselogitud lugejad, rollid, valitud kasutajad, parool või salalingid)"

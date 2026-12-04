@@ -1062,62 +1062,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
           ) %>
       <%!-- The group's name is the page title, which the admin layout's trail
         already shows (with the way back to Publishing); no second heading.
-        The header carries the group's own pages (public site, categories,
-        settings); the list's filter and its create button sit in the
-        table's toolbar, as on the kit's other list pages. --%>
-      <.admin_page_header class="mb-3 sm:mb-4">
+        The group's own pages (public site, categories, settings) sit in the
+        list's toolbar row next to Create Post, so the top of the page is one
+        row; with no table (loading, empty) they fall back to the header. --%>
+      <% show_table? = not @loading and @posts != [] %>
+      <.admin_page_header :if={not show_table?} class="mb-3 sm:mb-4">
         <:actions>
-          <%!-- One wrapper: the header stretches each direct child to full
-            width on phones, so the buttons share one row there (icon-only). --%>
-          <div class="flex items-center gap-1" data-group-actions>
-            <.button
-              :if={group_public_url}
-              href={group_public_url}
-              target="_blank"
-              rel="noopener"
-              variant="ghost"
-              size="sm"
-              aria-label={gettext("View public site")}
-              title={gettext("View public site")}
-              data-group-public-link
-            >
-              <.icon name="hero-arrow-top-right-on-square" class="w-4 h-4" />
-              <span class="hidden lg:inline">{gettext("Public")}</span>
-            </.button>
-            <.button
-              type="button"
-              variant="ghost"
-              size="sm"
-              phx-click="refresh"
-              phx-disable-with={gettext("Refreshing…")}
-              aria-label={gettext("Refresh")}
-              title={gettext("Refresh")}
-            >
-              <.icon name="hero-arrow-path" class="w-4 h-4" />
-              <span class="hidden lg:inline">{gettext("Refresh")}</span>
-            </.button>
-            <.button
-              navigate={Routes.path("/admin/publishing/categories/#{group_slug}")}
-              variant="ghost"
-              size="sm"
-              aria-label={gettext("Categories")}
-              title={gettext("Categories")}
-            >
-              <.icon name="hero-tag" class="w-4 h-4" />
-              <span class="hidden sm:inline">{gettext("Categories")}</span>
-            </.button>
-            <.button
-              :if={@can_manage_groups}
-              navigate={Routes.path("/admin/publishing/edit-group/#{group_slug}")}
-              variant="ghost"
-              size="sm"
-              aria-label={gettext("Settings")}
-              title={gettext("Settings")}
-            >
-              <.icon name="hero-cog-6-tooth" class="w-4 h-4" />
-              <span class="hidden sm:inline">{gettext("Settings")}</span>
-            </.button>
-          </div>
+          <.group_actions
+            group_public_url={group_public_url}
+            group_slug={group_slug}
+            can_manage_groups={@can_manage_groups}
+          />
         </:actions>
       </.admin_page_header>
 
@@ -1193,7 +1148,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                   loading_indicator
                   class="w-full sm:w-72"
                 />
+                <%!-- Only when the group has protected posts (per-post access
+                  rules: signed-in readers, roles, users, a password or secret
+                  links); a chip, its meaning in the tooltip. --%>
                 <label
+                  :if={@only_protected or Enum.any?(@posts, &(&1[:access_protected] == true))}
                   class={[
                     "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-field border text-xs font-medium cursor-pointer select-none transition-colors",
                     if(@only_protected,
@@ -1201,7 +1160,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                       else: "border-base-300 text-base-content/70 hover:bg-base-200"
                     )
                   ]}
-                  title={gettext("Protected posts only")}
+                  title={
+                    gettext(
+                      "Show only protected posts: posts with access rules (signed-in readers, roles, chosen users, a password or secret links)"
+                    )
+                  }
                   data-protected-filter
                 >
                   <input
@@ -1209,12 +1172,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                     checked={@only_protected}
                     phx-click="toggle_only_protected"
                     class="checkbox checkbox-xs"
+                    aria-label={gettext("Protected only")}
                   />
                   <.icon name="hero-lock-closed" class="w-3.5 h-3.5" />
-                  <span>{gettext("Protected posts only")}</span>
+                  <span>{gettext("Protected only")}</span>
                 </label>
               </div>
             </:toolbar_title>
+            <:toolbar_actions>
+              <.group_actions
+                group_public_url={group_public_url}
+                group_slug={group_slug}
+                can_manage_groups={@can_manage_groups}
+              />
+            </:toolbar_actions>
             <:toolbar_primary>
               <.create_post_button />
             </:toolbar_primary>
@@ -1295,6 +1266,67 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
 
   # The list's create button: the toolbar's far-right control, and the
   # empty state's call to action.
+  # The group's own pages: public site, refresh (wide screens only — the
+  # list is live), categories, settings. Icon-only on phones.
+  attr :group_public_url, :string, default: nil
+  attr :group_slug, :string, required: true
+  attr :can_manage_groups, :boolean, default: false
+
+  defp group_actions(assigns) do
+    ~H"""
+    <div class="flex items-center gap-1" data-group-actions>
+      <.button
+        :if={@group_public_url}
+        href={@group_public_url}
+        target="_blank"
+        rel="noopener"
+        variant="ghost"
+        size="sm"
+        aria-label={gettext("View public site")}
+        title={gettext("View public site")}
+        data-group-public-link
+      >
+        <.icon name="hero-arrow-top-right-on-square" class="w-4 h-4" />
+        <span class="hidden lg:inline">{gettext("Public")}</span>
+      </.button>
+      <.button
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="hidden lg:inline-flex"
+        phx-click="refresh"
+        phx-disable-with={gettext("Refreshing…")}
+        aria-label={gettext("Refresh")}
+        title={gettext("Refresh")}
+      >
+        <.icon name="hero-arrow-path" class="w-4 h-4" />
+        <span class="hidden lg:inline">{gettext("Refresh")}</span>
+      </.button>
+      <.button
+        navigate={Routes.path("/admin/publishing/categories/#{@group_slug}")}
+        variant="ghost"
+        size="sm"
+        aria-label={gettext("Categories")}
+        title={gettext("Categories")}
+      >
+        <.icon name="hero-tag" class="w-4 h-4" />
+        <span class="hidden sm:inline">{gettext("Categories")}</span>
+      </.button>
+      <.button
+        :if={@can_manage_groups}
+        navigate={Routes.path("/admin/publishing/edit-group/#{@group_slug}")}
+        variant="ghost"
+        size="sm"
+        aria-label={gettext("Settings")}
+        title={gettext("Settings")}
+      >
+        <.icon name="hero-cog-6-tooth" class="w-4 h-4" />
+        <span class="hidden sm:inline">{gettext("Settings")}</span>
+      </.button>
+    </div>
+    """
+  end
+
   defp create_post_button(assigns) do
     ~H"""
     <.button

@@ -61,8 +61,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
     {view, _html} = listing(conn, group)
 
     assert has_element?(view, "[data-post-filters] form#post-search input[name=q]")
-    assert has_element?(view, "[data-post-filters] [data-protected-filter] input")
+    # The protected filter shows only when the group has protected posts.
+    refute has_element?(view, "[data-protected-filter]")
     refute has_element?(view, "header [data-post-filters]")
+    # One row: the group's own pages sit in the toolbar, not a header above it.
+    assert has_element?(view, "[data-group-actions]")
+    refute has_element?(view, "header [data-group-actions]")
+    # The list is live, so Refresh is a wide-screen extra only.
+    assert has_element?(
+             view,
+             "[data-group-actions] button.hidden.lg\\:inline-flex[phx-click=refresh]"
+           )
+
     assert has_element?(view, "button[data-create-post][phx-click=create_post]")
     refute has_element?(view, "header button[phx-click=create_post]")
     # One filter, not a second copy elsewhere.
@@ -226,7 +236,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
     {view, _html} = listing(conn, group)
 
     assert has_element?(view, "tr[data-post-row='#{post.uuid}'] a[data-post-public-link]")
-    assert has_element?(view, "header a[data-group-public-link]")
+    assert has_element?(view, "[data-group-actions] a[data-group-public-link]")
   end
 
   test "an empty filter result says so", %{conn: conn, group: group} do

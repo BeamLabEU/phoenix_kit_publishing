@@ -199,7 +199,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
                row(post) <> " a[data-post-public-link][href$='/#{group["slug"]}/choir-master']"
              )
 
-      assert has_element?(view, "header a[data-group-public-link][href$='/#{group["slug"]}']")
+      assert has_element?(view, "[data-group-actions] a[data-group-public-link][href$='/#{group["slug"]}']")
 
       html = conn |> editor(group, post) |> render()
       assert html =~ "Public URL"
@@ -261,7 +261,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
 
       assert has_element?(
                view,
-               "header a[data-group-public-link][href$='/choir/#{group["slug"]}/']"
+               "[data-group-actions] a[data-group-public-link][href$='/choir/#{group["slug"]}/']"
              )
     end
 
