@@ -50,6 +50,44 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostEditors do
     end
   end
 
+  @doc """
+  Follows the list to another group (a live patch): leaves the old group's
+  presence topic, joins the new one's and re-reads who is editing there.
+  The same group, or a socket `attach/2` never saw, is left as it is.
+  """
+  @spec switch_group(Phoenix.LiveView.Socket.t(), String.t() | nil) ::
+          Phoenix.LiveView.Socket.t()
+  def switch_group(socket, group_slug) do
+    case socket.assigns[:post_editors] do
+      %{group: ^group_slug} ->
+        socket
+
+      %{group: old} = state ->
+        if Phoenix.LiveView.connected?(socket) do
+          if is_binary(old), do: PresenceHelpers.unsubscribe(PresenceHelpers.group_topic(old))
+          socket = assign(socket, :post_editors, %{state | group: group_slug, by_post: %{}})
+
+          if is_binary(group_slug) do
+            PresenceHelpers.subscribe(PresenceHelpers.group_topic(group_slug))
+            socket |> ensure_hook(old) |> refresh()
+          else
+            socket
+          end
+        else
+          assign(socket, :post_editors, %{state | group: group_slug, by_post: %{}})
+        end
+
+      _ ->
+        attach(socket, group_slug)
+    end
+  end
+
+  # `attach/2` hooks in only when it had a group.
+  defp ensure_hook(socket, old) when is_binary(old), do: socket
+
+  defp ensure_hook(socket, _old),
+    do: Phoenix.LiveView.attach_hook(socket, :publishing_post_editors, :handle_info, &on_info/2)
+
   defp on_info(%Phoenix.Socket.Broadcast{event: "presence_diff", topic: topic}, socket) do
     if topic == PresenceHelpers.group_topic(socket.assigns.post_editors.group || ""),
       do: {:halt, refresh(socket)},

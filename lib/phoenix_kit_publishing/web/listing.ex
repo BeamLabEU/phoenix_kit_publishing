@@ -99,7 +99,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     new_group_slug = params["group"] || params["category"] || params["type"]
     old_group_slug = socket.assigns[:group_slug]
 
-    socket = handle_subscription_change(socket, old_group_slug, new_group_slug)
+    socket =
+      socket
+      |> handle_subscription_change(old_group_slug, new_group_slug)
+      # Who is editing which post follows the group too.
+      |> PostEditors.switch_group(new_group_slug)
 
     # Run stale fixer ONLY when the group changes (or on the first
     # connected load) — not on every `handle_params/3` invocation.

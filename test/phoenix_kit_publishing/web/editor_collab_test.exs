@@ -1227,4 +1227,37 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
       assert has_element?(list, ~s([data-post-editors="#{ctx.uuid}"]))
     end
   end
+
+  test "the post list follows a live patch to another group with its faces", ctx do
+    {:ok, other} = Groups.add_group("Other #{System.unique_integer([:positive])}", mode: "slug")
+    {:ok, post} = Posts.create_post(other["slug"], %{title: "Elsewhere", slug: "elsewhere"})
+
+    {:ok, _} =
+      Publishing.update_post(other["slug"], post, %{"content" => "Hi.", "status" => "draft"},
+        publish: false
+      )
+
+    {:ok, list, _html} =
+      build_conn()
+      |> put_test_scope(fake_scope(user_uuid: @ben, email: "ben-live@example.com"))
+      |> live("/admin/publishing/#{ctx.slug}")
+
+    _ = render_patch(list, "/admin/publishing/#{other["slug"]}")
+    assert :sys.get_state(list.pid).socket.assigns.post_editors.group == other["slug"]
+
+    # Ann opens a post of the new group after the switch: the list hears it.
+    {_ann, _} =
+      open(%{ctx | slug: other["slug"], uuid: post[:uuid]}, @ann, "ann-live@example.com")
+
+    _ = render(list)
+
+    if Listing.language_slot?() do
+      assert has_element?(
+               list,
+               ~s(tr[data-post-row="#{post[:uuid]}"] [data-language-editors="en-US"])
+             )
+    else
+      assert has_element?(list, ~s([data-post-editors="#{post[:uuid]}"]))
+    end
+  end
 end
