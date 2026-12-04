@@ -4625,7 +4625,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               />
             </div>
 
-            <div class="space-y-3">
+            <%!-- `[overflow-wrap:anywhere]`: a long unbroken word (a URL, a
+                  heading typed as one run of letters) wraps instead of
+                  scrolling Leaf's surface sideways. Chromium and WebKit give
+                  a contenteditable `break-word` themselves; Firefox does
+                  not, and the surface (`overflow: auto`) scrolled. Inherited,
+                  so it reaches Leaf's surface; `anywhere` also keeps the word
+                  out of the column's min-content width. With `min-w-0` on
+                  the column, the `minmax(0,1fr)` tracks and the `@container`
+                  above, the editor never grows past its column
+                  (`editor_layout_test.exs`). --%>
+            <div class="space-y-3 [overflow-wrap:anywhere]" id="editor-main-fields">
                 <%!-- Title: set like the page's own title, not a boxed field --%>
                 <div>
                   <input
