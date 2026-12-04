@@ -99,6 +99,83 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
     assert has_element?(view, row <> " #post-menu-#{post.uuid} [data-row-menu-trigger]")
   end
 
+  describe "the post's languages" do
+    defp enable_two_languages do
+      {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
+
+      {:ok, _} =
+        Settings.update_json_setting("languages_config", %{
+          "languages" => [
+            %{
+              "code" => "en-US",
+              "name" => "English",
+              "is_default" => true,
+              "is_enabled" => true,
+              "position" => 0
+            },
+            %{
+              "code" => "de-DE",
+              "name" => "German",
+              "is_default" => false,
+              "is_enabled" => true,
+              "position" => 1
+            }
+          ]
+        })
+    end
+
+    test "a one-language site shows nothing about languages", %{
+      conn: conn,
+      group: group,
+      post: post
+    } do
+      {view, html} = listing(conn, group)
+      row = "tr[data-post-row='#{post.uuid}']"
+
+      refute has_element?(view, row <> " [data-post-languages]")
+      refute html =~ ">Languages<"
+      # Post, Status and the actions: no Languages column.
+      assert view
+             |> render()
+             |> LazyHTML.from_document()
+             |> LazyHTML.query("thead th")
+             |> Enum.count() == 3
+    end
+
+    test "with several languages they sit under the title in the Post cell, not in a column", %{
+      conn: conn,
+      group: group,
+      post: post
+    } do
+      enable_two_languages()
+      {view, html} = listing(conn, group)
+      row = "tr[data-post-row='#{post.uuid}']"
+
+      assert has_element?(view, row <> " td:first-child [data-post-languages]")
+      refute has_element?(view, row <> " [data-post-languages].opacity-60")
+      refute html =~ ">Languages<"
+
+      assert view
+             |> render()
+             |> LazyHTML.from_document()
+             |> LazyHTML.query("thead th")
+             |> Enum.count() == 3
+    end
+
+    test "in the trash they are dimmed and inert", %{conn: conn, group: group, post: post} do
+      enable_two_languages()
+      {:ok, _} = Posts.trash_post(group["slug"], post.uuid)
+      {view, _html} = listing(conn, group)
+      render_click(view, "switch_post_view", %{"tab" => "trashed"})
+      render(view)
+
+      assert has_element?(
+               view,
+               "tr[data-post-row='#{post.uuid}'] [data-post-languages].opacity-60.pointer-events-none"
+             )
+    end
+  end
+
   describe "the row menu" do
     defp menu(post), do: "tr[data-post-row='#{post.uuid}'] #post-menu-#{post.uuid}-content"
 

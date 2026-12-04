@@ -47,7 +47,7 @@ msgstr[0] "%{count} запись"
 msgstr[1] "%{count} записи"
 msgstr[2] "%{count} записей"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1419
+#: lib/phoenix_kit_publishing/web/listing.ex:1429
 #, elixir-autogen, elixir-format
 msgid "%{count} version"
 msgid_plural "%{count} versions"
@@ -58,8 +58,8 @@ msgstr[2] "%{count} версий"
 #: lib/phoenix_kit_publishing/web/html.ex:2870
 #: lib/phoenix_kit_publishing/web/html.ex:2878
 #: lib/phoenix_kit_publishing/web/html.ex:3202
-#: lib/phoenix_kit_publishing/web/listing.ex:838
-#: lib/phoenix_kit_publishing/web/listing.ex:863
+#: lib/phoenix_kit_publishing/web/listing.ex:841
+#: lib/phoenix_kit_publishing/web/listing.ex:866
 #, elixir-autogen, elixir-format
 msgid "%{date} at %{time}"
 msgstr "%{date} в %{time}"
@@ -175,8 +175,8 @@ msgstr "апреля"
 #: lib/phoenix_kit_publishing/web/editor.ex:2386
 #: lib/phoenix_kit_publishing/web/editor.ex:3035
 #: lib/phoenix_kit_publishing/web/editor.ex:3041
-#: lib/phoenix_kit_publishing/web/listing.ex:1014
-#: lib/phoenix_kit_publishing/web/listing.ex:1083
+#: lib/phoenix_kit_publishing/web/listing.ex:1017
+#: lib/phoenix_kit_publishing/web/listing.ex:1086
 #: lib/phoenix_kit_publishing/web/post_show.ex:155
 #, elixir-autogen, elixir-format
 msgid "Archived"
@@ -421,7 +421,7 @@ msgstr "Не удалось удалить эту группу."
 msgid "Couldn't move this group to trash."
 msgstr "Не удалось переместить эту группу в корзину."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:197
+#: lib/phoenix_kit_publishing/web/listing.ex:200
 #, elixir-autogen, elixir-format
 msgid "Couldn't move this post to trash."
 msgstr "Не удалось переместить эту запись в корзину."
@@ -436,7 +436,7 @@ msgstr "Не удалось пересоздать кэш для этой гру
 msgid "Couldn't restore this group."
 msgstr "Не удалось восстановить эту группу."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:232
+#: lib/phoenix_kit_publishing/web/listing.ex:235
 #, elixir-autogen, elixir-format
 msgid "Couldn't restore this post."
 msgstr "Не удалось восстановить эту запись."
@@ -457,7 +457,7 @@ msgstr "Не удалось запустить задачу перевода."
 msgid "Couldn't update the default translation prompt."
 msgstr "Не удалось обновить промпт перевода по умолчанию."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:958
+#: lib/phoenix_kit_publishing/web/listing.ex:961
 #, elixir-autogen, elixir-format
 msgid "Couldn't update the post status."
 msgstr "Не удалось обновить статус записи."
@@ -467,7 +467,7 @@ msgstr "Не удалось обновить статус записи."
 msgid "Create New Version"
 msgstr "Создать новую версию"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1339
+#: lib/phoenix_kit_publishing/web/listing.ex:1343
 #, elixir-autogen, elixir-format
 msgid "Create Post"
 msgstr "Создать запись"
@@ -516,7 +516,7 @@ msgid "Created:"
 msgstr "Создано:"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:5111
-#: lib/phoenix_kit_publishing/web/listing.ex:1336
+#: lib/phoenix_kit_publishing/web/listing.ex:1340
 #: lib/phoenix_kit_publishing/web/new.ex:578
 #, elixir-autogen, elixir-format
 msgid "Creating…"
@@ -633,8 +633,8 @@ msgstr "Продолжить перевод?"
 #: lib/phoenix_kit_publishing/web/components/version_switcher.ex:232
 #: lib/phoenix_kit_publishing/web/editor.ex:2385
 #: lib/phoenix_kit_publishing/web/editor.ex:3039
-#: lib/phoenix_kit_publishing/web/listing.ex:1012
-#: lib/phoenix_kit_publishing/web/listing.ex:1082
+#: lib/phoenix_kit_publishing/web/listing.ex:1015
+#: lib/phoenix_kit_publishing/web/listing.ex:1085
 #: lib/phoenix_kit_publishing/web/post_show.ex:154
 #, elixir-autogen, elixir-format
 msgid "Draft"
@@ -651,7 +651,7 @@ msgstr "Дублировать всё содержимое и переводы �
 #: lib/phoenix_kit_publishing/web/editor.ex:300
 #: lib/phoenix_kit_publishing/web/html.ex:845
 #: lib/phoenix_kit_publishing/web/html.ex:2242
-#: lib/phoenix_kit_publishing/web/listing.ex:1530
+#: lib/phoenix_kit_publishing/web/listing.ex:1545
 #: lib/phoenix_kit_publishing/web/post_show.ex:191
 #, elixir-autogen, elixir-format
 msgid "Edit"
@@ -983,7 +983,6 @@ msgstr "июня"
 msgid "Keep editing"
 msgstr "Продолжить редактирование"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1196
 #: lib/phoenix_kit_publishing/web/post_show.ex:232
 #, elixir-autogen, elixir-format
 msgid "Languages"
@@ -1086,14 +1085,14 @@ msgstr "Режим"
 msgid "Move this group to trash?"
 msgstr "Переместить эту группу в корзину?"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1590
+#: lib/phoenix_kit_publishing/web/listing.ex:1605
 #, elixir-autogen, elixir-format
 msgid "Move this post to trash?"
 msgstr "Переместить эту запись в корзину?"
 
 #: lib/phoenix_kit_publishing/web/index.ex:663
 #: lib/phoenix_kit_publishing/web/index.ex:664
-#: lib/phoenix_kit_publishing/web/listing.ex:1592
+#: lib/phoenix_kit_publishing/web/listing.ex:1607
 #, elixir-autogen, elixir-format
 msgid "Move to trash"
 msgstr "Переместить в корзину"
@@ -1138,7 +1137,7 @@ msgstr "Нет записи"
 msgid "No post specified"
 msgstr "Запись не указана"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1119
+#: lib/phoenix_kit_publishing/web/listing.ex:1122
 #, elixir-autogen, elixir-format
 msgid "No posts found"
 msgstr "Записи не найдены"
@@ -1330,7 +1329,7 @@ msgstr "Запись создана и сохранена"
 msgid "Post is trashed"
 msgstr "Запись в корзине"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:188
+#: lib/phoenix_kit_publishing/web/listing.ex:191
 #, elixir-autogen, elixir-format
 msgid "Post moved to trash"
 msgstr "Запись перемещена в корзину"
@@ -1339,14 +1338,14 @@ msgstr "Запись перемещена в корзину"
 #: lib/phoenix_kit_publishing/web/editor.ex:353
 #: lib/phoenix_kit_publishing/web/editor.ex:536
 #: lib/phoenix_kit_publishing/web/editor.ex:646
-#: lib/phoenix_kit_publishing/web/listing.ex:223
+#: lib/phoenix_kit_publishing/web/listing.ex:226
 #: lib/phoenix_kit_publishing/web/post_show.ex:82
 #: lib/phoenix_kit_publishing/web/preview.ex:121
 #, elixir-autogen, elixir-format
 msgid "Post not found"
 msgstr "Запись не найдена"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:215
+#: lib/phoenix_kit_publishing/web/listing.ex:218
 #, elixir-autogen, elixir-format
 msgid "Post restored as draft"
 msgstr "Запись восстановлена как черновик"
@@ -1376,7 +1375,7 @@ msgid "Posts, news articles, and updates. Items called \"%{plural}\"."
 msgstr "Записи, новостные статьи и обновления. Элементы называются «%{plural}»."
 
 #: lib/phoenix_kit_publishing/web/editor.ex:3579
-#: lib/phoenix_kit_publishing/web/listing.ex:1541
+#: lib/phoenix_kit_publishing/web/listing.ex:1556
 #: lib/phoenix_kit_publishing/web/post_show.ex:198
 #: lib/phoenix_kit_publishing/web/preview.ex:33
 #, elixir-autogen, elixir-format
@@ -1395,7 +1394,7 @@ msgstr "Режим предпросмотра"
 
 #: lib/phoenix_kit_publishing/web/index.ex:628
 #: lib/phoenix_kit_publishing/web/index.ex:649
-#: lib/phoenix_kit_publishing/web/listing.ex:1290
+#: lib/phoenix_kit_publishing/web/listing.ex:1294
 #, elixir-autogen, elixir-format
 msgid "Public"
 msgstr "На сайте"
@@ -1417,8 +1416,8 @@ msgstr "Дата и время публикации (UTC)"
 #: lib/phoenix_kit_publishing/web/editor.ex:3035
 #: lib/phoenix_kit_publishing/web/editor.ex:3040
 #: lib/phoenix_kit_publishing/web/index.ex:550
-#: lib/phoenix_kit_publishing/web/listing.ex:1013
-#: lib/phoenix_kit_publishing/web/listing.ex:1081
+#: lib/phoenix_kit_publishing/web/listing.ex:1016
+#: lib/phoenix_kit_publishing/web/listing.ex:1084
 #: lib/phoenix_kit_publishing/web/post_show.ex:153
 #, elixir-autogen, elixir-format
 msgid "Published"
@@ -1462,14 +1461,14 @@ msgstr "Читать далее →"
 msgid "Reasoning (\"thinking\") models are slower and may return unstructured output — a standard model is recommended for translation."
 msgstr "Модели с рассуждениями («thinking») работают медленнее и могут возвращать неструктурированный ответ — для перевода рекомендуется использовать стандартную модель."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1299
-#: lib/phoenix_kit_publishing/web/listing.ex:1300
 #: lib/phoenix_kit_publishing/web/listing.ex:1303
+#: lib/phoenix_kit_publishing/web/listing.ex:1304
+#: lib/phoenix_kit_publishing/web/listing.ex:1307
 #, elixir-autogen, elixir-format
 msgid "Refresh"
 msgstr "Обновить"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1298
+#: lib/phoenix_kit_publishing/web/listing.ex:1302
 #, elixir-autogen, elixir-format
 msgid "Refreshing…"
 msgstr "Обновление…"
@@ -1572,13 +1571,13 @@ msgstr "Ресурс не найден"
 
 #: lib/phoenix_kit_publishing/web/index.ex:675
 #: lib/phoenix_kit_publishing/web/index.ex:681
-#: lib/phoenix_kit_publishing/web/listing.ex:1526
+#: lib/phoenix_kit_publishing/web/listing.ex:1541
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "Восстановить"
 
 #: lib/phoenix_kit_publishing/web/index.ex:674
-#: lib/phoenix_kit_publishing/web/listing.ex:1518
+#: lib/phoenix_kit_publishing/web/listing.ex:1533
 #, elixir-autogen, elixir-format
 msgid "Restoring…"
 msgstr "Восстановление…"
@@ -1645,9 +1644,9 @@ msgstr "сентября"
 
 #: lib/phoenix_kit_publishing/web/index.ex:599
 #: lib/phoenix_kit_publishing/web/index.ex:605
-#: lib/phoenix_kit_publishing/web/listing.ex:1320
-#: lib/phoenix_kit_publishing/web/listing.ex:1321
 #: lib/phoenix_kit_publishing/web/listing.ex:1324
+#: lib/phoenix_kit_publishing/web/listing.ex:1325
+#: lib/phoenix_kit_publishing/web/listing.ex:1328
 #: lib/phoenix_kit_publishing/web/settings.ex:76
 #, elixir-autogen, elixir-format
 msgid "Settings"
@@ -1758,7 +1757,7 @@ msgstr "Статистика"
 msgid "Status"
 msgstr "Статус"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:949
+#: lib/phoenix_kit_publishing/web/listing.ex:952
 #, elixir-autogen, elixir-format
 msgid "Status updated to %{status}"
 msgstr "Статус изменён на %{status}"
@@ -1986,25 +1985,25 @@ msgid "Transliterate — privet"
 msgstr "Транслитерация — privet"
 
 #: lib/phoenix_kit_publishing/web/index.ex:472
-#: lib/phoenix_kit_publishing/web/listing.ex:1084
+#: lib/phoenix_kit_publishing/web/listing.ex:1087
 #, elixir-autogen, elixir-format
 msgid "Trash"
 msgstr "Корзина"
 
 #: lib/phoenix_kit_publishing/web/index.ex:729
-#: lib/phoenix_kit_publishing/web/listing.ex:1117
+#: lib/phoenix_kit_publishing/web/listing.ex:1120
 #, elixir-autogen, elixir-format
 msgid "Trash is empty"
 msgstr "Корзина пуста"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1015
+#: lib/phoenix_kit_publishing/web/listing.ex:1018
 #: lib/phoenix_kit_publishing/web/post_show.ex:156
 #, elixir-autogen, elixir-format
 msgid "Trashed"
 msgstr "В корзине"
 
 #: lib/phoenix_kit_publishing/web/index.ex:658
-#: lib/phoenix_kit_publishing/web/listing.ex:1589
+#: lib/phoenix_kit_publishing/web/listing.ex:1604
 #, elixir-autogen, elixir-format
 msgid "Trashing…"
 msgstr "Перемещение в корзину…"
@@ -2091,9 +2090,9 @@ msgstr "Не опубликовано"
 msgid "Unsaved changes"
 msgstr "Несохранённые изменения"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:866
-#: lib/phoenix_kit_publishing/web/listing.ex:870
-#: lib/phoenix_kit_publishing/web/listing.ex:1042
+#: lib/phoenix_kit_publishing/web/listing.ex:869
+#: lib/phoenix_kit_publishing/web/listing.ex:873
+#: lib/phoenix_kit_publishing/web/listing.ex:1045
 #, elixir-autogen, elixir-format
 msgid "Unsaved draft"
 msgstr "Несохранённый черновик"
@@ -2106,7 +2105,7 @@ msgstr "Несохранённый черновик"
 msgid "Untitled"
 msgstr "Без названия"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1386
+#: lib/phoenix_kit_publishing/web/listing.ex:1396
 #, elixir-autogen, elixir-format
 msgid "Untitled post"
 msgstr "Запись без названия"
@@ -2177,8 +2176,8 @@ msgid "View Public"
 msgstr "Открыть на сайте"
 
 #: lib/phoenix_kit_publishing/web/index.ex:625
-#: lib/phoenix_kit_publishing/web/listing.ex:1285
-#: lib/phoenix_kit_publishing/web/listing.ex:1286
+#: lib/phoenix_kit_publishing/web/listing.ex:1289
+#: lib/phoenix_kit_publishing/web/listing.ex:1290
 #, elixir-autogen, elixir-format
 msgid "View public site"
 msgstr "Открыть сайт"
@@ -2644,9 +2643,9 @@ msgstr "Все записи"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:39
 #: lib/phoenix_kit_publishing/web/components/categories_picker.ex:181
-#: lib/phoenix_kit_publishing/web/listing.ex:1309
-#: lib/phoenix_kit_publishing/web/listing.ex:1310
 #: lib/phoenix_kit_publishing/web/listing.ex:1313
+#: lib/phoenix_kit_publishing/web/listing.ex:1314
+#: lib/phoenix_kit_publishing/web/listing.ex:1317
 #, elixir-autogen, elixir-format
 msgid "Categories"
 msgstr "Категории"
@@ -2728,7 +2727,7 @@ msgstr "Изменить категорию"
 msgid "Emit a schema.org Article script on post pages for richer search results. Disable if your host builds its own structured data."
 msgstr "Добавляет на страницы записей скрипт schema.org Article для более наглядных результатов поиска. Отключите, если приложение формирует структурированные данные само."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1146
+#: lib/phoenix_kit_publishing/web/listing.ex:1149
 #, elixir-autogen, elixir-format
 msgid "Filter posts…"
 msgstr "Фильтровать записи…"
@@ -3538,7 +3537,7 @@ msgstr "Вставьте slug группы в настройки этой вкл
 msgid "Showing %{shown} of %{total} — the full list lives in the Publishing admin."
 msgstr "Показано %{shown} из %{total} — полный список находится в разделе администрирования Publishing."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1260
+#: lib/phoenix_kit_publishing/web/listing.ex:1264
 #, elixir-autogen, elixir-format
 msgid "posts"
 msgstr "записей"
@@ -3746,7 +3745,7 @@ msgstr "Управление группами"
 msgid "Open the Publishing settings page and change settings and caches there"
 msgstr "Доступ к странице настроек Publishing и изменение настроек и кэшей"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:214
+#: lib/phoenix_kit_publishing/web/listing.ex:217
 #, elixir-autogen, elixir-format
 msgid "Post restored and live again"
 msgstr "Запись восстановлена и снова опубликована"
@@ -3820,7 +3819,7 @@ msgstr "У записи нет опубликованной версии"
 msgid "The post has no version"
 msgstr "У записи нет версии"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1521
+#: lib/phoenix_kit_publishing/web/listing.ex:1536
 #, elixir-autogen, elixir-format
 msgid "This post has a live version: restoring it puts it back on the public site. Restore?"
 msgstr "У этой записи есть опубликованная версия: после восстановления она снова появится на сайте. Восстановить?"
@@ -3879,7 +3878,7 @@ msgstr "Предыдущая страница"
 msgid "Render cache for %{group}"
 msgstr "Кэш рендеринга для %{group}"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:421
+#: lib/phoenix_kit_publishing/web/listing.ex:424
 #, elixir-autogen, elixir-format
 msgid "This group was renamed to %{slug}."
 msgstr "Группа переименована в %{slug}."
@@ -4407,7 +4406,7 @@ msgstr "Недоступно"
 msgid "Note (optional)"
 msgstr "Заметка (необязательно)"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1406
+#: lib/phoenix_kit_publishing/web/listing.ex:1416
 #, elixir-autogen, elixir-format
 msgid "Only some readers can open this post"
 msgstr "Открыть эту запись могут только некоторые читатели"
@@ -4429,7 +4428,7 @@ msgstr "Пароль"
 msgid "Preview as anonymous"
 msgstr "Просмотр как аноним"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1409
+#: lib/phoenix_kit_publishing/web/listing.ex:1419
 #, elixir-autogen, elixir-format
 msgid "Protected"
 msgstr "Защищена"
@@ -4722,12 +4721,12 @@ msgstr "сейчас редактируют"
 msgid "someone"
 msgstr "кто-то"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1436
+#: lib/phoenix_kit_publishing/web/listing.ex:1446
 #, elixir-autogen, elixir-format
 msgid "Last edited by %{name}"
 msgstr "Последняя правка: %{name}"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1429
+#: lib/phoenix_kit_publishing/web/listing.ex:1439
 #, elixir-autogen, elixir-format
 msgid "Updated"
 msgstr "Обновлено"
@@ -4891,59 +4890,59 @@ msgstr "Последнее изменение текста, который вы 
 msgid "The kept text was not put back: the text it would replace could not be kept as a copy first. Try again."
 msgstr "Сохранённый текст не возвращён: текст, который он заменил бы, не удалось сначала сохранить копией. Попробуйте ещё раз."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1583
+#: lib/phoenix_kit_publishing/web/listing.ex:1598
 #, elixir-autogen, elixir-format
 msgid "Archive"
 msgstr "Архивировать"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1575
+#: lib/phoenix_kit_publishing/web/listing.ex:1590
 #, elixir-autogen, elixir-format
 msgid "Move to drafts"
 msgstr "Перенести в черновики"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1535
+#: lib/phoenix_kit_publishing/web/listing.ex:1550
 #, elixir-autogen, elixir-format
 msgid "Overview"
 msgstr "Обзор"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1194
+#: lib/phoenix_kit_publishing/web/listing.ex:1197
 #, elixir-autogen, elixir-format
 msgid "Post"
 msgstr "Запись"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1513
+#: lib/phoenix_kit_publishing/web/listing.ex:1528
 #, elixir-autogen, elixir-format
 msgid "Post actions"
 msgstr "Действия с записью"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1566
+#: lib/phoenix_kit_publishing/web/listing.ex:1581
 #, elixir-autogen, elixir-format
 msgid "Publish"
 msgstr "Опубликовать"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1575
+#: lib/phoenix_kit_publishing/web/listing.ex:1590
 #, elixir-autogen, elixir-format
 msgid "Unpublish"
 msgstr "Снять с публикации"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1549
+#: lib/phoenix_kit_publishing/web/listing.ex:1564
 #, elixir-autogen, elixir-format
 msgid "View on site"
 msgstr "Открыть на сайте"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1175
 #: lib/phoenix_kit_publishing/web/listing.ex:1178
+#: lib/phoenix_kit_publishing/web/listing.ex:1181
 #, elixir-autogen, elixir-format
 msgid "Protected only"
 msgstr "Только защищённые"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1164
+#: lib/phoenix_kit_publishing/web/listing.ex:1167
 #, elixir-autogen, elixir-format
 msgid "Show only protected posts: posts with access rules (signed-in readers, roles, chosen users, a password or secret links)"
 msgstr "Показать только защищённые записи: записи с правилами доступа (вошедшие читатели, роли, выбранные пользователи, пароль или секретные ссылки)"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1498
-#: lib/phoenix_kit_publishing/web/listing.ex:1555
+#: lib/phoenix_kit_publishing/web/listing.ex:1513
+#: lib/phoenix_kit_publishing/web/listing.ex:1570
 #, elixir-autogen, elixir-format
 msgid "Change status"
 msgstr "Изменить статус"

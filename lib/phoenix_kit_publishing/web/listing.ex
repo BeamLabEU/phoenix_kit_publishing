@@ -62,6 +62,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       |> assign(:group_slug, group_slug)
       |> assign_page_title()
       |> assign(:enabled_languages, Publishing.enabled_language_codes())
+      # One language (or the Languages switch off): the list shows nothing
+      # about languages.
+      |> assign(:multilingual, not LanguageHelpers.single_language_mode?())
       |> assign(:default_language, Publishing.get_primary_language())
       |> assign(:default_url_language, Publishing.get_primary_language_base())
       |> assign(
@@ -1192,10 +1195,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             <.table_default_header>
               <.table_default_row>
                 <.table_default_header_cell lead>{gettext("Post")}</.table_default_header_cell>
-                <.table_default_header_cell priority={2}>
-                  {gettext("Languages")}
-                </.table_default_header_cell>
-                <.table_default_header_cell priority={3}>
+                <.table_default_header_cell priority={1}>
                   {gettext("Status")}
                 </.table_default_header_cell>
                 <.table_default_header_cell class="text-right">
@@ -1205,7 +1205,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             </.table_default_header>
             <.table_default_body>
               <tr :if={filtered_posts == []}>
-                <td colspan="4">
+                <td colspan="3">
                   <.empty_state
                     icon="hero-magnifying-glass"
                     title={gettext("No posts match your filter")}
@@ -1237,8 +1237,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
                   activity={@post_activity[post.uuid]}
                   views={@view_totals[post.uuid]}
                   scope={@phoenix_kit_current_scope}
+                  show_languages={@multilingual}
                   languages={
-                    build_post_languages(post, @group_slug, @enabled_languages, @current_locale)
+                    if @multilingual,
+                      do:
+                        build_post_languages(post, @group_slug, @enabled_languages, @current_locale),
+                      else: []
                   }
                 >
                   <:presence :if={@post_view_mode != "trashed"}>
@@ -1344,7 +1348,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   @doc """
   One post in the admin list, a `<tr>` of core's `table_default`: the
   title with a meta line (version, date, last change and editor, views,
-  public address), the post's languages, its status badge, and the ⋮ row
+  public address) and, on a site with more than one language, the post's
+  languages under it; its status badge; and the ⋮ row
   menu (`table_row_menu`) that holds every action on the post — open,
   preview, view on the site, the status changes, and trash or restore,
   destructive last after a divider. The row is flagged
@@ -1367,6 +1372,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
   attr :activity, :map, default: nil, doc: "`%{updated_at:, editor:}` or nil"
   attr :views, :integer, default: nil
   attr :languages, :list, default: []
+
+  attr :show_languages, :boolean,
+    default: true,
+    doc: "false on a one-language site: no language switcher on the row"
+
   attr :scope, :any, default: nil, doc: "the viewer's scope (Gravatar needs `users` access)"
   slot :presence
 
@@ -1459,22 +1469,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             <span class="truncate max-w-60">{@public_path}</span>
           </a>
         </div>
-      </.table_default_cell>
-
-      <.table_default_cell>
-        <%= if @trashed do %>
-          <div class="opacity-60 pointer-events-none">
-            <.language_switcher languages={@languages} show_status={true} show_add={false} size={:xs} />
-          </div>
-        <% else %>
-          <.language_switcher
-            languages={@languages}
-            show_status={true}
-            show_add={true}
-            on_click="language_action"
-            size={:xs}
-          />
-        <% end %>
+        <%!-- The post's languages, under the meta line across the whole
+          cell, wrapping as a line of text does (as before the table
+          revamp); dimmed and inert in the trash. None on a one-language
+          site. --%>
+        <div
+          :if={@show_languages and @languages != []}
+          class={["mt-2", @trashed && "opacity-60 pointer-events-none"]}
+          data-post-languages
+        >
+          <%= if @trashed do %>
+            <.language_switcher languages={@languages} show_status={true} show_add={false} size={:sm} />
+          <% else %>
+            <.language_switcher
+              languages={@languages}
+              show_status={true}
+              show_add={true}
+              on_click="language_action"
+              size={:sm}
+            />
+          <% end %>
+        </div>
       </.table_default_cell>
 
       <.table_default_cell>
