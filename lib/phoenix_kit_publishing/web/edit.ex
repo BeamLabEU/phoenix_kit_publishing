@@ -91,6 +91,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
          |> assign(:form, form)
          # Always an edit: open on the language the admin is viewing.
          |> mount_multilang(open_on: :viewing_language)
+         |> update(:language_tabs, &sort_language_tabs/1)
          |> FormGlue.assign_ai_translation(
            "publishing_group",
            # The glue only reads .uuid; a minimal struct satisfies its
@@ -243,6 +244,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
 
   # The non-primary language tabs — one translatable name input each.
   defp secondary_language_tabs(tabs), do: Enum.reject(tabs, & &1.is_primary)
+
+  @doc false
+  # The order of the post list and the editor's language line: the primary
+  # language first, then the others by code (core builds the tabs in the
+  # order the languages were enabled).
+  @spec sort_language_tabs([map()]) :: [map()]
+  def sort_language_tabs(tabs) when is_list(tabs) do
+    {primary, others} = Enum.split_with(tabs, &(&1[:is_primary] == true))
+    primary ++ Enum.sort_by(others, &String.downcase(to_string(&1[:code])))
+  end
+
+  def sort_language_tabs(other), do: other
 
   defp group_crumbs(group, slug) do
     [
@@ -410,7 +423,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
         >
           <%!-- One card per group of settings (core's form_section), the
             Save row under the last one. --%>
-          <.form_section body_class="space-y-5" data-group-general>
+          <.form_section title={gettext("General")} body_class="space-y-5" data-group-general>
             <%!-- Group Name — translatable per language. The primary-language
                   name is the required `name` column; other languages are
                   optional overrides stored in data["name_i18n"], falling back
@@ -422,7 +435,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
                   the reference multilang forms) so it's clear which field is
                   language-scoped and which (slug, settings) are not. --%>
             <div class={
-              @show_multilang_tabs && "rounded-lg border border-base-200 bg-base-200/40 p-4"
+              # The negative margin keeps the name's input as wide as the
+              # slug's below it: the region's padding sits in the card's.
+              @show_multilang_tabs &&
+                "-mx-3 sm:-mx-4 rounded-lg border border-base-200 bg-base-200/40 p-3 sm:p-4"
             }>
               <%!-- Bundled tabs + AI-translate row (canonical placement:
                 a compact row tucked under the tabs). --%>
@@ -815,16 +831,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
         </.form>
         <%!-- Readable URLs for a timestamp group (ModeConversion): outside
           the form, one way, behind a confirmation. --%>
-        <div
+        <.form_section
           :if={@group["mode"] == "timestamp"}
-          class="card bg-base-100 border border-warning/40 p-4 sm:p-6"
+          title={gettext("Readable URLs")}
+          icon="hero-link"
+          body_class="space-y-3"
           data-convert-to-slugs
         >
-          <h3 class="font-semibold flex items-center gap-2">
-            <.icon name="hero-link" class="w-4 h-4 text-warning" />
-            {gettext("Readable URLs")}
-          </h3>
-          <p class="mt-1 text-sm text-base-content/70">
+          <p class="text-sm text-base-content/70">
             {gettext(
               "Give every post an address from its title (/news/release-notes instead of /news/2026-11-06/01:13). The old addresses keep working: they redirect. This cannot be undone."
             )}
@@ -835,11 +849,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
             data-confirm={
               gettext("Change every post's address in this group to one made from its title?")
             }
-            class="btn-warning btn-sm mt-3"
+            class="btn-warning btn-sm self-start"
           >
             {gettext("Convert to readable URLs")}
           </.button>
-        </div>
+        </.form_section>
         <%!-- Default access for the group's new posts (PostAccess). Outside
           the group form: the panel saves on its own. --%>
         <div :if={@group["uuid"]}>
@@ -848,6 +862,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
             id="group-access-panel"
             owner={{:group, @group["uuid"]}}
             scope={@phoenix_kit_current_scope}
+            variant={:page}
           />
         </div>
         <%!-- Outside the group form — the modal carries its own selector

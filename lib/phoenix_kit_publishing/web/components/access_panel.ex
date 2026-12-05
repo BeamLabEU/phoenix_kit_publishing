@@ -38,6 +38,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
       socket
       |> assign(assigns)
       |> assign_new(:public_url, fn -> nil end)
+      |> assign_new(:variant, fn -> :card end)
       |> assign_new(:new_link, fn -> nil end)
       |> assign_new(:message, fn -> nil end)
       |> assign_new(:adding, fn -> nil end)
@@ -280,11 +281,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   @impl true
   def render(assigns) do
     ~H"""
-    <section id={@id} class="card bg-base-100 border border-base-300" data-access-panel>
-      <div class="card-body gap-3 p-4">
+    <%!-- `variant: :page` (a settings page, beside core's form_section
+      cards) takes their look; the default fits the editor's side column. --%>
+    <section
+      id={@id}
+      class={
+        if @variant == :page,
+          do: "card bg-base-100 shadow-lg",
+          else: "card bg-base-100 border border-base-300"
+      }
+      data-access-panel
+    >
+      <div class={if @variant == :page, do: "card-body gap-3", else: "card-body gap-3 p-4"}>
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold flex items-center gap-2">
-            <.icon name={if @gates == [], do: "hero-lock-open", else: "hero-lock-closed"} class="w-4 h-4" />
+          <h3 class={[
+            "flex items-center gap-2",
+            if(@variant == :page, do: "card-title text-lg", else: "font-semibold")
+          ]}>
+            <.icon
+              name={if @gates == [], do: "hero-lock-open", else: "hero-lock-closed"}
+              class={if @variant == :page, do: "w-5 h-5", else: "w-4 h-4"}
+            />
             {if group?(@owner), do: gettext("Default access for new posts"), else: gettext("Access")}
           </h3>
           <a
@@ -366,9 +383,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
             phx-click="start_add"
             phx-value-kind={kind}
             phx-target={@myself}
-            class="btn btn-outline btn-xs"
+            class="btn btn-outline btn-sm"
           >
-            <.icon name="hero-plus" class="w-3 h-3" /> {label}
+            <.icon name="hero-plus" class="w-4 h-4" /> {label}
           </button>
         </div>
 

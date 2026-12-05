@@ -53,6 +53,34 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditLiveTest do
     refute has_element?(view, "[data-convert-to-slugs]")
   end
 
+  # The language tabs follow the post list's and the editor's order.
+  test "language tabs: the primary first, then the others by code" do
+    tabs = [
+      %{code: "en-US", is_primary: true},
+      %{code: "ff", is_primary: false},
+      %{code: "fr", is_primary: false},
+      %{code: "en-GB", is_primary: false},
+      %{code: "ar", is_primary: false}
+    ]
+
+    assert Enum.map(PhoenixKit.Modules.Publishing.Web.Edit.sort_language_tabs(tabs), & &1.code) ==
+             ["en-US", "ar", "en-GB", "ff", "fr"]
+  end
+
+  test "every card has a heading, the readable-URLs card is one of them", %{conn: conn} do
+    {:ok, group} =
+      Groups.add_group("Cards #{System.unique_integer([:positive])}", mode: "timestamp")
+
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/edit-group/#{group["slug"]}")
+
+    assert has_element?(view, "[data-group-general] h2", "General")
+    assert has_element?(view, "section[data-convert-to-slugs] h2", "Readable URLs")
+    assert has_element?(view, "[data-access-panel].shadow-lg .card-title")
+  end
+
   test "the listing section and the who-renders-it select are named apart", %{
     conn: conn,
     group: group
