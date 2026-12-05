@@ -1809,7 +1809,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
               phx-value-uuid={@post[:uuid]}
               phx-value-featured={to_string(not @featured)}
               title={if not @featured_highlighted, do: featured_off_note()}
-              icon={if @featured, do: "hero-star", else: "hero-star-solid"}
+              icon={if @featured, do: "hero-star-solid", else: "hero-star"}
               label={if @featured, do: gettext("Unfeature"), else: gettext("Feature")}
               data-post-feature-toggle={if @featured, do: "off", else: "on"}
             />

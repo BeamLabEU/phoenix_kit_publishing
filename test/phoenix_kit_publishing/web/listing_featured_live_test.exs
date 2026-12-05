@@ -67,7 +67,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingFeaturedLiveTest do
 
     refute has_element?(view, row(ctx.post) <> " [data-post-featured]")
     assert has_element?(view, toggle(ctx.post, "on") <> "[phx-value-featured=true]", "Feature")
-    assert has_element?(view, toggle(ctx.post, "on") <> " .hero-star-solid")
+    # The action's icon is what the post will look like afterwards: Feature
+    # an outline star (filled once featured), Unfeature the filled one.
+    assert has_element?(view, toggle(ctx.post, "on") <> " .hero-star")
+    refute has_element?(view, toggle(ctx.post, "on") <> " .hero-star-solid")
     refute has_element?(view, toggle(ctx.post, "off"))
   end
 
@@ -90,6 +93,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingFeaturedLiveTest do
              toggle(ctx.post, "off") <> "[phx-value-featured=false]",
              "Unfeature"
            )
+
+    assert has_element?(view, toggle(ctx.post, "off") <> " .hero-star-solid")
 
     assert_activity_logged("publishing.post.updated", resource_uuid: ctx.post.uuid)
 
