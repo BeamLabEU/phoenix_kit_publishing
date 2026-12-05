@@ -707,18 +707,29 @@ takes the dangerous tools away on every host (with that one warning) until `@mar
   stores an empty line of the editor as one more newline than the blank line
   between two blocks (`"A\n\n\n\nB"` is two). Markdown ignores the extra
   newlines, so `EmptyLines.mark/2` gives each a marked paragraph before the
-  renderer cuts the body into component segments, and `EmptyLines.show/1`
+  renderer cuts the body into component segments, and `EmptyLines.show/2`
   draws it as `<p><br></p>` — Leaf's rules exactly (`Leaf.Markdown.to_html/2`:
   none above the first line, none inside fenced code or between two indented
   code lines, a component's body is its own); `empty_lines_test.exs` compares
-  the renderer with Leaf document by document. A new path that renders or
+  the renderer with Leaf document by document, odd cases included (a CRLF
+  body or whitespace-only blank lines show no gap, a gap splits an ordered
+  list: Leaf's behaviour, kept). Two departures, both where Leaf's editor
+  would hide text in a chip: an escaped `\<Gallery>` and a tag inside a
+  `~~~` fence are text, not a component. The marker (and the preserved
+  tags' tokens) carry a nonce made per render (`EmptyLines.new_marker/0`),
+  so author text can never pass for one. A new path that renders or
   rewrites a body keeps the newlines: one that squeezes runs of blank lines
-  (an AI model) carries them as `&nbsp;` paragraphs
-  (`EmptyLines.to_placeholders/1` / `from_placeholders/1`, as
-  `AITranslatable` does). Bodies from before 0.14 may hold `&nbsp;`
-  paragraphs; they render as before. Likewise a single `~` is a tilde, as
-  in the editor: the renderer hides lone tildes from comrak's
-  strikethrough, which would strike `~like this~` (only `~~…~~` strikes).
+  (an AI model) carries them as `<br data-pk-empty-line>` lines
+  (`EmptyLines.to_placeholders/2` with the component tags as `protect:` /
+  `from_placeholders/1`, as `AITranslatable` does) — not `&nbsp;`, which a
+  body of the old editor holds itself and which must travel as it is.
+  Bodies from before 0.14 may hold `&nbsp;` paragraphs; they render as
+  before. Likewise a single `~` is a tilde, as in the editor: the renderer
+  hides lone tildes from comrak's strikethrough, which would strike
+  `~like this~` (only `~~…~~` strikes); its stand-in carries a per-render
+  nonce too, so a literal U+E000 U+E001 (or `%EE%80%80%EE%80%81` in a link)
+  is left alone, and a tilde after an escaped backslash (`\\~`) is a lone
+  one.
 
 - **A publishing setting that stopped being a publishing setting.**
   `publishing_default_language_no_prefix` is legacy — core's Languages module

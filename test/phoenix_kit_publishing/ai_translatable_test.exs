@@ -145,10 +145,12 @@ defmodule PhoenixKitPublishing.AITranslatableTest do
   end
 
   # Leaf 0.14 stores an empty line as one more newline; a model squeezes a
-  # run of blank lines, so empty lines travel as `&nbsp;` paragraphs and are
+  # run of blank lines, so empty lines travel as placeholder lines and are
   # turned back into newlines when the translation is written.
+  @placeholder PhoenixKit.Modules.Publishing.EmptyLines.placeholder()
+
   describe "empty lines through a translation" do
-    test "travel as `&nbsp;` paragraphs and come back as Leaf's newlines", ctx do
+    test "travel as placeholder lines and come back as Leaf's newlines", ctx do
       {:ok, post} = Publishing.read_post_by_uuid(ctx.post_uuid, "en-US")
 
       {:ok, _} =
@@ -162,14 +164,17 @@ defmodule PhoenixKitPublishing.AITranslatableTest do
       {:ok, resource} = AITranslatable.fetch("publishing_post", ctx.post_uuid)
 
       assert AITranslatable.source_fields(resource, "en-US")["content"] ==
-               "# Hello World\n\nOne.\n\n&nbsp;\n\n&nbsp;\n\nTwo."
+               "# Hello World\n\nOne.\n\n#{@placeholder}\n\n#{@placeholder}\n\nTwo."
 
       # The model's blank lines around the placeholders do not matter.
       {:ok, _} =
         AITranslatable.put_translation(
           resource,
           "ru",
-          %{"title" => "Привет мир", "content" => "# Привет мир\n\nОдин.\n&nbsp;\n&nbsp;\nДва."},
+          %{
+            "title" => "Привет мир",
+            "content" => "# Привет мир\r\n\r\nОдин.\r\n#{@placeholder}\r\n#{@placeholder}\r\nДва."
+          },
           []
         )
 

@@ -49,6 +49,7 @@ defmodule PhoenixKitPublishing.AITranslatable do
   alias PhoenixKit.Modules.Publishing.EmptyLines
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
+  alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Publishing.SlugHelpers
   alias PhoenixKit.Users.Auth
   alias PhoenixKit.Users.Auth.Scope
@@ -149,8 +150,12 @@ defmodule PhoenixKitPublishing.AITranslatable do
     %{}
     |> put_nonempty("title", extract_title(post))
     # An empty line of the editor is a run of newlines a model squeezes;
-    # it travels as an `&nbsp;` paragraph and is turned back on the way in.
-    |> put_nonempty("content", EmptyLines.to_placeholders(post.content || ""))
+    # it travels as a placeholder line and is turned back on the way in. A
+    # component's body travels as it is, as the renderer reads it.
+    |> put_nonempty(
+      "content",
+      EmptyLines.to_placeholders(post.content || "", protect: Renderer.component_tags())
+    )
   end
 
   @impl true

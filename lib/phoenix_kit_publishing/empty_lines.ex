@@ -25,29 +25,43 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
 
   `PhoenixKitPublishing.EmptyLinesTest` checks the result against Leaf's
   own rendering.
+
+  Beyond Leaf: an escaped tag (`\\<Gallery>`) and a tag inside a tilde
+  fence are text, not a preserved tag; and nothing the author writes can
+  pass for a marker or a preserved tag's token, which carry a nonce made
+  for each call (`new_marker/0`).
   """
 
-  @marker "\u{E012}\u{E013}"
+  @marker_open "\u{E012}"
+  @marker_close "\u{E013}"
   @token_prefix "PKEMPTYLINESTAG"
   @token_suffix "PKEMPTYLINESEND"
 
-  @doc "What stands in an empty line's paragraph between `mark/2` and the html."
-  @spec marker() :: String.t()
-  def marker, do: @marker
+  @doc """
+  A fresh marker for `mark/2` and `show/2`: two private-use characters around
+  a random nonce, so text of the author's never equals it.
+  """
+  @spec new_marker() :: String.t()
+  def new_marker, do: @marker_open <> nonce() <> @marker_close
+
+  defp nonce, do: 8 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower)
 
   @doc """
-  The markdown with each empty line given a paragraph holding `marker/0`.
+  The markdown with each empty line given a paragraph holding the marker.
 
-  Options: `protect:` — tag names whose elements are opaque (default none).
+  Options: `protect:` — tag names whose elements are opaque (default none);
+  `marker:` — the marker to write (default a fresh `new_marker/0`; pass one
+  to find the paragraphs again with `show/2`).
   """
   @spec mark(String.t(), keyword()) :: String.t()
   def mark(markdown, opts \\ []) when is_binary(markdown) do
     if String.contains?(markdown, "\n\n\n") do
+      marker = Keyword.get_lazy(opts, :marker, &new_marker/0)
       {protected, store} = protect(markdown, Keyword.get(opts, :protect, []))
 
       protected
       |> String.split("\n")
-      |> mark_lines([], nil, :start)
+      |> mark_lines([], nil, :start, marker)
       |> Enum.reverse()
       |> Enum.join("\n")
       |> restore(store)
@@ -57,15 +71,18 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
   end
 
   @doc """
-  The html with each marked paragraph emptied: `<p><br></p>`, as the editor
-  draws an empty line. A marker left anywhere else is removed.
+  The html with each paragraph holding `marker` (as `mark/2` wrote it)
+  emptied: `<p><br></p>`, as the editor draws an empty line; the paragraph's
+  attributes are kept. A marker left anywhere else is removed.
   """
-  @spec show(String.t()) :: String.t()
-  def show(html) when is_binary(html) do
-    if String.contains?(html, @marker) do
-      html
-      |> String.replace("<p>" <> @marker <> "</p>", "<p><br></p>")
-      |> String.replace(@marker, "")
+  @spec show(String.t(), String.t()) :: String.t()
+  def show(html, marker) when is_binary(html) and is_binary(marker) do
+    if String.contains?(html, marker) do
+      re = Regex.compile!("(<p\\b[^>]*>)" <> Regex.escape(marker) <> "</p>")
+
+      re
+      |> Regex.replace(html, "\\1<br></p>")
+      |> String.replace(marker, "")
     else
       html
     end
@@ -76,38 +93,60 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
   """
   @spec count(String.t(), keyword()) :: non_neg_integer()
   def count(markdown, opts \\ []) when is_binary(markdown) do
+    marker = new_marker()
+
     markdown
-    |> mark(opts)
+    |> mark(Keyword.put(opts, :marker, marker))
     |> String.split("\n")
-    |> Enum.count(&(&1 == @marker))
+    |> Enum.count(&(&1 == marker))
   end
 
-  @placeholder "&nbsp;"
-  @placeholder_line_re ~r/^[ \t]*(?:&nbsp;|&#160;|&#xa0;|\x{00A0})[ \t]*$/imu
+  # The placeholder an empty line travels as through a translation: html, so
+  # a model keeps it ("keep HTML tags unchanged"), and of a shape a body does
+  # not hold itself — an `&nbsp;` paragraph of the author's (the old editor's
+  # spacer) or an `&nbsp;` in indented code is text and travels as it is.
+  # Left in a body by mistake it renders as a line break.
+  @placeholder "<br data-pk-empty-line>"
+  @placeholder_line_re ~r/^ {0,3}<br\s+data-pk-empty-line\s*\/?>[ \t]*\r?$/im
+
+  @doc "The line an empty line travels as through `to_placeholders/2`."
+  @spec placeholder() :: String.t()
+  def placeholder, do: @placeholder
 
   @doc """
-  The markdown with each empty line written as an `&nbsp;` paragraph, for a
-  reader that would lose a run of blank lines: an AI translation reads and
-  writes markdown, and a model keeps a paragraph where it squeezes blank
+  The markdown with each empty line written as a `placeholder/0` paragraph,
+  for a reader that would lose a run of blank lines: an AI translation reads
+  and writes markdown, and a model keeps a paragraph where it squeezes blank
   lines. `from_placeholders/1` turns them back.
+
+  Options: `protect:` as for `mark/2` (a component's body travels as it is).
   """
-  @spec to_placeholders(String.t()) :: String.t()
-  def to_placeholders(markdown) when is_binary(markdown) do
-    if String.contains?(markdown, "\n\n\n"),
-      do: markdown |> mark() |> String.replace(@marker, @placeholder),
-      else: markdown
+  @spec to_placeholders(String.t(), keyword()) :: String.t()
+  def to_placeholders(markdown, opts \\ []) when is_binary(markdown) do
+    if String.contains?(markdown, "\n\n\n") do
+      marker = new_marker()
+
+      markdown
+      |> mark(Keyword.put(opts, :marker, marker))
+      |> String.replace(marker, @placeholder)
+    else
+      markdown
+    end
   end
 
   @doc """
-  The empty lines `to_placeholders/1` wrote as `&nbsp;` paragraphs (or a
-  model's `&#160;` / U+00A0 for them) turned back into Leaf's newlines, however
-  the blank lines around them came back. Inside a fenced code block nothing
-  changes; placeholders above the first line are dropped, as Leaf does.
+  The empty lines `to_placeholders/2` wrote as placeholder paragraphs turned
+  back into Leaf's newlines, however the blank lines around them came back.
+  Where there are placeholders, line ends come back as `\\n` (a model may
+  answer with CRLF). Inside a
+  fenced code block nothing changes; placeholders above the first line are
+  dropped, as Leaf does.
   """
   @spec from_placeholders(String.t()) :: String.t()
   def from_placeholders(markdown) when is_binary(markdown) do
     if Regex.match?(@placeholder_line_re, markdown) do
       markdown
+      |> String.replace("\r\n", "\n")
       |> String.split("\n")
       |> unplace([], nil, nil)
       |> Enum.reverse()
@@ -139,7 +178,6 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
     end
   end
 
-  # Before the blank test: `String.trim/1` takes U+00A0 for whitespace.
   defp line_kind(line) do
     cond do
       placeholder?(line) -> :placeholder
@@ -156,41 +194,42 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
 
   # acc: lines so far (reversed); fence: the open fence's marker or nil;
   # run: the blank lines waiting to be placed, or :start before any text.
-  defp mark_lines([], acc, _fence, run), do: flush_blank(acc, run, nil, :end)
+  defp mark_lines([], acc, _fence, run, marker), do: flush_blank(acc, run, nil, :end, marker)
 
-  defp mark_lines([line | rest], acc, fence, run) do
+  defp mark_lines([line | rest], acc, fence, run, marker) do
     blank? = String.trim(line) == ""
 
     cond do
       fence != nil ->
-        mark_lines(rest, [line | acc], if(closes_fence?(line, fence), do: nil, else: fence), 0)
+        fence = if closes_fence?(line, fence), do: nil, else: fence
+        mark_lines(rest, [line | acc], fence, 0, marker)
 
       blank? and run == :start ->
-        mark_lines(rest, [line | acc], fence, :start)
+        mark_lines(rest, [line | acc], fence, :start, marker)
 
       blank? ->
-        mark_lines(rest, acc, fence, run + 1)
+        mark_lines(rest, acc, fence, run + 1, marker)
 
       true ->
-        acc = flush_blank(acc, run, line, :between)
-        mark_lines(rest, [line | acc], opens_fence(line), 0)
+        acc = flush_blank(acc, run, line, :between, marker)
+        mark_lines(rest, [line | acc], opens_fence(line), 0, marker)
     end
   end
 
-  defp flush_blank(acc, :start, _next, _where), do: acc
-  defp flush_blank(acc, 0, _next, _where), do: acc
+  defp flush_blank(acc, :start, _next, _where, _marker), do: acc
+  defp flush_blank(acc, 0, _next, _where, _marker), do: acc
 
   # Between two lines, `n` blank lines: one separates them, the rest are
   # empty lines. Below the last line the split leaves `n` entries for `n`
   # newlines, the first two of which only end the last block.
-  defp flush_blank(acc, n, next, where) do
+  defp flush_blank(acc, n, next, where, marker) do
     empties = if where == :between, do: n - 1, else: n - 2
     plain = fn -> Enum.reduce(1..n//1, acc, fn _, a -> ["" | a] end) end
 
     cond do
       empties < 1 -> plain.()
       where == :between and code_line?(hd(acc)) and code_line?(next) -> plain.()
-      true -> Enum.reduce(1..empties//1, ["" | acc], fn _, a -> ["", @marker | a] end)
+      true -> Enum.reduce(1..empties//1, ["" | acc], fn _, a -> ["", marker | a] end)
     end
   end
 
@@ -223,10 +262,13 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
   defp protect(markdown, []), do: {markdown, %{}}
 
   defp protect(markdown, tags) do
+    # Leaf's code ranges, plus each fenced block found line by line: a tag
+    # inside a `~~~` fence is a sample too (Leaf's range is backticks only).
     code_ranges =
       ~r/```.*?```|`[^`\n]*`/s
       |> Regex.scan(markdown, return: :index)
       |> Enum.map(&hd/1)
+      |> Kernel.++(fence_ranges(markdown))
 
     ranges =
       tags
@@ -236,6 +278,7 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
 
         re
         |> Regex.scan(markdown, return: :index)
+        |> Enum.reject(fn [{start, _} | _] -> escaped?(markdown, start) end)
         |> Enum.map(fn [range | _] -> balance_range(markdown, t, range) end)
       end)
       |> Enum.reject(fn {start, _len} ->
@@ -244,11 +287,15 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
       |> Enum.sort_by(fn {start, len} -> {start, -len} end)
       |> outermost()
 
+    # The nonce keeps a token unlike any text of the author's, which
+    # `restore/2` would otherwise replace with a component's source.
+    nonce = nonce()
+
     ranges
     |> Enum.reverse()
     |> Enum.with_index()
     |> Enum.reduce({markdown, %{}}, fn {{start, len}, i}, {md, store} ->
-      token = @token_prefix <> Integer.to_string(i) <> @token_suffix
+      token = @token_prefix <> nonce <> "x" <> Integer.to_string(i) <> @token_suffix
       raw = binary_part(md, start, len)
       rest = binary_part(md, start + len, byte_size(md) - start - len)
       {binary_part(md, 0, start) <> token <> rest, Map.put(store, token, raw)}
@@ -269,6 +316,7 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
     re
     |> Regex.scan(rest, return: :index)
     |> Enum.map(&hd/1)
+    |> Enum.reject(fn {at, _l} -> escaped?(rest, at) end)
     |> Enum.reduce_while(0, fn {at, l}, depth ->
       depth = if binary_part(rest, at, 2) == "</", do: depth - 1, else: depth + 1
       if depth == 0, do: {:halt, {:done, at + l}}, else: {:cont, depth}
@@ -277,6 +325,46 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
       {:done, stop} when stop > len -> {start, stop}
       _ -> range
     end
+  end
+
+  # A `<` after an odd number of backslashes is escaped text.
+  defp escaped?(markdown, at) do
+    markdown
+    |> binary_part(0, at)
+    |> then(&Regex.run(~r/\\*\z/, &1))
+    |> hd()
+    |> byte_size()
+    |> rem(2) == 1
+  end
+
+  # The fenced code blocks, as {start, length} byte ranges: from the opening
+  # fence line to the closing one (or the end of the text).
+  defp fence_ranges(markdown) do
+    markdown
+    |> String.split("\n")
+    |> Enum.reduce({[], 0, nil}, &fence_line/2)
+    |> then(fn
+      {ranges, _at, nil} -> ranges
+      {ranges, _at, {start, _}} -> [{start, byte_size(markdown) - start} | ranges]
+    end)
+  end
+
+  # open: nil outside a fence, else {its start, its marker}.
+  defp fence_line(line, {ranges, at, nil}) do
+    next = at + byte_size(line) + 1
+
+    case opens_fence(line) do
+      nil -> {ranges, next, nil}
+      marker -> {ranges, next, {at, marker}}
+    end
+  end
+
+  defp fence_line(line, {ranges, at, {start, marker} = open}) do
+    next = at + byte_size(line) + 1
+
+    if closes_fence?(line, marker),
+      do: {[{start, next - 1 - start} | ranges], next, nil},
+      else: {ranges, next, open}
   end
 
   # Drop ranges inside an earlier one (sorted by start, longest first).

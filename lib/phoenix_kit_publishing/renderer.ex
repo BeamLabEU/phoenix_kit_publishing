@@ -68,7 +68,11 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   #      rules: none above the first line, none from a run inside indented
   #      code or a component's body; the old spacer was an `&nbsp;` paragraph.
   # v17: a single tilde stays a tilde (`~5 to ~10` was struck through).
-  @cache_version "v17"
+  # v18: text of the author's that looked like the empty-line or tilde
+  #      stand-ins stays text; a tilde after `\\` is a tilde; an escaped
+  #      `\<Gallery>` or a tag in a `~~~` fence no longer hides the empty
+  #      lines after it.
+  @cache_version "v18"
 
   @generated_styles_key :pk_publishing_generated_styles
 
@@ -766,7 +770,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     # marked over the whole body before it is cut into component segments,
     # so a gap next to a component counts as it does in the editor, and a
     # component's own body is left alone.
-    content = EmptyLines.mark(content, protect: @component_tags)
+    # The marker is made for this render, so no text of the author's is one;
+    # its paragraphs are emptied over the assembled document below.
+    empty_line = EmptyLines.new_marker()
+    content = EmptyLines.mark(content, protect: @component_tags, marker: empty_line)
 
     {time, result} =
       :timer.tc(fn ->
@@ -791,7 +798,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
         _ -> {notes_section(notes), notes_css(notes)}
       end
 
-    healed = heal_signed_file_urls(result)
+    healed = result |> EmptyLines.show(empty_line) |> heal_signed_file_urls()
 
     # Last step over the assembled document (body + notes section), so what one
     # part leaves open cannot be completed by the next. Each Markdown segment
@@ -1149,11 +1156,12 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     # anything the body left open, which keeps the regex passes below linear.
     # comrak always escapes code spans/blocks, so fenced examples render as
     # literal text regardless.
-    case content |> hide_lone_tildes() |> MDEx.to_html(@mdex_options) do
+    stand_in = tilde_stand_in()
+
+    case content |> hide_lone_tildes(stand_in) |> MDEx.to_html(@mdex_options) do
       {:ok, html} ->
         html
-        |> show_lone_tildes()
-        |> EmptyLines.show()
+        |> show_lone_tildes(stand_in)
         |> Sanitizer.author()
         |> render_spoilers()
         |> add_tailwind_classes()
@@ -1175,24 +1183,28 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   # opinion about and swapped back in the html — everywhere, code and link
   # addresses included, as Leaf does (an escape would leave a backslash
   # wherever markdown does not read escapes).
-  @tilde_stand_in "\u{E000}\u{E001}"
-  @tilde_stand_in_encoded "%EE%80%80%EE%80%81"
-  @lone_tilde_re ~r/(?<![~\\])~(?!~)/
+  #
+  # Beyond Leaf: the stand-in carries a nonce made for each render, so only
+  # the stand-ins put here are turned back (a literal U+E000 U+E001, or its
+  # percent-encoding in a link, is the author's text); and a tilde after an
+  # even number of backslashes (`\\~`: an escaped backslash) is a lone one.
+  @lone_tilde_re ~r/(?<!\\)((?:\\\\)*)(?<!~)~(?!~)/
 
-  defp hide_lone_tildes(markdown) do
+  defp tilde_stand_in do
+    nonce = 6 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower)
+    {"\u{E000}" <> nonce <> "\u{E001}", "%EE%80%80" <> nonce <> "%EE%80%81"}
+  end
+
+  defp hide_lone_tildes(markdown, {stand_in, _encoded}) do
     if String.contains?(markdown, "~"),
-      do: String.replace(markdown, @lone_tilde_re, @tilde_stand_in),
+      do: Regex.replace(@lone_tilde_re, markdown, "\\1" <> stand_in),
       else: markdown
   end
 
-  defp show_lone_tildes(html) do
-    if String.contains?(html, "\u{E000}") or String.contains?(html, "%EE%80%80") do
-      html
-      |> String.replace(@tilde_stand_in, "~")
-      |> String.replace(@tilde_stand_in_encoded, "~")
-    else
-      html
-    end
+  defp show_lone_tildes(html, {stand_in, encoded}) do
+    html
+    |> String.replace(stand_in, "~")
+    |> String.replace(encoded, "~")
   end
 
   # `||text||` — the spoiler Leaf's toolbar writes (Discord's syntax; comrak
