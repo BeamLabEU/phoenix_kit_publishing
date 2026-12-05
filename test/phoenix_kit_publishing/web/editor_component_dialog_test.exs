@@ -379,6 +379,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       assert assigns_of(ctx.view)[:component_dialog] == nil
     end
 
+    test "an Edit-component click from the old text during a switch is refused", ctx do
+      {:ok, _} = Publishing.create_version_from(ctx.slug, ctx.uuid, 1)
+      render_patch(ctx.view, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?v=2")
+      assert is_binary(assigns_of(ctx.view)[:awaiting_buffer_ref])
+
+      edit_action(ctx.view, ~s(<Headline stretch="30">Old</Headline>), "bm-old")
+
+      assert_push_event(ctx.view, "leaf-command:content-editor", %{
+        action: "discard_bookmark",
+        bookmark: "bm-old"
+      })
+
+      assert assigns_of(ctx.view)[:component_dialog] == nil
+    end
+
+    test "a toolbar form opened during a switch is refused", ctx do
+      {:ok, _} = Publishing.create_version_from(ctx.slug, ctx.uuid, 1)
+      render_patch(ctx.view, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?v=2")
+      assert is_binary(assigns_of(ctx.view)[:awaiting_buffer_ref])
+
+      open_video_dialog(ctx.view)
+
+      assert assigns_of(ctx.view)[:component_dialog] == nil
+    end
+
     test "a translation locking the editor closes the form", ctx do
       tag_edit(ctx.view, ~s(<Headline stretch="30">One</Headline>), "tag-1")
       language = assigns_of(ctx.view)[:current_language]

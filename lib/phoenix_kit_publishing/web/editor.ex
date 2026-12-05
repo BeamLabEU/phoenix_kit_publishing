@@ -3289,9 +3289,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # One form at a time: one already open (a double-click's, which holds a
   # tag ref in Leaf, or the ✎ button's bookmark) is closed and released
-  # first; a form the editor refuses releases what it would have held.
+  # first; a form the editor refuses releases what it would have held. It
+  # refuses while read-only or locked, and during a switch's hand-over
+  # (`awaiting_buffer_ref`): a click queued before the new text reached the
+  # browser carries a bookmark on the old document.
   defp open_component_dialog(socket, dialog) do
-    if socket.assigns[:readonly?] or socket.assigns[:translation_locked?] do
+    if socket.assigns[:readonly?] or socket.assigns[:translation_locked?] or
+         socket.assigns[:awaiting_buffer_ref] != nil do
       ComponentDialog.release(dialog)
       socket
     else
