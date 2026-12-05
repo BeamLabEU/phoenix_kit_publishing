@@ -185,6 +185,41 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     refute has_element?(ann, "#editor-document-people-away")
   end
 
+  # The remembered focus (`caret_focus`) must live on the socket between
+  # renders, not only in one render's assigns: when the blurred caret is no
+  # longer among the room's carets, the face stays dimmed.
+  test "an away face stays dimmed after the kept caret is gone", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    for info <- [
+          %{offset: 3, anchor: 3, focused: true},
+          %{offset: nil, anchor: nil, focused: false, last_offset: 3, last_anchor: 3}
+        ] do
+      send(
+        ben.pid,
+        {:leaf_awareness, Map.merge(%{editor_id: "content-editor", revision: 0, seq: 0}, info)}
+      )
+
+      _ = render(ben)
+      Process.sleep(80)
+      _ = render(ann)
+    end
+
+    assert has_element?(ann, "#editor-document-people-away")
+    assert assigns_of(ann).caret_focus |> Map.values() == [false]
+
+    # Leaf no longer reports the caret; Ben is still in the post.
+    :sys.replace_state(ann.pid, fn state ->
+      update_in(state.socket.assigns.leaf_collab, &Map.put(&1, :people, []))
+    end)
+
+    # Any re-render, here a field taking the focus.
+    render_hook(ann, "field_focus", %{"field" => "title"})
+
+    assert has_element?(ann, "#editor-document-people-away")
+  end
+
   test "a person in another language shows beside that language", ctx do
     {ann, _} = open(ctx, @ann, "ann-live@example.com")
     {_ben, _} = open(ctx, @ben, "ben-live@example.com", "de-DE")
