@@ -514,11 +514,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       refute_push_event(view, "leaf-command:content-editor", %{action: "apply_bookmark"})
     end
 
+    # Hints are notes (core's "Note" flash), not "Success!".
     test "without a selected component it explains how", %{view: view} do
       html = edit_action(view, "just some prose")
 
       refute assigns_of(view)[:component_dialog]
       assert html =~ "Click a component once to select it"
+      assert assigns_of(view).flash["warning"] =~ "Click a component once"
+      refute assigns_of(view).flash["info"]
+    end
+
+    # Leaf 0.14.1 sends no selection for a clicked block once the mouse has
+    # moved to the button: the way that works is the double-click.
+    test "with no selection from Leaf it points at the double-click", %{view: view} do
+      edit_action(view, nil, nil)
+
+      refute assigns_of(view)[:component_dialog]
+      assert assigns_of(view).flash["warning"] =~ "Double-click the component"
     end
 
     test "a component without a form points at its source editor", %{view: view} do
@@ -526,6 +538,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
 
       refute assigns_of(view)[:component_dialog]
       assert html =~ "has no form yet"
+      assert assigns_of(view).flash["warning"] =~ "has no form yet"
     end
 
     test "a write-back Leaf could not apply is reported", %{view: view} do

@@ -491,7 +491,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     if uuid == get_in(socket.assigns, [:current_group, "uuid"]) do
       {:noreply,
        socket
-       |> put_flash(:info, gettext("This group was renamed to %{slug}.", slug: new_slug))
+       |> put_flash(:warning, gettext("This group was renamed to %{slug}.", slug: new_slug))
        |> push_navigate(to: Routes.path("/admin/publishing/#{new_slug}"))}
     else
       refresh_groups_after_update(socket, payload)

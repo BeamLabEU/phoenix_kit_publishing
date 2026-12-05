@@ -239,7 +239,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
       {:ok, 0} ->
         {:noreply,
          socket
-         |> put_flash(:info, gettext("Order unchanged — use “Move to…” to change a parent."))
+         |> put_flash(:warning, gettext("Order unchanged — use “Move to…” to change a parent."))
          |> reload_tree()}
 
       {:ok, _changed} ->

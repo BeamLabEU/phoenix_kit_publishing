@@ -2367,7 +2367,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           socket
           |> assign(:available_versions, available_versions)
           |> assign(:post, Map.put(socket.assigns.post, :available_versions, available_versions))
-          |> put_flash(:info, gettext("A new version was created by another editor"))
+          |> put_flash(:warning, gettext("A new version was created by another editor"))
 
         {:noreply, socket}
     end
@@ -2410,7 +2410,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         socket =
           socket
           |> put_flash(
-            :info,
+            :warning,
             gettext("Version %{version} was published by another editor",
               version: published_version
             )
@@ -2439,7 +2439,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
        |> assign(:group_name, Publishing.group_name(new_slug) || new_slug)
        |> assign(:post, Map.put(socket.assigns.post, :group, new_slug))
        |> put_flash(
-         :info,
+         :warning,
          gettext(
            "This group was renamed to %{slug}. Your edits keep saving; reload the page to see collaborators' changes.",
            slug: new_slug
@@ -3321,8 +3321,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
         put_flash(
           socket,
-          :info,
+          :warning,
           gettext("<%{tag}> has no form yet. Double-click it to edit its source.", tag: tag)
+        )
+
+      # No selection at all: Leaf (0.14.1) loses a clicked block's
+      # selection once the mouse moves to the button. The double-click
+      # (or Enter on the selected block) opens the form either way.
+      {:error, :not_a_component} when is_nil(markdown) ->
+        put_flash(
+          socket,
+          :warning,
+          gettext("Double-click the component to edit it (or click it once and press Enter).")
         )
 
       _ ->
@@ -3330,7 +3340,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
         put_flash(
           socket,
-          :info,
+          :warning,
           gettext("Click a component once to select it, then press Edit component.")
         )
     end

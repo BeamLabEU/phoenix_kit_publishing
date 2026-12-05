@@ -317,6 +317,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorSwitchContentTest do
     {:ok, _} = Groups.update_group(ctx.slug, %{"slug" => new_slug})
 
     assert render(view) =~ "This group was renamed to #{new_slug}"
+    assert :sys.get_state(view.pid).socket.assigns.flash["warning"] =~ "renamed"
     assert :sys.get_state(view.pid).socket.assigns.group_slug == new_slug
 
     send(view.pid, {:leaf_changed, leaf_payload("English body. After the rename.")})

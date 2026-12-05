@@ -140,7 +140,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
         do_perform_save(socket, drop_primary_language_url_slug(socket, validated_params))
 
       {:ok, validated_params, notice} ->
-        socket = Phoenix.LiveView.put_flash(socket, :info, notice)
+        socket = Phoenix.LiveView.put_flash(socket, :warning, notice)
         do_perform_save(socket, drop_primary_language_url_slug(socket, validated_params))
 
       {:slug_conflict, info} ->
@@ -667,7 +667,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       if requested_status != saved_status and Constants.published?(saved_status) do
         Phoenix.LiveView.put_flash(
           socket,
-          :info,
+          :warning,
           gettext(
             "The live version stays published — to take it offline, use Unpublish on the group page."
           )
