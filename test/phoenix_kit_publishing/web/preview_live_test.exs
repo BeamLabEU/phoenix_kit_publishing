@@ -36,8 +36,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.PreviewLiveTest do
       |> put_test_scope(fake_scope())
       |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/preview")
 
-    # The preview LV renders the title in the page
-    assert html =~ "Preview Subject" || html =~ post[:slug]
+    # The title heads the post, as on the public page.
+    assert html =~ ~r{<h1[^>]*>\s*Preview Subject\s*</h1>}
   end
 
   test "the preview renders a light/dark image pair with its theme stylesheet", %{

@@ -265,8 +265,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
 
           <%!-- Post Header --%>
           <header class="mb-8 border-b pb-6">
+            <h1 class="text-3xl font-bold">
+              {@post.metadata.title || Constants.default_title()}
+            </h1>
             <%= if has_publication_date?(@post) do %>
-              <div class="flex items-center gap-2 text-sm text-base-content/70">
+              <div class="mt-3 flex items-center gap-2 text-sm text-base-content/70">
                 <.icon name="hero-calendar" class="w-4 h-4" />
                 <time datetime={@post.metadata.published_at || ""}>
                   {format_post_date(@post, @group_slug)}
