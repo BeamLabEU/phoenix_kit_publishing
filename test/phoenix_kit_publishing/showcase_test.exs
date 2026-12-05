@@ -123,7 +123,7 @@ defmodule PhoenixKit.Modules.Publishing.ShowcaseTest do
 
       # Default: full-bleed to the viewport edge.
       assert full =~ "pk-stretch"
-      assert full =~ "(100vw - 100%) / 2 - 1rem"
+      assert full =~ "(var(--pk-bleed-width, 100vw) - 100%) / 2 - 1rem"
       # Presets and explicit percentages hang out by a measured amount.
       assert wide =~ "min(15.0%,"
       assert pct =~ "min(10.0%,"
