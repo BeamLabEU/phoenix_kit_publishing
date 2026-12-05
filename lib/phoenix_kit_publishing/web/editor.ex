@@ -4863,7 +4863,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     data-rev={@field_rev}
                     class={[
                       "w-full bg-transparent border-0 border-b border-transparent px-0 py-1",
-                      "text-3xl sm:text-4xl font-bold leading-tight tracking-tight",
+                      # `!`: core's touch-screen rule sets admin inputs to
+                      # max(16px, 1em) (no iOS zoom on focus) and would
+                      # shrink the title to body size on phones; the title
+                      # is far above 16px, so it keeps its own size.
+                      "text-3xl! sm:text-4xl! font-bold leading-tight tracking-tight",
                       "placeholder:text-base-content/30 focus:outline-none focus:border-base-300",
                       (@edit_disabled? or @viewing_older_version) && "opacity-70 cursor-not-allowed"
                     ]}
