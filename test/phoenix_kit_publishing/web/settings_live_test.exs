@@ -63,6 +63,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
     assert html =~ "Default Language Without Prefix"
   end
 
+  # A long description must not squeeze a row's icon (it shrank to a dot),
+  # and on a phone a row's control goes under its text.
+  test "row icons keep their size and number rows stack on small screens", %{conn: conn} do
+    {:ok, _view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/settings/publishing")
+
+    icons =
+      Regex.scan(~r/<span class="(hero-[a-z-]+ w-5 h-5[^"]*)"/, html, capture: :all_but_first)
+
+    assert icons != []
+
+    for [classes] <- icons do
+      assert classes =~ "shrink-0", "icon without shrink-0: #{classes}"
+    end
+
+    assert html =~
+             ~r/id="setting-row-publishing_access_grant_days"[^>]*class="[^"]*flex-col[^"]*sm:flex-row/
+  end
+
   describe "settings tabs" do
     test "?tab= selects the panel, so a reload or deep link lands on it", %{conn: conn} do
       {:ok, view, _html} =

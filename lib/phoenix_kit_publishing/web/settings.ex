@@ -771,16 +771,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
       <div class={@active_tab != "general" && "hidden"}>
       <div class="card bg-base-100 shadow-sm border border-base-200">
-        <div class="card-body space-y-4">
+        <div class="card-body p-3 sm:p-6 space-y-4">
           <%!-- The tab names the card; no second heading. --%>
 
           <div
             :if={@multilingual?}
-            class="flex items-center justify-between p-4 bg-base-200 rounded-lg"
+            class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg"
             id="setting-default-language-no-prefix"
           >
             <div class="flex items-center gap-3">
-              <.icon name="hero-link" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-link" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("Default Language Without Prefix")}</p>
                 <p class="text-xs text-base-content/60">
@@ -809,11 +809,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
           <div
             :if={@multilingual?}
-            class="flex items-center justify-between p-4 bg-base-200 rounded-lg"
+            class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg"
             id="setting-language-switcher"
           >
             <div class="flex items-center gap-3">
-              <.icon name="hero-language" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-language" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("In-Page Language Switcher")}</p>
                 <p class="text-xs text-base-content/60">
@@ -826,15 +826,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("In-Page Language Switcher")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@show_language_switcher}
               phx-click="toggle_show_language_switcher"
             />
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-share" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-share" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("In-Page OpenGraph Tags")}</p>
                 <p class="text-xs text-base-content/60">
@@ -847,15 +847,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("In-Page OpenGraph Tags")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@render_og_tags}
               phx-click="toggle_render_og_tags"
             />
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-pencil-square" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-pencil-square" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("In-Page Edit Button")}</p>
                 <p class="text-xs text-base-content/60">
@@ -868,15 +868,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("In-Page Edit Button")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@show_admin_edit_button}
               phx-click="toggle_show_admin_edit_button"
             />
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-users" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-users" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("Simultaneous editing")}</p>
                 <p class="text-xs text-base-content/60">
@@ -892,16 +892,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("Simultaneous editing")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@live_editing}
               disabled={@live_editing_by_config}
               phx-click="toggle_live_editing"
             />
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-rss" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-rss" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("RSS Feeds")}</p>
                 <p class="text-xs text-base-content/60">
@@ -914,15 +914,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("RSS Feeds")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@feeds_enabled}
               phx-click="toggle_feeds_enabled"
             />
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-map" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-map" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("Sitemap refresh")}</p>
                 <p class="text-xs text-base-content/60">
@@ -935,15 +935,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("Sitemap refresh")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@sitemap_refresh}
               phx-click="toggle_sitemap_refresh"
             />
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-code-bracket" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-code-bracket" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("JSON-LD Structured Data")}</p>
                 <p class="text-xs text-base-content/60">
@@ -956,15 +956,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("JSON-LD Structured Data")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@render_jsonld}
               phx-click="toggle_render_jsonld"
             />
           </div>
 
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-eye" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-eye" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("Unique Views")}</p>
                 <p class="text-xs text-base-content/60">
@@ -977,15 +977,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("Unique Views")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@unique_views}
               phx-click="toggle_unique_views"
             />
           </div>
 
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-link" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-link" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("Slug Style")}</p>
                 <p class="text-xs text-base-content/60">
@@ -1012,9 +1012,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             </form>
           </div>
 
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-ellipsis-horizontal" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-ellipsis-horizontal" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("Pagination Style")}</p>
                 <p class="text-xs text-base-content/60">
@@ -1055,9 +1055,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             max="365"
           />
 
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-lock-closed" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-lock-closed" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("Protected posts: a signed-in reader without access sees")}</p>
                 <p class="text-xs text-base-content/60">
@@ -1132,7 +1132,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <h2 class="text-lg font-semibold text-base-content flex items-center gap-2">
-                <.icon name="hero-bolt" class="w-5 h-5" />
+                <.icon name="hero-bolt" class="w-5 h-5 shrink-0" />
                 {gettext("Listing Cache")}
               </h2>
               <p class="text-sm text-base-content/70">
@@ -1159,9 +1159,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
           <%!-- Cache Settings Toggles --%>
           <div class="grid grid-cols-1 gap-4">
             <%!-- Memory Cache Toggle --%>
-            <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+            <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
               <div class="flex items-center gap-3">
-                <.icon name="hero-cpu-chip" class="w-5 h-5 text-base-content/70" />
+                <.icon name="hero-cpu-chip" class="w-5 h-5 text-base-content/70 shrink-0" />
                 <div>
                   <p class="font-medium">{gettext("Memory Cache")}</p>
                   <p class="text-xs text-base-content/60">
@@ -1172,7 +1172,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
               <input
                 type="checkbox"
                 aria-label={gettext("Memory Cache")}
-                class="toggle toggle-primary"
+                class="toggle toggle-primary shrink-0"
                 checked={@memory_cache_enabled}
                 phx-click="toggle_memory_cache"
               />
@@ -1181,7 +1181,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
           <%= if not @memory_cache_enabled do %>
             <div class="alert alert-warning">
-              <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
+              <.icon name="hero-exclamation-triangle" class="w-5 h-5 shrink-0" />
               <span>
                 {gettext(
                   "Memory cache is disabled. Listing pages will query the database on every request."
@@ -1192,7 +1192,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
           <%= if @cache_groups == [] do %>
             <div class="alert">
-              <.icon name="hero-information-circle" class="w-5 h-5" />
+              <.icon name="hero-information-circle" class="w-5 h-5 shrink-0" />
               <span>{gettext("Create a publishing group to manage its cache.")}</span>
             </div>
           <% else %>
@@ -1233,9 +1233,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
                       <%= if @memory_cache_enabled do %>
                         <.table_default_cell class="text-center">
                           <%= if cache.in_memory do %>
-                            <.icon name="hero-check-circle" class="w-5 h-5 text-success" />
+                            <.icon name="hero-check-circle" class="w-5 h-5 text-success shrink-0" />
                           <% else %>
-                            <.icon name="hero-x-circle" class="w-5 h-5 text-base-content/30" />
+                            <.icon name="hero-x-circle" class="w-5 h-5 text-base-content/30 shrink-0" />
                           <% end %>
                         </.table_default_cell>
                       <% end %>
@@ -1301,11 +1301,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
       <div class={@active_tab != "render_cache" && "hidden"}>
       <%!-- Render Cache Section --%>
       <div class="card bg-base-100 shadow-sm border border-base-200">
-        <div class="card-body space-y-4">
+        <div class="card-body p-3 sm:p-6 space-y-4">
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <h2 class="text-lg font-semibold text-base-content flex items-center gap-2">
-                <.icon name="hero-document-text" class="w-5 h-5" />
+                <.icon name="hero-document-text" class="w-5 h-5 shrink-0" />
                 {gettext("Render Cache")}
               </h2>
               <p class="text-sm text-base-content/70">
@@ -1335,9 +1335,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
           </div>
 
           <%!-- Global Render Cache Toggle --%>
-          <div class="flex items-center justify-between p-4 bg-base-200 rounded-lg">
+          <div class="flex items-center justify-between gap-4 p-3 sm:p-4 bg-base-200 rounded-lg">
             <div class="flex items-center gap-3">
-              <.icon name="hero-bolt" class="w-5 h-5 text-base-content/70" />
+              <.icon name="hero-bolt" class="w-5 h-5 text-base-content/70 shrink-0" />
               <div>
                 <p class="font-medium">{gettext("Render Cache")}</p>
                 <p class="text-xs text-base-content/60">
@@ -1348,7 +1348,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
             <input
               type="checkbox"
               aria-label={gettext("Render Cache")}
-              class="toggle toggle-primary"
+              class="toggle toggle-primary shrink-0"
               checked={@render_cache_enabled}
               phx-click="toggle_render_cache"
             />
@@ -1356,7 +1356,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
 
           <%= if not @render_cache_enabled do %>
             <div class="alert alert-warning">
-              <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
+              <.icon name="hero-exclamation-triangle" class="w-5 h-5 shrink-0" />
               <span>
                 {gettext("Render cache is disabled. Posts will be rendered on every request.")}
               </span>
@@ -1474,8 +1474,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
   # as a hidden value so one handler serves every number here.
   defp number_setting(assigns) do
     ~H"""
-    <%!-- The same row as the toggles and selects around it. --%>
-    <div class="flex items-center justify-between gap-4 p-4 bg-base-200 rounded-lg">
+    <%!-- The same row as the toggles and selects around it: on a phone the
+          input goes under the text, as the selects' rows do. --%>
+    <div
+      id={"setting-row-#{@field}"}
+      class="flex flex-col gap-3 sm:flex-row sm:items-center justify-between p-3 sm:p-4 bg-base-200 rounded-lg"
+    >
       <div class="flex items-center gap-3">
         <.icon name={@icon} class="w-5 h-5 text-base-content/70 shrink-0" />
         <div>
