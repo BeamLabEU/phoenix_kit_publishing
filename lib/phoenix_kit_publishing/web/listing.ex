@@ -49,7 +49,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     # read them twice.
     {groups, current_group, filtered_posts, default_mode, status_counts, _all_posts} =
       if connected?(socket),
-        do: load_initial_data(group_slug),
+        do: load_initial_data(group_slug, params["view"]),
         else: load_skeleton_data(group_slug)
 
     socket =
@@ -120,15 +120,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     # Skip full reload if mount already loaded data for this group.
     # This prevents the visual flash on hard refresh (dead render → connected render).
     # On live navigation to a different group, mount_group_slug won't match so we reload.
-    skip_reload? = socket.assigns[:mount_group_slug] == new_group_slug
+    socket = assign(socket, :listing_path, URI.parse(uri).path)
 
+    # A patch within the group (a tab's `?view=`) only switches the tab.
     socket =
-      if skip_reload? do
-        socket
-        |> assign(:endpoint_url, extract_endpoint_url(uri))
-        |> assign(:mount_group_slug, nil)
-      else
-        apply_full_reload(socket, new_group_slug, uri)
+      cond do
+        socket.assigns[:mount_group_slug] == new_group_slug ->
+          socket
+          |> assign(:endpoint_url, extract_endpoint_url(uri))
+          |> assign(:mount_group_slug, nil)
+
+        old_group_slug == new_group_slug and socket.assigns[:post_view_mode] != nil ->
+          switch_view(socket, params["view"])
+
+        true ->
+          apply_full_reload(socket, new_group_slug, uri, params["view"])
       end
 
     {:noreply, redirect_if_missing(socket)}
@@ -172,17 +178,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     handle_event("switch_post_view", %{"mode" => mode}, socket)
   end
 
+  # The tab goes into the URL (`?view=`), so it can be linked to and
+  # survives a reload; `handle_params/3` switches it.
   def handle_event("switch_post_view", %{"mode" => mode}, socket)
       when mode in @valid_post_views do
-    send(self(), {:deferred_tab_switch, mode})
+    # The page's own path (with or without a locale segment), so the patch
+    # stays on the route the page was opened on.
+    path =
+      socket.assigns[:listing_path] ||
+        Routes.path("/admin/publishing/#{socket.assigns.group_slug}")
 
-    {:noreply,
-     socket
-     |> assign(:post_view_mode, mode)
-     |> assign(:posts, [])
-     |> assign(:visible_count, 20)
-     |> assign(:loading, true)}
+    {:noreply, push_patch(socket, to: path <> "?" <> URI.encode_query(%{"view" => mode}))}
   end
+
+  def handle_event("switch_post_view", _params, socket), do: {:noreply, socket}
 
   def handle_event("trash_post", %{"uuid" => post_uuid}, socket) do
     group_slug = socket.assigns.group_slug
@@ -371,6 +380,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
 
     Map.put(counts, "trashed", trashed_count)
   end
+
+  defp switch_view(socket, mode) when mode in @valid_post_views do
+    if mode == socket.assigns[:post_view_mode] do
+      socket
+    else
+      send(self(), {:deferred_tab_switch, mode})
+
+      socket
+      |> assign(:post_view_mode, mode)
+      |> assign(:posts, [])
+      |> assign(:visible_count, 20)
+      |> assign(:loading, true)
+    end
+  end
+
+  # No (or an unknown) `?view=`, as after Back to the bare address: the tab
+  # the page opens on.
+  defp switch_view(socket, _mode),
+    do: switch_view(socket, default_tab_mode(socket.assigns[:post_status_counts] || %{}))
 
   @impl true
   def handle_info({:deferred_tab_switch, _mode}, socket) do
@@ -781,7 +809,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     {groups, current_group}
   end
 
-  defp load_initial_data(group_slug) do
+  defp load_initial_data(group_slug, requested_view) do
     {groups, current_group} = load_groups_and_current(group_slug)
 
     all_posts =
@@ -797,7 +825,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       end
 
     status_counts = build_status_counts(all_posts, trashed_count)
-    default_mode = default_tab_mode(status_counts)
+
+    default_mode =
+      if requested_view in @valid_post_views,
+        do: requested_view,
+        else: default_tab_mode(status_counts)
+
     filtered_posts = filter_posts_for_mode(group_slug, default_mode, all_posts)
 
     {groups, current_group, filtered_posts, default_mode, status_counts, all_posts}
@@ -812,9 +845,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     {groups, current_group, [], nil, %{}, []}
   end
 
-  defp apply_full_reload(socket, group_slug, uri) do
+  defp apply_full_reload(socket, group_slug, uri, requested_view) do
     {groups, current_group, filtered_posts, default_mode, status_counts, _all_posts} =
-      load_initial_data(group_slug)
+      load_initial_data(group_slug, requested_view)
 
     socket
     |> assign(:groups, groups)

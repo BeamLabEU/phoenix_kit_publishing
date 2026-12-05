@@ -133,6 +133,45 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingLiveTest do
     assert is_binary(html)
   end
 
+  # The tab is in the URL (`?view=`), so the Trash list can be linked to,
+  # reloaded and reached with Back.
+  test "a tab switch puts the tab in the URL", %{conn: conn, group: group} do
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}")
+
+    render_click(view, "switch_post_view", %{"tab" => "trashed"})
+    assert_patch(view, "/admin/publishing/#{group["slug"]}?view=trashed")
+    assert :sys.get_state(view.pid).socket.assigns.post_view_mode == "trashed"
+
+    # Back to the bare address: the default tab again.
+    render_patch(view, "/admin/publishing/#{group["slug"]}")
+    refute :sys.get_state(view.pid).socket.assigns.post_view_mode == "trashed"
+  end
+
+  test "?view= opens that tab", %{conn: conn, group: group, post: post} do
+    {:ok, _} = Posts.trash_post(group["slug"], post[:uuid])
+    # Something outside the trash, so the default tab is not Trash.
+    {:ok, _} = Posts.create_post(group["slug"], %{title: "Still here"})
+
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}?view=trashed")
+
+    assert :sys.get_state(view.pid).socket.assigns.post_view_mode == "trashed"
+    assert render(view) =~ post[:uuid]
+
+    # An unknown tab falls back to the default.
+    {:ok, other, _html} =
+      build_conn()
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}?view=bogus")
+
+    refute :sys.get_state(other.pid).socket.assigns.post_view_mode == "bogus"
+  end
+
   test "load_more extends visible_count", %{conn: conn, group: group} do
     {:ok, view, _html} =
       conn
