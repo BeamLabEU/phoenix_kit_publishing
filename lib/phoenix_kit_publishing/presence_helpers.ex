@@ -101,6 +101,9 @@ defmodule PhoenixKit.Modules.Publishing.PresenceHelpers do
       post_uuid: place.post_uuid,
       version: place.version,
       language: place.language,
+      # The live-editing room's session of this editor (`Leaf.Collab`), so
+      # a caret in the room is matched to its person, not to a name.
+      collab_session: Map.get(place, :collab_session),
       joined_at: System.system_time(:millisecond)
     }
   end
@@ -116,7 +119,8 @@ defmodule PhoenixKit.Modules.Publishing.PresenceHelpers do
   @doc """
   Everyone editing a post: one entry per person and place (version and
   language), oldest first, as `%{user_uuid, user_email, user_name, color,
-  version, language, socket_ids}`.
+  version, language, socket_ids, collab_sessions}` (`collab_sessions`: the
+  live-editing room sessions of those sockets that are in one).
   """
   @spec list_post_editors(String.t()) :: [map()]
   def list_post_editors(post_uuid) do
@@ -161,6 +165,10 @@ defmodule PhoenixKit.Modules.Publishing.PresenceHelpers do
       |> Map.take([:user_uuid, :user_email, :user_name, :color, :post_uuid, :version, :language])
       |> Map.put(:joined_at, Map.get(first, :joined_at, 0))
       |> Map.put(:socket_ids, Enum.map(same, & &1.socket_id))
+      |> Map.put(
+        :collab_sessions,
+        same |> Enum.map(&Map.get(&1, :collab_session)) |> Enum.filter(&is_binary/1)
+      )
     end)
     |> Enum.sort_by(& &1.joined_at)
   end

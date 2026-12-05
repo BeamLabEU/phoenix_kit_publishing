@@ -231,11 +231,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLanguageFacesTest do
   test "a person whose carets are all kept from a blur is away" do
     alias PhoenixKit.Modules.Publishing.PresenceHelpers
 
-    ann = Map.put(entry(@ann, "en-US"), :user_name, "Ann")
-    ben = Map.put(entry(@ben, "en-US"), :user_name, "Ben")
+    ann = Map.merge(entry(@ann, "en-US"), %{user_name: "Ann", collab_sessions: ["a1", "a2"]})
+    ben = Map.merge(entry(@ben, "en-US"), %{user_name: "Ben", collab_sessions: ["b1"]})
 
-    caret = fn name, uuid, focused ->
-      %{id: name, label: name, color: PresenceHelpers.color_for(uuid), focused: focused}
+    caret = fn session, name, uuid, focused ->
+      %{id: session, label: name, color: PresenceHelpers.color_for(uuid), focused: focused}
     end
 
     derived =
@@ -245,9 +245,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLanguageFacesTest do
           conflict: false,
           collaboration: nil,
           people: [
-            caret.("Ann", @ann, false),
-            caret.("Ann", @ann, false),
-            caret.("Ben", @ben, true)
+            caret.("a1", "Ann", @ann, false),
+            caret.("a2", "Ann", @ann, false),
+            caret.("b1", "Ben", @ben, true)
           ]
         }
       })
@@ -263,12 +263,117 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLanguageFacesTest do
         leaf_collab: %{
           conflict: false,
           collaboration: nil,
-          people: [caret.("Ann", @ann, false), caret.("Ann", @ann, true)]
+          people: [caret.("a1", "Ann", @ann, false), caret.("a2", "Ann", @ann, true)]
         }
       })
 
     assert derived.collab_others.document_away == []
     assert length(derived.collab_others.document) == 2
+  end
+
+  # Carets are matched to faces by the room session each presence carries,
+  # not by name and colour (8 colours; two people may share a name).
+  describe "who is away, by room session" do
+    alias PhoenixKit.Modules.Publishing.PresenceHelpers
+
+    defp in_doc(uuid, name, sessions) do
+      uuid |> entry("en-US") |> Map.merge(%{user_name: name, collab_sessions: sessions})
+    end
+
+    defp caret(session, label, uuid, focused) do
+      %{id: session, label: label, color: PresenceHelpers.color_for(uuid), focused: focused}
+    end
+
+    defp room(people), do: %{conflict: false, collaboration: nil, people: people}
+
+    # Another uuid with Ann's colour.
+    defp twin_of(uuid) do
+      color = PresenceHelpers.color_for(uuid)
+
+      Stream.repeatedly(&Ecto.UUID.generate/0)
+      |> Enum.find(&(&1 != uuid and PresenceHelpers.color_for(&1) == color))
+    end
+
+    test "two people with one name and colour are told apart" do
+      twin = twin_of(@ann)
+
+      derived =
+        derive(%{
+          post_editors: [in_doc(@ann, "Alex", ["s1"]), in_doc(twin, "Alex", ["s2"])],
+          leaf_collab: room([caret("s1", "Alex", @ann, false)])
+        })
+
+      assert [%{uuid: @ann}] = derived.collab_others.document_away
+      assert [%{uuid: ^twin}] = derived.collab_others.document
+
+      derived =
+        derive(%{
+          post_editors: [in_doc(@ann, "Alex", ["s1"]), in_doc(twin, "Alex", ["s2"])],
+          leaf_collab: room([caret("s1", "Alex", @ann, false), caret("s2", "Alex", twin, true)])
+        })
+
+      assert [%{uuid: @ann}] = derived.collab_others.document_away
+    end
+
+    test "the viewer's own other tab is nobody else's caret" do
+      me = twin_of(@ann)
+
+      derived =
+        derive(%{
+          phoenix_kit_current_user: %{uuid: me},
+          post_editors: [in_doc(@ann, "Ann", ["s1"]), in_doc(me, "Ann", ["s9"])],
+          leaf_collab: room([caret("s9", "Ann", me, false)])
+        })
+
+      assert derived.collab_others.document_away == []
+      assert [%{uuid: @ann}] = derived.collab_others.document
+    end
+
+    test "a tab without a caret keeps its person here" do
+      derived =
+        derive(%{
+          post_editors: [in_doc(@ann, "Ann", ["s1", "s2"])],
+          leaf_collab: room([caret("s1", "Ann", @ann, false)])
+        })
+
+      assert derived.collab_others.document_away == []
+    end
+
+    test "an away person stays away when Leaf drops the kept caret" do
+      editors = [in_doc(@ann, "Ann", ["s1"])]
+
+      first =
+        derive(%{post_editors: editors, leaf_collab: room([caret("s1", "Ann", @ann, false)])})
+
+      assert [%{uuid: @ann}] = first.collab_others.document_away
+
+      # idle_after later: the caret is gone, Ann's presence is not.
+      later =
+        derive(%{post_editors: editors, leaf_collab: room([]), caret_focus: first.caret_focus})
+
+      assert [%{uuid: @ann}] = later.collab_others.document_away
+
+      # Back in the text: here.
+      back =
+        derive(%{
+          post_editors: editors,
+          leaf_collab: room([caret("s1", "Ann", @ann, true)]),
+          caret_focus: later.caret_focus
+        })
+
+      assert back.collab_others.document_away == []
+
+      # A new session (a reconnect) is not the old one's state.
+      gone =
+        derive(%{
+          post_editors: [in_doc(@ann, "Ann", ["s3"])],
+          leaf_collab: room([]),
+          caret_focus: first.caret_focus
+        })
+
+      assert gone.collab_others.document_away == []
+      assert gone.caret_focus == %{}
+    end
   end
 
   test "a presence without a language goes on no language" do

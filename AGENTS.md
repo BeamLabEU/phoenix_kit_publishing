@@ -516,8 +516,13 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   caret is kept, dimmed, for `caret_idle_after` (120 s; Leaf 0.14,
   alexdont/leaf#27) — and `interval:` from config (nil: Leaf's 40 ms; no
   measurement has asked for another); `Collaborative.others/1` splits the
-  document's faces into `document` and `document_away` (every caret of
-  that person kept from a blur, matched by name and colour), drawn dimmed. Presence
+  document's faces into `document` and `document_away`, drawn dimmed: a
+  person every one of whose room sessions last had a blurred caret. Carets
+  are matched by the room session each presence meta carries
+  (`collab_session`), not by name and colour (two people may share both);
+  and the last focus state of each session is remembered
+  (`Collaborative.caret_focus/1`) so that a face stays dimmed after Leaf
+  drops the kept caret, as long as the person stays in the post. Presence
   (`PresenceHelpers`) tracks each editor on its post's and its group's
   topic: faces beside each language and version in the editor
   (`EditorFaces`, core's `user_avatar_group/1` when the loaded core has

@@ -639,6 +639,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
       |> sync_subscriptions()
       |> sync_presence()
       |> sync_room(opts)
+      # Again: the room's session (joined or left just now) is in the meta.
+      |> sync_presence()
       |> sync_stash()
     else
       socket
@@ -713,7 +715,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
             group_slug: group_slug,
             post_uuid: post_uuid,
             version: socket.assigns[:current_version],
-            language: socket.assigns[:current_language]
+            language: socket.assigns[:current_language],
+            collab_session: get_in(socket.assigns, [:leaf_collab, :session_id])
           }
 
         _ ->
@@ -772,8 +775,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   `%{languages: %{lang => faces}, versions: %{version => faces},
   document: faces, document_away: faces}` — languages within the current
   version, versions any language, `document` the one this editor has open,
-  less `document_away`: those whose every caret in it is kept from a blur
-  (they switched to another tab or field; `Collab.awareness/0`), drawn
+  less `document_away`: those away from the editor (`caret_focus/1`), drawn
   dimmed.
   """
   @spec others(map()) :: map()
@@ -785,13 +787,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
     entries = Enum.reject(assigns[:post_editors] || [], &(&1.user_uuid == me))
     same_version = Enum.filter(entries, &(&1.version == version))
-
-    here =
-      same_version
-      |> Enum.filter(&same_language?(&1.language, language))
-      |> PresenceHelpers.faces(users)
-
-    away = away_faces(here, get_in(assigns, [:leaf_collab, :people]) || [])
+    here_entries = Enum.filter(same_version, &same_language?(&1.language, language))
+    here = PresenceHelpers.faces(here_entries, users)
+    away = away_faces(here, here_entries, caret_focus(assigns))
 
     %{
       # By language, case-insensitively (a presence may carry `de-de` for
@@ -813,19 +811,47 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     }
   end
 
-  # A face whose person has carets in this document and none of them
-  # focused. Leaf's people carry a name and a colour, which the editor sets
-  # from the user (`do_join/5`); a face without a caret counts as here.
-  defp away_faces([], _people), do: []
-  defp away_faces(_faces, []), do: []
+  @doc """
+  Whether each live-editing session in the room last had the focus,
+  `%{session_id => boolean}`: from the carets the room hands out
+  (`leaf_collab.people`), and remembered (in `:caret_focus`, kept by the
+  editor's render) for a session still editing the post whose caret is
+  gone. Leaf drops a kept caret `idle_after` a blur (`Collab.awareness/0`)
+  while its person may still be away; without the memory their face came
+  back undimmed at that moment. A session that leaves the post is
+  forgotten.
+  """
+  @spec caret_focus(map()) :: %{String.t() => boolean()}
+  def caret_focus(assigns) do
+    now =
+      for %{id: id} = caret <- get_in(assigns, [:leaf_collab, :people]) || [],
+          is_binary(id),
+          into: %{},
+          do: {id, Map.get(caret, :focused, true) != false}
 
-  defp away_faces(faces, people) do
-    carets = Enum.group_by(people, &{Map.get(&1, :label), Map.get(&1, :color)})
+    present = Enum.flat_map(assigns[:post_editors] || [], &Map.get(&1, :collab_sessions, []))
+
+    (assigns[:caret_focus] || %{})
+    |> Map.take(present)
+    |> Map.merge(now)
+  end
+
+  # A face is away when every live-editing session of theirs in this
+  # document is known (`caret_focus/1`) and none has the focus. Matched by
+  # the room session their presence carries, so two people with one name
+  # and colour, or this person's own other tab, are not taken for each
+  # other; a session with no caret yet (not clicked into the text, or a
+  # tab reading only) counts as here.
+  defp away_faces([], _entries, _focus), do: []
+
+  defp away_faces(faces, entries, focus) do
+    sessions =
+      Enum.group_by(entries, & &1.user_uuid, &Map.get(&1, :collab_sessions, []))
 
     Enum.filter(faces, fn face ->
-      case Map.get(carets, {face.name, PresenceHelpers.color_for(face.uuid)}) do
-        [_ | _] = mine -> Enum.all?(mine, &(Map.get(&1, :focused, true) == false))
-        _ -> false
+      case sessions |> Map.get(face.uuid, []) |> List.flatten() do
+        [] -> false
+        mine -> Enum.all?(mine, &(Map.get(focus, &1) == false))
       end
     end)
   end

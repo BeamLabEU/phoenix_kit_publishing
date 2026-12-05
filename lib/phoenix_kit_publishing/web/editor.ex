@@ -3930,7 +3930,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     edit_disabled? = assigns[:readonly?] == true or assigns[:translation_locked?] == true
     leaf_collab = assigns[:leaf_collab]
     {leaf_content, pin} = leaf_content(assigns, leaf_collab)
-    others = Collaborative.others(assigns)
+    caret_focus = Collaborative.caret_focus(assigns)
+    others = Collaborative.others(Map.put(assigns, :caret_focus, caret_focus))
 
     assigns
     |> language_line(others)
@@ -3938,6 +3939,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       edit_disabled?: edit_disabled?,
       save_disabled?: edit_disabled? or assigns[:is_autosaving] == true,
       collab_others: others,
+      # Kept for the next render (`Collaborative.caret_focus/1`).
+      caret_focus: caret_focus,
       # One enabled language (or the Languages module off): nothing to
       # translate to, so the language-only controls and texts go.
       multilingual?: multilingual?(assigns),
