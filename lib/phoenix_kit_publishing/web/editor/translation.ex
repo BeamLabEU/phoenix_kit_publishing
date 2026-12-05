@@ -10,6 +10,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
 
   alias PhoenixKit.Modules.Publishing.Web.Editor
   alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
+  alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
   alias PhoenixKit.Modules.Publishing.Web.Editor.Persistence
   alias PhoenixKitWeb.Actor
 
@@ -741,11 +742,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
           |> Phoenix.Component.assign(:ai_translation_total, length(target_languages))
           |> Phoenix.Component.assign(:ai_translation_languages, target_languages)
           |> Phoenix.Component.assign(:translation_locked?, should_lock)
+          |> close_dialog_when_locked(should_lock)
       end
     else
       socket
     end
   end
+
+  # A component form open on a document the translation now locks: closed,
+  # its tag ref (or bookmark) released.
+  defp close_dialog_when_locked(socket, true), do: ComponentDialog.close(socket)
+  defp close_dialog_when_locked(socket, _locked?), do: socket
 
   # Target languages with a non-terminal PhoenixKitAI translation job for
   # THIS post AND THIS version (`scope`). Scoping by version matters now that

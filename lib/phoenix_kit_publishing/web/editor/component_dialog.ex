@@ -42,6 +42,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
 
   @tags ~w(Video Image Audio Embed Headline CTA Showcase Note Gallery)
 
+  # The editor's Leaf component.
+  @leaf_id "content-editor"
+
   @type field :: %{
           required(:name) => String.t(),
           required(:label) => String.t(),
@@ -251,6 +254,47 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   def label("Note"), do: gettext("author note")
   def label("Gallery"), do: gettext("gallery")
   def label(tag), do: tag
+
+  @doc """
+  Lets Leaf forget what an edit form holds on to: the `tag_edit` ref it
+  answers with `:release_tag`, or the toolbar's bookmark. Nothing for an
+  insert form.
+  """
+  @spec release(t() | nil) :: :ok
+  def release(%{mode: :edit, tag_ref: ref}) when is_binary(ref) do
+    Phoenix.LiveView.send_update(Leaf, id: @leaf_id, action: :release_tag, ref: ref)
+    :ok
+  end
+
+  def release(%{mode: :edit, bookmark: bookmark}) when is_binary(bookmark) do
+    Phoenix.LiveView.send_update(Leaf,
+      id: @leaf_id,
+      action: :discard_bookmark,
+      bookmark: bookmark
+    )
+
+    :ok
+  end
+
+  def release(_dialog), do: :ok
+
+  @doc """
+  Closes the editor's open form (`:component_dialog`), if any, releasing
+  what it holds (`release/1`). The document it was opened on is going away
+  — a language or version switch, a translation locking the editor — or
+  another form takes its place.
+  """
+  @spec close(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def close(socket) do
+    case socket.assigns[:component_dialog] do
+      nil ->
+        socket
+
+      dialog ->
+        release(dialog)
+        assign(socket, :component_dialog, nil)
+    end
+  end
 
   @doc "The fields of `tag`'s form, in the order its attributes are written."
   @spec spec(String.t()) :: [field()]
@@ -787,12 +831,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   end
 
   # Stable: attributes the component did not have keep the form's order,
-  # after those it had.
+  # after those it had. A name written twice (`extra="a" … extra="b"`) keeps
+  # both places: the n-th attribute of a name takes the n-th place written
+  # with it.
   defp in_written_order(attrs, []), do: attrs
 
   defp in_written_order(attrs, order) do
-    rank = order |> Enum.with_index() |> Map.new()
-    Enum.sort_by(attrs, fn {k, _v} -> Map.get(rank, k, map_size(rank)) end)
+    places =
+      order
+      |> Enum.with_index()
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    last = length(order)
+
+    attrs
+    |> Enum.map_reduce(%{}, fn {k, _v} = attr, seen ->
+      nth = Map.get(seen, k, 0)
+      {{attr, Enum.at(Map.get(places, k, []), nth, last)}, Map.put(seen, k, nth + 1)}
+    end)
+    |> elem(0)
+    |> Enum.sort_by(&elem(&1, 1))
+    |> Enum.map(&elem(&1, 0))
   end
 
   defp write("Showcase", attrs, body), do: "<Showcase#{attrs}>\n#{body}\n</Showcase>"

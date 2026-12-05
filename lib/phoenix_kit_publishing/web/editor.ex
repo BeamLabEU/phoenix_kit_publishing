@@ -210,7 +210,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:leaf_dirty, false)
       |> assign(:handover_retried?, false)
       |> assign(:media_selector_scope, nil)
-      # The PHK component form (`ComponentDialog`), nil while closed.
+      # The PHK component form (`ComponentDialog`), nil while closed. A
+      # reconnect mounts afresh while the browser's Leaf hook lives on, still
+      # holding the ref of a double-click's form: in Leaf 0.14 that ref is
+      # only a note of which block to replace (`_tagRefs`) and locks nothing,
+      # so leaving it unanswered is harmless (pinned in
+      # `leaf_internals_conformance_test.exs`).
       |> assign(:component_dialog, nil)
       # Read-only only for a version deleted under the editor (`Versions`).
       |> assign(:readonly?, false)
@@ -2264,7 +2269,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
        |> assign(:ai_translation_languages, target_languages)
        |> assign(:ai_translation_failures, 0)
        |> assign(:translation_locked?, should_lock)
-       |> track_translation_in_flight(should_lock)}
+       |> track_translation_in_flight(should_lock)
+       |> then(&if(should_lock, do: close_component_dialog(&1), else: &1))}
     else
       {:noreply, socket}
     end
@@ -3278,10 +3284,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     |> assign(:show_media_selector, true)
   end
 
+  # One form at a time: one already open (a double-click's, which holds a
+  # tag ref in Leaf, or the ✎ button's bookmark) is closed and released
+  # first; a form the editor refuses releases what it would have held.
   defp open_component_dialog(socket, dialog) do
-    if socket.assigns[:readonly?] or socket.assigns[:translation_locked?],
-      do: socket,
-      else: assign(socket, :component_dialog, dialog)
+    if socket.assigns[:readonly?] or socket.assigns[:translation_locked?] do
+      ComponentDialog.release(dialog)
+      socket
+    else
+      socket |> ComponentDialog.close() |> assign(:component_dialog, dialog)
+    end
   end
 
   # Edit: Leaf hands a toolbar button the selection as markdown with a
@@ -3317,9 +3329,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
+  # Refused (released) while read-only or locked, while a form is open, and
+  # during a switch's hand-over (`awaiting_buffer_ref`): a double-click sent
+  # before the new text reached the browser is on the old document.
   defp edit_tag(socket, ref, edit) do
     if socket.assigns[:readonly?] or socket.assigns[:translation_locked?] or
-         socket.assigns[:component_dialog] != nil do
+         socket.assigns[:component_dialog] != nil or socket.assigns[:awaiting_buffer_ref] != nil do
       answer_tag(:release_tag, ref)
       socket
     else
@@ -3425,15 +3440,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     own ++ inner
   end
 
-  defp close_component_dialog(socket) do
-    case socket.assigns[:component_dialog] do
-      %{mode: :edit, tag_ref: ref} when is_binary(ref) -> answer_tag(:release_tag, ref)
-      %{mode: :edit, bookmark: bookmark} -> discard_bookmark(bookmark)
-      _ -> :ok
-    end
-
-    assign(socket, :component_dialog, nil)
-  end
+  defp close_component_dialog(socket), do: ComponentDialog.close(socket)
 
   defp picking_for_dialog?(socket) do
     match?(%{picking: field} when is_binary(field), socket.assigns[:component_dialog]) and

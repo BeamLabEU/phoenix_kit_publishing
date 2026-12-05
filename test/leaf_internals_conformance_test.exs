@@ -194,6 +194,23 @@ defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
            "Leaf's change events no longer carry :dirty"
   end
 
+  # A reconnect mounts the editor afresh (`component_dialog: nil`) while the
+  # browser's hook keeps the ref of a double-click's open form: harmless only
+  # as long as a pending ref locks nothing — a double-click asks again
+  # whatever is pending, and `:release_tag` does no more than forget it.
+  test "a pending tag_edit ref holds no lock on the block" do
+    js = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "priv/static/assets/leaf.js"))
+
+    for needle <- [
+          "if (self._hostEditsTag(chip)) self._requestTagEdit(chip);",
+          "delete refs[ref];\n\n      if (action === \"release_tag\") return;"
+        ] do
+      assert js =~ needle, "Leaf's tag_edit refs changed: #{needle}"
+    end
+
+    refute js =~ ~r/_tagRefs\[[^\]]*\]\.lock|_tagLocked|tagEditPending/
+  end
+
   test "the client announces itself with a ready on mount" do
     script =
       File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "priv/static/assets/leaf.js"))

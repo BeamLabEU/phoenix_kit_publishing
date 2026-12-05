@@ -14,6 +14,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
 
   use PhoenixKitPublishing.LiveCase, async: false
 
+  alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
@@ -29,7 +30,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       |> put_test_scope(fake_scope())
       |> live("/admin/publishing/#{slug}/#{post[:uuid]}/edit")
 
-    %{view: view}
+    %{view: view, slug: slug, uuid: post[:uuid]}
   end
 
   defp assigns_of(view) do
@@ -336,6 +337,79 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       })
     end
 
+    test "another form opened over it releases the ref first", %{view: view} do
+      tag_edit(view, ~s(<Headline stretch="30">One</Headline>), "tag-1")
+      open_video_dialog(view)
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "release_tag",
+        ref: "tag-1"
+      })
+
+      assert assigns_of(view)[:component_dialog].tag == "Video"
+    end
+
+    test "a version switch closes the form and releases the ref", ctx do
+      {:ok, _} = Publishing.create_version_from(ctx.slug, ctx.uuid, 1)
+      tag_edit(ctx.view, ~s(<Headline stretch="30">One</Headline>), "tag-1")
+
+      render_patch(ctx.view, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?v=2")
+
+      assert_push_event(ctx.view, "leaf-command:content-editor", %{
+        action: "release_tag",
+        ref: "tag-1"
+      })
+
+      assert assigns_of(ctx.view)[:component_dialog] == nil
+    end
+
+    test "a double-click from the old text during a switch is released", ctx do
+      {:ok, _} = Publishing.create_version_from(ctx.slug, ctx.uuid, 1)
+      render_patch(ctx.view, "/admin/publishing/#{ctx.slug}/#{ctx.uuid}/edit?v=2")
+      # Leaf has not answered the hand-over's flush yet.
+      assert is_binary(assigns_of(ctx.view)[:awaiting_buffer_ref])
+
+      tag_edit(ctx.view, ~s(<Headline stretch="30">Old</Headline>), "tag-7")
+
+      assert_push_event(ctx.view, "leaf-command:content-editor", %{
+        action: "release_tag",
+        ref: "tag-7"
+      })
+
+      assert assigns_of(ctx.view)[:component_dialog] == nil
+    end
+
+    test "a translation locking the editor closes the form", ctx do
+      tag_edit(ctx.view, ~s(<Headline stretch="30">One</Headline>), "tag-1")
+      language = assigns_of(ctx.view)[:current_language]
+
+      send(ctx.view.pid, {:translation_started, ctx.slug, ctx.uuid, [language], "1"})
+      render(ctx.view)
+      assert assigns_of(ctx.view)[:translation_locked?]
+
+      assert_push_event(ctx.view, "leaf-command:content-editor", %{
+        action: "release_tag",
+        ref: "tag-1"
+      })
+
+      assert assigns_of(ctx.view)[:component_dialog] == nil
+    end
+
+    test "a repeated attribute keeps its place, new ones go last", %{view: view} do
+      tag_edit(view, ~s(<Headline extra="a" data-x="k" extra="b">Old</Headline>))
+
+      view
+      |> form("#component-dialog-form", component: %{"body" => "New", "stretch" => "30"})
+      |> render_submit()
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "replace_tag",
+        markdown: markdown
+      })
+
+      assert markdown == ~s(<Headline extra="a" data-x="k" extra="b" stretch="30">New</Headline>)
+    end
+
     test "a write-back Leaf could not apply is reported", %{view: view} do
       send(
         view.pid,
@@ -391,6 +465,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       assert markdown =~ written
       assert markdown =~ ~s( class="x")
       assert String.ends_with?(markdown, ">Sign up</CTA>")
+    end
+
+    test "another form opened over it lets Leaf forget the bookmark", %{view: view} do
+      edit_action(view, ~s(<Headline stretch="30">Hi</Headline>), "bm-9")
+      open_video_dialog(view)
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "discard_bookmark",
+        bookmark: "bm-9"
+      })
     end
 
     test "cancelling an edit lets Leaf forget the bookmark", %{view: view} do

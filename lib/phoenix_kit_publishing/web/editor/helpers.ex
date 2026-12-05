@@ -12,6 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
   alias PhoenixKit.Modules.Publishing.Web.Editor.Translation
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
   alias PhoenixKit.Modules.Storage
@@ -274,6 +275,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     Process.send_after(self(), {:handover_check, ref}, @handover_timeout_ms)
 
     socket
+    # A component form open on the text being replaced holds a ref (or a
+    # bookmark) into it: closed and released.
+    |> ComponentDialog.close()
     |> Phoenix.Component.assign(:content, content)
     |> Phoenix.Component.assign(:awaiting_buffer_ref, ref)
     |> then(fn socket ->
