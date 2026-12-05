@@ -4278,16 +4278,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               )
             }
           >
-            <.icon name="hero-globe-alt" class="w-3.5 h-3.5 sm:mr-1" />
-            <span class="hidden sm:inline">{gettext("View Public")}</span>
+            <%!-- Labelled at every width: on a phone the URL line below is
+                  hidden and this is the way to the public page. --%>
+            <.icon name="hero-globe-alt" class="w-3.5 h-3.5 mr-1" />
+            <span>{gettext("View Public")}</span>
           </.button>
         <% end %>
       </div>
     </div>
 
-    <%!-- Public URL (shown for published posts, mirrors the post listing) --%>
+    <%!-- Public URL (shown for published posts, mirrors the post listing);
+         not on phones, where the labelled View Public button does the job. --%>
     <%= if Constants.published?(@form["status"]) && @public_url do %>
-      <p class="-mt-2 text-xs text-base-content/50 break-all">
+      <p class="hidden sm:block -mt-2 text-xs text-base-content/50 break-all">
         <span class="font-medium text-base-content/70">{gettext("Public URL")}:</span>
         <a
           href={@full_public_url}
