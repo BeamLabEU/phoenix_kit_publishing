@@ -2170,8 +2170,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <.scrollbar_style_tag style={assigns[:scrollbar_style] || "default"} />
       <.reading_progress enabled={assigns[:scroll_progress_enabled] || false} />
       <.reading_headings enabled={assigns[:scroll_headings_enabled] || false} />
-      <.helix_scroll_fallback />
-      <.spoiler_toggle />
+      <.helix_scroll_fallback /><.spoiler_toggle :if={String.contains?(@html_content || "", "pk-spoiler")} />
       <article class={[
         "post-container mx-auto px-6 py-8 [overflow-wrap:anywhere]",
         post_width_class(assigns[:post_width])
