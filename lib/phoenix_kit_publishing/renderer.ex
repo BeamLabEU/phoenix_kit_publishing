@@ -1210,12 +1210,16 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   end
 
   # `||text||` — the spoiler Leaf's toolbar writes (Discord's syntax; comrak
-  # has no extension for it, so it arrives as text). Hidden behind a block of
-  # colour until hovered or focused. Only text outside tags and outside
+  # has no extension for it, so it arrives as text). Hidden behind a grey
+  # block (in both themes) until hovered or focused, or opened with a click,
+  # a tap, Enter or Space: a button (`role`, `aria-expanded`) that the post
+  # page's script (`Web.HTML.spoiler_toggle/1`) makes focusable and toggles. Only text outside tags and outside
   # `<code>`/`<pre>` is touched: a spoiler inside a code span is code, and a
   # pair split by a tag (`||a **b**||`) stays text, as Leaf's own render does.
-  @spoiler_classes "rounded px-0.5 bg-base-content text-base-content " <>
-                     "hover:bg-transparent hover:text-inherit transition-colors"
+  @spoiler_classes "rounded px-0.5 bg-base-content/25 text-transparent cursor-pointer " <>
+                     "transition-colors hover:bg-transparent hover:text-inherit " <>
+                     "focus-visible:bg-transparent focus-visible:text-inherit " <>
+                     "aria-expanded:bg-transparent aria-expanded:text-inherit"
   @spoiler_re ~r/\|\|(?=\S)(.+?)(?<=\S)\|\|/s
   @spoiler_split_re ~r/(<[^>]*>)/
   @code_open_re ~r/^<(code|pre)\b/i
@@ -1250,7 +1254,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
       Regex.replace(
         @spoiler_re,
         text,
-        ~s(<span class="pk-spoiler #{@spoiler_classes}">\\1</span>)
+        ~s(<span class="pk-spoiler #{@spoiler_classes}" role="button" aria-expanded="false">\\1</span>)
       )
 
   defp normalize_markdown(content) when is_binary(content) do

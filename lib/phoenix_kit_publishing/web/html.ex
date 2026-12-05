@@ -286,6 +286,48 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   end
 
   @doc """
+  The post page's spoilers (`||text||`, `Renderer.render_spoilers/1`) as
+  buttons: each is made focusable, and a click, a tap, Enter or Space opens
+  or closes it (`aria-expanded`, which its classes read). Without the script
+  a spoiler still opens on hover.
+  """
+  def spoiler_toggle(assigns) do
+    ~H"""
+    <script nonce={CSP.nonce(:script)}>
+      <%= Phoenix.HTML.raw(spoiler_toggle_js()) %>
+    </script>
+    """
+  end
+
+  defp spoiler_toggle_js do
+    """
+    (function () {
+      if (window.__pkSpoilers) return;
+      window.__pkSpoilers = true;
+      function arm() {
+        var all = document.querySelectorAll('.pk-spoiler');
+        for (var i = 0; i < all.length; i++) {
+          if (!all[i].hasAttribute('tabindex')) all[i].setAttribute('tabindex', '0');
+        }
+      }
+      function toggle(el) {
+        el.setAttribute('aria-expanded', el.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
+      }
+      document.addEventListener('click', function (e) {
+        var el = e.target.closest && e.target.closest('.pk-spoiler');
+        if (el) toggle(el);
+      });
+      document.addEventListener('keydown', function (e) {
+        var el = e.target.closest && e.target.closest('.pk-spoiler');
+        if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(el); }
+      });
+      if (document.readyState !== 'loading') arm();
+      else document.addEventListener('DOMContentLoaded', arm);
+    })();
+    """
+  end
+
+  @doc """
   Renders a slim heading-anchor rail on post pages: a fixed side rail with a
   tick per `<h2>/<h3>/<h4>` in the article; hover reveals the heading text,
   click smooth-scrolls to it, and the current section is highlighted as you
@@ -2129,6 +2171,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <.reading_progress enabled={assigns[:scroll_progress_enabled] || false} />
       <.reading_headings enabled={assigns[:scroll_headings_enabled] || false} />
       <.helix_scroll_fallback />
+      <.spoiler_toggle />
       <article class={[
         "post-container mx-auto px-6 py-8 [overflow-wrap:anywhere]",
         post_width_class(assigns[:post_width])

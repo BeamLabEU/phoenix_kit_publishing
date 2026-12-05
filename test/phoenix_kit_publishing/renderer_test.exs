@@ -233,8 +233,35 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
     test "`||text||` is hidden behind a spoiler span" do
       html = Renderer.render_markdown("one ||two|| three")
 
-      assert html =~ ~r{<span class="pk-spoiler [^"]*">two</span>}
+      assert html =~
+               ~r{<span class="pk-spoiler [^"]*" role="button" aria-expanded="false">two</span>}
+
       refute html =~ "||"
+    end
+
+    # A grey block in both themes (a base-content block was a white bar in
+    # dark mode), revealed on hover, focus and (the page script) a click.
+    test "the spoiler reads as a button and is not a bright bar in dark mode" do
+      html = Renderer.render_markdown("one ||two|| three")
+      [classes] = Regex.run(~r{<span class="(pk-spoiler [^"]*)"}, html, capture: :all_but_first)
+
+      refute classes =~ ~r/(^| )bg-base-content( |$)/
+      assert classes =~ "text-transparent"
+      assert classes =~ "aria-expanded:text-inherit"
+      assert classes =~ "focus-visible:text-inherit"
+    end
+
+    test "the post page's script makes spoilers focusable and toggles them" do
+      js =
+        %{}
+        |> PhoenixKit.Modules.Publishing.Web.HTML.spoiler_toggle()
+        |> Phoenix.HTML.Safe.to_iodata()
+        |> IO.iodata_to_binary()
+
+      assert js =~ "<script"
+      assert js =~ ".pk-spoiler"
+      assert js =~ "aria-expanded"
+      assert js =~ "tabindex"
     end
 
     test "inside code it stays code" do
@@ -258,7 +285,9 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
 
     test "the spoiler's markup is not escaped by the sanitiser" do
       html = Renderer.render_markdown("||<b>bold</b> secret|| and ||plain||")
-      assert html =~ ~r{<span class="pk-spoiler [^"]*">plain</span>}
+
+      assert html =~
+               ~r{<span class="pk-spoiler [^"]*" role="button" aria-expanded="false">plain</span>}
     end
   end
 
