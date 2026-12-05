@@ -150,6 +150,25 @@ defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
     end
   end
 
+  # The component form on a double-click (Leaf's `tag_edit`, 0.14): the
+  # message the editor opens it on and the answers it sends back.
+  test "the tag_edit seam the component form uses" do
+    ex = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "lib/leaf.ex"))
+
+    for needle <- [
+          "when action in [:replace_tag, :release_tag, :edit_tag_source] do",
+          "{:leaf_tag_edit,",
+          "{:leaf_tag_replaced, %{editor_id: socket.assigns.id, ref: ref, status: status}}",
+          "defp tag_edit_attr(:host), do: \"*\""
+        ] do
+      assert ex =~ needle, "Leaf's tag_edit seam changed: #{needle}"
+    end
+
+    for key <- ~w(tag attrs attr_order inner raw ref) do
+      assert ex =~ ~r/\{:leaf_tag_edit,\s*%\{.*?\b#{key}:/s, "{:leaf_tag_edit, …} lost #{key}"
+    end
+  end
+
   test "the change event carries the dirty flag the guard decides on" do
     source = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "lib/leaf.ex"))
 

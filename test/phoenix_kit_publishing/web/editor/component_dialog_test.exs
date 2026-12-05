@@ -45,8 +45,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialogTest do
 
       markup = dialog |> ComponentDialog.change(%{"turns" => "3"}) |> ComponentDialog.to_markup()
 
+      # The attributes it had keep their order; the new one comes after them.
       assert markup ==
-               ~s(<Gallery height="520" turns="3" background="none">\n<Image file_uuid="a"/>\n</Gallery>)
+               ~s(<Gallery height="520" background="none" turns="3">\n<Image file_uuid="a"/>\n</Gallery>)
     end
 
     test "a block video's body is its caption, written back as the attribute" do

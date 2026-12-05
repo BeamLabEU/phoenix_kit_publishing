@@ -401,13 +401,20 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
 - **PHK components are inserted and edited through a form**
   (`Web.Editor.ComponentDialog`, one spec per component). Leaf's video
   button and every `phk-*` toolbar button open it (audio and gallery pick
-  their files first); it inserts with `insert_markdown`. Leaf 0.13.7 has no
-  hook for a preserved tag's double-click (requested in alexdont/leaf#28),
-  so editing is the `phk-edit` button: a click selects a block, the button's
-  `selection.markdown` is its source and the result goes back with
-  `:apply_bookmark` (`{:leaf_bookmark, …}` reports a conflict). Attributes
-  the form does not know are kept. `leaf_internals_conformance_test.exs`
-  pins those Leaf seams. The CTA's styles come from `cta_styles/0`, offered
+  their files first); it inserts with `insert_markdown`. A double-click (or
+  Enter) on a component opens its form: Leaf renders with `tag_edit={:host}`
+  (0.14, alexdont/leaf#28), the editor gets `{:leaf_tag_edit, %{ref, raw,
+  …}}` and answers on the ref — `:replace_tag` on submit
+  (`{:leaf_tag_replaced, …}` reports a conflict), `:release_tag` on Cancel
+  or while a form is already open or the editor may not write, and
+  `:edit_tag_source` (Leaf's raw source editor) for a tag without a form
+  (`<Subheadline>`, `<EntityForm>`). The `phk-edit` (✎) button stays, for
+  touch screens (no double-click) and as the visible way in: a click
+  selects a block, the button's `selection.markdown` is its source and the
+  result goes back with `:apply_bookmark` (`{:leaf_bookmark, …}` reports a
+  conflict). Attributes keep the order they were written in, new ones
+  after them; attributes the form does not know are kept.
+  `leaf_internals_conformance_test.exs` pins those Leaf seams. The CTA's styles come from `cta_styles/0`, offered
   only where core's CTA lists them (`styles/0`).
 - **The editor's template stays change-tracked.** No template variables
   (`<% x = … %>`) and no helper handed `assigns` in `Web.Editor.render/1`:

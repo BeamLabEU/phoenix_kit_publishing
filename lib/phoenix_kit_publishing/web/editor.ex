@@ -1979,16 +1979,33 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   def handle_info({:leaf_toolbar_action, _}, socket), do: {:noreply, socket}
 
+  # A double-click (or Enter) on a component's block (Leaf's `tag_edit`):
+  # its form opens on the block's source, and the result goes back on the
+  # ref (`:replace_tag`). A component without a form goes back to Leaf's own
+  # source editor; nothing opens while the editor may not write, or over a
+  # form that is already open.
+  def handle_info({:leaf_tag_edit, %{ref: ref} = edit}, socket) when is_binary(ref) do
+    {:noreply, edit_tag(socket, ref, edit)}
+  end
+
+  def handle_info({:leaf_tag_edit, _}, socket), do: {:noreply, socket}
+
+  # The outcome of a form's write-back on a ref (`:replace_tag`).
+  def handle_info({:leaf_tag_replaced, %{status: :applied}}, socket), do: {:noreply, socket}
+
+  def handle_info({:leaf_tag_replaced, %{status: :conflict}}, socket) do
+    {:noreply, put_flash(socket, :error, component_conflict_message())}
+  end
+
+  def handle_info({:leaf_tag_replaced, _}, socket) do
+    {:noreply, put_flash(socket, :error, component_gone_message())}
+  end
+
   # The outcome of an Edit-component write-back (`:apply_bookmark`).
   def handle_info({:leaf_bookmark, %{status: :applied}}, socket), do: {:noreply, socket}
 
   def handle_info({:leaf_bookmark, %{status: :conflict}}, socket) do
-    {:noreply,
-     put_flash(
-       socket,
-       :error,
-       gettext("The component changed while its form was open, so it was left as it is.")
-     )}
+    {:noreply, put_flash(socket, :error, component_conflict_message())}
   end
 
   def handle_info({:leaf_bookmark, %{status: :unsupported}}, socket) do
@@ -1997,12 +2014,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   def handle_info({:leaf_bookmark, _}, socket) do
-    {:noreply,
-     put_flash(
-       socket,
-       :error,
-       gettext("The text was replaced while the form was open, so nothing was changed.")
-     )}
+    {:noreply, put_flash(socket, :error, component_gone_message())}
   end
 
   # The category picker changed the selection. It's a LiveComponent, so it
@@ -3152,7 +3164,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     [
       %{
         id: "phk-edit",
-        title: gettext("Edit the selected component (click a component once, then this)"),
+        title:
+          gettext(
+            "Edit the selected component (click a component once, then this; or double-click it)"
+          ),
         icon: toolbar_glyph("✎"),
         collapse: false
       },
@@ -3302,6 +3317,37 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
+  defp edit_tag(socket, ref, edit) do
+    if socket.assigns[:readonly?] or socket.assigns[:translation_locked?] or
+         socket.assigns[:component_dialog] != nil do
+      answer_tag(:release_tag, ref)
+      socket
+    else
+      case ComponentDialog.from_markup(Map.get(edit, :raw),
+             tag_ref: ref,
+             scope: editor_scope(socket)
+           ) do
+        {:ok, dialog} ->
+          open_component_dialog(socket, dialog)
+
+        # No form for it (`<Subheadline>`, `<EntityForm>`, …), or a source
+        # the form cannot read: Leaf's raw source editor, as before.
+        {:error, _reason} ->
+          answer_tag(:edit_tag_source, ref)
+          socket
+      end
+    end
+  end
+
+  defp answer_tag(action, ref, opts \\ []) when is_binary(ref),
+    do: send_update(Leaf, [id: "content-editor", action: action, ref: ref] ++ opts)
+
+  defp component_conflict_message,
+    do: gettext("The component changed while its form was open, so it was left as it is.")
+
+  defp component_gone_message,
+    do: gettext("The text was replaced while the form was open, so nothing was changed.")
+
   defp discard_bookmark(bookmark) when is_binary(bookmark),
     do: send_update(Leaf, id: "content-editor", action: :discard_bookmark, bookmark: bookmark)
 
@@ -3331,6 +3377,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         end
     end
   end
+
+  defp write_component(%{mode: :edit, tag_ref: ref} = dialog) when is_binary(ref),
+    do: answer_tag(:replace_tag, ref, markdown: ComponentDialog.to_markup(dialog))
 
   defp write_component(%{mode: :edit, bookmark: bookmark} = dialog) when is_binary(bookmark) do
     send_update(Leaf,
@@ -3369,6 +3418,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defp close_component_dialog(socket) do
     case socket.assigns[:component_dialog] do
+      %{mode: :edit, tag_ref: ref} when is_binary(ref) -> answer_tag(:release_tag, ref)
       %{mode: :edit, bookmark: bookmark} -> discard_bookmark(bookmark)
       _ -> :ok
     end
@@ -4799,6 +4849,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   readonly={@edit_disabled? or @viewing_older_version}
                   mode={@leaf_mode}
                   preserve_tags={Renderer.component_tags()}
+                  tag_edit={:host}
                   gettext_backend={PhoenixKitPublishing.Gettext}
                   protect_navigation={@leaf_protect_navigation?}
                   toolbar_extra={component_toolbar_buttons()}

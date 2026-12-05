@@ -12,12 +12,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   the markup it writes (`to_markup/1`). The modal itself is `dialog/1`; the
   editor LiveView owns the events and the Leaf commands.
 
-  Editing takes the component's source from the selection Leaf hands a
-  toolbar button (`selection.markdown`: a click on a block selects it) and
-  writes the result back through `:apply_bookmark`, so the replacement is one
-  Undo step and stays put while the document moves. Attributes the form
-  does not know are kept as they were, in their order; so is the body of a
-  component whose body the form does not edit (a gallery's pictures).
+  Editing opens on a double-click (or Enter) on a component's block: Leaf's
+  `tag_edit` (0.14) hands the editor `{:leaf_tag_edit, %{ref, raw, …}}`, and
+  the result goes back with `action: :replace_tag` on that ref (`tag_ref`),
+  or the ref is released on Cancel. The ✎ toolbar button is the other way
+  in: it takes the selection Leaf hands a toolbar button
+  (`selection.markdown`: a click on a block selects it) and writes back
+  through `:apply_bookmark` (`bookmark`). Either is one Undo step and stays
+  put while the document moves. Attributes keep the order they were
+  written in (`order`), new ones after them; attributes the form does not
+  know are kept as they were, and so is the body of a component whose body
+  the form does not edit (a gallery's pictures).
   """
 
   use Phoenix.Component
@@ -58,6 +63,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
           extra: [{String.t(), String.t()}],
           inner: String.t() | nil,
           bookmark: String.t() | nil,
+          tag_ref: String.t() | nil,
+          order: [String.t()],
           scope: term(),
           labels: %{String.t() => String.t()},
           picking: String.t() | nil
@@ -88,6 +95,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       extra: [],
       inner: nil,
       bookmark: nil,
+      tag_ref: nil,
+      order: [],
       scope: Keyword.get(opts, :scope),
       labels: %{},
       picking: nil
@@ -171,7 +180,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
         values: values,
         extra: Enum.reject(attrs, fn {k, _} -> k in names end),
         inner: kept_inner(tag, names, attr_map, inner),
-        bookmark: Keyword.get(opts, :bookmark)
+        bookmark: Keyword.get(opts, :bookmark),
+        tag_ref: Keyword.get(opts, :tag_ref),
+        order: Enum.map(attrs, &elem(&1, 0))
     }
   end
 
@@ -745,8 +756,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   # -- markup ----------------------------------------------------------------
 
   @doc """
-  The component's markup. Attributes in the form's order, then the ones the
-  form does not know, as they were; empty values left out.
+  The component's markup. An edited component's attributes in the order
+  they were written (`order`), then the ones it gains, in the form's order;
+  the ones the form does not know as they were; empty values left out.
   """
   @spec to_markup(t()) :: String.t()
   def to_markup(%{tag: tag, values: values} = state) do
@@ -763,6 +775,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
 
     attrs =
       (form_attrs ++ state.extra)
+      |> in_written_order(Map.get(state, :order, []))
       |> Enum.map_join("", fn {k, v} -> ~s( #{k}="#{attr_value(v)}") end)
 
     body =
@@ -771,6 +784,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
         else: state.inner
 
     write(tag, attrs, body)
+  end
+
+  # Stable: attributes the component did not have keep the form's order,
+  # after those it had.
+  defp in_written_order(attrs, []), do: attrs
+
+  defp in_written_order(attrs, order) do
+    rank = order |> Enum.with_index() |> Map.new()
+    Enum.sort_by(attrs, fn {k, _v} -> Map.get(rank, k, map_size(rank)) end)
   end
 
   defp write("Showcase", attrs, body), do: "<Showcase#{attrs}>\n#{body}\n</Showcase>"

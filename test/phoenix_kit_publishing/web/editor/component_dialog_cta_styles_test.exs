@@ -70,7 +70,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialogCtaStylesTest 
       ComponentDialog.from_markup(~s(<CTA style="banner" primary="true" action="/x">Go</CTA>))
 
     assert dialog.extra == []
-    assert ComponentDialog.to_markup(dialog) == ~s(<CTA action="/x" style="banner">Go</CTA>)
+    # In the order they were written.
+    assert ComponentDialog.to_markup(dialog) == ~s(<CTA style="banner" action="/x">Go</CTA>)
   end
 
   defmodule OutlineOnlyCTA do

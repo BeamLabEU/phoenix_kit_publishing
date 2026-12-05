@@ -7,7 +7,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
   opens a form that asks for the link (or an uploaded file) and inserts a
   finished component; Cancel inserts nothing. The Edit component button
   takes a selected component's source from Leaf's selection and writes the
-  edited tag back over its bookmark.
+  edited tag back over its bookmark; a double-click on a component (Leaf's
+  `tag_edit`) opens the same form on a ref and writes back with
+  `:replace_tag`.
   """
 
   use PhoenixKitPublishing.LiveCase, async: false
@@ -232,6 +234,122 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
     test "editing keeps a hand-written width the list does not offer", %{view: view} do
       html = edit_action(view, ~s(<Headline stretch="20">Hi</Headline>))
       assert html =~ ~s(<option value="20" selected)
+    end
+  end
+
+  defp tag_edit(view, raw, ref \\ "tag-1") do
+    {:ok, tag, attrs, inner} = ComponentDialog.parse(raw)
+
+    send(
+      view.pid,
+      {:leaf_tag_edit,
+       %{
+         editor_id: "content-editor",
+         ref: ref,
+         tag: tag,
+         attrs: Map.new(attrs),
+         attr_order: Enum.map(attrs, &elem(&1, 0)),
+         inner: inner,
+         raw: raw
+       }}
+    )
+
+    render(view)
+  end
+
+  describe "double-click on a component (Leaf's tag_edit)" do
+    test "the editor hands Leaf the component tags to edit with its form", %{view: view} do
+      assert render(view) =~ ~s(data-tag-edit="*")
+    end
+
+    test "opens the form on the block's source", %{view: view} do
+      html = tag_edit(view, ~s(<Video url="https://youtu.be/dQw4w9WgXcQ" caption="Hi" />))
+
+      dialog = assigns_of(view)[:component_dialog]
+      assert dialog.mode == :edit
+      assert dialog.tag_ref == "tag-1"
+      refute dialog.bookmark
+      assert dialog.values["caption"] == "Hi"
+      assert html =~ "Edit video"
+    end
+
+    test "writes back on the ref, attributes in the order they were written", %{view: view} do
+      tag_edit(view, ~s(<Headline data-x="keep" stretch="30" extra="1">Old</Headline>))
+
+      view
+      |> form("#component-dialog-form", component: %{"body" => "New", "stretch" => "30"})
+      |> render_submit()
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "replace_tag",
+        ref: "tag-1",
+        markdown: markdown
+      })
+
+      assert markdown == ~s(<Headline data-x="keep" stretch="30" extra="1">New</Headline>)
+    end
+
+    test "an untouched component goes back as it was", %{view: view} do
+      raw = ~s(<CTA href="/go" zeta="z" style="primary" alpha="a">Go</CTA>)
+      tag_edit(view, raw)
+      dialog = assigns_of(view)[:component_dialog]
+
+      if ComponentDialog.core_cta_styles() do
+        assert {:ok, submitted} = ComponentDialog.submit(dialog)
+        assert ComponentDialog.to_markup(submitted) == raw
+      end
+    end
+
+    test "cancel releases the ref and writes nothing", %{view: view} do
+      tag_edit(view, ~s(<Headline stretch="30">Hi</Headline>))
+      render_click(view, "component_dialog_cancel", %{})
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "release_tag",
+        ref: "tag-1"
+      })
+
+      refute_push_event(view, "leaf-command:content-editor", %{action: "replace_tag"})
+    end
+
+    test "a component without a form goes to Leaf's source editor", %{view: view} do
+      for raw <- [~s(<EntityForm slug="contact" />), ~s(<Subheadline>Small</Subheadline>)] do
+        tag_edit(view, raw, "ref-" <> raw)
+        refute assigns_of(view)[:component_dialog]
+
+        assert_push_event(view, "leaf-command:content-editor", %{
+          action: "edit_tag_source",
+          ref: "ref-" <> ^raw
+        })
+      end
+    end
+
+    test "a second double-click while a form is open is released", %{view: view} do
+      tag_edit(view, ~s(<Headline stretch="30">One</Headline>), "tag-1")
+      tag_edit(view, ~s(<Headline stretch="30">Two</Headline>), "tag-2")
+
+      assert assigns_of(view)[:component_dialog].tag_ref == "tag-1"
+
+      assert_push_event(view, "leaf-command:content-editor", %{
+        action: "release_tag",
+        ref: "tag-2"
+      })
+    end
+
+    test "a write-back Leaf could not apply is reported", %{view: view} do
+      send(
+        view.pid,
+        {:leaf_tag_replaced, %{editor_id: "content-editor", ref: "t", status: :conflict}}
+      )
+
+      assert render(view) =~ "left as it is"
+
+      send(
+        view.pid,
+        {:leaf_tag_replaced, %{editor_id: "content-editor", ref: "t", status: :unknown}}
+      )
+
+      assert render(view) =~ "nothing was changed"
     end
   end
 
