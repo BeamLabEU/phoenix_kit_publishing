@@ -438,7 +438,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
         name: "size",
         label: gettext("Size"),
         type: :select,
-        options: [{gettext("Medium"), ""}, {gettext("Small"), "sm"}, {gettext("Large"), "lg"}]
+        # Small to large; Medium (no attribute) is the default.
+        options: [{gettext("Small"), "sm"}, {gettext("Medium"), ""}, {gettext("Large"), "lg"}]
       },
       %{
         name: "title",
@@ -927,7 +928,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
           id="component-dialog-cta-preview"
           class="rounded-lg border border-base-300 bg-base-200/50 p-3 text-center"
         >
-          <span class={["btn pointer-events-none" | cta_preview_classes(@dialog.values)]}>
+          <%!-- The banner style is a panel with its title beside the
+            button, as core's CTA draws it. --%>
+          <div
+            :if={@dialog.values["style"] == "banner"}
+            class="rounded-box bg-primary/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-left"
+            data-cta-style="banner"
+          >
+            <span
+              :if={(@dialog.values["title"] || "") |> String.trim() != ""}
+              class="font-semibold text-base-content"
+            >
+              {@dialog.values["title"]}
+            </span>
+            <span class={["btn pointer-events-none" | cta_preview_classes(@dialog.values)]}>
+              {cta_preview_text(@dialog.values["body"])}
+            </span>
+          </div>
+          <span
+            :if={@dialog.values["style"] != "banner"}
+            class={["btn pointer-events-none" | cta_preview_classes(@dialog.values)]}
+          >
             {cta_preview_text(@dialog.values["body"])}
           </span>
         </div>

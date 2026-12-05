@@ -463,6 +463,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       assert html =~ "Edit video"
     end
 
+    test "the CTA's sizes go small to large", %{view: view} do
+      edit_action(view, ~s(<CTA action="/x">Go</CTA>))
+      html = view |> element("#component-dialog-form select[name='component[size]']") |> render()
+      labels = Regex.scan(~r/<option[^>]*>([^<]+)</, html, capture: :all_but_first)
+      assert List.flatten(labels) |> Enum.map(&String.trim/1) == ["Small", "Medium", "Large"]
+    end
+
+    test "the banner style's preview is the panel with its title", %{view: view} do
+      edit_action(view, ~s(<CTA style="banner" title="Ready?" action="/x">Go</CTA>))
+
+      assert has_element?(view, "#component-dialog-cta-preview [data-cta-style=banner]", "Ready?")
+
+      assert has_element?(
+               view,
+               "#component-dialog-cta-preview [data-cta-style=banner] .btn",
+               "Go"
+             )
+    end
+
     test "writes the edited tag back over the bookmark", %{view: view} do
       edit_action(view, ~s(<CTA action="/old" class="x">Go</CTA>))
 
