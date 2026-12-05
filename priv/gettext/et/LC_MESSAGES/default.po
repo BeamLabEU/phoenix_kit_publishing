@@ -672,7 +672,7 @@ msgstr "Järjekorda lisamine…"
 msgid "Entries Cached"
 msgstr "Vahemällu salvestatud kirjed"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1161
+#: lib/phoenix_kit_publishing/renderer.ex:1163
 #, elixir-autogen, elixir-format
 msgid "Error rendering markdown"
 msgstr "Viga markdown'i renderdamisel"
@@ -3326,7 +3326,7 @@ msgstr "Lugemiskiirus (sõna minutis)"
 msgid "Setting updated"
 msgstr "Seade uuendatud"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1061
+#: lib/phoenix_kit_publishing/renderer.ex:1062
 #, elixir-autogen, elixir-format
 msgid "Back to text"
 msgstr "Tagasi teksti juurde"
@@ -3336,7 +3336,7 @@ msgstr "Tagasi teksti juurde"
 msgid "No posts in this language yet. Showing closest match."
 msgstr "Selles keeles pole veel postitusi. Näitame lähimat vastet."
 
-#: lib/phoenix_kit_publishing/renderer.ex:1074
+#: lib/phoenix_kit_publishing/renderer.ex:1075
 #, elixir-autogen, elixir-format
 msgid "Notes"
 msgstr "Märkused"
@@ -3661,37 +3661,37 @@ msgstr "Muuda rühma"
 msgid "Edit post"
 msgstr "Muuda postitust"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1492
+#: lib/phoenix_kit_publishing/renderer.ex:1521
 #, elixir-autogen, elixir-format
 msgid "Error rendering audio"
 msgstr "Viga heli renderdamisel"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1851
+#: lib/phoenix_kit_publishing/renderer.ex:1880
 #, elixir-autogen, elixir-format
 msgid "Error rendering component"
 msgstr "Viga komponendi renderdamisel"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1513
+#: lib/phoenix_kit_publishing/renderer.ex:1542
 #, elixir-autogen, elixir-format
 msgid "Error rendering embed"
 msgstr "Viga manuse renderdamisel"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1536
+#: lib/phoenix_kit_publishing/renderer.ex:1565
 #, elixir-autogen, elixir-format
 msgid "Error rendering entity form"
 msgstr "Viga vormi renderdamisel"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1450
+#: lib/phoenix_kit_publishing/renderer.ex:1479
 #, elixir-autogen, elixir-format
 msgid "Error rendering image"
 msgstr "Viga pildi renderdamisel"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1918
+#: lib/phoenix_kit_publishing/renderer.ex:1947
 #, elixir-autogen, elixir-format
 msgid "Error rendering showcase"
 msgstr "Viga esitluse renderdamisel"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1471
+#: lib/phoenix_kit_publishing/renderer.ex:1500
 #, elixir-autogen, elixir-format
 msgid "Error rendering video"
 msgstr "Viga video renderdamisel"

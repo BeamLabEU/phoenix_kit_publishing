@@ -674,7 +674,7 @@ msgstr "Постановка в очередь…"
 msgid "Entries Cached"
 msgstr "Записей в кэше"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1161
+#: lib/phoenix_kit_publishing/renderer.ex:1163
 #, elixir-autogen, elixir-format
 msgid "Error rendering markdown"
 msgstr "Ошибка обработки Markdown"
@@ -3333,7 +3333,7 @@ msgstr "Скорость чтения (слов в минуту)"
 msgid "Setting updated"
 msgstr "Настройка обновлена"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1061
+#: lib/phoenix_kit_publishing/renderer.ex:1062
 #, elixir-autogen, elixir-format
 msgid "Back to text"
 msgstr "Назад к тексту"
@@ -3343,7 +3343,7 @@ msgstr "Назад к тексту"
 msgid "No posts in this language yet. Showing closest match."
 msgstr "На этом языке пока нет записей. Показано ближайшее совпадение."
 
-#: lib/phoenix_kit_publishing/renderer.ex:1074
+#: lib/phoenix_kit_publishing/renderer.ex:1075
 #, elixir-autogen, elixir-format
 msgid "Notes"
 msgstr "Примечания"
@@ -3670,37 +3670,37 @@ msgstr "Изменить группу"
 msgid "Edit post"
 msgstr "Изменить запись"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1492
+#: lib/phoenix_kit_publishing/renderer.ex:1521
 #, elixir-autogen, elixir-format
 msgid "Error rendering audio"
 msgstr "Ошибка отображения аудио"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1851
+#: lib/phoenix_kit_publishing/renderer.ex:1880
 #, elixir-autogen, elixir-format
 msgid "Error rendering component"
 msgstr "Ошибка отображения компонента"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1513
+#: lib/phoenix_kit_publishing/renderer.ex:1542
 #, elixir-autogen, elixir-format
 msgid "Error rendering embed"
 msgstr "Ошибка отображения встроенного содержимого"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1536
+#: lib/phoenix_kit_publishing/renderer.ex:1565
 #, elixir-autogen, elixir-format
 msgid "Error rendering entity form"
 msgstr "Ошибка отображения формы"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1450
+#: lib/phoenix_kit_publishing/renderer.ex:1479
 #, elixir-autogen, elixir-format
 msgid "Error rendering image"
 msgstr "Ошибка отображения изображения"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1918
+#: lib/phoenix_kit_publishing/renderer.ex:1947
 #, elixir-autogen, elixir-format
 msgid "Error rendering showcase"
 msgstr "Ошибка отображения витрины"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1471
+#: lib/phoenix_kit_publishing/renderer.ex:1500
 #, elixir-autogen, elixir-format
 msgid "Error rendering video"
 msgstr "Ошибка отображения видео"

@@ -670,7 +670,7 @@ msgstr "正在加入队列…"
 msgid "Entries Cached"
 msgstr "缓存条目数"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1161
+#: lib/phoenix_kit_publishing/renderer.ex:1163
 #, elixir-autogen, elixir-format
 msgid "Error rendering markdown"
 msgstr "渲染 Markdown 时出错"
@@ -3319,7 +3319,7 @@ msgstr "阅读速度（每分钟字数）"
 msgid "Setting updated"
 msgstr "设置已更新"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1061
+#: lib/phoenix_kit_publishing/renderer.ex:1062
 #, elixir-autogen, elixir-format
 msgid "Back to text"
 msgstr "返回正文"
@@ -3329,7 +3329,7 @@ msgstr "返回正文"
 msgid "No posts in this language yet. Showing closest match."
 msgstr "此语言尚无帖子。正在显示最接近的匹配项。"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1074
+#: lib/phoenix_kit_publishing/renderer.ex:1075
 #, elixir-autogen, elixir-format
 msgid "Notes"
 msgstr "注释"
@@ -3652,37 +3652,37 @@ msgstr "编辑分组"
 msgid "Edit post"
 msgstr "编辑帖子"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1492
+#: lib/phoenix_kit_publishing/renderer.ex:1521
 #, elixir-autogen, elixir-format
 msgid "Error rendering audio"
 msgstr "渲染音频时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1851
+#: lib/phoenix_kit_publishing/renderer.ex:1880
 #, elixir-autogen, elixir-format
 msgid "Error rendering component"
 msgstr "渲染组件时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1513
+#: lib/phoenix_kit_publishing/renderer.ex:1542
 #, elixir-autogen, elixir-format
 msgid "Error rendering embed"
 msgstr "渲染嵌入内容时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1536
+#: lib/phoenix_kit_publishing/renderer.ex:1565
 #, elixir-autogen, elixir-format
 msgid "Error rendering entity form"
 msgstr "渲染实体表单时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1450
+#: lib/phoenix_kit_publishing/renderer.ex:1479
 #, elixir-autogen, elixir-format
 msgid "Error rendering image"
 msgstr "渲染图片时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1918
+#: lib/phoenix_kit_publishing/renderer.ex:1947
 #, elixir-autogen, elixir-format
 msgid "Error rendering showcase"
 msgstr "渲染展示横幅时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1471
+#: lib/phoenix_kit_publishing/renderer.ex:1500
 #, elixir-autogen, elixir-format
 msgid "Error rendering video"
 msgstr "渲染视频时出错"

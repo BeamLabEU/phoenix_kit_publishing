@@ -193,6 +193,27 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
     end
   end
 
+  # Leaf writes and draws a single tilde as a tilde (`Leaf.Markdown`); only
+  # `~~double~~` strikes.
+  describe "render_markdown/1 and tildes" do
+    test "a single tilde stays a tilde, everywhere" do
+      html =
+        Renderer.render_markdown(
+          "About ~5 to ~10 minutes. [home](https://example.com/~me) `a~b~c`"
+        )
+
+      refute html =~ "<del>"
+      assert html =~ "~5 to ~10"
+      assert html =~ ~s(href="https://example.com/~me")
+      assert html =~ "a~b~c"
+      refute html =~ "\u{E000}"
+    end
+
+    test "a double tilde still strikes" do
+      assert Renderer.render_markdown("~~gone~~") =~ "<del>gone</del>"
+    end
+  end
+
   describe "render_markdown/1 renders spoilers" do
     test "`||text||` is hidden behind a spoiler span" do
       html = Renderer.render_markdown("one ||two|| three")

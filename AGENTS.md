@@ -716,7 +716,9 @@ takes the dangerous tools away on every host (with that one warning) until `@mar
   (an AI model) carries them as `&nbsp;` paragraphs
   (`EmptyLines.to_placeholders/1` / `from_placeholders/1`, as
   `AITranslatable` does). Bodies from before 0.14 may hold `&nbsp;`
-  paragraphs; they render as before.
+  paragraphs; they render as before. Likewise a single `~` is a tilde, as
+  in the editor: the renderer hides lone tildes from comrak's
+  strikethrough, which would strike `~like this~` (only `~~…~~` strikes).
 
 - **A publishing setting that stopped being a publishing setting.**
   `publishing_default_language_no_prefix` is legacy — core's Languages module

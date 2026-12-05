@@ -674,7 +674,7 @@ msgstr "Dodawanie do kolejki…"
 msgid "Entries Cached"
 msgstr "Pozycje w pamięci podręcznej"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1161
+#: lib/phoenix_kit_publishing/renderer.ex:1163
 #, elixir-autogen, elixir-format
 msgid "Error rendering markdown"
 msgstr "Błąd renderowania Markdown"
@@ -3333,7 +3333,7 @@ msgstr "Szybkość czytania (słowa na minutę)"
 msgid "Setting updated"
 msgstr "Zaktualizowano ustawienie"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1061
+#: lib/phoenix_kit_publishing/renderer.ex:1062
 #, elixir-autogen, elixir-format
 msgid "Back to text"
 msgstr "Wróć do tekstu"
@@ -3343,7 +3343,7 @@ msgstr "Wróć do tekstu"
 msgid "No posts in this language yet. Showing closest match."
 msgstr "Brak wpisów w tym języku. Wyświetlono najbliższe dopasowanie."
 
-#: lib/phoenix_kit_publishing/renderer.ex:1074
+#: lib/phoenix_kit_publishing/renderer.ex:1075
 #, elixir-autogen, elixir-format
 msgid "Notes"
 msgstr "Przypisy"
@@ -3670,37 +3670,37 @@ msgstr "Edytuj grupę"
 msgid "Edit post"
 msgstr "Edytuj wpis"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1492
+#: lib/phoenix_kit_publishing/renderer.ex:1521
 #, elixir-autogen, elixir-format
 msgid "Error rendering audio"
 msgstr "Błąd renderowania audio"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1851
+#: lib/phoenix_kit_publishing/renderer.ex:1880
 #, elixir-autogen, elixir-format
 msgid "Error rendering component"
 msgstr "Błąd renderowania komponentu"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1513
+#: lib/phoenix_kit_publishing/renderer.ex:1542
 #, elixir-autogen, elixir-format
 msgid "Error rendering embed"
 msgstr "Błąd renderowania osadzonej treści"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1536
+#: lib/phoenix_kit_publishing/renderer.ex:1565
 #, elixir-autogen, elixir-format
 msgid "Error rendering entity form"
 msgstr "Błąd renderowania formularza encji"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1450
+#: lib/phoenix_kit_publishing/renderer.ex:1479
 #, elixir-autogen, elixir-format
 msgid "Error rendering image"
 msgstr "Błąd renderowania obrazu"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1918
+#: lib/phoenix_kit_publishing/renderer.ex:1947
 #, elixir-autogen, elixir-format
 msgid "Error rendering showcase"
 msgstr "Błąd renderowania prezentacji"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1471
+#: lib/phoenix_kit_publishing/renderer.ex:1500
 #, elixir-autogen, elixir-format
 msgid "Error rendering video"
 msgstr "Błąd renderowania wideo"

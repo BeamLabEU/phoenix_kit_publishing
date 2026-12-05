@@ -33,7 +33,8 @@ defmodule PhoenixKitPublishing.EmptyLinesTest do
     "Some **bold** and *italic*.\n\n\nA [link](https://example.com) here.",
     "Line one\nline two\n\n\n\nThird paragraph.",
     "---\n\n\nAfter a rule.",
-    "Ends with three empty lines.\n\n\n\n\n"
+    "Ends with three empty lines.\n\n\n\n\n",
+    "About ~5 to ~10 minutes, ~~struck~~ and \\~escaped.\n\n\nA `~code~` span."
   ]
 
   describe "the renderer draws empty lines as Leaf does" do

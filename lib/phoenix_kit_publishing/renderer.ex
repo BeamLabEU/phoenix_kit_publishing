@@ -67,7 +67,8 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   #      than a blank line, `EmptyLines`) renders as `<p><br></p>`, by Leaf's
   #      rules: none above the first line, none from a run inside indented
   #      code or a component's body; the old spacer was an `&nbsp;` paragraph.
-  @cache_version "v16"
+  # v17: a single tilde stays a tilde (`~5 to ~10` was struck through).
+  @cache_version "v17"
 
   @generated_styles_key :pk_publishing_generated_styles
 
@@ -1148,9 +1149,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     # anything the body left open, which keeps the regex passes below linear.
     # comrak always escapes code spans/blocks, so fenced examples render as
     # literal text regardless.
-    case MDEx.to_html(content, @mdex_options) do
+    case content |> hide_lone_tildes() |> MDEx.to_html(@mdex_options) do
       {:ok, html} ->
         html
+        |> show_lone_tildes()
         |> EmptyLines.show()
         |> Sanitizer.author()
         |> render_spoilers()
@@ -1163,6 +1165,33 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
           |> Phoenix.HTML.safe_to_string()
 
         ~s(<p class="text-error">) <> escaped <> ~s(</p>)
+    end
+  end
+
+  # A single tilde is a tilde, as the editor shows it: comrak's strikethrough
+  # (GFM) also strikes `~between single tildes~`, which Leaf neither writes
+  # nor draws (`Leaf.Markdown.to_html/2`), so "~5 to ~10" came out struck on
+  # the page only. Each lone tilde is swapped for a stand-in comrak has no
+  # opinion about and swapped back in the html — everywhere, code and link
+  # addresses included, as Leaf does (an escape would leave a backslash
+  # wherever markdown does not read escapes).
+  @tilde_stand_in "\u{E000}\u{E001}"
+  @tilde_stand_in_encoded "%EE%80%80%EE%80%81"
+  @lone_tilde_re ~r/(?<![~\\])~(?!~)/
+
+  defp hide_lone_tildes(markdown) do
+    if String.contains?(markdown, "~"),
+      do: String.replace(markdown, @lone_tilde_re, @tilde_stand_in),
+      else: markdown
+  end
+
+  defp show_lone_tildes(html) do
+    if String.contains?(html, "\u{E000}") or String.contains?(html, "%EE%80%80") do
+      html
+      |> String.replace(@tilde_stand_in, "~")
+      |> String.replace(@tilde_stand_in_encoded, "~")
+    else
+      html
     end
   end
 
