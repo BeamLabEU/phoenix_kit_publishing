@@ -1493,8 +1493,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       phx-click="create_post"
       phx-disable-with={gettext("Creating…")}
       data-create-post
+      aria-label={gettext("Create Post")}
     >
-      <.icon name="hero-plus" class="w-4 h-4" /> {gettext("Create Post")}
+      <%!-- Icon only on a phone: the label took the width the post filter
+        beside it needs. --%>
+      <.icon name="hero-plus" class="w-4 h-4" />
+      <span class="hidden sm:inline">{gettext("Create Post")}</span>
     </.button>
     """
   end
@@ -1578,13 +1582,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       <.table_default_cell lead>
         <div class="flex items-center gap-2 min-w-0">
           <%= if @trashed do %>
-            <span class="text-lg font-semibold leading-snug truncate text-base-content/70">
+            <span class="text-lg font-semibold leading-snug min-w-0 line-clamp-2 [overflow-wrap:anywhere] sm:line-clamp-none sm:truncate text-base-content/70">
               {@title}
             </span>
           <% else %>
             <.link
               navigate={@edit_url}
-              class="text-lg font-semibold leading-snug truncate link link-hover"
+              class="text-lg font-semibold leading-snug min-w-0 line-clamp-2 [overflow-wrap:anywhere] sm:line-clamp-none sm:truncate link link-hover"
               data-post-title
             >
               {@title}
@@ -1668,7 +1672,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
             data-post-public-link
           >
             <.icon name="hero-arrow-top-right-on-square" class="w-3.5 h-3.5 shrink-0" />
-            <span class="truncate max-w-60">{@public_path}</span>
+            <span class="truncate max-w-[60vw] sm:max-w-md xl:max-w-xl" data-post-public-path>
+              {@public_path}
+            </span>
           </a>
         </div>
         <%!-- The post's languages, under the meta line across the whole

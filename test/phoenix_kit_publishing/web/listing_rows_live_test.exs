@@ -172,7 +172,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
       {view, _html} = listing(conn, group)
       row = "tr[data-post-row='#{post.uuid}']"
 
-      assert has_element?(view, row <> " a[data-post-title].text-lg.font-semibold.truncate")
+      assert has_element?(view, row <> " a[data-post-title].text-lg.font-semibold.sm\\:truncate")
       refute has_element?(view, row <> " a[data-post-title].text-base")
       # Core's `:xs` switcher: 12px labels, never the 14px `:sm` ones.
       assert has_element?(view, row <> " [data-post-languages] .text-xs")
@@ -183,7 +183,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
       render_click(view, "switch_post_view", %{"tab" => "trashed"})
       render(view)
 
-      assert has_element?(view, row <> " td:first-child span.text-lg.font-semibold.truncate")
+      assert has_element?(view, row <> " td:first-child span.text-lg.font-semibold.sm\\:truncate")
       assert has_element?(view, row <> " [data-post-languages] .text-xs")
       refute has_element?(view, row <> " [data-post-languages] .text-sm")
     end
@@ -460,6 +460,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
 
     assert has_element?(view, "tr[data-post-row='#{post.uuid}'] a[data-post-public-link]")
     assert has_element?(view, "[data-group-actions] a[data-group-public-link]")
+  end
+
+  # On a phone a long title wraps instead of being cut after a few letters,
+  # and the public address gets the room the row has.
+  test "titles wrap on a phone and the public address is not cut short", %{
+    conn: conn,
+    group: group,
+    post: post
+  } do
+    :ok = Versions.publish_version(group["slug"], post.uuid, 1)
+    {view, _html} = listing(conn, group)
+
+    assert has_element?(view, "[data-post-title].line-clamp-2.sm\\:truncate")
+    refute has_element?(view, "[data-post-public-path].max-w-60")
+    assert has_element?(view, "[data-post-public-path].sm\\:max-w-md")
+    assert has_element?(view, "[data-create-post][aria-label] span.hidden.sm\\:inline")
   end
 
   test "an empty filter result says so", %{conn: conn, group: group} do
