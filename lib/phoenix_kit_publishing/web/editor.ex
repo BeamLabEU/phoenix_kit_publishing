@@ -4732,7 +4732,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             <div class="bg-base-200 h-6 w-32 rounded"></div>
             <div class="bg-base-200 h-6 w-24 rounded"></div>
           </div>
-          <div class="bg-base-200 h-[480px] w-full rounded-lg"></div>
+          <div class="bg-base-200 h-[max(24rem,calc(100dvh-22rem))] w-full rounded-lg"></div>
         </div>
         <div class="@4xl:w-80 space-y-4 p-6">
           <div class="space-y-2">
@@ -4919,6 +4919,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       `<.live_component>` is what `<.leaf_editor>` renders,
                       without declared attributes: an older Leaf ignores
                       `style_nonce` here instead of warning. --%>
+                <%!-- The body grows with its text (the page scrolls, Leaf's toolbar stays
+                     pinned) and starts tall enough to fill the screen below the
+                     header, never under 24rem: a fixed box left most of a tall
+                     screen empty under a short post. --%>
                 <.live_component
                   module={Leaf}
                   id="content-editor"
@@ -4928,7 +4932,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   collaboration={@leaf_collaboration}
                   deny={@leaf_deny}
                   placeholder={gettext("Write your content here...")}
-                  height="480px"
+                  height="auto"
+                  min_height="max(24rem, calc(100dvh - 22rem))"
                   debounce={400}
                   toolbar={[:image, :video]}
                   upload_handler={:media_library}

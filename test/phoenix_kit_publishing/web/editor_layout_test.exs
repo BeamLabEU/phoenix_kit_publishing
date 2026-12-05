@@ -65,4 +65,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLayoutTest do
     assert class_of(html, wrapper) =~ "[overflow-wrap:anywhere]"
     assert [_] = html |> query(wrapper <> " #content-editor") |> Enum.to_list()
   end
+
+  test "the body grows with its text from a screen-filling minimum", %{html: html} do
+    [height] = html |> query("#content-editor[data-height]") |> LazyHTML.attribute("data-height")
+    assert height == "auto"
+
+    [min] =
+      html |> query("#content-editor[data-min-height]") |> LazyHTML.attribute("data-min-height")
+
+    assert min =~ "100dvh"
+    assert min =~ "24rem"
+  end
 end
