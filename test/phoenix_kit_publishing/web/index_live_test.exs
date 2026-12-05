@@ -57,7 +57,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
       |> live("/admin/publishing")
 
     assert has_element?(view, "[data-public-disabled] button[disabled]", "Public")
+    # The reason as a native tooltip too (a disabled button gets no hover).
+    assert has_element?(view, "[data-public-disabled][title='Nothing published yet']")
     refute has_element?(view, "a[href$='/#{group["slug"]}']", "Public")
+  end
+
+  # Four buttons in a card of a three-column grid: at the small size they
+  # fit one row (at `btn-sm` the trash button wrapped onto a row alone).
+  test "a card's buttons keep the small size so they share one row", %{conn: conn} do
+    {:ok, _group} =
+      Groups.add_group("Index Row #{System.unique_integer([:positive])}", mode: "slug")
+
+    {:ok, _view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing")
+
+    refute html =~ "sm:btn-sm"
+    assert html =~ ~s(data-card-actions)
   end
 
   test "switching to the trashed view fires the right event handler",

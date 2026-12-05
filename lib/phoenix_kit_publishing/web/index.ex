@@ -587,14 +587,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                     </.accordion>
                   </div>
 
-                  <div class="flex flex-wrap gap-1.5 sm:gap-2 mt-auto">
+                  <%!-- Extra-small buttons at every width: four of them fit a
+                        card of the three-column grid on one row. --%>
+                  <div class="flex flex-wrap gap-1.5 sm:gap-2 mt-auto" data-card-actions>
                     <%= if @view_mode == "active" do %>
                       <.button
                         navigate={Routes.path("/admin/publishing/#{insight.slug}")}
                         aria-label={gettext("Open")}
                         variant="outline"
                         size="xs"
-                        class="sm:btn-sm flex-1 sm:flex-none min-w-0"
+                        class="flex-1 sm:flex-none min-w-0"
                       >
                         <.icon name="hero-arrow-right" class="w-4 h-4 sm:mr-1" />
                         <span class="hidden sm:inline">{gettext("Open")}</span>
@@ -605,7 +607,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         aria-label={gettext("Settings")}
                         variant="outline"
                         size="xs"
-                        class="sm:btn-sm flex-1 sm:flex-none min-w-0"
+                        class="flex-1 sm:flex-none min-w-0"
                       >
                         <.icon name="hero-cog-6-tooth" class="w-4 h-4 sm:mr-1" />
                         <span class="hidden sm:inline">{gettext("Settings")}</span>
@@ -627,7 +629,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                           rel="noopener"
                           variant="outline"
                           size="xs"
-                          class="sm:btn-sm flex-1 sm:flex-none min-w-0"
+                          class="flex-1 sm:flex-none min-w-0"
                           aria-label={gettext("View public site")}
                         >
                           <.icon name="hero-eye" class="w-4 h-4 sm:mr-1" />
@@ -640,6 +642,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         <span
                           class="tooltip flex-1 sm:flex-none min-w-0"
                           data-tip={gettext("Nothing published yet")}
+                          title={gettext("Nothing published yet")}
                           tabindex="0"
                           data-public-disabled
                         >
@@ -647,7 +650,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                             type="button"
                             variant="outline"
                             size="xs"
-                            class="sm:btn-sm w-full min-w-0"
+                            class="w-full min-w-0"
                             disabled
                             aria-label={gettext("View public site (nothing published yet)")}
                           >
@@ -664,7 +667,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         phx-disable-with={gettext("Trashing…")}
                         variant="outline"
                         size="xs"
-                        class="sm:btn-sm min-w-0 text-error hover:bg-error hover:text-error-content"
+                        class="min-w-0 text-error hover:bg-error hover:text-error-content"
                         data-confirm={gettext("Move this group to trash?")}
                         aria-label={gettext("Move to trash")}
                         title={gettext("Move to trash")}
@@ -681,7 +684,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         aria-label={gettext("Restore")}
                         variant="outline"
                         size="xs"
-                        class="sm:btn-sm flex-1 sm:flex-none min-w-0 text-success"
+                        class="flex-1 sm:flex-none min-w-0 text-success"
                       >
                         <.icon name="hero-arrow-uturn-left" class="w-4 h-4 sm:mr-1" />
                         <span class="hidden sm:inline">{gettext("Restore")}</span>
@@ -695,7 +698,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         aria-label={gettext("Delete Forever")}
                         variant="outline"
                         size="xs"
-                        class="sm:btn-sm flex-1 sm:flex-none min-w-0 text-error hover:bg-error hover:text-error-content"
+                        class="flex-1 sm:flex-none min-w-0 text-error hover:bg-error hover:text-error-content"
                         data-confirm={
                           gettext(
                             "Permanently delete this group and all its posts? This cannot be undone."
