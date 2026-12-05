@@ -31,6 +31,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   import PhoenixKitWeb.Components.Core.Modal, only: [modal: 1]
   import PhoenixKitWeb.Components.Core.Icon, only: [icon: 1]
 
+  alias Phoenix.LiveView.JS
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Video
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Storage.URLSigner
@@ -900,6 +901,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
         source: assigns.dialog && video_source(assigns.dialog)
       )
 
+    # Closed (Cancel, Insert, Esc) the form leaves the page, and focus with
+    # it, to the body: it goes back to the text being written.
     ~H"""
     <.modal
       :if={@dialog}
@@ -907,6 +910,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       show={not @hidden}
       on_close="component_dialog_cancel"
       max_width="lg"
+      phx-remove={JS.focus(to: "#content-editor-visual")}
     >
       <:title>{title(@dialog)}</:title>
       <form

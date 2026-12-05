@@ -502,6 +502,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       })
     end
 
+    test "closing the form gives the focus back to the text", %{view: view} do
+      edit_action(view, ~s(<Headline stretch="30">Hi</Headline>))
+
+      assert view |> element("#component-dialog") |> render() =~
+               ~r/phx-remove="[^"]*content-editor-visual/
+    end
+
     test "cancelling an edit lets Leaf forget the bookmark", %{view: view} do
       edit_action(view, ~s(<Headline stretch="30">Hi</Headline>))
       render_click(view, "component_dialog_cancel", %{})
