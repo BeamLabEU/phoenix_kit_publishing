@@ -104,6 +104,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.AudioPickerTest do
       end
     end
 
+    # A file whose kind cannot be read (the lookup raises: here an id that
+    # is not a uuid) is refused like a wrong one, not let through.
+    test "is refused when its kind cannot be checked", %{view: view} do
+      for field <- ["featured_image_uuid", "og_image_uuid"] do
+        render_click(view, "open_media_selector", %{"field" => field})
+        send(view.pid, {:media_selected, ["not-a-uuid"]})
+        html = render(view)
+
+        assert html =~ "isn&#39;t an image", field
+        assert assigns_of(view).form[field] in [nil, ""], field
+      end
+    end
+
     test "is not inserted from the toolbar's image button", %{view: view, pdf: pdf} do
       send(view.pid, {:leaf_insert_request, %{editor_id: "content-editor", type: :image}})
       _ = render(view)

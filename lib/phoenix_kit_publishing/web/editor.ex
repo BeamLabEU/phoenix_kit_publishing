@@ -3096,8 +3096,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       _ -> false
     end
   rescue
-    # Storage unreachable — don't block the editor over a type check.
-    _ -> true
+    # A lookup that raises (storage unreachable, an id that is not a uuid)
+    # proves nothing about the file: refused as a wrong kind would be, since
+    # letting it through puts any file into a typed slot.
+    _ -> false
   end
 
   # The PHK block components, as toolbar buttons.
