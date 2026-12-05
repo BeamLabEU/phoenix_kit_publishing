@@ -16,6 +16,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditLiveTest do
 
   alias PhoenixKit.Modules.Languages
   alias PhoenixKit.Modules.Publishing.Groups
+  alias PhoenixKit.Modules.Publishing.Web.Edit
   alias PhoenixKit.Settings
 
   setup do
@@ -63,7 +64,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditLiveTest do
       %{code: "ar", is_primary: false}
     ]
 
-    assert Enum.map(PhoenixKit.Modules.Publishing.Web.Edit.sort_language_tabs(tabs), & &1.code) ==
+    assert Enum.map(Edit.sort_language_tabs(tabs), & &1.code) ==
              ["en-US", "ar", "en-GB", "ff", "fr"]
   end
 

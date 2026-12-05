@@ -2,6 +2,7 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
   use ExUnit.Case, async: true
 
   alias PhoenixKit.Modules.Publishing.Renderer
+  alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
 
   # ============================================================================
   # Tailwind Class Injection
@@ -254,9 +255,8 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
     test "the post page's script makes spoilers focusable and toggles them" do
       js =
         %{}
-        |> PhoenixKit.Modules.Publishing.Web.HTML.spoiler_toggle()
-        |> Phoenix.HTML.Safe.to_iodata()
-        |> IO.iodata_to_binary()
+        |> PublishingHTML.spoiler_toggle()
+        |> Phoenix.LiveViewTest.rendered_to_string()
 
       assert js =~ "<script"
       assert js =~ ".pk-spoiler"

@@ -53,15 +53,17 @@ defmodule PhoenixKit.Modules.Publishing.Shared do
   @excerpt_code_re ~r/```.*?```|~~~.*?~~~|`[^`\n]*`/s
   @excerpt_spoiler_re ~r/[ \t]*\|\|(?=\S)(.+?)(?<=\S)\|\|/s
 
+  defp strip_spoilers_outside_code(part) do
+    if Regex.match?(@excerpt_code_re, part),
+      do: part,
+      else: Regex.replace(@excerpt_spoiler_re, part, "")
+  end
+
   defp strip_spoilers(markdown) do
     if String.contains?(markdown, "||") do
       @excerpt_code_re
       |> Regex.split(markdown, include_captures: true)
-      |> Enum.map_join(fn part ->
-        if Regex.match?(@excerpt_code_re, part),
-          do: part,
-          else: Regex.replace(@excerpt_spoiler_re, part, "")
-      end)
+      |> Enum.map_join(&strip_spoilers_outside_code/1)
     else
       markdown
     end

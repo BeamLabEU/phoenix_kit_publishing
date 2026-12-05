@@ -17,6 +17,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.Web.Editor
   alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
   alias PhoenixKitPublishing.Test.MediaFixtures
 
@@ -61,7 +62,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
   test "each folding component button names an icon for Leaf's More menu" do
     known = ~w(heading image video callout link code-block table squares-plus)
 
-    for btn <- PhoenixKit.Modules.Publishing.Web.Editor.component_toolbar_buttons(),
+    for btn <- Editor.component_toolbar_buttons(),
         Map.get(btn, :collapse) != false do
       assert btn[:glyph] in known, btn.id
     end
