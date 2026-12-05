@@ -273,6 +273,9 @@ msgstr "尚无地址"
 msgid "No matches"
 msgstr "无匹配项"
 
+msgid "Normal text"
+msgstr "正文"
+
 msgid "Numbered List"
 msgstr "编号列表"
 

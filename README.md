@@ -20,8 +20,11 @@ Then run `mix deps.get` and `mix phoenix_kit.install`. The module is auto-discov
 
 Publishing needs `phoenix_kit` 3.7.0 or later (`>= 3.7.0 and < 4.0.0`; the first
 core whose own Leaf requirement admits the Leaf that live editing needs) and
-Leaf 0.13.7 on the 0.13 line (`>= 0.13.7 and < 0.14.0`: live editing relies on
-Leaf internals that a later minor may change). When
+Leaf 0.14.1 on the 0.14 line (`~> 0.14.1`: 0.14 keeps stored strikethrough,
+tables and empty lines intact and fixes live editing's first edit after a page
+load; live editing relies on Leaf internals that a later minor may change).
+Leaf 0.14 resolves only with a core whose own Leaf requirement admits it (core
+3.10.0 stops below 0.14). When
 upgrading, update any vendored `leaf.js` bundle or CDN version alongside the
 dependency: language/version switches, Preview, version creation, and
 translation wait for Leaf's correlated flush replies, and the component
@@ -676,7 +679,7 @@ collaborator's edit to the HTML source); visual, hybrid and markdown are. A
 body replaced outside the editor (an AI translation, the machine API, an
 import) is handed to the open room; a body changed by anything else is never
 overwritten — the editor asks whether to load the saved text or keep its own.
-Hosts must ship Leaf's JS bundle for 0.13.7 or later.
+Hosts must ship Leaf's JS bundle for 0.14.1 or later.
 
 ## Media folders
 

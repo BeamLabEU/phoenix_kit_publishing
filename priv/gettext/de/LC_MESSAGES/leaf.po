@@ -273,6 +273,9 @@ msgstr "Noch keine Adresse"
 msgid "No matches"
 msgstr "Keine Treffer"
 
+msgid "Normal text"
+msgstr "Normaler Text"
+
 msgid "Numbered List"
 msgstr "Nummerierte Liste"
 

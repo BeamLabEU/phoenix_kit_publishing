@@ -273,6 +273,9 @@ msgstr "Aadress puudub"
 msgid "No matches"
 msgstr "Vasteid pole"
 
+msgid "Normal text"
+msgstr "Tavaline tekst"
+
 msgid "Numbered List"
 msgstr "Nummerdatud loend"
 

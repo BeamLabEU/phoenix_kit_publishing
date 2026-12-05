@@ -273,6 +273,9 @@ msgstr "Aún sin dirección"
 msgid "No matches"
 msgstr "Sin coincidencias"
 
+msgid "Normal text"
+msgstr "Texto normal"
+
 msgid "Numbered List"
 msgstr "Lista numerada"
 

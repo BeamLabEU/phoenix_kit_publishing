@@ -273,6 +273,9 @@ msgstr "Nessun indirizzo"
 msgid "No matches"
 msgstr "Nessuna corrispondenza"
 
+msgid "Normal text"
+msgstr "Testo normale"
+
 msgid "Numbered List"
 msgstr "Elenco numerato"
 

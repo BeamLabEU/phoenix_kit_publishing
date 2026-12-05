@@ -124,12 +124,21 @@ defmodule PhoenixKitPublishing.MixProject do
       # for live editing: the editor joins a `Leaf.Collab.Room` per document
       # (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`,
       # `{:leaf_conflict, …}` and `flush_now/1` answering a store conflict).
-      # Ceiling below 0.14.0: live editing leans on Leaf internals that a minor
-      # may change — the room's process (`:sys.replace_state`), the room's
-      # call shapes, `Leaf.strip_denied/2`, the hook's broadcasts and the
-      # component's `send_update` actions — pinned by
+      # 0.14.1 is the floor now: 0.14.0 (tagged, never published) stops
+      # stored text from being lost — `~~strike~~` rewritten to `\~\~` and
+      # tables read as a paragraph of pipes (#17), empty lines written by Enter
+      # that were on the writer's screen only (#18) — and fixes live editing's
+      # first edit after a page load, which became the baseline, so the room
+      # adopted that editor's whole document (#20); 0.13.9 to 0.13.10 also put
+      # Blockquote on an empty line into the next paragraph (#19). Resolving
+      # it takes a core whose own Leaf requirement admits 0.14 (core 3.10.0
+      # stops below it; core's main admits it).
+      # Ceiling at the next minor: live editing leans on Leaf internals that a
+      # minor may change — the room's process (`:sys.replace_state`), the
+      # room's call shapes, `Leaf.strip_denied/2`, the hook's broadcasts and
+      # the component's `send_update` actions — pinned by
       # test/leaf_internals_conformance_test.exs. Raise it with that test.
-      {:leaf, ">= 0.13.7 and < 0.14.0"},
+      {:leaf, "~> 0.14.1"},
 
       # LiveView for admin pages
       {:phoenix_live_view, "~> 1.0"},

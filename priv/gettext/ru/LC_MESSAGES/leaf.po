@@ -273,6 +273,9 @@ msgstr "Адрес не указан"
 msgid "No matches"
 msgstr "Совпадений нет"
 
+msgid "Normal text"
+msgstr "Обычный текст"
+
 msgid "Numbered List"
 msgstr "Нумерованный список"
 

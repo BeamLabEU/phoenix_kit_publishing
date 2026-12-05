@@ -273,6 +273,9 @@ msgstr "Адресу ще не вказано"
 msgid "No matches"
 msgstr "Збігів немає"
 
+msgid "Normal text"
+msgstr "Звичайний текст"
+
 msgid "Numbered List"
 msgstr "Нумерований список"
 

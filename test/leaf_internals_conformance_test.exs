@@ -2,7 +2,7 @@ defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
   @moduledoc """
   Live editing (`Publishing.Collab`, `Collab.Store`,
   `Web.Editor.Collaborative`) leans on parts of Leaf that are not its
-  documented API, which is why `mix.exs` keeps Leaf below 0.14.0. Each such
+  documented API, which is why `mix.exs` keeps Leaf below its next minor. Each such
   part is pinned here, so a Leaf that changes one fails loudly instead of
   quietly losing text. Raise the Leaf ceiling only together with this test.
   """

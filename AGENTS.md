@@ -48,7 +48,7 @@ reorganizer's `ResourceSource`; `PublishingGroup.changeset/2` needs
 reading it as offset 0 — under an older core every timestamp post is stamped
 and syndicated on UTC while the editor shows the site clock. Don't lower it.
 
-The `leaf` requirement is `>= 0.13.7 and < 0.14.0`. The floor is load-bearing:
+The `leaf` requirement is `~> 0.14.1`. The floor is load-bearing:
 the editor waits for correlated `{:leaf_flushed, …}` replies and needs
 `:set_content` to baseline dirty state (both 0.5.1), and passes `tag_previews`
 and `media_url` (0.9.0). 0.10.0 began escaping typed text and got it wrong in
@@ -56,14 +56,23 @@ ways this editor hits: text from `insert_markdown`, which the component toolbar
 uses, could arrive backslash-escaped, and text typed after a `[[…]]` link was
 dropped on save. Both are fixed in 0.10.1. 0.13.7 is the floor for live
 editing (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`
-and `{:leaf_conflict, …}`; see "Live editing" below). The ceiling is 0.14.0:
+and `{:leaf_conflict, …}`; see "Live editing" below). 0.14.1 (0.14.0 was
+tagged, never published) is the floor now: stored `~~strike~~` was rewritten
+to `\~\~` and tables were read as a paragraph of pipes (#17); an empty line
+made with Enter was on the writer's screen only — never stored, never seen by
+peers, and it shifted their edits (#18); live editing's first edit after a
+page load became the baseline, so the room adopted that editor's whole
+document over everyone's (#20); 0.13.9 and 0.13.10 also put Blockquote on an
+empty line into the next paragraph (#19). The ceiling is the next minor:
 live editing leans on Leaf internals a minor may change — `:sys.replace_state`
 into the room's process, the room's call shapes, `Leaf.strip_denied/2`, the
 hook's broadcasts (`{:leaf_collab_adopted, …}`, `{:leaf_collab_changed, …}`)
 and the component's `send_update` actions — and
 `test/leaf_internals_conformance_test.exs` pins each of them; raise the ceiling
 together with that test. Hosts must update their Leaf JS bundle with the
-dependency too.
+dependency too. Resolving Leaf 0.14 also takes a core whose own Leaf
+requirement admits it (`>= 0.13.7 and < 1.0.0`, core's main since
+e4cc9256c); core 3.10.0 on Hex stops below 0.14.
 
 ## What this module does NOT do
 

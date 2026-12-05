@@ -273,6 +273,9 @@ msgstr "Brak adresu"
 msgid "No matches"
 msgstr "Brak dopasowań"
 
+msgid "Normal text"
+msgstr "Zwykły tekst"
+
 msgid "Numbered List"
 msgstr "Lista numerowana"
 
