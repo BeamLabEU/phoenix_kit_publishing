@@ -310,6 +310,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     end
   end
 
+  def handle_event("set_featured", _params, socket), do: {:noreply, socket}
+
   def handle_event("change_status", %{"uuid" => post_uuid, "status" => new_status}, socket) do
     do_update_post_status(socket, post_uuid, new_status)
   end
@@ -1049,12 +1051,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
 
   # Features or unfeatures the version readers see: the live one, else the
   # newest revision (what the row shows; `read_post_by_uuid/1` resolves the
-  # same way, fresh, so a version published since the list loaded is the
-  # one written). Through `update_post/4`, as the editor's field save: the
+  # same way, fresh). Through `update_post/4`, as the editor's field save: the
   # post lock, the activity entry, the listing cache and `:post_updated`.
+  # The version is chosen before the lock is taken, so under it
+  # `readers_version_check/2` makes sure it is still the readers' one; a
+  # publish (or a new revision) in between is answered by choosing again.
   # The editors open on that version are told as by a colleague's field
   # save, so each takes the value unless it changed the checkbox itself.
-  defp set_featured(socket, post_uuid, featured?) do
+  @featured_attempts 3
+
+  defp set_featured(socket, post_uuid, featured?, attempt \\ 1) do
     group_slug = socket.assigns.group_slug
 
     with {:ok, post} <- Publishing.read_post_by_uuid(post_uuid),
@@ -1064,7 +1070,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
              scope: Access.scope(socket),
              actor_uuid: Shared.actor_uuid_from_socket(socket),
              publish: false,
-             locked_check: &refuse_trashed/2
+             locked_check: &readers_version_check/2
            }) do
       user = socket.assigns[:phoenix_kit_current_user]
 
@@ -1078,13 +1084,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       })
 
       :ok
+    else
+      {:error, :version_moved} when attempt < @featured_attempts ->
+        set_featured(socket, post_uuid, featured?, attempt + 1)
+
+      other ->
+        other
     end
   end
 
-  # A trashed post has no Feature item; a crafted event is refused under
-  # the post lock.
-  defp refuse_trashed(%{trashed_at: nil}, _version), do: :ok
-  defp refuse_trashed(_locked, _version), do: {:error, :post_trashed}
+  @doc false
+  # The `locked_check` of a featured toggle, run under the post lock: a
+  # trashed post is refused (it has no Feature item; a crafted event), and
+  # so is a version that is no longer the one readers see — the live one,
+  # else the newest — `{:error, :version_moved}`.
+  @spec readers_version_check(struct(), struct()) :: :ok | {:error, atom()}
+  def readers_version_check(%{trashed_at: trashed_at}, _version) when not is_nil(trashed_at),
+    do: {:error, :post_trashed}
+
+  def readers_version_check(%{active_version_uuid: active}, %{uuid: uuid})
+      when is_binary(active) do
+    if active == uuid, do: :ok, else: {:error, :version_moved}
+  end
+
+  def readers_version_check(locked, version) do
+    case DBStorage.get_latest_version(locked.uuid) do
+      %{uuid: uuid} when uuid == version.uuid -> :ok
+      _ -> {:error, :version_moved}
+    end
+  end
 
   # The group's "Highlight featured posts" (`featured_enabled`, on unless
   # turned off). Off, the public listing shows a featured post like any

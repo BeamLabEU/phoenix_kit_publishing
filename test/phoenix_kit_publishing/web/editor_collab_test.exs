@@ -1379,6 +1379,43 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert stored(ctx).metadata.featured == true
   end
 
+  # A new translation's editor hears no field notices (it has no row to
+  # re-read), so its copy of the version's fields can be stale by its first
+  # save: that save writes the language's own fields and only the version's
+  # fields it changed.
+  test "a new translation's first save keeps a list toggle made meanwhile", ctx do
+    {:ok, _} =
+      Settings.update_json_setting("languages_config", %{
+        "languages" =>
+          for {code, name, pos} <- [
+                {"en-US", "English", 0},
+                {"de-DE", "German", 1},
+                {"fr-FR", "French", 2}
+              ] do
+            %{
+              "code" => code,
+              "name" => name,
+              "is_default" => code == "en-US",
+              "is_enabled" => true,
+              "position" => pos
+            }
+          end
+      })
+
+    {ann, _} = open(ctx, @ann, "ann-live@example.com", "fr-FR")
+    assert assigns_of(ann).is_new_translation == true
+
+    list = post_list(ctx)
+    list_feature(list, ctx, "on")
+    _ = render(ann)
+
+    render_change(ann, "update_meta", %{"title" => "Partagé", "_target" => ["title"]})
+    _ = render_click(ann, "save", %{})
+
+    assert stored(ctx, "fr-FR").metadata.title == "Partagé"
+    assert stored(ctx).metadata.featured == true
+  end
+
   test "a list toggle on the live version does not reach an editor of a newer draft", ctx do
     :ok = Publishing.publish_version(ctx.slug, ctx.uuid, 1)
     {:ok, _} = Publishing.create_version_from(ctx.slug, ctx.uuid, 1)

@@ -142,6 +142,80 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingFeaturedLiveTest do
     refute featured?(ctx.post, 1)
   end
 
+  test "a malformed set_featured event is ignored", ctx do
+    view = listing(ctx.conn, ctx.slug)
+
+    for params <- [
+          %{},
+          %{"uuid" => ctx.post.uuid},
+          %{"featured" => "true"},
+          %{"uuid" => 1, "featured" => "true"}
+        ] do
+      render_click(view, "set_featured", params)
+    end
+
+    assert Process.alive?(view.pid)
+    refute featured?(ctx.post, 1)
+  end
+
+  # The version is chosen before the post lock is taken: one published in
+  # between is the one readers see by the time the flag is written.
+  describe "the version readers see, checked under the post lock" do
+    alias PhoenixKit.Modules.Publishing.Web.Listing
+
+    test "a version published since it was chosen is refused", ctx do
+      {:ok, _} = Versions.create_version_from(ctx.slug, ctx.post.uuid, 1)
+      # Chosen: v2, the newest (nothing is live).
+      {:ok, chosen} = Publishing.read_post_by_uuid(ctx.post.uuid)
+      assert chosen.version == 2
+      # Then v1 is published.
+      :ok = Versions.publish_version(ctx.slug, ctx.post.uuid, 1)
+
+      assert {:error, :version_moved} =
+               Publishing.update_post(ctx.slug, chosen, %{"featured" => true}, %{
+                 publish: false,
+                 locked_check: &Listing.readers_version_check/2
+               })
+
+      refute featured?(ctx.post, 2)
+
+      # Re-chosen, the live one passes.
+      {:ok, chosen} = Publishing.read_post_by_uuid(ctx.post.uuid)
+      assert chosen.version == 1
+
+      assert {:ok, _} =
+               Publishing.update_post(ctx.slug, chosen, %{"featured" => true}, %{
+                 publish: false,
+                 locked_check: &Listing.readers_version_check/2
+               })
+
+      assert featured?(ctx.post, 1)
+    end
+
+    test "with nothing live, a newer version made since is refused", ctx do
+      {:ok, chosen} = Publishing.read_post_by_uuid(ctx.post.uuid)
+      assert chosen.version == 1
+      {:ok, _} = Versions.create_version_from(ctx.slug, ctx.post.uuid, 1)
+
+      assert {:error, :version_moved} =
+               Publishing.update_post(ctx.slug, chosen, %{"featured" => true}, %{
+                 publish: false,
+                 locked_check: &Listing.readers_version_check/2
+               })
+    end
+
+    test "a trashed post is still refused", ctx do
+      {:ok, chosen} = Publishing.read_post_by_uuid(ctx.post.uuid)
+      {:ok, _} = Posts.trash_post(ctx.slug, ctx.post.uuid)
+
+      assert {:error, :post_trashed} =
+               Publishing.update_post(ctx.slug, chosen, %{"featured" => true}, %{
+                 publish: false,
+                 locked_check: &Listing.readers_version_check/2
+               })
+    end
+  end
+
   test "a viewer without the publishing key is refused", ctx do
     view = listing(ctx.conn, ctx.slug, fake_scope(permissions: []))
 

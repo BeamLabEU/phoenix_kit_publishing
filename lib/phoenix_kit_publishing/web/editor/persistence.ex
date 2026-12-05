@@ -166,17 +166,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     end
   end
 
-  # What a save writes. A new post or translation writes everything (its row
-  # is being made). An existing one writes only the fields this editor
-  # changed: several people edit a post at once, and writing the whole form
-  # put this editor's stale copy of every field over what the others saved
-  # since it loaded. The fields saved are remembered for the broadcast that
-  # tells the others (`Collaborative.broadcast_fields_saved/2`).
+  # What a save writes. A new post writes everything (its row is being
+  # made). An existing one writes only the fields this editor changed:
+  # several people edit a post at once, and writing the whole form put this
+  # editor's stale copy of every field over what the others saved since it
+  # loaded. A new translation is between the two: its language row is being
+  # made, so the language's own fields are all written, but the version's
+  # fields (and the post's slug) exist already — and its editor hears no
+  # colleague's field saves (it has no row to re-read them from), so only
+  # those it changed itself are written. The fields saved are remembered for
+  # the broadcast that tells the others (`Collaborative.broadcast_fields_saved/2`).
+  @translation_row_fields ~w(title url_slug og_title og_description og_image_uuid)
+
   defp fields_to_save(socket) do
-    if socket.assigns[:is_new_post] || socket.assigns[:is_new_translation] do
-      @form_fields
-    else
-      Collaborative.changed_fields(socket)
+    cond do
+      socket.assigns[:is_new_post] ->
+        @form_fields
+
+      socket.assigns[:is_new_translation] ->
+        Enum.uniq(@translation_row_fields ++ Collaborative.changed_fields(socket))
+
+      true ->
+        Collaborative.changed_fields(socket)
     end
   end
 

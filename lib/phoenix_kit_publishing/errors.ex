@@ -100,6 +100,7 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
           | :unpublished
           | :version_access_disabled
           | :version_not_found
+          | :version_moved
           | :ai_disabled
           | :ai_no_prompt
           | :ai_endpoint_not_found
@@ -197,6 +198,9 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
   def message(:unpublished), do: gettext("Unpublished")
   def message(:version_access_disabled), do: gettext("Version access is disabled")
   def message(:version_not_found), do: gettext("Version not found")
+
+  def message(:version_moved),
+    do: gettext("The post's versions changed at the same moment. Try again.")
 
   def message(:ai_disabled), do: gettext("AI module is not enabled")
   def message(:ai_no_prompt), do: gettext("No AI prompt selected")
