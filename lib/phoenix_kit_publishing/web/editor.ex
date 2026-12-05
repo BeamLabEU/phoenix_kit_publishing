@@ -3342,6 +3342,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp answer_tag(action, ref, opts \\ []) when is_binary(ref),
     do: send_update(Leaf, [id: "content-editor", action: action, ref: ref] ++ opts)
 
+  # The tooltip of the dimmed faces beside "also editing".
+  defp away_label([]), do: nil
+
+  defp away_label(people),
+    do:
+      gettext("Away from the editor: %{names}",
+        names: Enum.map_join(people, ", ", & &1.name)
+      )
+
   defp component_conflict_message,
     do: gettext("The component changed while its form was open, so it was left as it is.")
 
@@ -4066,11 +4075,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         <%!-- The other people in this very document: their carets are in the
               text, their faces here. --%>
         <span
-          :if={@collab_others.document != []}
+          :if={@collab_others.document != [] or @collab_others.document_away != []}
           class="inline-flex items-center gap-1.5 text-xs text-base-content/60"
           id="editor-document-people"
         >
           <.editor_faces people={@collab_others.document} scope={@phoenix_kit_current_scope} size="xs" />
+          <%!-- Away: their editor lost the focus (another tab or field); their
+                carets stay in the text, dimmed, for a while. --%>
+          <.editor_faces
+            people={@collab_others.document_away}
+            scope={@phoenix_kit_current_scope}
+            size="xs"
+            class="opacity-50 grayscale"
+            label={away_label(@collab_others.document_away)}
+            id="editor-document-people-away"
+          />
           <span class="hidden sm:inline">{gettext("also editing")}</span>
         </span>
         <%!-- Without a language line (one language enabled), whoever is in

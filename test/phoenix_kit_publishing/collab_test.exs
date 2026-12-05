@@ -96,6 +96,33 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
     end
   end
 
+  describe "carets" do
+    test "a blurred person's caret is kept, dimmed, two minutes by default; the host decides" do
+      previous = Application.get_env(:phoenix_kit_publishing, :live_editing, [])
+
+      put = fn opts ->
+        Application.put_env(:phoenix_kit_publishing, :live_editing, Keyword.merge(previous, opts))
+      end
+
+      try do
+        put.([])
+        assert Collab.awareness() == [keep_on_blur: true, idle_after: 120_000]
+        assert Collab.option(:interval) == nil
+
+        put.(caret_idle_after: 5_000)
+        assert Collab.awareness() == [keep_on_blur: true, idle_after: 5_000]
+
+        put.(caret_idle_after: nil)
+        assert Collab.awareness() == [keep_on_blur: true]
+
+        put.(keep_blurred_carets: false)
+        assert Collab.awareness() == true
+      after
+        Application.put_env(:phoenix_kit_publishing, :live_editing, previous)
+      end
+    end
+  end
+
   describe "a room" do
     test "starts once per document and loads the stored body", %{doc: doc} do
       assert {:ok, name} = Collab.ensure_room(doc)

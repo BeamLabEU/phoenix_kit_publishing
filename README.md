@@ -671,8 +671,15 @@ config :phoenix_kit_publishing, :live_editing,
   rooms: :global,          # :local on a single-node host (a Registry name)
   idle_after: 30_000,      # ms an empty room lives on
   flush_after: 2_000,      # ms of quiet before the body is written
-  flush_at_most_every: 15_000
+  flush_at_most_every: 15_000,
+  keep_blurred_carets: true,  # someone who switches tabs keeps a dimmed caret…
+  caret_idle_after: 120_000,  # …for this long (ms; nil: until they leave)
+  interval: nil            # ms Leaf gathers keystrokes into one operation (nil: 40)
 ```
+
+Someone whose editor loses the focus (another tab, the title field) keeps a
+dimmed caret in the text for two minutes, and their face beside "also
+editing" is dimmed.
 
 HTML mode is not offered while a document is live (Leaf cannot apply a
 collaborator's edit to the HTML source); visual, hybrid and markdown are. A

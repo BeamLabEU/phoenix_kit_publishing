@@ -511,7 +511,13 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   Nothing is silently overwritten. HTML mode is denied while live (Leaf cannot
   apply a peer's edit to its HTML textarea); visual, hybrid and markdown
   collaborate, `preserve_tags` and `wiki_links` included (the server
-  renders a peer's edit with the editor's own options). Presence
+  renders a peer's edit with the editor's own options). The editor joins
+  with `awareness: Collab.awareness/0` — by default a blurred person's
+  caret is kept, dimmed, for `caret_idle_after` (120 s; Leaf 0.14,
+  alexdont/leaf#27) — and `interval:` from config (nil: Leaf's 40 ms; no
+  measurement has asked for another); `Collaborative.others/1` splits the
+  document's faces into `document` and `document_away` (every caret of
+  that person kept from a blur, matched by name and colour), drawn dimmed. Presence
   (`PresenceHelpers`) tracks each editor on its post's and its group's
   topic: faces beside each language and version in the editor
   (`EditorFaces`, core's `user_avatar_group/1` when the loaded core has

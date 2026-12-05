@@ -152,6 +152,39 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert Enum.any?(assigns_of(ann).post_editors, &(&1.user_uuid == @ben))
   end
 
+  # Leaf 0.14 (alexdont/leaf#27): the editor joins with blurred carets kept,
+  # so a person who switches to another tab keeps a dimmed caret, and their
+  # face beside "also editing" is dimmed too.
+  test "a person who leaves the editor keeps a dimmed caret and face", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+
+    assert assigns_of(ben).leaf_collab.awareness == [keep_on_blur: true, idle_after: 120_000]
+
+    awareness = fn info ->
+      send(
+        ben.pid,
+        {:leaf_awareness, Map.merge(%{editor_id: "content-editor", revision: 0, seq: 0}, info)}
+      )
+
+      _ = render(ben)
+      # The caret reports of a room are gathered for a moment before peers
+      # read them.
+      Process.sleep(80)
+      render(ann)
+    end
+
+    awareness.(%{offset: 3, anchor: 3, focused: true})
+    refute has_element?(ann, "#editor-document-people-away")
+
+    awareness.(%{offset: nil, anchor: nil, focused: false, last_offset: 3, last_anchor: 3})
+    assert has_element?(ann, "#editor-document-people-away")
+    assert [%{focused: false}] = assigns_of(ann).leaf_collab.people
+
+    awareness.(%{offset: 4, anchor: 4, focused: true})
+    refute has_element?(ann, "#editor-document-people-away")
+  end
+
   test "a person in another language shows beside that language", ctx do
     {ann, _} = open(ctx, @ann, "ann-live@example.com")
     {_ben, _} = open(ctx, @ben, "ben-live@example.com", "de-DE")

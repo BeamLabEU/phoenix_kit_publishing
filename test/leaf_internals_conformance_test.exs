@@ -76,6 +76,24 @@ defmodule PhoenixKitPublishing.LeafInternalsConformanceTest do
     assert :ok = Room.leave(room, "s1")
   end
 
+  # The dimmed faces beside "also editing" (`Collaborative.others/1`) read
+  # a kept caret's `focused` from the people Leaf hands the editor, matched
+  # by name and colour; `Collab.awareness/0` asks for the kept carets.
+  test "a caret kept from a blur reaches the people unfocused", %{room: room} do
+    assert :ok = Room.join(room, "s1", self(), %{name: "Ann", color: "#f00"})
+    assert :ok = Room.join(room, "s2", self(), %{name: "Ben"})
+    assert :ok = Room.put_cursor(room, "s1", 3, 3, %{focused: false, revision: 0, seq: 0})
+
+    assert [%{id: "s1", label: "Ann", color: "#f00", focused: false, idle_ms: idle}] =
+             Room.cursors(room, "s2")
+
+    assert is_integer(idle)
+
+    source = File.read!(Path.join(Mix.Project.deps_paths()[:leaf], "lib/leaf/collab.ex"))
+    assert source =~ "Keyword.get(state.awareness, :keep_on_blur, false)"
+    assert source =~ "interval: Keyword.get(opts, :interval)"
+  end
+
   test "the room is a gen_server whose process takes :sys.replace_state", %{pid: pid} do
     test = self()
 

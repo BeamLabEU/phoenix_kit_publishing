@@ -226,6 +226,51 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLanguageFacesTest do
     end
   end
 
+  # Leaf 0.14 keeps a blurred person's caret, unfocused (alexdont/leaf#27):
+  # whoever has carets in this document and none focused is drawn dimmed.
+  test "a person whose carets are all kept from a blur is away" do
+    alias PhoenixKit.Modules.Publishing.PresenceHelpers
+
+    ann = Map.put(entry(@ann, "en-US"), :user_name, "Ann")
+    ben = Map.put(entry(@ben, "en-US"), :user_name, "Ben")
+
+    caret = fn name, uuid, focused ->
+      %{id: name, label: name, color: PresenceHelpers.color_for(uuid), focused: focused}
+    end
+
+    derived =
+      derive(%{
+        post_editors: [ann, ben],
+        leaf_collab: %{
+          conflict: false,
+          collaboration: nil,
+          people: [
+            caret.("Ann", @ann, false),
+            caret.("Ann", @ann, false),
+            caret.("Ben", @ben, true)
+          ]
+        }
+      })
+
+    assert [%{name: "Ann"}] = derived.collab_others.document_away
+    assert [%{name: "Ben"}] = derived.collab_others.document
+
+    # One focused caret of the two (another tab) keeps the person here; no
+    # caret at all (not clicked into the text yet) is here too.
+    derived =
+      derive(%{
+        post_editors: [ann, ben],
+        leaf_collab: %{
+          conflict: false,
+          collaboration: nil,
+          people: [caret.("Ann", @ann, false), caret.("Ann", @ann, true)]
+        }
+      })
+
+    assert derived.collab_others.document_away == []
+    assert length(derived.collab_others.document) == 2
+  end
+
   test "a presence without a language goes on no language" do
     derived = derive(%{post_editors: [entry(@ann, nil), entry(@ben, "de-DE")]})
 

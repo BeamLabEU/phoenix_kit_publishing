@@ -770,8 +770,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   @doc """
   The faces of the OTHER people editing this post, by place:
   `%{languages: %{lang => faces}, versions: %{version => faces},
-  document: faces}` — languages within the current version, versions any
-  language, `document` the one this editor has open.
+  document: faces, document_away: faces}` — languages within the current
+  version, versions any language, `document` the one this editor has open,
+  less `document_away`: those whose every caret in it is kept from a blur
+  (they switched to another tab or field; `Collab.awareness/0`), drawn
+  dimmed.
   """
   @spec others(map()) :: map()
   def others(assigns) do
@@ -782,6 +785,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
     entries = Enum.reject(assigns[:post_editors] || [], &(&1.user_uuid == me))
     same_version = Enum.filter(entries, &(&1.version == version))
+
+    here =
+      same_version
+      |> Enum.filter(&same_language?(&1.language, language))
+      |> PresenceHelpers.faces(users)
+
+    away = away_faces(here, get_in(assigns, [:leaf_collab, :people]) || [])
 
     %{
       # By language, case-insensitively (a presence may carry `de-de` for
@@ -798,11 +808,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         entries
         |> Enum.group_by(& &1.version)
         |> Map.new(fn {v, list} -> {v, PresenceHelpers.faces(list, users)} end),
-      document:
-        same_version
-        |> Enum.filter(&same_language?(&1.language, language))
-        |> PresenceHelpers.faces(users)
+      document: here -- away,
+      document_away: away
     }
+  end
+
+  # A face whose person has carets in this document and none of them
+  # focused. Leaf's people carry a name and a colour, which the editor sets
+  # from the user (`do_join/5`); a face without a caret counts as here.
+  defp away_faces([], _people), do: []
+  defp away_faces(_faces, []), do: []
+
+  defp away_faces(faces, people) do
+    carets = Enum.group_by(people, &{Map.get(&1, :label), Map.get(&1, :color)})
+
+    Enum.filter(faces, fn face ->
+      case Map.get(carets, {face.name, PresenceHelpers.color_for(face.uuid)}) do
+        [_ | _] = mine -> Enum.all?(mine, &(Map.get(&1, :focused, true) == false))
+        _ -> false
+      end
+    end)
   end
 
   @doc "Whether two language codes name the same language (case-insensitive)."
@@ -982,7 +1007,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         room: room,
         editor_id: @editor_id,
         identity: identity,
-        deny: [:html_mode]
+        deny: [:html_mode],
+        awareness: Collab.awareness(),
+        interval: Collab.option(:interval)
       )
 
     state = socket.assigns.leaf_collab

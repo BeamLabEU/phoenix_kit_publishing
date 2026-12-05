@@ -50,7 +50,12 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
         rooms: :global,          # or :local
         idle_after: 30_000,      # ms an empty room lives on
         flush_after: 2_000,      # ms of quiet before the body is written
-        flush_at_most_every: 15_000
+        flush_at_most_every: 15_000,
+        keep_blurred_carets: true, # a person who leaves the editor (another
+                                 # tab, a field) keeps a dimmed caret…
+        caret_idle_after: 120_000, # …for this long (ms; nil: until they leave)
+        interval: nil            # ms the editor gathers keystrokes into one
+                                 # operation (nil: Leaf's own, 40)
 
   ## Writes from outside the room
 
@@ -90,7 +95,10 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
     rooms: :global,
     idle_after: 30_000,
     flush_after: 2_000,
-    flush_at_most_every: 15_000
+    flush_at_most_every: 15_000,
+    keep_blurred_carets: true,
+    caret_idle_after: 120_000,
+    interval: nil
   ]
 
   @typedoc "`\"<post uuid>:v<version>:<language>\"`"
@@ -519,6 +527,24 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   @doc "The Publishing setting that turns live editing on and off."
   @spec setting_key() :: String.t()
   def setting_key, do: @setting
+
+  @doc """
+  What `Leaf.Collab.join/2` is given for the carets (`awareness:`): by
+  default a person whose editor loses the focus keeps a dimmed caret for
+  `caret_idle_after` ms (Leaf 0.14, alexdont/leaf#27); with
+  `keep_blurred_carets: false` it goes on the blur, as before.
+  """
+  @spec awareness() :: true | keyword()
+  def awareness do
+    if option(:keep_blurred_carets) == false do
+      true
+    else
+      case option(:caret_idle_after) do
+        ms when is_integer(ms) and ms > 0 -> [keep_on_blur: true, idle_after: ms]
+        _ -> [keep_on_blur: true]
+      end
+    end
+  end
 
   @doc false
   # A live-editing option (`config :phoenix_kit_publishing, :live_editing`).
