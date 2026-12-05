@@ -116,6 +116,21 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
       assert html =~ "table"
     end
 
+    # A wide table scrolls inside its own box instead of widening the page
+    # on a phone; the box survives the sanitizer.
+    test "a table is wrapped in a horizontally scrolling box" do
+      md = """
+      | A | B |
+      |---|---|
+      | 1 | 2 |
+      """
+
+      html = Renderer.render_markdown(md)
+
+      assert html =~
+               ~r{<div class="overflow-x-auto my-4">\s*<table class="table w-full">.*</table>\s*</div>}s
+    end
+
     test "thead gets background" do
       md = """
       | A | B |

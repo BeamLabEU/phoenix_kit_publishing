@@ -72,7 +72,9 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   #      stand-ins stays text; a tilde after `\\` is a tilde; an escaped
   #      `\<Gallery>` or a tag in a `~~~` fence no longer hides the empty
   #      lines after it.
-  @cache_version "v18"
+  # v19: a table sits in an `overflow-x-auto` box (it widened the page on a
+  #      phone); a cached v18 entry would keep the bare table.
+  @cache_version "v19"
 
   @generated_styles_key :pk_publishing_generated_styles
 
@@ -403,7 +405,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     {"p", "my-4 leading-relaxed"},
     {"a", "link link-primary"},
     {"blockquote", "border-l-4 border-primary pl-4 my-4 text-base-content/70 italic"},
-    {"table", "table w-full my-4"},
+    {"table", "table w-full"},
     {"thead", "bg-base-200"},
     {"th", "font-semibold text-left p-2"},
     {"td", "border-t border-base-content/10 p-2"},
@@ -1280,6 +1282,23 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     html
     |> style_code_blocks()
     |> style_html_tags()
+    |> wrap_tables()
+  end
+
+  # A table wider than the column (a phone, a long cell) scrolls inside its
+  # own box instead of widening the page. Each open and close is wrapped on
+  # its own, so the boxes balance whatever the tables hold. A `<table` in
+  # code is escaped text by now.
+  @table_box ~s(<div class="overflow-x-auto my-4">)
+
+  defp wrap_tables(html) do
+    if String.contains?(html, "<table") do
+      html
+      |> then(&Regex.replace(~r/<table\b/, &1, @table_box <> "<table"))
+      |> String.replace("</table>", "</table></div>")
+    else
+      html
+    end
   end
 
   # Handles <pre><code> blocks separately from inline <code> tags.
