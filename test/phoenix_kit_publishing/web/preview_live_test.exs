@@ -61,6 +61,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.PreviewLiveTest do
     assert html =~ "prefers-color-scheme:dark"
   end
 
+  # A stretched or full-bleed component measures its bleed against the
+  # preview's canvas (a query container), not the viewport: the admin
+  # sidebar takes part of the viewport, and the canvas clips what is left.
+  test "the preview canvas is the reference width of a full-bleed component", %{
+    conn: conn,
+    group: group
+  } do
+    {:ok, post} =
+      Posts.create_post(group["slug"], %{
+        title: "Bleed",
+        content: ~s(<Headline align="full">Wide</Headline>)
+      })
+
+    {:ok, view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/preview")
+
+    assert html =~ "var(--pk-bleed-width, 100vw)"
+    assert has_element?(view, "#preview-canvas.\\@container.overflow-x-clip")
+    assert render(view) =~ "[--pk-bleed-width:100cqw]"
+  end
+
   test "back_to_editor event navigates to the editor URL", %{
     conn: conn,
     group: group,

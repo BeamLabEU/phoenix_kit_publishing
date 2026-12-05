@@ -139,15 +139,18 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.Renderer do
   end
 
   # `stretch` is the TOTAL extra width in percent of the column ("20" = the
-  # boss's "20% more than the column"), so half hangs out each side.
+  # boss's "20% more than the column"), so half hangs out each side. The
+  # bleed is measured against the viewport, where the public column is
+  # centred, unless the page names another width (`--pk-bleed-width`; the
+  # admin preview names its canvas, beside the admin sidebar).
   defp stretch_margin(percent) do
     half = percent / 2
 
-    "margin-inline: calc(-1 * min(#{half}%, max(0px, (100vw - 100%) / 2 - 1rem)))"
+    "margin-inline: calc(-1 * min(#{half}%, max(0px, (var(--pk-bleed-width, 100vw) - 100%) / 2 - 1rem)))"
   end
 
   defp full_bleed_margin do
-    "margin-inline: calc(-1 * max(0px, (100vw - 100%) / 2 - 1rem))"
+    "margin-inline: calc(-1 * max(0px, (var(--pk-bleed-width, 100vw) - 100%) / 2 - 1rem))"
   end
 
   defp parse_stretch(value) when is_binary(value) do

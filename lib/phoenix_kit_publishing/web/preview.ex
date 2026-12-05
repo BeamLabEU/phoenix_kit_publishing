@@ -235,7 +235,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
       </div>
     </div>
 
-    <%!-- Content --%>
+    <%!-- Content. The canvas is the reference width of a stretched or
+      full-bleed component (`--pk-bleed-width`, read by the page builder's
+      bleed margins): on the public page the column is centred in the
+      viewport, here the admin sidebar takes part of it. --%>
+    <div id="preview-canvas" class="@container overflow-x-clip [--pk-bleed-width:100cqw]">
     <%= if @error do %>
       <div class="container mx-auto px-4 py-12">
         <div class="alert alert-error">
@@ -344,6 +348,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
         </div>
       <% end %>
     <% end %>
+    </div>
     </div>
     """
   end
