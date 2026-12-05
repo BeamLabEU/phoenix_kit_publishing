@@ -344,8 +344,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.New do
         phx-submit="add_group"
       >
         <%!-- One card per group of fields (core's form_section), as on
-          the group's Edit page. --%>
-        <.form_section body_class="space-y-5">
+          the group's Edit page; every card has a heading. --%>
+        <.form_section title={gettext("General")} body_class="space-y-5" data-group-general>
           <div class="space-y-2">
             <.input
               field={@form[:name]}
@@ -512,7 +512,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.New do
             @endpoint_url <>
             PublishingHTML.group_listing_path(@default_url_language, slug_sample) %>
           <% timestamp_url_pattern = group_base_url <> "/<YYYY-MM-DD>/<HH:mm>" %>
-          <% slug_url_pattern = group_base_url <> "/:post_slug" %>
+          <% slug_url_pattern = group_base_url <> "/<post-slug>" %>
           <div class="space-y-3">
             <label class="cursor-pointer flex items-start gap-3 rounded-box border border-base-300/70 bg-base-200/40 px-4 py-3 hover:border-primary/60 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition">
               <input
