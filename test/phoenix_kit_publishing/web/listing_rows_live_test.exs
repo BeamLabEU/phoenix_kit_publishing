@@ -382,24 +382,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingRowsLiveTest do
     end
 
     # The three statuses as choices inside `scope`: dot, label, the current
-    # one disabled, ticked and aria-checked; each sends `change_status`.
+    # one ticked, aria-checked and inert; the others send `change_status`.
+    # Inert is `disabled` on released core and `aria-disabled` (still
+    # focusable, no `phx-click`) on core with the focusable current choice.
     defp assert_choices(view, scope, current) do
       for {status, label} <- [
             {"published", "Published"},
             {"draft", "Draft"},
             {"archived", "Archived"}
           ] do
-        choice =
-          scope <>
-            " button[role=menuitemradio][phx-click=change_status][phx-value-status=#{status}]"
-
-        assert has_element?(view, choice, label)
-        assert has_element?(view, choice <> " span.rounded-full")
-
         if status == current do
-          assert has_element?(view, choice <> "[disabled][aria-checked=true]")
-          assert has_element?(view, choice <> " .hero-check")
+          checked = scope <> " button[role=menuitemradio][aria-checked=true]"
+
+          assert has_element?(view, checked, label)
+          assert has_element?(view, checked <> " span.rounded-full")
+          assert has_element?(view, checked <> " .hero-check")
+
+          assert has_element?(view, checked <> "[disabled]") or
+                   has_element?(view, checked <> "[aria-disabled=true]")
         else
+          choice =
+            scope <>
+              " button[role=menuitemradio][phx-click=change_status][phx-value-status=#{status}]"
+
+          assert has_element?(view, choice, label)
+          assert has_element?(view, choice <> " span.rounded-full")
           assert has_element?(view, choice <> "[aria-checked=false]:not([disabled])")
           refute has_element?(view, choice <> " .hero-check")
         end
