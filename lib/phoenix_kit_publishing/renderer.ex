@@ -12,6 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
 
   alias Phoenix.HTML.Safe
   alias PhoenixKit.Modules.Publishing.Constants
+  alias PhoenixKit.Modules.Publishing.EmptyLines
   alias PhoenixKit.Modules.Publishing.Hashtags
   alias PhoenixKit.Modules.Publishing.PageBuilder
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Audio, as: AudioComponent
@@ -62,7 +63,11 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   # v15: `<Video>` plays Vimeo links, uploaded files (`file_uuid`) and direct
   #      video-file URLs (publishing's own `Components.Video`); a cached v14
   #      entry would keep showing core's "Unable to load video" box for them.
-  @cache_version "v15"
+  # v16: an empty line of the editor (Leaf 0.14 stores it as one more newline
+  #      than a blank line, `EmptyLines`) renders as `<p><br></p>`, by Leaf's
+  #      rules: none above the first line, none from a run inside indented
+  #      code or a component's body; the old spacer was an `&nbsp;` paragraph.
+  @cache_version "v16"
 
   @generated_styles_key :pk_publishing_generated_styles
 
@@ -756,6 +761,12 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
           content
       end
 
+    # Empty lines of the editor, the way Leaf draws them (`EmptyLines`):
+    # marked over the whole body before it is cut into component segments,
+    # so a gap next to a component counts as it does in the editor, and a
+    # component's own body is left alone.
+    content = EmptyLines.mark(content, protect: @component_tags)
+
     {time, result} =
       :timer.tc(fn ->
         if has_embedded_components?(content) do
@@ -1140,6 +1151,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     case MDEx.to_html(content, @mdex_options) do
       {:ok, html} ->
         html
+        |> EmptyLines.show()
         |> Sanitizer.author()
         |> render_spoilers()
         |> add_tailwind_classes()
@@ -1199,12 +1211,12 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
       )
 
   defp normalize_markdown(content) when is_binary(content) do
-    # Apply the prose normalizers ONLY outside code regions. Run over the whole
-    # document they corrupt code samples: the heading-indent strip deletes the
-    # indentation from `  ## comment` lines inside a fence, and the blank-line
-    # spacer injects literal &nbsp; into runs of blank lines in code. Split on
-    # code regions (delimiters included) — even segments are prose, odd are code
-    # left verbatim — then rejoin.
+    # Apply the prose normalizer ONLY outside code regions. Run over the whole
+    # document it corrupts code samples: the heading-indent strip deletes the
+    # indentation from `  ## comment` lines inside a fence. Split on code
+    # regions (delimiters included) — even segments are prose, odd are code
+    # left verbatim — then rejoin. Empty lines are not this step's business:
+    # `EmptyLines.mark/2` placed them over the whole body before.
     @code_region_regex
     |> Regex.split(content, include_captures: true)
     |> Enum.with_index()
@@ -1214,27 +1226,8 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     end)
   end
 
-  defp normalize_prose(segment) do
-    segment
-    # Remove leading indentation before Markdown headings (e.g., "  ## Title")
-    |> then(&Regex.replace(~r/^[ \t]+(?=#)/m, &1, ""))
-    # Preserve intentional blank lines: convert runs of 2+ blank lines into
-    # visible spacing so the rendered output matches what the author typed.
-    # A single blank line remains a normal paragraph break (standard Markdown).
-    |> preserve_blank_lines()
-  end
-
-  # Converts sequences of 2+ consecutive blank lines into paragraph breaks
-  # with <br> spacers. Each extra blank line beyond the first becomes one <br>.
-  defp preserve_blank_lines(content) do
-    Regex.replace(~r/\n{3,}/, content, fn match ->
-      # Number of extra blank lines beyond the standard paragraph break
-      # \n\n = 1 blank line (normal paragraph break), \n\n\n = 2 blank lines, etc.
-      extra_lines = String.length(match) - 2
-      br_tags = String.duplicate("&nbsp;\n\n", extra_lines)
-      "\n\n#{br_tags}"
-    end)
-  end
+  # Remove leading indentation before Markdown headings (e.g., "  ## Title")
+  defp normalize_prose(segment), do: Regex.replace(~r/^[ \t]+(?=#)/m, segment, "")
 
   # ============================================================================
   # Tailwind Class Injection

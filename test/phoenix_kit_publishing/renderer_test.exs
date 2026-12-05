@@ -159,23 +159,24 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
       assert html =~ "Para 2"
     end
 
-    test "double blank lines produce one spacer" do
+    # Leaf 0.14 stores an empty line as one more newline than the blank line
+    # between two blocks; each is drawn as `<p><br></p>`, as the editor does
+    # (empty_lines_test.exs checks the rules against Leaf's own rendering).
+    test "one more newline is one empty paragraph" do
       html = Renderer.render_markdown("Para 1\n\n\nPara 2")
-      # MDEx decodes the &nbsp; spacer entity to a non-breaking space (U+00A0).
-      assert html =~ "\u00A0"
+      assert length(Regex.scan(~r{<p class="[^"]*my-4[^"]*"><br></p>}, html)) == 1
+      refute html =~ "\u00A0"
     end
 
-    test "triple blank lines produce two spacers" do
+    test "two more newlines are two empty paragraphs" do
       html = Renderer.render_markdown("Para 1\n\n\n\nPara 2")
-      # Two extra blank lines = two non-breaking-space (U+00A0) spacers
-      count = length(String.split(html, "\u00A0")) - 1
-      assert count == 2
+      assert length(Regex.scan(~r{<p[^>]*><br></p>}, html)) == 2
     end
   end
 
-  # Leaf writes an empty line of the editor as `&nbsp;` on a line of its own
-  # (the proposed Leaf fix for dropped empty paragraphs); such a paragraph
-  # must reach the page as a gap of its own, keep its height (a paragraph
+  # A body written before Leaf 0.14 can hold an empty line as `&nbsp;` on a
+  # line of its own (the stand-in some writers used); such a paragraph
+  # must still reach the page as a gap of its own, keep its height (a paragraph
   # holding U+00A0 gets the normal paragraph classes) and survive the
   # sanitiser.
   describe "render_markdown/1 keeps `&nbsp;` paragraphs" do
@@ -390,8 +391,8 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
   describe "blank-line preservation" do
     test "converts triple-newline runs into paragraph breaks with spacers" do
       html = Renderer.render_markdown("First\n\n\nSecond")
-      # The renderer inserts &nbsp; spacers for 2+ blank lines
-      assert is_binary(html)
+      # One empty line of the editor: an empty paragraph between the two
+      assert html =~ ~r{First</p>\s*<p[^>]*><br></p>\s*<p[^>]*>Second}
       assert html =~ "First"
       assert html =~ "Second"
     end
@@ -650,8 +651,9 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
       md = "```\n    ## indented sample\n\n\n\n    more code\n```"
       html = Renderer.render_markdown(md)
 
-      # The blank-line spacer must not fire inside the fence...
-      refute html =~ "&nbsp;"
+      # No empty paragraph inside the fence: its blank lines are the code's...
+      refute html =~ "<br>"
+      assert html =~ "sample\n\n\n\n"
       # ...and the heading-indent strip must leave the indentation intact.
       assert html =~ "    ## indented sample"
     end

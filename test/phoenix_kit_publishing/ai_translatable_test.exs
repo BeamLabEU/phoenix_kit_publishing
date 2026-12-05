@@ -144,6 +144,40 @@ defmodule PhoenixKitPublishing.AITranslatableTest do
     end
   end
 
+  # Leaf 0.14 stores an empty line as one more newline; a model squeezes a
+  # run of blank lines, so empty lines travel as `&nbsp;` paragraphs and are
+  # turned back into newlines when the translation is written.
+  describe "empty lines through a translation" do
+    test "travel as `&nbsp;` paragraphs and come back as Leaf's newlines", ctx do
+      {:ok, post} = Publishing.read_post_by_uuid(ctx.post_uuid, "en-US")
+
+      {:ok, _} =
+        Publishing.update_post(
+          ctx.group_slug,
+          post,
+          %{"content" => "# Hello World\n\nOne.\n\n\n\nTwo."},
+          %{}
+        )
+
+      {:ok, resource} = AITranslatable.fetch("publishing_post", ctx.post_uuid)
+
+      assert AITranslatable.source_fields(resource, "en-US")["content"] ==
+               "# Hello World\n\nOne.\n\n&nbsp;\n\n&nbsp;\n\nTwo."
+
+      # The model's blank lines around the placeholders do not matter.
+      {:ok, _} =
+        AITranslatable.put_translation(
+          resource,
+          "ru",
+          %{"title" => "Привет мир", "content" => "# Привет мир\n\nОдин.\n&nbsp;\n&nbsp;\nДва."},
+          []
+        )
+
+      {:ok, ru} = Publishing.read_post_by_uuid(ctx.post_uuid, "ru")
+      assert ru.content == "# Привет мир\n\nОдин.\n\n\n\nДва."
+    end
+  end
+
   describe "fetch/3 version scoping" do
     test "targets the version named by the scope, not just the active one",
          %{group_slug: group_slug, post_uuid: post_uuid} do

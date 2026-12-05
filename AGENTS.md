@@ -690,6 +690,21 @@ takes the dangerous tools away on every host (with that one warning) until `@mar
   scanners, `Shared.strip_components/1` and the editor's raw-HTML guard use a
   lookbehind. `#tag` is safe, the escaper leaves `#` alone unless a space follows.
 
+- **An empty line is a newline, not a paragraph.** Leaf 0.14 (alexdont/leaf#18)
+  stores an empty line of the editor as one more newline than the blank line
+  between two blocks (`"A\n\n\n\nB"` is two). Markdown ignores the extra
+  newlines, so `EmptyLines.mark/2` gives each a marked paragraph before the
+  renderer cuts the body into component segments, and `EmptyLines.show/1`
+  draws it as `<p><br></p>` — Leaf's rules exactly (`Leaf.Markdown.to_html/2`:
+  none above the first line, none inside fenced code or between two indented
+  code lines, a component's body is its own); `empty_lines_test.exs` compares
+  the renderer with Leaf document by document. A new path that renders or
+  rewrites a body keeps the newlines: one that squeezes runs of blank lines
+  (an AI model) carries them as `&nbsp;` paragraphs
+  (`EmptyLines.to_placeholders/1` / `from_placeholders/1`, as
+  `AITranslatable` does). Bodies from before 0.14 may hold `&nbsp;`
+  paragraphs; they render as before.
+
 - **A publishing setting that stopped being a publishing setting.**
   `publishing_default_language_no_prefix` is legacy — core's Languages module
   migrates it to `default_language_no_prefix` and owns it. Reading the
@@ -825,6 +840,8 @@ lib/phoenix_kit_publishing/
   commit, on every node) and a set lives five minutes at most. The counter is
   created by `CacheSync`; without it (this suite) every lookup asks the
   database.
+- `Publishing.EmptyLines` — the editor's empty lines (Leaf 0.14's extra
+  newlines) as the renderer draws them and the AI translation carries them.
 - `Publishing.Renderer` — Markdown → HTML via MDEx/comrak, cached in
   `PhoenixKit.Cache` under `:publishing_posts` (24h TTL, max 2000, FIFO). The key
   folds a content hash and a `@cache_version` token, so an edit or a renderer
