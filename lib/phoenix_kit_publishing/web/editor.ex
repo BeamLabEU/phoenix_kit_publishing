@@ -3076,16 +3076,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     do: file_of_kind?(file_uuid, "audio")
 
   defp media_allowed_for_target?(file_uuid, target)
-       when target in ["audio_uuid", "audio_component"] do
-    case Storage.get_file(file_uuid) do
-      %{file_type: "audio"} -> true
-      %{mime_type: mime} when is_binary(mime) -> String.starts_with?(mime, "audio/")
-      _ -> false
-    end
-  rescue
-    # Storage unreachable — don't block the editor over a type check.
-    _ -> true
-  end
+       when target in ["audio_uuid", "audio_component"],
+       do: file_of_kind?(file_uuid, "audio")
+
+  # The pickers of these take images only (`media_filter_for_target/1`), but
+  # an older core ignores `lock_file_type` and a forged `{:media_selected, …}`
+  # skips the picker: the server checks too. The toolbar's image button
+  # (`:image_component`) is checked where it inserts.
+  defp media_allowed_for_target?(file_uuid, target)
+       when target in ["featured_image_uuid", "og_image_uuid", "component_dialog_image"],
+       do: file_of_kind?(file_uuid, "image")
 
   defp media_allowed_for_target?(_file_uuid, _target), do: true
 
@@ -3096,6 +3096,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       _ -> false
     end
   rescue
+    # Storage unreachable — don't block the editor over a type check.
     _ -> true
   end
 
@@ -3459,6 +3460,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp wrong_media_message("component_dialog_video"),
     do: gettext("That file isn't a video — pick a video file.")
 
+  defp wrong_media_message(target)
+       when target in [
+              "featured_image_uuid",
+              "og_image_uuid",
+              "component_dialog_image",
+              "image_component"
+            ],
+       do: gettext("That file isn't an image — pick an image.")
+
   defp wrong_media_message(_target), do: gettext("That file isn't audio — pick an audio file.")
 
   defp fallback(selected, default) do
@@ -3468,10 +3478,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
-  # What the picker should contain for a given slot. Only audio is narrowed:
-  # `media_allowed_for_target?/2` refuses nothing else, and the image fields
-  # are legitimately used for more than one kind of file — narrowing those
-  # would take away a choice rather than prevent a mistake.
+  # What the picker should contain for a given slot (and locks it to); the
+  # server refuses a file of another kind on its own
+  # (`media_allowed_for_target?/2`).
   defp media_filter_for_target("audio_uuid"), do: :audio
   defp media_filter_for_target("audio_component"), do: :audio
   defp media_filter_for_target("gallery"), do: :image
@@ -3479,8 +3488,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp media_filter_for_target("component_dialog_image"), do: :image
   defp media_filter_for_target("component_dialog_audio"), do: :audio
   # The featured and OpenGraph images (and an image inserted from the
-  # toolbar, which rides the featured target) are pictures: their pickers,
-  # and a media ID typed into them, take images only.
+  # toolbar, which rides the featured target) are pictures: their pickers
+  # take images only.
   defp media_filter_for_target("featured_image_uuid"), do: :image
   defp media_filter_for_target("og_image_uuid"), do: :image
   defp media_filter_for_target(_target), do: :all
@@ -3638,28 +3647,36 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
      |> open_component_dialog(dialog), false}
   end
 
-  defp apply_media_selection(socket, :image_component, file_ids) do
-    # Insert through Leaf's own command (CSP-safe, survives navigation)
-    # instead of a bespoke inline-script listener.
-    send_update(Leaf,
-      id: "content-editor",
-      action: :insert_markdown,
-      text: Helpers.image_component_markup(List.first(file_ids))
-    )
+  defp apply_media_selection(socket, :image_component, [file_uuid | _]) do
+    if file_of_kind?(file_uuid, "image") do
+      # Insert through Leaf's own command (CSP-safe, survives navigation)
+      # instead of a bespoke inline-script listener.
+      send_update(Leaf,
+        id: "content-editor",
+        action: :insert_markdown,
+        text: Helpers.image_component_markup(file_uuid)
+      )
 
-    {socket
-     |> close_media_selector()
-     |> put_flash(:info, gettext("Image component inserted")), false}
+      {socket
+       |> close_media_selector()
+       |> put_flash(:info, gettext("Image component inserted")), false}
+    else
+      {socket
+       |> close_media_selector()
+       |> put_flash(:error, wrong_media_message("image_component")), false}
+    end
   end
 
-  # The shared selector has no audio filter, so a Choose click could attach a
-  # PNG to the audio slot: the post page would render a dead <audio> and the
-  # feed an <enclosure type="audio/mpeg"> pointing at an image. Refuse rather
-  # than store it.
+  # A file of the wrong kind for its slot (`media_allowed_for_target?/2`): a
+  # PNG in the audio slot rendered a dead <audio> and an <enclosure
+  # type="audio/mpeg"> pointing at an image; a PDF as the featured or social
+  # image, a broken picture. Refused, with the kind the slot takes.
   defp apply_media_selection(socket, :wrong_type, _file_ids) do
+    message = wrong_media_message(socket.assigns[:media_selector_target])
+
     {socket
      |> close_media_selector()
-     |> put_flash(:error, gettext("That file isn't audio — pick an audio file.")), false}
+     |> put_flash(:error, message), false}
   end
 
   defp apply_media_selection(socket, :slot, file_ids) do

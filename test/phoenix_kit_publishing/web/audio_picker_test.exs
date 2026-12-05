@@ -19,6 +19,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.AudioPickerTest do
 
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKitPublishing.Test.MediaFixtures
 
   setup do
     slug = "audiopick-#{System.unique_integer([:positive])}"
@@ -68,5 +69,50 @@ defmodule PhoenixKit.Modules.Publishing.Web.AudioPickerTest do
 
     html = render(view)
     assert html =~ "isn&#39;t audio" or html =~ "isn't audio"
+  end
+
+  # Older cores ignore `lock_file_type`, and a forged `{:media_selected, …}`
+  # skips the picker altogether: the server checks the kind itself.
+  describe "a file of the wrong kind for an image slot" do
+    setup do
+      %{
+        pdf:
+          MediaFixtures.file!(%{
+            mime_type: "application/pdf",
+            file_type: "document",
+            ext: "pdf",
+            original_file_name: "doc.pdf"
+          }),
+        png: MediaFixtures.file!()
+      }
+    end
+
+    test "is refused for the featured and OpenGraph images", %{view: view, pdf: pdf, png: png} do
+      for field <- ["featured_image_uuid", "og_image_uuid"] do
+        render_click(view, "open_media_selector", %{"field" => field})
+        send(view.pid, {:media_selected, [pdf.uuid]})
+        html = render(view)
+
+        assert html =~ "isn&#39;t an image", field
+        refute html =~ "isn&#39;t audio", field
+        assert assigns_of(view).form[field] in [nil, ""], field
+
+        render_click(view, "open_media_selector", %{"field" => field})
+        send(view.pid, {:media_selected, [png.uuid]})
+        _ = render(view)
+        assert assigns_of(view).form[field] == png.uuid, field
+      end
+    end
+
+    test "is not inserted from the toolbar's image button", %{view: view, pdf: pdf} do
+      send(view.pid, {:leaf_insert_request, %{editor_id: "content-editor", type: :image}})
+      _ = render(view)
+      send(view.pid, {:media_selected, [pdf.uuid]})
+      html = render(view)
+
+      assert html =~ "isn&#39;t an image"
+      refute_push_event(view, "leaf-command:content-editor", %{action: "insert_markdown"})
+      refute assigns_of(view).inserting_image_component
+    end
   end
 end
