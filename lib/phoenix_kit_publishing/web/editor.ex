@@ -3169,7 +3169,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
-  defp component_toolbar_buttons do
+  @doc false
+  # `glyph`: the icon of a button folded into Leaf's "More" menus, one of
+  # Leaf's own icon names (it cannot draw the row's text glyphs there);
+  # without one every component showed the same generic icon.
+  @spec component_toolbar_buttons() :: [map()]
+  def component_toolbar_buttons do
     [
       %{
         id: "phk-edit",
@@ -3182,36 +3187,44 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       },
       %{
         id: "phk-headline",
+        glyph: "heading",
         title: gettext("Headline (wide)"),
         icon: toolbar_glyph("H")
       },
       %{
         id: "phk-showcase",
+        glyph: "image",
         title: gettext("Showcase band"),
         icon: toolbar_glyph("▤")
       },
       %{
         id: "phk-gallery",
+        glyph: "image",
         title: gettext("Gallery (helix)"),
         icon: toolbar_glyph("◍")
       },
       %{
         id: "phk-audio",
+        # Leaf has no audio icon (nor a way to show the row's ♪ there).
+        glyph: "squares-plus",
         title: gettext("Audio player"),
         icon: toolbar_glyph("♪")
       },
       %{
         id: "phk-note",
+        glyph: "callout",
         title: gettext("Author note"),
         icon: toolbar_glyph("†")
       },
       %{
         id: "phk-cta",
+        glyph: "link",
         title: gettext("Call to action"),
         icon: toolbar_glyph("▭")
       },
       %{
         id: "phk-embed",
+        glyph: "code-block",
         title: gettext("Live demo (iframe)"),
         icon: toolbar_glyph("▦")
       }

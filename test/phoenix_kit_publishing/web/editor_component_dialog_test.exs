@@ -56,6 +56,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
     render(view)
   end
 
+  # Folded into Leaf's "More" menu a button shows its `glyph`, else a
+  # generic icon: each component names one of Leaf's icons.
+  test "each folding component button names an icon for Leaf's More menu" do
+    known = ~w(heading image video callout link code-block table squares-plus)
+
+    for btn <- PhoenixKit.Modules.Publishing.Web.Editor.component_toolbar_buttons(),
+        Map.get(btn, :collapse) != false do
+      assert btn[:glyph] in known, btn.id
+    end
+  end
+
   describe "the video button" do
     test "opens the form instead of inserting an empty template", %{view: view} do
       html = open_video_dialog(view)
