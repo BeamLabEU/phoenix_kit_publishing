@@ -35,6 +35,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShowLiveTest do
     assert html =~ "Show Subject" || html =~ post[:slug]
   end
 
+  test "a timestamp post shows no empty Slug line", %{conn: conn} do
+    {:ok, group} =
+      Groups.add_group("PostShow TS #{System.unique_integer([:positive])}", mode: "timestamp")
+
+    {:ok, post} = Posts.create_post(group["slug"], %{title: "Dated"})
+
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}")
+
+    refute has_element?(view, "[data-post-slug]")
+  end
+
+  test "a slug post shows its slug", %{conn: conn, group: group, post: post} do
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}")
+
+    assert has_element?(view, "[data-post-slug] code", post[:slug])
+  end
+
   test "status badge renders translated 'Draft' label for draft posts", %{
     conn: conn,
     group: group,

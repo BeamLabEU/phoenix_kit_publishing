@@ -192,7 +192,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
           >
             <.icon name="hero-star-solid" class="w-3 h-3" /> {gettext("Featured")}
           </span>
-          <span class="text-sm text-base-content/60">
+          <span :if={@post.slug not in [nil, ""]} class="text-sm text-base-content/60" data-post-slug>
             {gettext("Slug")}: <code class="font-mono">{@post.slug}</code>
           </span>
         </div>
