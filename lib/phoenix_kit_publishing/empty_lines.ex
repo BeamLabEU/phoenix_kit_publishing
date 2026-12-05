@@ -274,12 +274,7 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
       tags
       |> Enum.flat_map(fn tag ->
         t = Regex.escape(to_string(tag))
-        re = Regex.compile!("<#{t}\\b#{@tag_attrs}/>|<#{t}\\b#{@tag_attrs}>.*?</#{t}>", "is")
-
-        re
-        |> Regex.scan(markdown, return: :index)
-        |> Enum.reject(fn [{start, _} | _] -> escaped?(markdown, start) end)
-        |> Enum.map(fn [range | _] -> balance_range(markdown, t, range) end)
+        tag_ranges(markdown, t)
       end)
       |> Enum.reject(fn {start, _len} ->
         Enum.any?(code_ranges, fn {cs, cl} -> start >= cs and start < cs + cl end)
@@ -307,35 +302,84 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
   defp restore(markdown, store),
     do: Enum.reduce(store, markdown, fn {token, raw}, md -> String.replace(md, token, raw) end)
 
-  # A tag inside a tag of the same name: the lazy match ends at the inner
-  # close; walk opens and closes until the depth is back to zero.
-  defp balance_range(markdown, t, {start, len} = range) do
-    re = Regex.compile!("<#{t}\\b|</#{t}\\s*>", "i")
-    rest = binary_part(markdown, start, byte_size(markdown) - start)
+  # Every unescaped `<Tag …/>` and every `<Tag …>` with the close that
+  # balances it (a tag inside a tag of the same name nests), found in one
+  # pass over the tag's opens and closes. An open no unescaped close
+  # balances runs to the first close after it, escaped or not (as a lazy
+  # `<Tag>.*?</Tag>` would); one with no close at all is no range. A lazy
+  # match per candidate rescanned the rest of the text for every open
+  # without a close: quadratic on a body of thousands of them.
+  defp tag_ranges(markdown, t) do
+    tokens =
+      "<#{t}\\b#{@tag_attrs}(/?)>|</#{t}\\s*>"
+      |> Regex.compile!("is")
+      |> Regex.scan(markdown, return: :index)
+      |> Enum.map(fn
+        [{at, len}, {_, 1}] -> {:self, at, len, escaped?(markdown, at)}
+        [{at, len}, _] -> {:open, at, len, escaped?(markdown, at)}
+        [{at, len}] -> {:close, at, len, escaped?(markdown, at)}
+      end)
 
-    re
-    |> Regex.scan(rest, return: :index)
-    |> Enum.map(&hd/1)
-    |> Enum.reject(fn {at, _l} -> escaped?(rest, at) end)
-    |> Enum.reduce_while(0, fn {at, l}, depth ->
-      depth = if binary_part(rest, at, 2) == "</", do: depth - 1, else: depth + 1
-      if depth == 0, do: {:halt, {:done, at + l}}, else: {:cont, depth}
-    end)
-    |> case do
-      {:done, stop} when stop > len -> {start, stop}
-      _ -> range
+    {ranges, unmatched} = pair_tokens(tokens)
+    ranges ++ run_to_next_close(unmatched, tokens)
+  end
+
+  defp pair_tokens(tokens) do
+    {ranges, stack} =
+      Enum.reduce(tokens, {[], []}, fn
+        {_kind, _at, _len, true}, acc ->
+          acc
+
+        # Its own range, and, as in Leaf, an open when same-name tags
+        # are balanced: it takes a close, which then closes nothing.
+        {:self, at, len, false}, {ranges, stack} ->
+          {[{at, len} | ranges], [:self | stack]}
+
+        {:open, at, _len, false}, {ranges, stack} ->
+          {ranges, [at | stack]}
+
+        {:close, _at, _len, false}, {ranges, [:self | stack]} ->
+          {ranges, stack}
+
+        {:close, at, len, false}, {ranges, [open | stack]} ->
+          {[{open, at + len - open} | ranges], stack}
+
+        {:close, _at, _len, false}, acc ->
+          acc
+      end)
+
+    {ranges, Enum.reject(stack, &(&1 == :self))}
+  end
+
+  defp run_to_next_close([], _tokens), do: []
+
+  defp run_to_next_close(opens, tokens) do
+    closes = for {:close, at, len, _} <- tokens, do: {at, at + len}
+    opens |> Enum.sort() |> next_close(closes, [])
+  end
+
+  defp next_close([], _closes, acc), do: acc
+  defp next_close(_opens, [], acc), do: acc
+
+  defp next_close([open | rest] = opens, [{at, stop} | more] = closes, acc) do
+    if at > open,
+      do: next_close(rest, closes, [{open, stop - open} | acc]),
+      else: next_close(opens, more, acc)
+  end
+
+  # A `<` after an odd number of backslashes is escaped text. Counted
+  # backwards from `at` only: rescanning the whole prefix per candidate made
+  # a body of thousands of escaped tags quadratic.
+  defp escaped?(markdown, at), do: rem(backslashes_before(markdown, at, 0), 2) == 1
+
+  defp backslashes_before(markdown, at, count) when at > 0 do
+    case :binary.at(markdown, at - 1) do
+      ?\\ -> backslashes_before(markdown, at - 1, count + 1)
+      _ -> count
     end
   end
 
-  # A `<` after an odd number of backslashes is escaped text.
-  defp escaped?(markdown, at) do
-    markdown
-    |> binary_part(0, at)
-    |> then(&Regex.run(~r/\\*\z/, &1))
-    |> hd()
-    |> byte_size()
-    |> rem(2) == 1
-  end
+  defp backslashes_before(_markdown, _at, count), do: count
 
   # The fenced code blocks, as {start, length} byte ranges: from the opening
   # fence line to the closing one (or the end of the text).
