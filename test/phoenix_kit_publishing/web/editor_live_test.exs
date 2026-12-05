@@ -75,6 +75,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       assert html =~ "<form"
     end
 
+    # The settings column draws every section alike: flat, the column's
+    # label style, a rule above (Social and Access were bordered cards).
+    test "the settings column's sections share one style", %{conn: conn, group: group} do
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Side"})
+
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope())
+        |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
+
+      assert has_element?(view, "#og-overrides.border-0.shadow-none summary.uppercase")
+      assert has_element?(view, "[data-access-panel].border-t h3.uppercase")
+      refute has_element?(view, "[data-access-panel].card")
+    end
+
     test "/:group/:post_uuid/edit loads an existing post", %{conn: conn, group: group} do
       {:ok, post} = Posts.create_post(group["slug"], %{title: "Editor Subject"})
 

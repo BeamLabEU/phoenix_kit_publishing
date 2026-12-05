@@ -278,26 +278,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   # Render
   # ===========================================================================
 
+  defp panel_class(:page), do: "card bg-base-100 shadow-lg"
+  defp panel_class(:section), do: "border-t border-base-200 pt-5"
+  defp panel_class(_card), do: "card bg-base-100 border border-base-300"
+
+  defp panel_body_class(:page), do: "card-body gap-3"
+  defp panel_body_class(:section), do: "flex flex-col gap-3"
+  defp panel_body_class(_card), do: "card-body gap-3 p-4"
+
+  defp panel_title_class(:page), do: "card-title text-lg"
+
+  defp panel_title_class(:section),
+    do: "text-xs font-semibold uppercase tracking-wide text-base-content/60"
+
+  defp panel_title_class(_card), do: "font-semibold"
+
   @impl true
   def render(assigns) do
     ~H"""
-    <%!-- `variant: :page` (a settings page, beside core's form_section
-      cards) takes their look; the default fits the editor's side column. --%>
+    <%!-- `variant`: `:page` (a settings page, beside core's form_section
+      cards) takes their look, `:section` the editor's settings column
+      (flat, its label style); `:card` is a bordered card. --%>
     <section
       id={@id}
-      class={
-        if @variant == :page,
-          do: "card bg-base-100 shadow-lg",
-          else: "card bg-base-100 border border-base-300"
-      }
+      class={panel_class(@variant)}
       data-access-panel
     >
-      <div class={if @variant == :page, do: "card-body gap-3", else: "card-body gap-3 p-4"}>
+      <div class={panel_body_class(@variant)}>
         <div class="flex items-center justify-between gap-2">
-          <h3 class={[
-            "flex items-center gap-2",
-            if(@variant == :page, do: "card-title text-lg", else: "font-semibold")
-          ]}>
+          <h3 class={["flex items-center gap-2", panel_title_class(@variant)]}>
             <.icon
               name={if @gates == [], do: "hero-lock-open", else: "hero-lock-closed"}
               class={if @variant == :page, do: "w-5 h-5", else: "w-4 h-4"}

@@ -3843,6 +3843,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     """
   end
 
+  # The settings column's collapsible sections (core's accordion) drawn
+  # flat, with the column's label style, like every other section there.
+  defp side_accordion_class,
+    do:
+      "border-0 bg-transparent shadow-none rounded-none [&>.collapse-content]:px-0 " <>
+        "[&>.collapse-content]:pb-0"
+
+  defp side_accordion_title_class,
+    do:
+      "px-0 py-1 min-h-0 after:!end-0 text-xs font-semibold uppercase tracking-wide " <>
+        "text-base-content/60"
+
   # The one label style of the settings column.
   attr :for, :string, default: nil
   attr :class, :string, default: nil
@@ -4242,7 +4254,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             size="xs"
             class={[
               "shadow-none",
-              !@has_pending_changes && "btn-success",
               @has_pending_changes && "btn-disabled pointer-events-none opacity-60"
             ]}
             aria-disabled={@has_pending_changes}
@@ -5484,7 +5495,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   OG plugin on, the image it generates. Collapsible cards,
                   one section, one gap between them. --%>
             <section class="space-y-3">
-              <.accordion id="og-overrides">
+              <.accordion
+                id="og-overrides"
+                class={side_accordion_class()}
+                title_class={side_accordion_title_class()}
+              >
                 <:title>
                   <span class="flex items-center gap-1.5">
                     <.icon name="hero-share" class="w-4 h-4 text-base-content/70" />
@@ -5631,6 +5646,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 :if={@og_module_active? and og_preview_url(@post, @current_language)}
                 id="og-generated-preview"
                 open
+                class={side_accordion_class()}
+                title_class={side_accordion_title_class()}
               >
                 <:title>
                   <span class="flex items-center gap-1.5">
@@ -5676,6 +5693,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           owner={{:post, @post[:uuid]}}
           scope={@phoenix_kit_current_scope}
           public_url={@full_public_url}
+          variant={:section}
         />
 
         <%!-- Clear translation: removes this language's row from the
