@@ -1,7 +1,7 @@
 defmodule PhoenixKitPublishing.MixProject do
   use Mix.Project
 
-  @version "0.21.0"
+  @version "0.22.0"
   @source_url "https://github.com/BeamLabEU/phoenix_kit_publishing"
 
   def project do
