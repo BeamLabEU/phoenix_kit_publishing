@@ -10,6 +10,7 @@ defmodule PhoenixKit.Modules.Publishing.SlugHelpers do
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.ListingCache
+  alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Slug
 
@@ -133,7 +134,7 @@ defmodule PhoenixKit.Modules.Publishing.SlugHelpers do
 
   def slug_truncated?(text, opts) when is_binary(text) do
     uncapped = slugify(text, Keyword.put(opts, :cap, false))
-    String.length(uncapped) > effective_max_slug_length()
+    Shared.codepoint_length(uncapped) > effective_max_slug_length()
   end
 
   def slug_truncated?(_text, _opts), do: false
@@ -147,11 +148,11 @@ defmodule PhoenixKit.Modules.Publishing.SlugHelpers do
   defp cap_length(slug) do
     max = effective_max_slug_length()
 
-    if String.length(slug) <= max do
+    if Shared.codepoint_length(slug) <= max do
       slug
     else
       slug
-      |> String.slice(0, max)
+      |> Shared.truncate_codepoints(max)
       |> String.replace(~r/-[^-]*$/, "")
       |> String.trim("-")
     end

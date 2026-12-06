@@ -452,7 +452,9 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
 
   defp clean_name_i18n_entry({lang, value})
        when (is_binary(lang) or is_atom(lang)) and is_binary(value) do
-    case value |> String.trim() |> String.slice(0, Constants.max_group_name_length()) do
+    case value
+         |> String.trim()
+         |> Shared.truncate_codepoints(Constants.max_group_name_length()) do
       "" -> []
       trimmed -> [{to_string(lang), trimmed}]
     end

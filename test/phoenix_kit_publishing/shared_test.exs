@@ -247,4 +247,34 @@ defmodule PhoenixKit.Modules.Publishing.SharedTest do
       assert function_exported?(Shared, :resolve_db_version, 2)
     end
   end
+
+  doctest Shared, only: [truncate_codepoints: 2]
+
+  describe "truncate_codepoints/2" do
+    test "a short string is returned as it is" do
+      assert Shared.truncate_codepoints("ok", 10) == "ok"
+      assert Shared.truncate_codepoints("", 0) == ""
+    end
+
+    # What `validate_length/3` counts since Ecto 3.15, and `varchar(n)`.
+    test "the result never holds more than max code points" do
+      for string <- ["e\u0301" |> String.duplicate(300), String.duplicate("👩‍💻", 100), "äöü"],
+          max <- [0, 1, 2, 5, 255] do
+        result = Shared.truncate_codepoints(string, max)
+        assert Shared.codepoint_length(result) <= max
+        assert String.starts_with?(string, result)
+      end
+    end
+
+    test "a grapheme that crosses max is dropped whole" do
+      # é as e + combining acute: two code points, one grapheme.
+      assert Shared.truncate_codepoints(String.duplicate("e\u0301", 3), 5) ==
+               String.duplicate("e\u0301", 2)
+    end
+
+    test "codepoint_length/1 counts code points" do
+      assert Shared.codepoint_length("e\u0301") == 2
+      assert String.length("e\u0301") == 1
+    end
+  end
 end

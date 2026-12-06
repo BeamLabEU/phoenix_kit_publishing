@@ -9,13 +9,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCSPTest do
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
 
-  # Older Leaf versions use the script nonce on both tags.
-  @compile {:no_warn_undefined, PhoenixKitWeb.CSP}
-  @leaf_style_nonce? Enum.any?(
-                       Leaf.__components__().leaf_editor.attrs,
-                       &(&1.name == :style_nonce)
-                     )
-
   setup do
     previous = Application.fetch_env(:phoenix_kit, :csp_nonce_assign_key)
 
@@ -48,14 +41,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCSPTest do
   end
 
   describe "with the host's nonces" do
-    if !Code.ensure_loaded?(PhoenixKitWeb.CSP) do
-      @describetag skip: "the installed core has no PhoenixKitWeb.CSP"
-    end
-
-    @nonces %{
-      "script" => ["script-n0nce"],
-      "style" => [if(@leaf_style_nonce?, do: "style-n0nce", else: "script-n0nce")]
-    }
+    @nonces %{"script" => ["script-n0nce"], "style" => ["style-n0nce"]}
 
     setup do
       Application.put_env(:phoenix_kit, :csp_nonce_assign_key, %{
@@ -100,8 +86,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCSPTest do
 
       assert leaf_nonces(html) == @nonces
       editor = leaf(html)
-      assert Enum.any?(LazyHTML.attribute(editor, "data-leaf-style")) == @leaf_style_nonce?
-      assert Enum.empty?(LazyHTML.attribute(editor, "style")) == @leaf_style_nonce?
+      # With a style nonce Leaf moves its inline `style="…"` to `data-leaf-style`.
+      assert Enum.any?(LazyHTML.attribute(editor, "data-leaf-style"))
+      assert Enum.empty?(LazyHTML.attribute(editor, "style"))
     end
   end
 

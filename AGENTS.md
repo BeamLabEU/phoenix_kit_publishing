@@ -11,9 +11,8 @@ the `PhoenixKit.Module` behaviour, so a host app gets it by adding the dependenc
 — no config, no route wiring. Public pages are served by a plain Phoenix
 controller (dead views); the admin side is LiveView.
 
-- **Depends on:** `phoenix_kit` `>= 3.5.0 and < 4.0.0` (Hex — floor 3.5.0, the
-  ecosystem-wide minimum core; the compound form keeps the ceiling open through
-  core 3.x), `phoenix_kit_ai` `~> 0.27`
+- **Depends on:** `phoenix_kit` `>= 3.11.0 and < 4.0.0` (Hex — floor 3.11.0;
+  the compound form keeps the ceiling open through core 3.x), `phoenix_kit_ai` `~> 0.27`
   (hard — it owns the `Translatable` adapter behaviour, the per-language Oban
   fan-out, the LLM call and `ai_multilang_tabs/1`; publishing contributes only
   the adapters and the editor wiring), `phoenix_kit_comments` `~> 0.5`
@@ -46,15 +45,21 @@ reorganizer's `ResourceSource`; `PublishingGroup.changeset/2` needs
 `PhoenixKit.Utils.Slug.put_slug/3`, and `Constants.to_site_wall/2` /
 `from_site_wall/3` need a core that parses an IANA time-zone id rather than
 reading it as offset 0 — under an older core every timestamp post is stamped
-and syndicated on UTC while the editor shows the site clock. Don't lower it.
+and syndicated on UTC while the editor shows the site clock (all 3.5). The
+module calls `PhoenixKitWeb.CSP` directly and implements the
+`file_access_guard/2` callback without a version check (both 3.10), and its
+settings tab carries the `metadata` core's Settings overview reads (3.11, which
+also requires Leaf 0.14). Don't lower it.
 
-The `leaf` requirement is `>= 0.10.1 and < 1.0.0`. The floor is load-bearing:
-the editor waits for correlated `{:leaf_flushed, …}` replies and needs
+The `leaf` requirement is `>= 0.14.0 and < 1.0.0`, the floor core 3.11
+requires. It is load-bearing on its own as well: the editor passes
+`style_nonce` (0.13.5) to `<.leaf_editor>`, whose declared attributes warn on
+an older Leaf; it waits for correlated `{:leaf_flushed, …}` replies and needs
 `:set_content` to baseline dirty state (both 0.5.1), and passes `tag_previews`
 and `media_url` (0.9.0). 0.10.0 began escaping typed text and got it wrong in
 ways this editor hits: text from `insert_markdown`, which the component toolbar
 uses, could arrive backslash-escaped, and text typed after a `[[…]]` link was
-dropped on save. Both are fixed in 0.10.1. Keep the ceiling open through later
+dropped on save; both are fixed in 0.10.1. Keep the ceiling open through later
 0.x minors; a three-segment `~>` previously held publishing a release behind in
 hosts resolving a newer Leaf alongside core. Hosts must update their Leaf JS
 bundle with the dependency too.
@@ -140,9 +145,8 @@ Deliberate non-features, so nobody adds them assuming they were missed.
 - **No file access control of its own.** A protected post's files are
   guarded through core's file access guard (`Publishing.file_access_guard/2`
   → `PostAccess.FileGuard`, the optional `PhoenixKit.Module` callback of
-  core 3.10+; its `@impl` is set only when the loaded core declares the
-  callback, so every core in range compiles it without a warning); on a core
-  without the guard (below 3.10) they are served to anyone holding their URL.
+  core 3.10+, below this module's floor). It guards kit routes only: a
+  public bucket's own URLs stay public.
 - **No media folders unless the host opts in.** Group media folders
   (`MediaFolders`) exist only once the host configures
   `:attachments_parent_folder`; post folders inside them only with
@@ -179,11 +183,11 @@ This repo's `precommit` alias also runs `deps.unlock --check-unused` and
 `precommit` that compiles and tests cleanly.
 
 The machine API (`lib/phoenix_kit_publishing/api/`) compiles only against a core
-that carries `PhoenixKit.API`, and the floor in `mix.exs` is core 3.5.0,
+that carries `PhoenixKit.API`, and the floor in `mix.exs` is core 3.11.0,
 so a host on an older core cannot resolve the package. Raise the floor, and the line
 under "Depends on", in the same change that starts using a newer core API. To run the
 suite against an unreleased core, point `PHOENIX_KIT_PATH` at a checkout, as above.
-Every core API the suite once probed for ships in 3.5.0, the floor, so `test_helper.exs`
+Every core API the suite once probed for ships in the floor, so `test_helper.exs`
 excludes nothing but `:integration`, and that only when the database cannot be reached.
 The test database name is hard-coded in
 `config/test.exs` as `phoenix_kit_publishing_test#{MIX_TEST_PARTITION}` (`PGDATABASE`
@@ -521,6 +525,13 @@ takes the dangerous tools away on every host (with that one warning) until `@mar
 
 ### Landmines
 
+- **A length cap must count code points.** Ecto 3.15's `validate_length/3`
+  counts code points by default, as a `varchar(n)` column does; `String.slice/3`
+  and `String.length/1` count graphemes, so a value with combining marks or
+  emoji sequences can pass a grapheme cap and still fail the save. Cap a value
+  that a `validate_length/3` or a column checks with
+  `Shared.truncate_codepoints/2` (and measure with `Shared.codepoint_length/1`).
+
 - **A stored body can hold Markdown backslash escapes.** From Leaf 0.10.0 the
   visual and hybrid surfaces write a typed `*`, `[`, `_`, `` ` `` or `<` as `\*`,
   `\[`, `\_`, `` \` `` and `\<`, and a line-start `# ` as `\# `. So body text
@@ -562,14 +573,15 @@ takes the dangerous tools away on every host (with that one warning) until `@mar
 ### Content-Security-Policy
 
 The module works under a host's nonce policy (`script-src 'self' 'nonce-…'`;
-core's `guides/content-security-policy.md`). Core's `PhoenixKitWeb.CSP` is
-newer than this module's core floor, so nothing here calls it directly:
+core's `guides/content-security-policy.md`). Templates read the nonce through
+`PhoenixKit.Modules.Publishing.Web.CSP`, a thin layer over core's
+`PhoenixKitWeb.CSP` (core 3.10, below the floor):
 
 - **An inline `<script>` / `<style>` rendered per request** (the public
   templates in `web/html.ex`: reading progress, heading rail, timeline rail,
   helix fallback, comment fetch, scrollbar and note-panel styles) takes the
-  nonce from `PhoenixKit.Modules.Publishing.Web.CSP` (feature-detected; `nil`
-  / `""` on an older core): `<script nonce={CSP.nonce(:script)}>`
+  nonce from `PhoenixKit.Modules.Publishing.Web.CSP` (`nil` / `""` when the
+  page has none): `<script nonce={CSP.nonce(:script)}>`
   in HEEx, `"<style#{CSP.attr(:style)}>"` in a string. The
   tag is written in the template and its text comes from a `*_js/0` /
   `*_css/0` function, so the tag is never part of a constant string.
@@ -588,12 +600,9 @@ newer than this module's core floor, so nothing here calls it directly:
   editor (`web/editor.ex`) is the module's one Leaf render; it passes
   `script_nonce={CSP.nonce(:script) || ""}` and
   `style_nonce={CSP.nonce(:style)}`.
-- **Render Leaf as `<.live_component module={Leaf}>`, not `<.leaf_editor>`.**
-  `style_nonce` is Leaf 0.13.5 and is not required (that floor would not
-  resolve with core 3.5 and 3.6): through the live component an older Leaf
-  ignores the assign without a warning and puts `script_nonce` on both tags.
-  `<.leaf_editor style_nonce={…}>` declares its attributes and warns on an
-  older Leaf, which fails `--warnings-as-errors`.
+- **Render Leaf through `<.leaf_editor>`**, whose declared attributes catch a
+  misspelt assign at compile time. `style_nonce` is Leaf 0.13.5, below the
+  0.14 floor.
 - With a style nonce Leaf moves its inline `style="…"` attributes to
   `data-leaf-style`, which its hook applies, so the Leaf JS the host serves
   must be as new as the package.
@@ -607,8 +616,7 @@ newer than this module's core floor, so nothing here calls it directly:
 without the nonce (the two cached-body files and the JSON-LD data block are
 its listed exemptions), on a Leaf render without both nonces and on an inline
 handler in `lib/`. `web/editor_csp_test.exs` in the same directory renders the
-post editor with two different nonces, first and connected render. Older Leaf versions use
-the script nonce on both tags. These tests skip on cores without CSP support. The module's
+post editor with two different nonces, first and connected render. The module's
 own inline `style="…"` attributes are not covered (the host keeps
 `style-src-attr 'unsafe-inline'`).
 
@@ -705,7 +713,13 @@ supplies the admin route tree, both compiled into routes at build time; settings
 persist through `PhoenixKit.Settings`; `permission_metadata/0` declares the
 permission that `Scope.has_module_access?/2` checks; `css_sources/0` returns
 `[:phoenix_kit_publishing]` so the installer adds the Tailwind `@source` without
-which Tailwind purges this module's classes.
+which Tailwind purges this module's classes. The settings tab's `metadata`
+(`description`, `keywords`, `search`) is what core's Settings overview lists
+and searches (core's `PhoenixKit.Dashboard.SettingsCatalog`); its labels are
+`gettext_noop` msgids the settings page shows, and its `:tab` values are the
+page's `?tab=` ids. A setting added to or renamed on the page goes into that
+list too; `web/settings_live_test.exs` fails on a label the page no longer
+shows.
 
 ### Data model
 
@@ -1004,7 +1018,7 @@ feature existed (re-record only for a deliberate change to a public page:
   OG image on the post's `:access_protected` flag). The guard applies to kit
   routes. A private bucket is required to protect the storage origin. Residual (accepted): a file another module
   shows publicly while a protected post also uses it is guarded too. `post_access/file_guard_test.exs`
-  (its end-to-end case runs core's own `AccessGuard`, in core since 3.10).
+  (its end-to-end case runs core's own `AccessGuard`).
 
 ## Database & migrations
 

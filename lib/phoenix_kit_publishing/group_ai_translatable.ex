@@ -39,6 +39,7 @@ defmodule PhoenixKitPublishing.GroupAITranslatable do
   alias PhoenixKit.Modules.Publishing.ActivityLog
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.PublishingGroup
+  alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.RepoHelper
 
   @resource_type "publishing_group"
@@ -90,7 +91,7 @@ defmodule PhoenixKitPublishing.GroupAITranslatable do
   defp translated_name(%{"name" => name}) when is_binary(name) do
     case String.trim(name) do
       "" -> nil
-      trimmed -> String.slice(trimmed, 0, Constants.max_group_name_length())
+      trimmed -> Shared.truncate_codepoints(trimmed, Constants.max_group_name_length())
     end
   end
 

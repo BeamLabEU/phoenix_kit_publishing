@@ -9,6 +9,7 @@ defmodule PhoenixKit.Modules.Publishing.SlugHelpersTest do
   use ExUnit.Case, async: true
 
   alias PhoenixKit.Modules.Publishing.Constants
+  alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SlugHelpers
 
   describe "slug length cap + truncation" do
@@ -31,6 +32,17 @@ defmodule PhoenixKit.Modules.Publishing.SlugHelpersTest do
       # Cyrillic transliteration EXPANDS (щ -> shch), so a long Russian title
       # also overflows — the exact reported scenario.
       assert SlugHelpers.slug_truncated?(String.duplicate("щ", 200), style: :transliterate)
+    end
+
+    # The cap counts code points, as `validate_length/3` does since Ecto 3.15:
+    # a conjoining-jamo syllable is one grapheme of two letters, so a grapheme
+    # cap kept twice the code points it promised.
+    test "the cap counts code points, not graphemes" do
+      title = String.duplicate("\u1100\u1161", 40)
+      slug = SlugHelpers.slugify(title, style: :unicode)
+
+      assert Shared.codepoint_length(slug) <= 60
+      assert SlugHelpers.slug_truncated?(title, style: :unicode)
     end
 
     test "slug_truncated? is false for short titles and nil" do

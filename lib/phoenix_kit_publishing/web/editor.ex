@@ -45,6 +45,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI, as: AI
+  import Leaf, only: [leaf_editor: 1]
 
   alias PhoenixKit.Modules.Publishing.Hashtags
   alias PhoenixKit.Modules.Publishing.Renderer
@@ -4061,11 +4062,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                       the media picker; these are the block components that
                       previously had to be typed out by hand.
 
-                      `<.live_component>` is what `<.leaf_editor>` renders,
-                      without declared attributes: an older Leaf ignores
-                      `style_nonce` here instead of warning. --%>
-                <.live_component
-                  module={Leaf}
+                      `script_nonce` / `style_nonce` put the page's CSP nonces
+                      on Leaf's own inline <script> and <style> (Web.CSP). --%>
+                <.leaf_editor
                   id="content-editor"
                   script_nonce={CSP.nonce(:script) || ""}
                   style_nonce={CSP.nonce(:style)}

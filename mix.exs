@@ -95,13 +95,16 @@ defmodule PhoenixKitPublishing.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour, Settings API, and core infrastructure.
-      # Floor 3.5.0, the ecosystem-wide minimum core; it carries everything this
-      # module compiles against (the machine API `PhoenixKit.API`,
-      # `Storage.ResourceFolders`, `TreePicker`, `PhoenixKitWeb.Actor`,
-      # `Activity.log/3`, the `file_references/0` and `expected_schema/0`
-      # callbacks). Compound form, so the ceiling stays open through every core
-      # 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.5.0 and < 4.0.0"),
+      # Floor 3.11.0: besides everything 3.5.0 brought (the machine API
+      # `PhoenixKit.API`, `Storage.ResourceFolders`, `TreePicker`,
+      # `PhoenixKitWeb.Actor`, `Activity.log/3`, the `file_references/0` and
+      # `expected_schema/0` callbacks) this module calls `PhoenixKitWeb.CSP`
+      # directly and implements the `file_access_guard/2` callback (both 3.10)
+      # unconditionally, and describes its settings page for the Settings
+      # overview (3.11), whose core also needs Leaf 0.14. Compound form, so the
+      # ceiling stays open through every core 3.x (see
+      # test/core_pin_conformance_test.exs).
+      pk_dep(:phoenix_kit, ">= 3.11.0 and < 4.0.0"),
       # PhoenixKitAI owns the generic AI-translation pipeline that this module's
       # `AITranslatable` adapter plugs into. 0.17 ships ai_multilang_tabs/1,
       # which the group editor imports directly.
@@ -118,10 +121,13 @@ defmodule PhoenixKitPublishing.MixProject do
       # what it renders and writes typed text back as text, and 0.10.1 is the
       # floor because of what that first cut got wrong here: `insert_markdown`,
       # which the component toolbar uses, could arrive backslash-escaped, and
-      # text typed after a `[[…]]` link was dropped on save.
+      # text typed after a `[[…]]` link was dropped on save. 0.14.0 is the floor
+      # now: it is what core 3.11 requires, and the editor passes `style_nonce`
+      # (0.13.5) to `<.leaf_editor>`, whose declared attributes would warn on an
+      # older Leaf.
       # Keep the ceiling open across later 0.x minors: a three-segment `~>`
       # would strand hosts resolving a newer Leaf alongside core.
-      {:leaf, ">= 0.10.1 and < 1.0.0"},
+      {:leaf, ">= 0.14.0 and < 1.0.0"},
 
       # LiveView for admin pages
       {:phoenix_live_view, "~> 1.0"},

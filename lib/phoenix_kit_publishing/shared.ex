@@ -13,6 +13,49 @@ defmodule PhoenixKit.Modules.Publishing.Shared do
   alias PhoenixKit.Users.Auth.Scope
 
   # ============================================================================
+  # Length caps
+  # ============================================================================
+
+  @doc """
+  `string` cut to at most `max` code points, at a grapheme boundary.
+
+  The cap that matches `validate_length/3` (which counts code points by
+  default since Ecto 3.15) and a PostgreSQL `varchar(n)` column. A grapheme
+  cap (`String.slice/3`) can keep more code points than that: a name or slug
+  with combining marks or emoji sequences would pass the cap and still fail
+  the save. A grapheme that would cross `max` is dropped whole, so no accent
+  is cut off its letter.
+
+  ## Examples
+
+      iex> PhoenixKit.Modules.Publishing.Shared.truncate_codepoints("hello", 3)
+      "hel"
+
+      iex> PhoenixKit.Modules.Publishing.Shared.truncate_codepoints("ae\u0301b", 2)
+      "a"
+  """
+  @spec truncate_codepoints(String.t(), non_neg_integer()) :: String.t()
+  def truncate_codepoints(string, max)
+      when is_binary(string) and is_integer(max) and max >= 0 and byte_size(string) <= max,
+      do: string
+
+  def truncate_codepoints(string, max) when is_binary(string) and is_integer(max) and max >= 0 do
+    string
+    |> String.graphemes()
+    |> Enum.reduce_while({[], 0}, fn grapheme, {kept, count} ->
+      count = count + length(String.codepoints(grapheme))
+      if count <= max, do: {:cont, {[grapheme | kept], count}}, else: {:halt, {kept, count}}
+    end)
+    |> elem(0)
+    |> Enum.reverse()
+    |> IO.iodata_to_binary()
+  end
+
+  @doc "The number of code points in `string`: the length `validate_length/3` counts."
+  @spec codepoint_length(String.t()) :: non_neg_integer()
+  def codepoint_length(string) when is_binary(string), do: length(String.codepoints(string))
+
+  # ============================================================================
   # Excerpt Sanitisation
   # ============================================================================
 

@@ -18,7 +18,8 @@ Or for local development:
 
 Then run `mix deps.get` and `mix phoenix_kit.install`. The module is auto-discovered by PhoenixKit at startup — no additional config needed. The installer also adds the necessary Tailwind CSS `@source` directive so all styles render correctly.
 
-The editor requires Leaf 0.10.1 or later (`>= 0.10.1 and < 1.0.0`). When
+The module requires `phoenix_kit` 3.11.0 or later and Leaf 0.14.0 or later
+(`>= 0.14.0 and < 1.0.0`, which core 3.11 also requires). When
 upgrading, update any vendored `leaf.js` bundle or CDN version alongside the
 dependency: language/version switches, Preview, version creation, and
 translation wait for Leaf's correlated flush replies, and the component
@@ -379,8 +380,7 @@ render signed kit URLs. For confidential files, use private bucket storage
 as well. Anyone with a direct public bucket URL can still fetch the object.
 A live public publishing post that uses the same file keeps it public.
 The guard cannot see usage in other modules, so use separate copies when
-sharing a file with a public page outside Publishing. On older core versions,
-the kit file route does not enforce post access rules.
+sharing a file with a public page outside Publishing.
 
 ## Public pages at the site root
 
@@ -678,7 +678,7 @@ REST, `/mcp/admin` over MCP): an AI agent, a script or an integration can read
 and edit groups, posts, versions, translations and categories the way an admin
 does in the editor. Core owns keys, scopes, rate limits, validation and the
 confirmation flow; this module declares the tools and the data rules. It needs
-`phoenix_kit` 3.5.0 or later, the floor the module as a whole requires. The tools appear only while
+`phoenix_kit` 3.11.0 or later, the floor the module as a whole requires. The tools appear only while
 Publishing is enabled.
 
 **Enable it.** Switch on `api_admin_enabled` and create a key in
