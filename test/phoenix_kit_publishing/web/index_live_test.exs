@@ -56,7 +56,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
       |> put_test_scope(fake_scope())
       |> live("/admin/publishing")
 
-    assert has_element?(view, "[data-public-disabled] button[disabled]", "Public")
+    assert has_element?(
+             view,
+             "[data-public-disabled] button[aria-disabled=true][tabindex=\"-1\"]",
+             "Public"
+           )
+
     # The reason as a native tooltip too (a disabled button gets no hover).
     assert has_element?(view, "[data-public-disabled][title='Nothing published yet']")
     refute has_element?(view, "a[href$='/#{group["slug"]}']", "Public")

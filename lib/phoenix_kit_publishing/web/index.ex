@@ -497,7 +497,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
             <% end %>
           </div>
         <% else %>
-          <div class="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <%!-- auto-rows-fr: every row as tall as the tallest, so the ghost
+                "Create" card is a card's size even alone on its row. --%>
+          <div class="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 md:auto-rows-fr">
             <%= for insight <- @dashboard_insights do %>
               <div class={"card bg-base-100 shadow-sm border transition h-full #{if @view_mode == "trashed", do: "border-dashed border-base-300 bg-base-200/40", else: "border-base-200 hover:border-primary/60"}"}>
                 <div class="card-body p-3 sm:p-6 space-y-1.5 sm:space-y-4 h-full flex flex-col">
@@ -640,18 +642,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         <%!-- Same place in every card's row: disabled until a
                               post is published, with the reason as its hint --%>
                         <span
-                          class="tooltip flex-1 sm:flex-none min-w-0"
+                          class="tooltip inline-flex flex-1 sm:flex-none min-w-0"
                           data-tip={gettext("Nothing published yet")}
                           title={gettext("Nothing published yet")}
                           tabindex="0"
                           data-public-disabled
                         >
+                          <%!-- Not `disabled`: daisyUI's disabled button drops the
+                                outline border and fills it, so it read smaller
+                                than its row. Same outline button, faded and
+                                inert, the reason in the tooltip. --%>
                           <.button
                             type="button"
                             variant="outline"
                             size="xs"
-                            class="w-full min-w-0"
-                            disabled
+                            class="w-full min-w-0 opacity-40 cursor-not-allowed pointer-events-none"
+                            aria-disabled="true"
+                            tabindex="-1"
                             aria-label={gettext("View public site (nothing published yet)")}
                           >
                             <.icon name="hero-eye" class="w-4 h-4 sm:mr-1" />
