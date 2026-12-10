@@ -434,7 +434,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
       %{
         code: lang,
         short_code: String.upcase(lang),
-        name: if(info, do: info.name, else: lang),
+        name: LanguageHelpers.display_name(info, alongside: language_codes) || lang,
         exists: true
       }
     end)

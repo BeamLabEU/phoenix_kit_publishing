@@ -35,7 +35,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     default_language = LanguageHelpers.get_primary_language()
 
     # Get language names for display
-    current_language_name = if lang_info, do: lang_info.name, else: String.upcase(language_code)
+    current_language_name =
+      LanguageHelpers.display_name(lang_info) || String.upcase(language_code)
+
     default_language_name = get_language_name(default_language)
 
     socket
@@ -53,14 +55,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   end
 
   @doc """
-  Gets the language name for a language code.
+  The name to show for a language code (`LanguageHelpers.display_name/2`;
+  options as there), or the code upcased when no language has it.
   """
-  @spec get_language_name(String.t()) :: String.t()
-  def get_language_name(language_code) do
-    case Publishing.get_language_info(language_code) do
-      %{name: name} -> name
-      _ -> String.upcase(language_code)
-    end
+  @spec get_language_name(String.t(), keyword()) :: String.t()
+  def get_language_name(language_code, opts \\ []) do
+    LanguageHelpers.display_name(language_code, opts) || String.upcase(language_code)
   end
 
   @doc """
@@ -75,7 +75,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
         ""
 
       count <= 3 ->
-        Enum.map_join(language_codes, ", ", &get_language_name/1)
+        Enum.map_join(language_codes, ", ", &get_language_name(&1, alongside: language_codes))
 
       true ->
         "#{count} languages"
@@ -122,7 +122,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
       %{
         code: lang_code,
         display_code: display_code,
-        name: if(lang_info, do: lang_info.name, else: lang_code),
+        name: LanguageHelpers.display_name(lang_info, alongside: all_languages) || lang_code,
         flag: if(lang_info, do: lang_info.flag, else: ""),
         status: status,
         exists: content_exists,

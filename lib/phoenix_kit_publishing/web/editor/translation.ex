@@ -361,8 +361,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
   defp translation_success_socket(socket, target_languages) do
     lang_names =
       Enum.map_join(target_languages, ", ", fn code ->
-        info = Publishing.get_language_info(code)
-        if info, do: info.name, else: code
+        LanguageHelpers.display_name(code, alongside: target_languages) || code
       end)
 
     socket
@@ -564,10 +563,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
   end
 
   defp get_language_display_name(lang_code) do
-    case Publishing.get_language_info(lang_code) do
-      %{name: name} -> name
-      _ -> String.upcase(lang_code)
-    end
+    LanguageHelpers.display_name(lang_code) || String.upcase(lang_code)
   end
 
   defp get_existing_translation_languages(socket, target_languages) do
@@ -579,8 +575,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
 
   defp format_language_names(language_codes) do
     Enum.map_join(language_codes, ", ", fn code ->
-      info = Publishing.get_language_info(code)
-      if info, do: info.name, else: code
+      LanguageHelpers.display_name(code, alongside: language_codes) || code
     end)
   end
 

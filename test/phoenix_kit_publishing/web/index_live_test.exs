@@ -9,8 +9,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
 
   use PhoenixKitPublishing.LiveCase
 
+  alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
+  alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Settings
@@ -365,6 +367,72 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
       assert html =~ "No publishing groups yet"
       assert html =~ ~s|/admin/publishing/new-group"|
       refute html =~ ~s|phx-value-tab="trashed"|
+    end
+  end
+
+  # The group card's "Languages used" pills name each language as core's
+  # Languages.display_name/2 does: no region while it is the only enabled
+  # variant of its language. An older core keeps the full name.
+  describe "the Languages used pills" do
+    defp enable_languages(codes) do
+      languages =
+        codes
+        |> Enum.with_index()
+        |> Enum.map(fn {code, i} ->
+          %{"code" => code, "is_default" => i == 0, "is_enabled" => true, "position" => i}
+        end)
+
+      {:ok, _} = Settings.update_json_setting("languages_config", %{"languages" => languages})
+    end
+
+    defp pills_html(conn, translations) do
+      {:ok, group} =
+        Groups.add_group("Index Langs #{System.unique_integer([:positive])}", mode: "slug")
+
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Languages"})
+
+      for code <- translations do
+        {:ok, _} = Publishing.add_language_to_post(group["slug"], post.uuid, code, 1)
+      end
+
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope())
+        |> live("/admin/publishing")
+
+      view |> element("#languages-#{group["slug"]}") |> render()
+    end
+
+    test "one variant of a language shows without its region", %{conn: conn} do
+      enable_languages(["en-US", "de-DE"])
+      html = pills_html(conn, ["de-DE"])
+
+      if LanguageHelpers.core_display_name?() do
+        assert html =~ "English"
+        refute html =~ "English (United States)"
+        assert html =~ "German"
+        refute html =~ "German (Germany)"
+      else
+        assert html =~ "English (United States)"
+        assert html =~ "German (Germany)"
+      end
+    end
+
+    test "two enabled variants keep their regions", %{conn: conn} do
+      enable_languages(["en-US", "en-GB"])
+      html = pills_html(conn, ["en-GB"])
+
+      assert html =~ "English (United States)"
+      assert html =~ "English (United Kingdom)"
+    end
+
+    test "the always-show-region setting keeps the region", %{conn: conn} do
+      enable_languages(["en-US", "de-DE"])
+      {:ok, _} = Settings.update_boolean_setting("languages_always_show_region", true)
+      html = pills_html(conn, ["de-DE"])
+
+      assert html =~ "English (United States)"
+      assert html =~ "German (Germany)"
     end
   end
 end
