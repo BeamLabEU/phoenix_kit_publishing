@@ -443,7 +443,7 @@ msgstr "Не вдалося відновити цей допис."
 msgid "Couldn't save this post."
 msgstr "Не вдалося зберегти цей допис."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:383
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:382
 #, elixir-autogen, elixir-format
 msgid "Couldn't start the translation job."
 msgstr "Не вдалося запустити завдання перекладу."
@@ -470,8 +470,8 @@ msgid "Create Post"
 msgstr "Створити допис"
 
 #: lib/phoenix_kit_publishing/web/index.ex:460
-#: lib/phoenix_kit_publishing/web/index.ex:723
-#: lib/phoenix_kit_publishing/web/index.ex:729
+#: lib/phoenix_kit_publishing/web/index.ex:730
+#: lib/phoenix_kit_publishing/web/index.ex:736
 #: lib/phoenix_kit_publishing/web/new.ex:577
 #, elixir-autogen, elixir-format
 msgid "Create Publishing Group"
@@ -590,14 +590,14 @@ msgstr "За замовчуванням — заголовок допису"
 msgid "Define your own content type and item names."
 msgstr "Визначте власний тип вмісту та назви елементів."
 
-#: lib/phoenix_kit_publishing/web/index.ex:698
-#: lib/phoenix_kit_publishing/web/index.ex:709
+#: lib/phoenix_kit_publishing/web/index.ex:705
+#: lib/phoenix_kit_publishing/web/index.ex:716
 #, elixir-autogen, elixir-format
 msgid "Delete Forever"
 msgstr "Видалити остаточно"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:614
-#: lib/phoenix_kit_publishing/web/index.ex:697
+#: lib/phoenix_kit_publishing/web/index.ex:704
 #, elixir-autogen, elixir-format
 msgid "Deleting…"
 msgstr "Видалення…"
@@ -987,12 +987,12 @@ msgstr "Продовжити редагування"
 msgid "Languages"
 msgstr "Мови"
 
-#: lib/phoenix_kit_publishing/web/index.ex:570
+#: lib/phoenix_kit_publishing/web/index.ex:572
 #, elixir-autogen, elixir-format
 msgid "Languages used"
 msgstr "Використані мови"
 
-#: lib/phoenix_kit_publishing/web/index.ex:522
+#: lib/phoenix_kit_publishing/web/index.ex:524
 #, elixir-autogen, elixir-format
 msgid "Last published"
 msgstr "Остання публікація"
@@ -1076,7 +1076,7 @@ msgstr "Кеш у пам'яті вимкнено. Сторінки зі спис
 msgid "Mode"
 msgstr "Режим"
 
-#: lib/phoenix_kit_publishing/web/index.ex:671
+#: lib/phoenix_kit_publishing/web/index.ex:678
 #, elixir-autogen, elixir-format
 msgid "Move this group to trash?"
 msgstr "Перемістити цю групу в кошик?"
@@ -1086,8 +1086,8 @@ msgstr "Перемістити цю групу в кошик?"
 msgid "Move this post to trash?"
 msgstr "Перемістити цей допис у кошик?"
 
-#: lib/phoenix_kit_publishing/web/index.ex:672
-#: lib/phoenix_kit_publishing/web/index.ex:673
+#: lib/phoenix_kit_publishing/web/index.ex:679
+#: lib/phoenix_kit_publishing/web/index.ex:680
 #: lib/phoenix_kit_publishing/web/listing.ex:1855
 #, elixir-autogen, elixir-format
 msgid "Move to trash"
@@ -1138,7 +1138,7 @@ msgstr "Допис не вказано"
 msgid "No posts found"
 msgstr "Дописів не знайдено"
 
-#: lib/phoenix_kit_publishing/web/index.ex:526
+#: lib/phoenix_kit_publishing/web/index.ex:528
 #, elixir-autogen, elixir-format
 msgid "No published posts yet"
 msgstr "Опублікованих дописів ще немає"
@@ -1159,7 +1159,7 @@ msgid "No publishing groups yet"
 msgstr "Груп публікацій ще немає"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:558
-#: lib/phoenix_kit_publishing/web/index.ex:584
+#: lib/phoenix_kit_publishing/web/index.ex:586
 #, elixir-autogen, elixir-format
 msgid "None"
 msgstr "Немає"
@@ -1246,8 +1246,8 @@ msgid "Only lowercase letters (a-z), numbers (0-9), and hyphens (-) are allowed.
 msgstr "Дозволено лише малі латинські літери (a-z), цифри (0-9) і дефіси (-). Не може починатися чи закінчуватися дефісом."
 
 #: lib/phoenix_kit_publishing/web/html.ex:2562
-#: lib/phoenix_kit_publishing/web/index.ex:596
-#: lib/phoenix_kit_publishing/web/index.ex:602
+#: lib/phoenix_kit_publishing/web/index.ex:598
+#: lib/phoenix_kit_publishing/web/index.ex:604
 #, elixir-autogen, elixir-format
 msgid "Open"
 msgstr "Відкрити"
@@ -1272,7 +1272,7 @@ msgstr "Перевизначте, як виглядатиме цей допис,
 msgid "Per-translation URLs are always exposed on the conn under :phoenix_kit_publishing_translations — your host layout can read them whether the in-page switcher is enabled or not."
 msgstr "URL для кожного перекладу завжди доступні в conn під ключем :phoenix_kit_publishing_translations — макет вашого сайту може їх читати незалежно від того, чи ввімкнено перемикач на сторінці."
 
-#: lib/phoenix_kit_publishing/web/index.ex:703
+#: lib/phoenix_kit_publishing/web/index.ex:710
 #, elixir-autogen, elixir-format
 msgid "Permanently delete this group and all its posts? This cannot be undone."
 msgstr "Остаточно видалити цю групу та всі її дописи? Цю дію не можна скасувати."
@@ -1288,19 +1288,19 @@ msgid "Please provide a valid group name."
 msgstr "Укажіть коректну назву групи."
 
 #: lib/phoenix_kit_publishing/web/editor/translation.ex:243
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:672
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:667
 #, elixir-autogen, elixir-format
 msgid "Please save the post first before translating"
 msgstr "Збережіть допис, перш ніж перекладати"
 
 #: lib/phoenix_kit_publishing/web/editor/translation.ex:248
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:677
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:672
 #, elixir-autogen, elixir-format
 msgid "Please select an AI endpoint"
 msgstr "Виберіть кінцеву точку ШІ"
 
 #: lib/phoenix_kit_publishing/web/editor/translation.ex:252
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:681
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:676
 #, elixir-autogen, elixir-format
 msgid "Please select an AI prompt"
 msgstr "Виберіть промпт ШІ"
@@ -1355,7 +1355,7 @@ msgid "Post title"
 msgstr "Заголовок допису"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:551
-#: lib/phoenix_kit_publishing/web/index.ex:542
+#: lib/phoenix_kit_publishing/web/index.ex:544
 #: lib/phoenix_kit_publishing/web/settings.ex:1206
 #, elixir-autogen, elixir-format
 msgid "Posts"
@@ -1384,8 +1384,8 @@ msgstr "Помилка попереднього перегляду"
 msgid "Preview Mode"
 msgstr "Режим попереднього перегляду"
 
-#: lib/phoenix_kit_publishing/web/index.ex:636
-#: lib/phoenix_kit_publishing/web/index.ex:658
+#: lib/phoenix_kit_publishing/web/index.ex:638
+#: lib/phoenix_kit_publishing/web/index.ex:665
 #: lib/phoenix_kit_publishing/web/listing.ex:1448
 #, elixir-autogen, elixir-format
 msgid "Public"
@@ -1407,7 +1407,7 @@ msgstr "Дата й час публікації (UTC)"
 #: lib/phoenix_kit_publishing/web/editor.ex:2491
 #: lib/phoenix_kit_publishing/web/editor.ex:3161
 #: lib/phoenix_kit_publishing/web/editor.ex:3166
-#: lib/phoenix_kit_publishing/web/index.ex:550
+#: lib/phoenix_kit_publishing/web/index.ex:552
 #: lib/phoenix_kit_publishing/web/listing.ex:1172
 #: lib/phoenix_kit_publishing/web/listing.ex:1240
 #: lib/phoenix_kit_publishing/web/post_show.ex:157
@@ -1563,14 +1563,14 @@ msgstr "Виводити перемикач мови на сторінках с�
 msgid "Resource not found"
 msgstr "Ресурс не знайдено"
 
-#: lib/phoenix_kit_publishing/web/index.ex:684
-#: lib/phoenix_kit_publishing/web/index.ex:690
+#: lib/phoenix_kit_publishing/web/index.ex:691
+#: lib/phoenix_kit_publishing/web/index.ex:697
 #: lib/phoenix_kit_publishing/web/listing.ex:1780
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "Відновити"
 
-#: lib/phoenix_kit_publishing/web/index.ex:683
+#: lib/phoenix_kit_publishing/web/index.ex:690
 #: lib/phoenix_kit_publishing/web/listing.ex:1772
 #, elixir-autogen, elixir-format
 msgid "Restoring…"
@@ -1636,8 +1636,8 @@ msgstr "вер."
 msgid "September"
 msgstr "вересня"
 
-#: lib/phoenix_kit_publishing/web/index.ex:607
-#: lib/phoenix_kit_publishing/web/index.ex:613
+#: lib/phoenix_kit_publishing/web/index.ex:609
+#: lib/phoenix_kit_publishing/web/index.ex:615
 #: lib/phoenix_kit_publishing/web/listing.ex:1478
 #: lib/phoenix_kit_publishing/web/listing.ex:1479
 #: lib/phoenix_kit_publishing/web/listing.ex:1482
@@ -1660,7 +1660,7 @@ msgstr "Однина"
 #: lib/phoenix_kit_publishing/web/categories_live.ex:653
 #: lib/phoenix_kit_publishing/web/edit.ex:506
 #: lib/phoenix_kit_publishing/web/editor.ex:5104
-#: lib/phoenix_kit_publishing/web/index.ex:519
+#: lib/phoenix_kit_publishing/web/index.ex:521
 #: lib/phoenix_kit_publishing/web/post_show.ex:196
 #, elixir-autogen, elixir-format
 msgid "Slug"
@@ -1704,7 +1704,7 @@ msgid "Slug taken"
 msgstr "Slug зайнято"
 
 #: lib/phoenix_kit_publishing/web/edit.ex:529
-#: lib/phoenix_kit_publishing/web/index.ex:532
+#: lib/phoenix_kit_publishing/web/index.ex:534
 #: lib/phoenix_kit_publishing/web/new.ex:551
 #: lib/phoenix_kit_publishing/web/post_show.ex:166
 #, elixir-autogen, elixir-format
@@ -1803,17 +1803,17 @@ msgstr "Slug «%{slug}» уже використовує інший допис �
 msgid "The slug is used in URLs for this group's public pages."
 msgstr "Slug використовується в URL публічних сторінок цієї групи."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:416
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:415
 #, elixir-autogen, elixir-format
 msgid "The source has no body content — only the title will be translated."
 msgstr "У джерелі немає основного тексту — буде перекладено лише заголовок."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:409
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:408
 #, elixir-autogen, elixir-format
 msgid "The source has no title or content — the translations will be empty."
 msgstr "У джерелі немає ні заголовка, ні вмісту — переклади будуть порожніми."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:423
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:422
 #, elixir-autogen, elixir-format
 msgid "The source has no title — only the body content will be translated."
 msgstr "У джерелі немає заголовка — буде перекладено лише основний текст."
@@ -1869,7 +1869,7 @@ msgstr "Цей slug зарезервовано, оскільки це код м�
 msgid "This translation is currently locked by another editor"
 msgstr "Цей переклад зараз заблоковано іншим редактором"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:440
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:439
 #, elixir-autogen, elixir-format
 msgid "This will overwrite existing content in: %{languages}"
 msgstr "Буде перезаписано наявний вміст для мов: %{languages}"
@@ -1880,7 +1880,7 @@ msgid "This will translate the %{source} content to %{target}, overwriting any e
 msgstr "Вміст буде перекладено з %{source} на %{target}, а весь наявний вміст буде перезаписано."
 
 #: lib/phoenix_kit_publishing/web/edit.ex:531
-#: lib/phoenix_kit_publishing/web/index.ex:534
+#: lib/phoenix_kit_publishing/web/index.ex:536
 #: lib/phoenix_kit_publishing/web/new.ex:526
 #: lib/phoenix_kit_publishing/web/post_show.ex:167
 #, elixir-autogen, elixir-format
@@ -1964,7 +1964,7 @@ msgstr "Переклад створено й збережено"
 msgid "Translation in progress"
 msgstr "Виконується переклад"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:372
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:371
 #, elixir-autogen, elixir-format
 msgid "Translation job enqueued for: %{languages}"
 msgstr "Завдання перекладу поставлено в чергу для: %{languages}"
@@ -1985,7 +1985,7 @@ msgstr "Транслітерація — privet"
 msgid "Trash"
 msgstr "Кошик"
 
-#: lib/phoenix_kit_publishing/web/index.ex:738
+#: lib/phoenix_kit_publishing/web/index.ex:745
 #: lib/phoenix_kit_publishing/web/listing.ex:1276
 #, elixir-autogen, elixir-format
 msgid "Trash is empty"
@@ -1997,7 +1997,7 @@ msgstr "Кошик порожній"
 msgid "Trashed"
 msgstr "У кошику"
 
-#: lib/phoenix_kit_publishing/web/index.ex:667
+#: lib/phoenix_kit_publishing/web/index.ex:674
 #: lib/phoenix_kit_publishing/web/listing.ex:1852
 #, elixir-autogen, elixir-format
 msgid "Trashing…"
@@ -2172,7 +2172,7 @@ msgstr "Версії"
 msgid "View Public"
 msgstr "Переглянути на сайті"
 
-#: lib/phoenix_kit_publishing/web/index.ex:633
+#: lib/phoenix_kit_publishing/web/index.ex:635
 #: lib/phoenix_kit_publishing/web/listing.ex:1443
 #: lib/phoenix_kit_publishing/web/listing.ex:1444
 #, elixir-autogen, elixir-format
@@ -4194,8 +4194,8 @@ msgstr "Вкажіть шістнадцятковий колір, наприкл
 msgid "A timestamp group can later switch to readable slug URLs (\"Readable URLs\" in its settings; old date URLs redirect). That switch is one way, and a slug group stays slug."
 msgstr "Групу з мітками часу згодом можна перевести на читабельні URL зі слагом («Читабельні URL» у її налаштуваннях; старі URL з датою перенаправляються). Цей перехід незворотний, а група зі слагами такою й лишається."
 
-#: lib/phoenix_kit_publishing/web/index.ex:644
-#: lib/phoenix_kit_publishing/web/index.ex:645
+#: lib/phoenix_kit_publishing/web/index.ex:646
+#: lib/phoenix_kit_publishing/web/index.ex:647
 #, elixir-autogen, elixir-format
 msgid "Nothing published yet"
 msgstr "Поки нічого не опубліковано"
@@ -4215,7 +4215,7 @@ msgstr "Хто показує"
 msgid "Version label"
 msgstr "Мітка версії"
 
-#: lib/phoenix_kit_publishing/web/index.ex:655
+#: lib/phoenix_kit_publishing/web/index.ex:662
 #, elixir-autogen, elixir-format
 msgid "View public site (nothing published yet)"
 msgstr "Відкрити публічний сайт (поки нічого не опубліковано)"
@@ -4612,12 +4612,12 @@ msgstr "Пароль може містити не більше 72 байтів (
 msgid "This group has no default rules yet: add one first. Applying none would make every post public."
 msgstr "Ця група ще не має правил за замовчуванням: спершу додайте одне. Застосування порожнього набору зробило б усі публікації відкритими."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:555
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:554
 #, elixir-autogen, elixir-format
 msgid "%{language} (source) is being edited by %{user} right now. Their editing pauses while the translation runs."
 msgstr "%{language} (джерело) зараз редагує %{user}. На час перекладу редагування призупиниться."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:459
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:458
 #, elixir-autogen, elixir-format
 msgid "%{language} is being edited by %{user} right now. Their editing pauses while the translation runs, and the translation replaces their text."
 msgstr "%{language} зараз редагує %{user}. На час перекладу редагування призупиниться, а переклад замінить текст."

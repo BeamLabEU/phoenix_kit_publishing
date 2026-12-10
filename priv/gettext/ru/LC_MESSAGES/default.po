@@ -443,7 +443,7 @@ msgstr "Не удалось восстановить эту запись."
 msgid "Couldn't save this post."
 msgstr "Не удалось сохранить эту запись."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:383
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:382
 #, elixir-autogen, elixir-format
 msgid "Couldn't start the translation job."
 msgstr "Не удалось запустить задачу перевода."
@@ -470,8 +470,8 @@ msgid "Create Post"
 msgstr "Создать запись"
 
 #: lib/phoenix_kit_publishing/web/index.ex:460
-#: lib/phoenix_kit_publishing/web/index.ex:723
-#: lib/phoenix_kit_publishing/web/index.ex:729
+#: lib/phoenix_kit_publishing/web/index.ex:730
+#: lib/phoenix_kit_publishing/web/index.ex:736
 #: lib/phoenix_kit_publishing/web/new.ex:577
 #, elixir-autogen, elixir-format
 msgid "Create Publishing Group"
@@ -590,14 +590,14 @@ msgstr "По умолчанию — заголовок записи"
 msgid "Define your own content type and item names."
 msgstr "Задайте свой тип контента и названия элементов."
 
-#: lib/phoenix_kit_publishing/web/index.ex:698
-#: lib/phoenix_kit_publishing/web/index.ex:709
+#: lib/phoenix_kit_publishing/web/index.ex:705
+#: lib/phoenix_kit_publishing/web/index.ex:716
 #, elixir-autogen, elixir-format
 msgid "Delete Forever"
 msgstr "Удалить навсегда"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:614
-#: lib/phoenix_kit_publishing/web/index.ex:697
+#: lib/phoenix_kit_publishing/web/index.ex:704
 #, elixir-autogen, elixir-format
 msgid "Deleting…"
 msgstr "Удаление…"
@@ -987,12 +987,12 @@ msgstr "Продолжить редактирование"
 msgid "Languages"
 msgstr "Языки"
 
-#: lib/phoenix_kit_publishing/web/index.ex:570
+#: lib/phoenix_kit_publishing/web/index.ex:572
 #, elixir-autogen, elixir-format
 msgid "Languages used"
 msgstr "Используемые языки"
 
-#: lib/phoenix_kit_publishing/web/index.ex:522
+#: lib/phoenix_kit_publishing/web/index.ex:524
 #, elixir-autogen, elixir-format
 msgid "Last published"
 msgstr "Последняя публикация"
@@ -1076,7 +1076,7 @@ msgstr "Кэш в памяти отключён. Страницы со спис�
 msgid "Mode"
 msgstr "Режим"
 
-#: lib/phoenix_kit_publishing/web/index.ex:671
+#: lib/phoenix_kit_publishing/web/index.ex:678
 #, elixir-autogen, elixir-format
 msgid "Move this group to trash?"
 msgstr "Переместить эту группу в корзину?"
@@ -1086,8 +1086,8 @@ msgstr "Переместить эту группу в корзину?"
 msgid "Move this post to trash?"
 msgstr "Переместить эту запись в корзину?"
 
-#: lib/phoenix_kit_publishing/web/index.ex:672
-#: lib/phoenix_kit_publishing/web/index.ex:673
+#: lib/phoenix_kit_publishing/web/index.ex:679
+#: lib/phoenix_kit_publishing/web/index.ex:680
 #: lib/phoenix_kit_publishing/web/listing.ex:1855
 #, elixir-autogen, elixir-format
 msgid "Move to trash"
@@ -1138,7 +1138,7 @@ msgstr "Запись не указана"
 msgid "No posts found"
 msgstr "Записи не найдены"
 
-#: lib/phoenix_kit_publishing/web/index.ex:526
+#: lib/phoenix_kit_publishing/web/index.ex:528
 #, elixir-autogen, elixir-format
 msgid "No published posts yet"
 msgstr "Пока нет опубликованных записей"
@@ -1159,7 +1159,7 @@ msgid "No publishing groups yet"
 msgstr "Пока нет групп публикации"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:558
-#: lib/phoenix_kit_publishing/web/index.ex:584
+#: lib/phoenix_kit_publishing/web/index.ex:586
 #, elixir-autogen, elixir-format
 msgid "None"
 msgstr "Нет"
@@ -1246,8 +1246,8 @@ msgid "Only lowercase letters (a-z), numbers (0-9), and hyphens (-) are allowed.
 msgstr "Разрешены только строчные латинские буквы (a-z), цифры (0-9) и дефисы (-). Не должно начинаться или заканчиваться дефисом."
 
 #: lib/phoenix_kit_publishing/web/html.ex:2562
-#: lib/phoenix_kit_publishing/web/index.ex:596
-#: lib/phoenix_kit_publishing/web/index.ex:602
+#: lib/phoenix_kit_publishing/web/index.ex:598
+#: lib/phoenix_kit_publishing/web/index.ex:604
 #, elixir-autogen, elixir-format
 msgid "Open"
 msgstr "Открыть"
@@ -1272,7 +1272,7 @@ msgstr "Переопределите, как эта запись будет вы
 msgid "Per-translation URLs are always exposed on the conn under :phoenix_kit_publishing_translations — your host layout can read them whether the in-page switcher is enabled or not."
 msgstr "URL для каждого перевода всегда доступны в conn под ключом :phoenix_kit_publishing_translations — ваш шаблон сайта может использовать их независимо от того, включён переключатель на странице или нет."
 
-#: lib/phoenix_kit_publishing/web/index.ex:703
+#: lib/phoenix_kit_publishing/web/index.ex:710
 #, elixir-autogen, elixir-format
 msgid "Permanently delete this group and all its posts? This cannot be undone."
 msgstr "Удалить эту группу и все её записи навсегда? Это действие нельзя отменить."
@@ -1288,19 +1288,19 @@ msgid "Please provide a valid group name."
 msgstr "Пожалуйста, укажите корректное название группы."
 
 #: lib/phoenix_kit_publishing/web/editor/translation.ex:243
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:672
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:667
 #, elixir-autogen, elixir-format
 msgid "Please save the post first before translating"
 msgstr "Пожалуйста, сначала сохраните запись, прежде чем переводить"
 
 #: lib/phoenix_kit_publishing/web/editor/translation.ex:248
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:677
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:672
 #, elixir-autogen, elixir-format
 msgid "Please select an AI endpoint"
 msgstr "Пожалуйста, выберите конечную точку AI"
 
 #: lib/phoenix_kit_publishing/web/editor/translation.ex:252
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:681
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:676
 #, elixir-autogen, elixir-format
 msgid "Please select an AI prompt"
 msgstr "Пожалуйста, выберите промпт AI"
@@ -1355,7 +1355,7 @@ msgid "Post title"
 msgstr "Заголовок записи"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:551
-#: lib/phoenix_kit_publishing/web/index.ex:542
+#: lib/phoenix_kit_publishing/web/index.ex:544
 #: lib/phoenix_kit_publishing/web/settings.ex:1206
 #, elixir-autogen, elixir-format
 msgid "Posts"
@@ -1384,8 +1384,8 @@ msgstr "Ошибка предпросмотра"
 msgid "Preview Mode"
 msgstr "Режим предпросмотра"
 
-#: lib/phoenix_kit_publishing/web/index.ex:636
-#: lib/phoenix_kit_publishing/web/index.ex:658
+#: lib/phoenix_kit_publishing/web/index.ex:638
+#: lib/phoenix_kit_publishing/web/index.ex:665
 #: lib/phoenix_kit_publishing/web/listing.ex:1448
 #, elixir-autogen, elixir-format
 msgid "Public"
@@ -1407,7 +1407,7 @@ msgstr "Дата и время публикации (UTC)"
 #: lib/phoenix_kit_publishing/web/editor.ex:2491
 #: lib/phoenix_kit_publishing/web/editor.ex:3161
 #: lib/phoenix_kit_publishing/web/editor.ex:3166
-#: lib/phoenix_kit_publishing/web/index.ex:550
+#: lib/phoenix_kit_publishing/web/index.ex:552
 #: lib/phoenix_kit_publishing/web/listing.ex:1172
 #: lib/phoenix_kit_publishing/web/listing.ex:1240
 #: lib/phoenix_kit_publishing/web/post_show.ex:157
@@ -1563,14 +1563,14 @@ msgstr "Выводить переключатель языка на страни
 msgid "Resource not found"
 msgstr "Ресурс не найден"
 
-#: lib/phoenix_kit_publishing/web/index.ex:684
-#: lib/phoenix_kit_publishing/web/index.ex:690
+#: lib/phoenix_kit_publishing/web/index.ex:691
+#: lib/phoenix_kit_publishing/web/index.ex:697
 #: lib/phoenix_kit_publishing/web/listing.ex:1780
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "Восстановить"
 
-#: lib/phoenix_kit_publishing/web/index.ex:683
+#: lib/phoenix_kit_publishing/web/index.ex:690
 #: lib/phoenix_kit_publishing/web/listing.ex:1772
 #, elixir-autogen, elixir-format
 msgid "Restoring…"
@@ -1636,8 +1636,8 @@ msgstr "Сен"
 msgid "September"
 msgstr "сентября"
 
-#: lib/phoenix_kit_publishing/web/index.ex:607
-#: lib/phoenix_kit_publishing/web/index.ex:613
+#: lib/phoenix_kit_publishing/web/index.ex:609
+#: lib/phoenix_kit_publishing/web/index.ex:615
 #: lib/phoenix_kit_publishing/web/listing.ex:1478
 #: lib/phoenix_kit_publishing/web/listing.ex:1479
 #: lib/phoenix_kit_publishing/web/listing.ex:1482
@@ -1660,7 +1660,7 @@ msgstr "Единственное число"
 #: lib/phoenix_kit_publishing/web/categories_live.ex:653
 #: lib/phoenix_kit_publishing/web/edit.ex:506
 #: lib/phoenix_kit_publishing/web/editor.ex:5104
-#: lib/phoenix_kit_publishing/web/index.ex:519
+#: lib/phoenix_kit_publishing/web/index.ex:521
 #: lib/phoenix_kit_publishing/web/post_show.ex:196
 #, elixir-autogen, elixir-format
 msgid "Slug"
@@ -1704,7 +1704,7 @@ msgid "Slug taken"
 msgstr "Слаг уже занят"
 
 #: lib/phoenix_kit_publishing/web/edit.ex:529
-#: lib/phoenix_kit_publishing/web/index.ex:532
+#: lib/phoenix_kit_publishing/web/index.ex:534
 #: lib/phoenix_kit_publishing/web/new.ex:551
 #: lib/phoenix_kit_publishing/web/post_show.ex:166
 #, elixir-autogen, elixir-format
@@ -1803,17 +1803,17 @@ msgstr "Слаг «%{slug}» уже используется другой зап
 msgid "The slug is used in URLs for this group's public pages."
 msgstr "Слаг используется в URL публичных страниц этой группы."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:416
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:415
 #, elixir-autogen, elixir-format
 msgid "The source has no body content — only the title will be translated."
 msgstr "В источнике нет содержимого — будет переведён только заголовок."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:409
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:408
 #, elixir-autogen, elixir-format
 msgid "The source has no title or content — the translations will be empty."
 msgstr "В источнике нет ни заголовка, ни содержимого — переводы будут пустыми."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:423
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:422
 #, elixir-autogen, elixir-format
 msgid "The source has no title — only the body content will be translated."
 msgstr "В источнике нет заголовка — будет переведено только содержимое."
@@ -1869,7 +1869,7 @@ msgstr "Этот слаг зарезервирован, так как совпа
 msgid "This translation is currently locked by another editor"
 msgstr "Этот перевод сейчас заблокирован другим редактором"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:440
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:439
 #, elixir-autogen, elixir-format
 msgid "This will overwrite existing content in: %{languages}"
 msgstr "Это перезапишет существующее содержимое в: %{languages}"
@@ -1880,7 +1880,7 @@ msgid "This will translate the %{source} content to %{target}, overwriting any e
 msgstr "Это переведёт содержимое с %{source} на %{target}, перезаписав всё имеющееся содержимое."
 
 #: lib/phoenix_kit_publishing/web/edit.ex:531
-#: lib/phoenix_kit_publishing/web/index.ex:534
+#: lib/phoenix_kit_publishing/web/index.ex:536
 #: lib/phoenix_kit_publishing/web/new.ex:526
 #: lib/phoenix_kit_publishing/web/post_show.ex:167
 #, elixir-autogen, elixir-format
@@ -1964,7 +1964,7 @@ msgstr "Перевод создан и сохранён"
 msgid "Translation in progress"
 msgstr "Перевод выполняется"
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:372
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:371
 #, elixir-autogen, elixir-format
 msgid "Translation job enqueued for: %{languages}"
 msgstr "Задача перевода поставлена в очередь для: %{languages}"
@@ -1985,7 +1985,7 @@ msgstr "Транслитерация — privet"
 msgid "Trash"
 msgstr "Корзина"
 
-#: lib/phoenix_kit_publishing/web/index.ex:738
+#: lib/phoenix_kit_publishing/web/index.ex:745
 #: lib/phoenix_kit_publishing/web/listing.ex:1276
 #, elixir-autogen, elixir-format
 msgid "Trash is empty"
@@ -1997,7 +1997,7 @@ msgstr "Корзина пуста"
 msgid "Trashed"
 msgstr "В корзине"
 
-#: lib/phoenix_kit_publishing/web/index.ex:667
+#: lib/phoenix_kit_publishing/web/index.ex:674
 #: lib/phoenix_kit_publishing/web/listing.ex:1852
 #, elixir-autogen, elixir-format
 msgid "Trashing…"
@@ -2172,7 +2172,7 @@ msgstr "Версии"
 msgid "View Public"
 msgstr "Открыть на сайте"
 
-#: lib/phoenix_kit_publishing/web/index.ex:633
+#: lib/phoenix_kit_publishing/web/index.ex:635
 #: lib/phoenix_kit_publishing/web/listing.ex:1443
 #: lib/phoenix_kit_publishing/web/listing.ex:1444
 #, elixir-autogen, elixir-format
@@ -4194,8 +4194,8 @@ msgstr "Укажите шестнадцатеричный цвет, наприм
 msgid "A timestamp group can later switch to readable slug URLs (\"Readable URLs\" in its settings; old date URLs redirect). That switch is one way, and a slug group stays slug."
 msgstr "Группу с метками времени позже можно перевести на читаемые URL со слагом («Читаемые URL» в её настройках; старые URL с датой перенаправляются). Этот переход необратим, а группа со слагами остаётся такой."
 
-#: lib/phoenix_kit_publishing/web/index.ex:644
-#: lib/phoenix_kit_publishing/web/index.ex:645
+#: lib/phoenix_kit_publishing/web/index.ex:646
+#: lib/phoenix_kit_publishing/web/index.ex:647
 #, elixir-autogen, elixir-format
 msgid "Nothing published yet"
 msgstr "Пока ничего не опубликовано"
@@ -4215,7 +4215,7 @@ msgstr "Кто показывает"
 msgid "Version label"
 msgstr "Метка версии"
 
-#: lib/phoenix_kit_publishing/web/index.ex:655
+#: lib/phoenix_kit_publishing/web/index.ex:662
 #, elixir-autogen, elixir-format
 msgid "View public site (nothing published yet)"
 msgstr "Открыть публичный сайт (пока ничего не опубликовано)"
@@ -4612,12 +4612,12 @@ msgstr "Пароль может содержать не более 72 байт (
 msgid "This group has no default rules yet: add one first. Applying none would make every post public."
 msgstr "У этой группы пока нет правил по умолчанию: сначала добавьте одно. Применение пустого набора сделало бы все публикации открытыми."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:555
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:554
 #, elixir-autogen, elixir-format
 msgid "%{language} (source) is being edited by %{user} right now. Their editing pauses while the translation runs."
 msgstr "%{language} (источник) сейчас редактирует %{user}. На время перевода редактирование приостановится."
 
-#: lib/phoenix_kit_publishing/web/editor/translation.ex:459
+#: lib/phoenix_kit_publishing/web/editor/translation.ex:458
 #, elixir-autogen, elixir-format
 msgid "%{language} is being edited by %{user} right now. Their editing pauses while the translation runs, and the translation replaces their text."
 msgstr "%{language} сейчас редактирует %{user}. На время перевода редактирование приостановится, а перевод заменит текст."
