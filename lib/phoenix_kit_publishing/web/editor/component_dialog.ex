@@ -939,7 +939,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
             button, as core's CTA draws it. --%>
           <div
             :if={@dialog.values["style"] == "banner"}
-            class="rounded-box bg-primary/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-left"
+            class="rounded-box bg-primary/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-start"
             data-cta-style="banner"
           >
             <span

@@ -4140,7 +4140,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         </.button>
       </div>
 
-      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
         <%!-- The other people in this very document: their carets are in the
               text, their faces here. --%>
         <span
@@ -4281,7 +4281,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           >
             <%!-- Labelled at every width: on a phone the URL line below is
                   hidden and this is the way to the public page. --%>
-            <.icon name="hero-globe-alt" class="w-3.5 h-3.5 mr-1" />
+            <.icon name="hero-globe-alt" class="w-3.5 h-3.5 me-1" />
             <span>{gettext("View Public")}</span>
           </.button>
         <% end %>
