@@ -541,7 +541,7 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
 
 ### Language rules
 
-Four rules; the mechanism is in
+Five rules; the routing mechanism is in
 [dev_docs/guides/language-routing.md](dev_docs/guides/language-routing.md).
 
 - **A language's URL segment is not its identity.** Builders resolve the segment
@@ -561,6 +561,14 @@ Four rules; the mechanism is in
   `Language.prefixed_default_language_request?/2` compare the resolved FULL code,
   never the base — a base comparison also claims the primary's siblings, and
   `/en-GB/…` would 301 onto the prefixless URL that serves `en-US`.
+- **A language's name is shown through `LanguageHelpers.display_name/2`.**
+  It wraps core's `Languages.display_name/2` (feature-detected,
+  `core_display_name?/0`): no region while a language is the only enabled
+  variant of its language ("English", not "English (United States)"), the
+  region beside a sibling or with core's `languages_always_show_region`
+  setting on. A list passes its own codes as `alongside:`, so a translation in
+  a disabled sibling keeps both regions. A core without the function keeps the
+  full name. Codes, URLs, `hreflang` and stored values never go through it.
 - **Normalize on read, not before it.** `Posts.read_post/4` and the slug finders
   retry through the legacy base language on `:not_found` and repair the row in
   place via `StaleFixer`. Don't pre-check for staleness on the hot path; the
@@ -1067,7 +1075,7 @@ branches (`index/1`, `show/1` in `Web.HTML`).
 
 | Assign | Shape | Notes |
 |--------|-------|-------|
-| `:phoenix_kit_publishing_translations` | list of `%{code, name, flag, url, current, enabled}` | Always set on listing + post conns, regardless of `publishing_show_language_switcher`. Exactly those six fields on both route types — the controller normalises at the boundary, stripping internal-only fields (`display_code`; on post routes also `known`) so external consumers get one uniform shape. `enabled` is `false` only for the current entry when it is a legacy/disabled language (every other disabled entry is dropped, since it is not publicly routable) — hosts use it to keep that entry out of hreflang |
+| `:phoenix_kit_publishing_translations` | list of `%{code, name, flag, url, current, enabled}` (`name` is the name to show, `LanguageHelpers.display_name/2`) | Always set on listing + post conns, regardless of `publishing_show_language_switcher`. Exactly those six fields on both route types — the controller normalises at the boundary, stripping internal-only fields (`display_code`; on post routes also `known`) so external consumers get one uniform shape. `enabled` is `false` only for the current entry when it is a legacy/disabled language (every other disabled entry is dropped, since it is not publicly routable) — hosts use it to keep that entry out of hreflang |
 | `:og` | listing: `%{title, url, locale, type: "website"}`; post: `%{title, description, image, url, locale, type: "article"}` plus up to three `og:image:*` hints (`image_width`, `image_height`, `image_type`) | 4 fields on listings, 6–9 on posts. `description` and `image` may be `nil` |
 
 **Function-component layouts only see declared attrs.** Both assigns reach
