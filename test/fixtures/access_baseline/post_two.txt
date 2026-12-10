@@ -15,7 +15,7 @@ content-type: text/html; charset=utf-8
   
   
   <nav data-testid="host-publishing-translations" data-count="1" data-og-title="Baseline Two">
-    <a href="/baseline-blog/baseline-two" data-lang="en">EN</a>
+    <a href="/baseline-blog/baseline-two" data-lang="en">English</a>
   </nav>
   
   <main data-current-user-email="">
@@ -23,7 +23,7 @@ content-type: text/html; charset=utf-8
   
   
   <nav data-testid="host-publishing-translations" data-count="1" data-og-title="Baseline Two">
-    <a href="/baseline-blog/baseline-two" data-lang="en">EN</a>
+    <a href="/baseline-blog/baseline-two" data-lang="en">English</a>
   </nav>
   
   <div data-phoenix-kit class="contents">
