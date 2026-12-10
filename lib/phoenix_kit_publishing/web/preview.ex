@@ -10,6 +10,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
 
   require Logger
 
+  alias Phoenix.HTML.Safe, as: HTMLSafe
+  alias Phoenix.LiveView.JS
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.Renderer
@@ -191,6 +193,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
       notes_style: notes_style
     )
     |> Renderer.resolve_post_links(Map.get(post, :language))
+    |> arm_spoilers()
     |> then(&{:ok, &1})
   rescue
     # Narrow: the renderer can legitimately raise on PHK XML it can't parse
@@ -203,6 +206,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
     error in [Saxy.ParseError, RuntimeError] ->
       Logger.error("[Publishing.Preview] Markdown rendering failed: #{inspect(error)}")
       {:error, gettext("Failed to render preview.")}
+  end
+
+  # The public page arms its spoilers with an inline script
+  # (`PublishingHTML.spoiler_toggle/1`), but LiveView never runs a script it
+  # inserts, and the editor reaches this page by live navigation. So each
+  # spoiler the renderer made gets its own focus stop and a JS command that
+  # opens or closes it on a click, a tap or Enter (`aria-expanded`, which its
+  # classes read); focus alone already shows it.
+  defp arm_spoilers(html) do
+    open = Renderer.spoiler_open_tag()
+
+    if String.contains?(html, open) do
+      toggle =
+        {"aria-expanded", "true", "false"}
+        |> JS.toggle_attribute()
+        |> HTMLSafe.to_iodata()
+        |> IO.iodata_to_binary()
+
+      armed =
+        String.replace(
+          open,
+          ~s( aria-expanded="false">),
+          ~s( aria-expanded="false" tabindex="0" phx-click="#{toggle}" phx-keydown="#{toggle}" phx-key="Enter">)
+        )
+
+      String.replace(html, open, armed)
+    else
+      html
+    end
   end
 
   defp preview_notes_style(group_slug) do
