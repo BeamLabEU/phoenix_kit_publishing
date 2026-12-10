@@ -536,8 +536,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
     test "closing the form gives the focus back to the text", %{view: view} do
       edit_action(view, ~s(<Headline stretch="30">Hi</Headline>))
 
-      assert view |> element("#component-dialog") |> render() =~
-               ~r/phx-remove="[^"]*content-editor-visual/
+      dialog = view |> element("#component-dialog") |> render()
+
+      # Whichever of Leaf's surfaces is shown (visual or hybrid, Markdown,
+      # HTML): the hidden ones cannot take focus, the shown one does.
+      for surface <- ~w(content-editor-visual content-editor-markdown-textarea
+                        content-editor-html-textarea) do
+        assert dialog =~ ~r/phx-remove="[^"]*#{surface}/, surface
+        assert has_element?(view, "##{surface}"), surface
+      end
     end
 
     test "cancelling an edit lets Leaf forget the bookmark", %{view: view} do

@@ -903,7 +903,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       )
 
     # Closed (Cancel, Insert, Esc) the form leaves the page, and focus with
-    # it, to the body: it goes back to the text being written.
+    # it, to the body: it goes back to the text being written. Leaf shows one
+    # surface per mode (visual and hybrid, Markdown, HTML) and hides the
+    # others, which cannot take focus, so the shown one ends up with it.
     ~H"""
     <.modal
       :if={@dialog}
@@ -911,7 +913,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       show={not @hidden}
       on_close="component_dialog_cancel"
       max_width="lg"
-      phx-remove={JS.focus(to: "#content-editor-visual")}
+      phx-remove={
+        JS.focus(
+          to:
+            "#content-editor-visual, #content-editor-markdown-textarea, #content-editor-html-textarea"
+        )
+      }
     >
       <:title>{title(@dialog)}</:title>
       <form
