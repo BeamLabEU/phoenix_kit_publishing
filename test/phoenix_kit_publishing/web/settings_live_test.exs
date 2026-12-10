@@ -13,6 +13,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
 
   use PhoenixKitPublishing.LiveCase
 
+  alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Settings
 
@@ -354,5 +355,41 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
     send(view.pid, {:bogus_message, "x"})
     send(view.pid, :unexpected_atom)
     assert is_binary(render(view))
+  end
+
+  # Core's Settings overview (`/admin/settings`) lists and searches the page by
+  # the settings tab's `metadata`. A label the page no longer shows would send
+  # a search to a setting that is not there.
+  describe "Settings overview metadata" do
+    setup do
+      [tab] = Publishing.settings_tabs()
+      %{metadata: tab.metadata}
+    end
+
+    test "describes the page", %{metadata: metadata} do
+      assert is_binary(metadata.description) and metadata.description != ""
+      assert is_binary(metadata.keywords)
+    end
+
+    test "every group is a tab of the page and every item is on it", %{
+      conn: conn,
+      metadata: metadata
+    } do
+      for group <- metadata.search do
+        {:ok, view, html} =
+          conn
+          |> put_test_scope(fake_scope())
+          |> live("/admin/settings/publishing?tab=#{group.tab}")
+
+        assert has_element?(view, "a[role=tab].tab-active", group.label)
+
+        text = html |> LazyHTML.from_document() |> LazyHTML.text()
+
+        for item <- Map.get(group, :items, []) do
+          label = if is_map(item), do: item.label, else: item
+          assert text =~ label, "#{inspect(label)} is not on the #{group.tab} tab"
+        end
+      end
+    end
   end
 end

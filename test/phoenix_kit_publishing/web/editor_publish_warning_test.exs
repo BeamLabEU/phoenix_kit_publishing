@@ -69,10 +69,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorPublishWarningTest do
 
     assert html =~ @warning, "taking down the live version deserves saying so"
 
-    # Only the live version is archived — never "the other 3".
-    assert html =~ "archive v1"
-    # (Leaf's own stylesheet comments say "the other attributes".)
-    refute html =~ ~r/the other \d/
+    # Only the live version is archived — never "the other 3". Read in the
+    # warning itself: the page also carries Leaf's stylesheet, whose comments
+    # are prose.
+    warning =
+      html
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("p.text-warning")
+      |> LazyHTML.text()
+
+    assert warning =~ @warning
+    assert warning =~ "archive v1"
+    refute warning =~ "the other"
   end
 
   test "no warning when nothing is published yet", ctx do

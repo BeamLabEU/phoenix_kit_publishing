@@ -71,7 +71,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
       |> assign(:page_title, gettext("Publishing"))
       |> assign(
         :page_subtitle,
-        gettext("Manage caching and performance settings for the publishing module.")
+        gettext("Public pages, feeds, protected posts and caches")
       )
       |> assign(:page_section, gettext("Settings"))
       |> assign(:page_section_path, Routes.path("/admin/settings"))

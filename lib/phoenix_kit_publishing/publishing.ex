@@ -835,7 +835,53 @@ defmodule PhoenixKit.Modules.Publishing do
         level: :admin,
         parent: :admin_settings,
         permission: "publishing.settings",
-        gettext_backend: PhoenixKitPublishing.Gettext
+        gettext_backend: PhoenixKitPublishing.Gettext,
+        # Core's Settings overview (`/admin/settings`, core 3.11) lists and
+        # searches the page by this. Every label is a msgid the page shows;
+        # `:tab` is its `?tab=` value. Keywords are never translated.
+        metadata: %{
+          description: gettext_noop("Public pages, feeds, protected posts and caches"),
+          keywords: "blog cms posts rss seo opengraph json-ld slug cache",
+          search: [
+            %{
+              label: gettext_noop("General"),
+              tab: "general",
+              items: [
+                gettext_noop("Default Language Without Prefix"),
+                gettext_noop("In-Page Language Switcher"),
+                %{label: gettext_noop("In-Page OpenGraph Tags"), keywords: "og meta"},
+                gettext_noop("In-Page Edit Button"),
+                %{label: gettext_noop("RSS Feeds"), keywords: "rss atom feed xml"},
+                gettext_noop("Sitemap refresh"),
+                %{label: gettext_noop("JSON-LD Structured Data"), keywords: "schema.org seo"},
+                %{label: gettext_noop("Unique Views"), keywords: "analytics counter"},
+                %{label: gettext_noop("Slug Style"), keywords: "url transliteration"},
+                %{label: gettext_noop("Pagination Style"), keywords: "pager"},
+                gettext_noop("Posts per page"),
+                gettext_noop("Reading speed (words per minute)"),
+                %{
+                  label: gettext_noop("Simultaneous editing"),
+                  keywords: "live collaboration lock"
+                },
+                gettext_noop("Protected posts: days a password or secret link keeps a reader in"),
+                %{
+                  label: gettext_noop("Protected posts: a signed-in reader without access sees"),
+                  keywords: "403 404 password access"
+                }
+              ]
+            },
+            %{
+              label: gettext_noop("Listing Cache"),
+              tab: "listing_cache",
+              items: [gettext_noop("Memory Cache")]
+            },
+            %{
+              label: gettext_noop("Render Cache"),
+              tab: "render_cache",
+              keywords: "html"
+            }
+          ]
+        }
       )
     ]
   end
@@ -918,13 +964,8 @@ defmodule PhoenixKit.Modules.Publishing do
   # Core's file access guard (`PhoenixKit.Modules.Storage.AccessGuard`, an
   # optional `PhoenixKit.Module` callback since core 3.10): a file only
   # protected posts use is served to the readers who may open one of them
-  # (`PostAccess.FileGuard`). `@impl` only when the loaded core declares the
-  # callback: an unconditional one warns on an older core (no such callback),
-  # none at all warns on a newer one. An older core simply never asks.
-  if {:file_access_guard, 2} in PhoenixKit.Module.behaviour_info(:callbacks) do
-    @impl PhoenixKit.Module
-  end
-
+  # (`PostAccess.FileGuard`).
+  @impl PhoenixKit.Module
   @doc false
   @spec file_access_guard(map(), Plug.Conn.t()) :: :allow | :private | :deny
   def file_access_guard(file, conn),

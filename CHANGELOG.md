@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.22.0 - 2026-12-06
+
+PR #71. **Requires phoenix_kit 3.11.0 or later** (`>= 3.11.0 and < 4.0.0`) and Leaf 0.14.0 or later (`>= 0.14.0 and < 1.0.0`, which core 3.11 requires as well). Update them together: `mix deps.update phoenix_kit leaf`, and update the Leaf JS bundle the host serves along with the package. No migration.
+
+### Added
+
+- **The Publishing settings page appears in core's Settings overview** (`/admin/settings`, core 3.11) with a description, and its search finds the page's settings, such as "RSS Feeds", "Slug Style", "Unique Views" or "Render Cache", and opens the tab that holds them.
+
+### Changed
+
+- The `phoenix_kit` floor moves from 3.5.0 to 3.11.0. The module now calls core's `PhoenixKitWeb.CSP` directly and always implements `file_access_guard/2`, so protected posts' files are guarded on every supported core. Before this release the guard needed core 3.10.
+- The Publishing settings page's subtitle says what the page covers: "Public pages, feeds, protected posts and caches".
+
+### Fixed
+
+- **The post editor works under a nonce Content-Security-Policy** (#71). Leaf's own inline `<style>` and `<script>` carry the page's style and script nonces, in the first render and after the socket connects. Before, a strict policy blocked them. With a style nonce Leaf moves its inline `style` attributes to `data-leaf-style`, which its JavaScript applies, so the Leaf bundle the host serves must be as new as the package.
+- Length caps count code points, as Ecto 3.15's `validate_length/3` and the database columns do. Previously a value with combining marks or emoji sequences could pass the cap and still be refused on save. This covers generated slugs, translated group names and the notes of access rules.
+
 ## 0.21.0 - 2026-11-29
 
 PRs #67 and #70. Requires phoenix_kit 3.5.0 or later (unchanged floor), and adds V4 of the module's migration chain: run `mix phoenix_kit.update`. Protected posts' files are guarded only with phoenix_kit 3.10 or later, which ships the file access guard.

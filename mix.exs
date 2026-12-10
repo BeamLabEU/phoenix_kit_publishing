@@ -1,7 +1,7 @@
 defmodule PhoenixKitPublishing.MixProject do
   use Mix.Project
 
-  @version "0.21.0"
+  @version "0.22.0"
   @source_url "https://github.com/BeamLabEU/phoenix_kit_publishing"
 
   def project do
@@ -95,15 +95,16 @@ defmodule PhoenixKitPublishing.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour, Settings API, and core infrastructure.
-      # Floor 3.7.0: the first core whose own Leaf requirement admits Leaf
-      # 0.13.7, which live editing needs (an older core cannot resolve with
-      # this module at all). It also carries everything this module compiles
-      # against (the machine API `PhoenixKit.API`, `Storage.ResourceFolders`,
-      # `TreePicker`, `PhoenixKitWeb.Actor`, `Activity.log/3`, the
-      # `file_references/0` and `expected_schema/0` callbacks). Compound form,
-      # so the ceiling stays open through every core 3.x (see
+      # Floor 3.11.0: besides everything 3.5.0 brought (the machine API
+      # `PhoenixKit.API`, `Storage.ResourceFolders`, `TreePicker`,
+      # `PhoenixKitWeb.Actor`, `Activity.log/3`, the `file_references/0` and
+      # `expected_schema/0` callbacks) this module calls `PhoenixKitWeb.CSP`
+      # directly and implements the `file_access_guard/2` callback (both 3.10)
+      # unconditionally, and describes its settings page for the Settings
+      # overview (3.11), whose core also needs Leaf 0.14. Compound form, so the
+      # ceiling stays open through every core 3.x (see
       # test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.7.0 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.11.0 and < 4.0.0"),
       # PhoenixKitAI owns the generic AI-translation pipeline that this module's
       # `AITranslatable` adapter plugs into. 0.17 ships ai_multilang_tabs/1,
       # which the group editor imports directly.
@@ -124,21 +125,21 @@ defmodule PhoenixKitPublishing.MixProject do
       # for live editing: the editor joins a `Leaf.Collab.Room` per document
       # (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`,
       # `{:leaf_conflict, …}` and `flush_now/1` answering a store conflict).
-      # 0.14.1 is the floor now: 0.14.0 (tagged, never published) stops
-      # stored text from being lost — `~~strike~~` rewritten to `\~\~` and
-      # tables read as a paragraph of pipes (#17), empty lines written by Enter
-      # that were on the writer's screen only (#18) — and fixes live editing's
-      # first edit after a page load, which became the baseline, so the room
-      # adopted that editor's whole document (#20); 0.13.9 to 0.13.10 also put
-      # Blockquote on an empty line into the next paragraph (#19). Resolving
-      # it takes a core whose own Leaf requirement admits 0.14 (core 3.10.0
-      # stops below it; core's main admits it).
-      # Ceiling at the next minor: live editing leans on Leaf internals that a
-      # minor may change — the room's process (`:sys.replace_state`), the
-      # room's call shapes, `Leaf.strip_denied/2`, the hook's broadcasts and
-      # the component's `send_update` actions — pinned by
-      # test/leaf_internals_conformance_test.exs. Raise it with that test.
-      {:leaf, "~> 0.14.1"},
+      # 0.14.2 is the floor now: 0.14.1 stopped stored text from being lost
+      # (`~~strike~~` rewritten to `\~\~` and tables read as pipes, #17; empty
+      # lines written by Enter that were on the writer's screen only, #18) and
+      # fixed live editing's first edit after a page load (#20), and 0.14.2
+      # stops hybrid mode deleting inline HTML and images from a paragraph being
+      # edited (#31) and storing toolbar superscript/subscript and inline
+      # components escaped (#32). It is also what core 3.11 needs (0.14).
+      # The ceiling stays open through later 0.x minors (a three-segment `~>`
+      # held a release behind in hosts resolving a newer Leaf alongside core).
+      # Live editing leans on Leaf internals a minor may change — the room's
+      # process (`:sys.replace_state`), the room's call shapes,
+      # `Leaf.strip_denied/2`, the hook's broadcasts and the component's
+      # `send_update` actions — and test/leaf_internals_conformance_test.exs
+      # pins each, so a Leaf that changes one fails the suite.
+      {:leaf, ">= 0.14.2 and < 1.0.0"},
 
       # LiveView for admin pages
       {:phoenix_live_view, "~> 1.0"},

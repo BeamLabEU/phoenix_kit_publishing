@@ -52,7 +52,7 @@ defmodule PhoenixKitPublishing.GroupAITranslateBinding do
 
     # Same cap the persist paths apply — the in-form preview must not
     # momentarily show a longer name than what will be saved.
-    capped = String.slice(name, 0, Constants.max_group_name_length())
+    capped = Shared.truncate_codepoints(name, Constants.max_group_name_length())
     Map.put(params, "name_i18n", Map.put(name_i18n, lang, capped))
   end
 

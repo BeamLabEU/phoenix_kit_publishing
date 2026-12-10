@@ -192,8 +192,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CSPInlineTagsTest do
   end
 
   describe "Publishing.Web.CSP" do
-    # Whatever core is installed (the published one has no `PhoenixKitWeb.CSP`),
-    # a page with no nonce renders as it always did.
+    # A page with no nonce renders as it always did.
     test "with no nonce on the page: no attribute, the session untouched" do
       assert CSP.nonce(:style) == nil
       assert CSP.nonce(:script) == nil
@@ -215,28 +214,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.CSPInlineTagsTest do
       refute html =~ "nonce"
     end
 
-    test "with core's CSP support: the page's nonce reaches the tags and a nested view" do
-      if Code.ensure_loaded?(PhoenixKitWeb.CSP) do
-        session = %{"phoenix_kit_csp_nonces" => %{"style" => "st-1", "script" => "sc-1"}}
-        assert CSP.on_mount(:default, %{}, session, :socket) == {:cont, :socket}
+    test "the page's nonce reaches the tags and a nested view" do
+      session = %{"phoenix_kit_csp_nonces" => %{"style" => "st-1", "script" => "sc-1"}}
+      assert CSP.on_mount(:default, %{}, session, :socket) == {:cont, :socket}
 
-        assert CSP.nonce(:style) == "st-1"
-        assert CSP.nonce(:script) == "sc-1"
-        assert CSP.attr(:style) == ~s( nonce="st-1")
-        assert CSP.nested_session(%{"id" => "x"}) == Map.put(session, "id", "x")
+      assert CSP.nonce(:style) == "st-1"
+      assert CSP.nonce(:script) == "sc-1"
+      assert CSP.attr(:style) == ~s( nonce="st-1")
+      assert CSP.nested_session(%{"id" => "x"}) == Map.put(session, "id", "x")
 
-        html =
-          Phoenix.LiveViewTest.rendered_to_string(
-            PublishingHTML.reading_progress(%{
-              enabled: true,
-              __changed__: nil
-            })
-          )
+      html =
+        Phoenix.LiveViewTest.rendered_to_string(
+          PublishingHTML.reading_progress(%{
+            enabled: true,
+            __changed__: nil
+          })
+        )
 
-        assert html =~ ~s(<style nonce="st-1">)
-        assert html =~ ~s(<script nonce="sc-1">)
-        refute html =~ "<script>"
-      end
+      assert html =~ ~s(<style nonce="st-1">)
+      assert html =~ ~s(<script nonce="sc-1">)
+      refute html =~ "<script>"
     end
   end
 

@@ -45,6 +45,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   alias PhoenixKit.Modules.Publishing.PublishingAccessRule, as: Rule
   alias PhoenixKit.Modules.Publishing.PublishingGroup
   alias PhoenixKit.Modules.Publishing.PublishingPost
+  alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SitemapRefresh
 
   @gate_kinds Rule.gate_kinds()
@@ -1089,7 +1090,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   defp blank_to_nil(value) when is_binary(value) do
     case String.trim(value) do
       "" -> nil
-      trimmed -> String.slice(trimmed, 0, 255)
+      trimmed -> Shared.truncate_codepoints(trimmed, Rule.column_widths().note)
     end
   end
 
