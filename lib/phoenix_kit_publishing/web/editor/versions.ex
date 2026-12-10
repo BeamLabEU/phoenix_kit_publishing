@@ -14,6 +14,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.Web.Editor
   alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
   alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
@@ -66,6 +67,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
     socket =
       socket
       |> Phoenix.Component.assign(:post, %{version_post | group: group_slug})
+      |> Editor.assign_page_trail(version_post)
       |> Phoenix.Component.assign(:form, form)
       |> Phoenix.Component.assign(:current_version, version)
       |> Phoenix.Component.assign(:available_versions, version_post.available_versions)
@@ -243,6 +245,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
 
     socket
     |> Phoenix.Component.assign(:post, %{fresh_post | group: group_slug})
+    |> Editor.assign_page_trail(fresh_post)
     |> Phoenix.Component.assign(:form, form)
     |> Phoenix.Component.assign(:form_key, new_form_key)
     |> Phoenix.Component.assign(:available_versions, updated_versions)

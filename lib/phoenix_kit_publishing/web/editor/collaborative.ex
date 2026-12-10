@@ -45,6 +45,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   alias PhoenixKit.Modules.Publishing.PresenceHelpers
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.Web.Editor
   alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
 
@@ -1315,6 +1316,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
 
     socket
     |> assign(:post, keep_body(fresh, post))
+    # A colleague's saved title renames the header and the tab.
+    |> Editor.assign_page_trail(fresh)
     |> assign(:db_post_slug, fresh[:slug])
     # A colleague's slug rename moves the public link too.
     |> assign(

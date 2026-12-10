@@ -282,11 +282,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   # The header trail: `Publishing / <group> / New post` for a draft that is
-  # not saved yet, `Publishing / <group> / <post> / Edit` once it has a page
-  # of its own. The post crumb reads the SAVED title — a new translation
-  # blanks the virtual post's title, so callers pass the source post. A save
-  # re-derives it (`Persistence`): a rename saved on the same URL skips
-  # `handle_params`, and the crumb would keep the old title.
+  # not saved yet; once it has a page of its own, `Publishing / <group> /
+  # <post title>` — the header names the post (`page_heading`, linked to its
+  # overview) and the browser tab reads "Edit <title>". The title is the
+  # SAVED one — a new translation blanks the virtual post's title, so callers
+  # pass the source post. Every load re-derives it: a save, a collaborator's
+  # saved fields, a version or language switch, a group rename. The post it
+  # was built from is kept (`:page_trail_post`) for a refresh with no post at
+  # hand (`refresh_page_trail/1`).
   @doc false
   @spec assign_page_trail(Phoenix.LiveView.Socket.t(), map() | nil) :: Phoenix.LiveView.Socket.t()
   def assign_page_trail(socket, post) do
@@ -297,23 +300,38 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       path: Routes.path("/admin/publishing/#{group_slug}")
     }
 
+    socket = assign(socket, :page_crumbs, [group_crumb])
+
     case post && post[:uuid] do
       nil ->
         socket
-        |> assign(:page_crumbs, [group_crumb])
         |> assign(:page_title, gettext("New post"))
+        |> assign(:page_heading, nil)
+        |> assign(:page_heading_path, nil)
+        |> assign(:page_trail_post, nil)
 
       post_uuid ->
-        post_crumb = %{
-          label: get_in(post, [:metadata, :title]) || gettext("Untitled"),
-          path: Routes.path("/admin/publishing/#{group_slug}/#{post_uuid}")
-        }
+        title = trail_title(get_in(post, [:metadata, :title]))
 
         socket
-        |> assign(:page_crumbs, [group_crumb, post_crumb])
-        |> assign(:page_title, gettext("Edit"))
+        |> assign(:page_title, gettext("Edit %{name}", name: title))
+        |> assign(:page_heading, title)
+        |> assign(:page_heading_path, Routes.path("/admin/publishing/#{group_slug}/#{post_uuid}"))
+        |> assign(:page_trail_post, %{uuid: post_uuid, metadata: %{title: title}})
     end
   end
+
+  @doc false
+  # Rebuilds the trail from the post it was last built from: after a group
+  # rename (new slug and name, same post), or a patch that reloads nothing.
+  @spec refresh_page_trail(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def refresh_page_trail(socket), do: assign_page_trail(socket, socket.assigns[:page_trail_post])
+
+  defp trail_title(title) when is_binary(title) do
+    if String.trim(title) == "", do: gettext("Untitled"), else: title
+  end
+
+  defp trail_title(_title), do: gettext("Untitled")
 
   # ============================================================================
   # Handle Params
@@ -360,7 +378,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     # or a stale preview-token link) — the render dereferences @post, so
     # falling through with nil crashed the LV. Bounce to the group listing.
     if socket.assigns[:post] || socket.assigns[:is_new_post] do
-      {:noreply, socket}
+      # Core clears `page_heading` on a patch; nothing here reloads it.
+      {:noreply, refresh_page_trail(socket)}
     else
       {:noreply,
        socket
@@ -2439,6 +2458,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
        |> assign(:group_slug, new_slug)
        |> assign(:group_name, Publishing.group_name(new_slug) || new_slug)
        |> assign(:post, Map.put(socket.assigns.post, :group, new_slug))
+       |> refresh_page_trail()
        |> put_flash(
          :warning,
          gettext(

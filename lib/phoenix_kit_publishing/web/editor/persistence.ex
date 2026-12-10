@@ -460,6 +460,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
             real_post
             | content: socket.assigns.post[:content] || ""
           })
+          |> Editor.assign_page_trail(real_post)
           |> Phoenix.Component.assign(:is_new_translation, false)
 
         {socket, false}
@@ -1337,6 +1338,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
 
         socket
         |> Phoenix.Component.assign(:post, %{updated_post | group: group_slug})
+        |> Editor.assign_page_trail(updated_post)
         |> Forms.assign_form_with_tracking(form)
         |> Phoenix.Component.assign(:available_languages, updated_post.available_languages)
         |> Helpers.mark_clean()

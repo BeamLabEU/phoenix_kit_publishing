@@ -79,10 +79,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
         {:ok,
          socket
          |> assign(:project_title, SiteSettings.project_title())
-         |> assign(:page_title, gettext("Edit"))
          |> assign(:page_section, gettext("Publishing"))
          |> assign(:page_section_path, Routes.path("/admin/publishing"))
-         |> assign(:page_crumbs, group_crumbs(group, group_slug))
+         |> assign_group_titles(group, group_slug)
          |> assign(
            :current_path,
            Routes.path("/admin/publishing/edit-group/#{group_slug}")
@@ -257,13 +256,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
 
   def sort_language_tabs(other), do: other
 
-  defp group_crumbs(group, slug) do
-    [
-      %{
-        label: group["name"] || slug,
-        path: Routes.path("/admin/publishing/#{slug}")
-      }
-    ]
+  # The header names the group (`page_heading`, linked to its posts) and the
+  # browser tab reads "Edit <name>"; the trail stops at Publishing. A save
+  # that stays on the page re-derives both, a rename included.
+  defp assign_group_titles(socket, group, slug) do
+    name =
+      Enum.find([group["name"], slug], &(is_binary(&1) and String.trim(&1) != "")) ||
+        gettext("Untitled")
+
+    socket
+    |> assign(:page_title, gettext("Edit %{name}", name: name))
+    |> assign(:page_heading, name)
+    |> assign(:page_heading_path, Routes.path("/admin/publishing/#{slug}"))
+    |> assign(:page_crumbs, [])
   end
 
   # Incoming params win key by key; `name_i18n` merges per language so a
@@ -902,7 +907,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
           socket
           |> assign(:group, updated_group)
           |> assign(:form, updated_form)
-          |> assign(:page_crumbs, group_crumbs(updated_group, updated_group["slug"]))
+          |> assign_group_titles(updated_group, updated_group["slug"])
           |> put_flash(:info, gettext("Group updated"))
 
         cond do
