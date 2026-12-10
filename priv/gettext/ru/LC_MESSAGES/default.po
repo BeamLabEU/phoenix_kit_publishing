@@ -31,8 +31,8 @@ msgstr "«Перевести на все языки» создаст или пе
 #: lib/phoenix_kit_publishing/web/html.ex:2898
 #: lib/phoenix_kit_publishing/web/html.ex:2913
 #: lib/phoenix_kit_publishing/web/html.ex:2921
-#: lib/phoenix_kit_publishing/web/html.ex:3237
-#: lib/phoenix_kit_publishing/web/html.ex:3241
+#: lib/phoenix_kit_publishing/web/html.ex:3244
+#: lib/phoenix_kit_publishing/web/html.ex:3248
 #, elixir-autogen, elixir-format
 msgid "%B %-d, %Y"
 msgstr "%-d %B %Y г."
@@ -57,7 +57,7 @@ msgstr[2] "%{count} версий"
 
 #: lib/phoenix_kit_publishing/web/html.ex:2915
 #: lib/phoenix_kit_publishing/web/html.ex:2923
-#: lib/phoenix_kit_publishing/web/html.ex:3254
+#: lib/phoenix_kit_publishing/web/html.ex:3261
 #: lib/phoenix_kit_publishing/web/listing.ex:916
 #: lib/phoenix_kit_publishing/web/listing.ex:941
 #, elixir-autogen, elixir-format
@@ -156,12 +156,12 @@ msgstr "Другая запись"
 msgid "Applies to all languages in this version."
 msgstr "Применяется ко всем языкам этой версии."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3837
+#: lib/phoenix_kit_publishing/web/html.ex:3844
 #, elixir-autogen, elixir-format
 msgid "Apr"
 msgstr "Апр"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3820
+#: lib/phoenix_kit_publishing/web/html.ex:3827
 #, elixir-autogen, elixir-format
 msgid "April"
 msgstr "апреля"
@@ -177,12 +177,12 @@ msgstr "апреля"
 msgid "Archived"
 msgstr "Архивировано"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3844
+#: lib/phoenix_kit_publishing/web/html.ex:3851
 #, elixir-autogen, elixir-format
 msgid "Aug"
 msgstr "Авг"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3824
+#: lib/phoenix_kit_publishing/web/html.ex:3831
 #, elixir-autogen, elixir-format
 msgid "August"
 msgstr "августа"
@@ -199,12 +199,12 @@ msgstr "Автосохранение не удалось — нажмите «С
 
 #: lib/phoenix_kit_publishing/web/html.ex:2188
 #: lib/phoenix_kit_publishing/web/html.ex:2509
-#: lib/phoenix_kit_publishing/web/preview.ex:340
+#: lib/phoenix_kit_publishing/web/preview.ex:372
 #, elixir-autogen, elixir-format
 msgid "Back to %{group}"
 msgstr "Назад к %{group}"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:232
+#: lib/phoenix_kit_publishing/web/preview.ex:264
 #, elixir-autogen, elixir-format
 msgid "Back to Editor"
 msgstr "Назад к редактору"
@@ -247,7 +247,7 @@ msgstr "Кэшированный HTML опубликованных записе�
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:455
 #: lib/phoenix_kit_publishing/web/editor.ex:5821
 #: lib/phoenix_kit_publishing/web/editor.ex:5882
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:983
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:990
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "Отмена"
@@ -544,12 +544,12 @@ msgstr "Не удалось обновить базу данных"
 msgid "Date"
 msgstr "Дата"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3848
+#: lib/phoenix_kit_publishing/web/html.ex:3855
 #, elixir-autogen, elixir-format
 msgid "Dec"
 msgstr "Дек"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3828
+#: lib/phoenix_kit_publishing/web/html.ex:3835
 #, elixir-autogen, elixir-format
 msgid "December"
 msgstr "декабря"
@@ -701,7 +701,7 @@ msgstr "Не удалось извлечь ответ AI: %{reason}"
 msgid "Failed to read source post: %{reason}"
 msgstr "Не удалось прочитать исходную запись: %{reason}"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:205
+#: lib/phoenix_kit_publishing/web/preview.ex:208
 #, elixir-autogen, elixir-format
 msgid "Failed to render preview."
 msgstr "Не удалось создать предпросмотр."
@@ -732,12 +732,12 @@ msgstr "Изображение записи очищено"
 msgid "Featured image selected"
 msgstr "Изображение записи выбрано"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3835
+#: lib/phoenix_kit_publishing/web/html.ex:3842
 #, elixir-autogen, elixir-format
 msgid "Feb"
 msgstr "Февр"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3818
+#: lib/phoenix_kit_publishing/web/html.ex:3825
 #, elixir-autogen, elixir-format
 msgid "February"
 msgstr "февраля"
@@ -949,32 +949,32 @@ msgstr "Именование элементов"
 msgid "Items called \"%{plural}\"."
 msgstr "Элементы называются «%{plural}»."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3834
+#: lib/phoenix_kit_publishing/web/html.ex:3841
 #, elixir-autogen, elixir-format
 msgid "Jan"
 msgstr "Янв"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3817
+#: lib/phoenix_kit_publishing/web/html.ex:3824
 #, elixir-autogen, elixir-format
 msgid "January"
 msgstr "января"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3843
+#: lib/phoenix_kit_publishing/web/html.ex:3850
 #, elixir-autogen, elixir-format
 msgid "Jul"
 msgstr "Июл"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3823
+#: lib/phoenix_kit_publishing/web/html.ex:3830
 #, elixir-autogen, elixir-format
 msgid "July"
 msgstr "июля"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3842
+#: lib/phoenix_kit_publishing/web/html.ex:3849
 #, elixir-autogen, elixir-format
 msgid "Jun"
 msgstr "Июн"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3822
+#: lib/phoenix_kit_publishing/web/html.ex:3829
 #, elixir-autogen, elixir-format
 msgid "June"
 msgstr "июня"
@@ -1009,7 +1009,7 @@ msgstr "Покинуть"
 msgid "Legal pages like terms and privacy policy. Items called \"%{plural}\"."
 msgstr "Юридические страницы, такие как условия использования и политика конфиденциальности. Элементы называются «%{plural}»."
 
-#: lib/phoenix_kit_publishing/publishing.ex:871
+#: lib/phoenix_kit_publishing/publishing.ex:874
 #: lib/phoenix_kit_publishing/web/settings.ex:759
 #: lib/phoenix_kit_publishing/web/settings.ex:1136
 #, elixir-autogen, elixir-format
@@ -1031,17 +1031,17 @@ msgstr "Управление конечными точками"
 msgid "Manage Prompts"
 msgstr "Управление промптами"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3836
+#: lib/phoenix_kit_publishing/web/html.ex:3843
 #, elixir-autogen, elixir-format
 msgid "Mar"
 msgstr "Мар"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3819
+#: lib/phoenix_kit_publishing/web/html.ex:3826
 #, elixir-autogen, elixir-format
 msgid "March"
 msgstr "марта"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3821
+#: lib/phoenix_kit_publishing/web/html.ex:3828
 #, elixir-autogen, elixir-format
 msgid "May"
 msgstr "мая"
@@ -1051,7 +1051,7 @@ msgstr "мая"
 msgid "Memory"
 msgstr "Память"
 
-#: lib/phoenix_kit_publishing/publishing.ex:873
+#: lib/phoenix_kit_publishing/publishing.ex:876
 #: lib/phoenix_kit_publishing/web/settings.ex:1166
 #: lib/phoenix_kit_publishing/web/settings.ex:1174
 #, elixir-autogen, elixir-format
@@ -1130,7 +1130,7 @@ msgstr "Нет других включённых языков для перев�
 msgid "No post"
 msgstr "Нет записи"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:129
+#: lib/phoenix_kit_publishing/web/preview.ex:131
 #, elixir-autogen, elixir-format
 msgid "No post specified"
 msgstr "Запись не указана"
@@ -1176,12 +1176,12 @@ msgstr "Не найдено"
 msgid "Not published"
 msgstr "Не опубликовано"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3847
+#: lib/phoenix_kit_publishing/web/html.ex:3854
 #, elixir-autogen, elixir-format
 msgid "Nov"
 msgstr "Ноя"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3827
+#: lib/phoenix_kit_publishing/web/html.ex:3834
 #, elixir-autogen, elixir-format
 msgid "November"
 msgstr "ноября"
@@ -1231,12 +1231,12 @@ msgstr "ОК"
 msgid "ON — primary language URLs are prefixless (e.g. /blog/post). Managed on the Languages page."
 msgstr "ВКЛ — URL основного языка не содержат префикса (например, /blog/post). Настраивается на странице «Языки»."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3846
+#: lib/phoenix_kit_publishing/web/html.ex:3853
 #, elixir-autogen, elixir-format
 msgid "Oct"
 msgstr "Окт"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3826
+#: lib/phoenix_kit_publishing/web/html.ex:3833
 #, elixir-autogen, elixir-format
 msgid "October"
 msgstr "октября"
@@ -1334,7 +1334,7 @@ msgstr "Запись перемещена в корзину"
 #: lib/phoenix_kit_publishing/web/editor.ex:660
 #: lib/phoenix_kit_publishing/web/listing.ex:241
 #: lib/phoenix_kit_publishing/web/post_show.ex:82
-#: lib/phoenix_kit_publishing/web/preview.ex:121
+#: lib/phoenix_kit_publishing/web/preview.ex:123
 #, elixir-autogen, elixir-format
 msgid "Post not found"
 msgstr "Запись не найдена"
@@ -1371,17 +1371,17 @@ msgstr "Записи, новостные статьи и обновления. �
 #: lib/phoenix_kit_publishing/web/editor.ex:4260
 #: lib/phoenix_kit_publishing/web/listing.ex:1795
 #: lib/phoenix_kit_publishing/web/post_show.ex:212
-#: lib/phoenix_kit_publishing/web/preview.ex:33
+#: lib/phoenix_kit_publishing/web/preview.ex:35
 #, elixir-autogen, elixir-format
 msgid "Preview"
 msgstr "Предпросмотр"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:248
+#: lib/phoenix_kit_publishing/web/preview.ex:280
 #, elixir-autogen, elixir-format
 msgid "Preview Error"
 msgstr "Ошибка предпросмотра"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:224
+#: lib/phoenix_kit_publishing/web/preview.ex:256
 #, elixir-autogen, elixir-format
 msgid "Preview Mode"
 msgstr "Режим предпросмотра"
@@ -1431,7 +1431,7 @@ msgstr "Опубликовано (активно)"
 #: lib/phoenix_kit_publishing/web/listing.ex:58
 #: lib/phoenix_kit_publishing/web/new.ex:42
 #: lib/phoenix_kit_publishing/web/post_show.ex:52
-#: lib/phoenix_kit_publishing/web/preview.ex:34
+#: lib/phoenix_kit_publishing/web/preview.ex:36
 #: lib/phoenix_kit_publishing/web/settings.ex:71
 #, elixir-autogen, elixir-format
 msgid "Publishing"
@@ -1498,7 +1498,7 @@ msgstr "Пересоздание…"
 #: lib/phoenix_kit_publishing/web/editor.ex:5235
 #: lib/phoenix_kit_publishing/web/editor.ex:5264
 #: lib/phoenix_kit_publishing/web/editor.ex:5635
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1028
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1035
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr "Удалить"
@@ -1511,7 +1511,7 @@ msgstr "Удалить"
 msgid "Removing…"
 msgstr "Удаление…"
 
-#: lib/phoenix_kit_publishing/publishing.ex:876
+#: lib/phoenix_kit_publishing/publishing.ex:879
 #: lib/phoenix_kit_publishing/web/settings.ex:765
 #: lib/phoenix_kit_publishing/web/settings.ex:1309
 #: lib/phoenix_kit_publishing/web/settings.ex:1342
@@ -1628,12 +1628,12 @@ msgstr "Выберите конечную точку..."
 msgid "Semantic URLs ideal for evergreen content."
 msgstr "Семантические URL — идеально для неустаревающего контента."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3845
+#: lib/phoenix_kit_publishing/web/html.ex:3852
 #, elixir-autogen, elixir-format
 msgid "Sep"
 msgstr "Сен"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3825
+#: lib/phoenix_kit_publishing/web/html.ex:3832
 #, elixir-autogen, elixir-format
 msgid "September"
 msgstr "сентября"
@@ -1835,7 +1835,7 @@ msgstr "Версия, которую вы редактировали, была �
 msgid "The version you were editing was deleted. Switched to version %{version}."
 msgstr "Версия, которую вы редактировали, была удалена. Выполнено переключение на версию %{version}."
 
-#: lib/phoenix_kit_publishing/web/preview.ex:226
+#: lib/phoenix_kit_publishing/web/preview.ex:258
 #, elixir-autogen, elixir-format
 msgid "This is how the post will appear to visitors"
 msgstr "Так запись будет выглядеть для посетителей"
@@ -2246,7 +2246,7 @@ msgstr "необязательно"
 msgid "your-group"
 msgstr "your-group"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3207
+#: lib/phoenix_kit_publishing/web/html.ex:3214
 #, elixir-autogen, elixir-format
 msgid "%{count} min read"
 msgid_plural "%{count} min read"
@@ -3356,7 +3356,7 @@ msgid "Notes"
 msgstr "Примечания"
 
 #: lib/phoenix_kit_publishing/web/html.ex:2318
-#: lib/phoenix_kit_publishing/web/preview.ex:306
+#: lib/phoenix_kit_publishing/web/preview.ex:338
 #, elixir-autogen, elixir-format
 msgid "live"
 msgstr "текущая"
@@ -3681,37 +3681,37 @@ msgstr "Изменить группу"
 msgid "Edit post"
 msgstr "Изменить запись"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1556
+#: lib/phoenix_kit_publishing/renderer.ex:1740
 #, elixir-autogen, elixir-format
 msgid "Error rendering audio"
 msgstr "Ошибка отображения аудио"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1915
+#: lib/phoenix_kit_publishing/renderer.ex:2099
 #, elixir-autogen, elixir-format
 msgid "Error rendering component"
 msgstr "Ошибка отображения компонента"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1577
+#: lib/phoenix_kit_publishing/renderer.ex:1761
 #, elixir-autogen, elixir-format
 msgid "Error rendering embed"
 msgstr "Ошибка отображения встроенного содержимого"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1600
+#: lib/phoenix_kit_publishing/renderer.ex:1784
 #, elixir-autogen, elixir-format
 msgid "Error rendering entity form"
 msgstr "Ошибка отображения формы"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1514
+#: lib/phoenix_kit_publishing/renderer.ex:1698
 #, elixir-autogen, elixir-format
 msgid "Error rendering image"
 msgstr "Ошибка отображения изображения"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1982
+#: lib/phoenix_kit_publishing/renderer.ex:2166
 #, elixir-autogen, elixir-format
 msgid "Error rendering showcase"
 msgstr "Ошибка отображения витрины"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1535
+#: lib/phoenix_kit_publishing/renderer.ex:1719
 #, elixir-autogen, elixir-format
 msgid "Error rendering video"
 msgstr "Ошибка отображения видео"
@@ -3828,7 +3828,7 @@ msgstr "URL-слаг — прежний адрес другой записи"
 msgid "View this post on the public site"
 msgstr "Открыть запись на публичном сайте"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3841
+#: lib/phoenix_kit_publishing/web/html.ex:3848
 #, elixir-autogen, elixir-format
 msgctxt "month abbreviation"
 msgid "May"
@@ -3844,17 +3844,17 @@ msgstr "Сначала переместите группу в корзину, з
 msgid "Couldn't create this group."
 msgstr "Не удалось создать эту группу."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3645
+#: lib/phoenix_kit_publishing/web/html.ex:3652
 #, elixir-autogen, elixir-format
 msgid "Next page"
 msgstr "Следующая страница"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3552
+#: lib/phoenix_kit_publishing/web/html.ex:3559
 #, elixir-autogen, elixir-format
 msgid "Pagination"
 msgstr "Постраничная навигация"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3644
+#: lib/phoenix_kit_publishing/web/html.ex:3651
 #, elixir-autogen, elixir-format
 msgid "Previous page"
 msgstr "Предыдущая страница"
@@ -3879,12 +3879,12 @@ msgstr "Группа переименована в %{slug}. Ваши правк�
 msgid "Compact — Page 7 of 62, with a page box"
 msgstr "Компактный — Страница 7 из 62, с полем номера"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3604
+#: lib/phoenix_kit_publishing/web/html.ex:3611
 #, elixir-autogen, elixir-format
 msgid "Go"
 msgstr "Перейти"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3591
+#: lib/phoenix_kit_publishing/web/html.ex:3598
 #, elixir-autogen, elixir-format
 msgid "Go to page"
 msgstr "Перейти на страницу"
@@ -3894,7 +3894,7 @@ msgstr "Перейти на страницу"
 msgid "How a listing with more posts than fit on a page moves between pages."
 msgstr "Как список, в котором записей больше, чем помещается на страницу, переключается между страницами."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3575
+#: lib/phoenix_kit_publishing/web/html.ex:3582
 #, elixir-autogen, elixir-format
 msgid "Page %{page} of %{total}"
 msgstr "Страница %{page} из %{total}"
@@ -4057,14 +4057,14 @@ msgstr "Название поля"
 msgid "Field value"
 msgstr "Значение поля"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3640
-#: lib/phoenix_kit_publishing/web/html.ex:3643
+#: lib/phoenix_kit_publishing/web/html.ex:3647
+#: lib/phoenix_kit_publishing/web/html.ex:3650
 #, elixir-autogen, elixir-format
 msgid "Newer posts"
 msgstr "Новее"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3641
-#: lib/phoenix_kit_publishing/web/html.ex:3642
+#: lib/phoenix_kit_publishing/web/html.ex:3648
+#: lib/phoenix_kit_publishing/web/html.ex:3649
 #, elixir-autogen, elixir-format
 msgid "Older posts"
 msgstr "Старее"
@@ -4569,14 +4569,14 @@ msgstr "Настройка доступа обновлена"
 msgid "After this, the reader types the password or opens the link again. Rotating a password or revoking a link ends it at once."
 msgstr "После этого читатель снова вводит пароль или открывает ссылку. Смена пароля или отзыв ссылки прекращает доступ сразу."
 
-#: lib/phoenix_kit_publishing/publishing.ex:865
+#: lib/phoenix_kit_publishing/publishing.ex:868
 #: lib/phoenix_kit_publishing/web/settings.ex:1062
 #: lib/phoenix_kit_publishing/web/settings.ex:1077
 #, elixir-autogen, elixir-format
 msgid "Protected posts: a signed-in reader without access sees"
 msgstr "Защищённые записи: вошедший читатель без доступа видит"
 
-#: lib/phoenix_kit_publishing/publishing.ex:863
+#: lib/phoenix_kit_publishing/publishing.ex:866
 #: lib/phoenix_kit_publishing/web/settings.ex:1048
 #, elixir-autogen, elixir-format
 msgid "Protected posts: days a password or secret link keeps a reader in"
@@ -4809,7 +4809,7 @@ msgstr "Задано в конфигурации приложения, кото�
 msgid "Several people type into one post at once and see each other's edits as they happen. Off: each editor saves its own copy, and a save over text somebody else saved meanwhile is refused and kept."
 msgstr "Несколько человек одновременно пишут в одной записи и сразу видят правки друг друга. Выключено: каждый редактор сохраняет свою копию, а сохранение поверх текста, который тем временем сохранил кто-то другой, отклоняется, и текст сохраняется отдельно."
 
-#: lib/phoenix_kit_publishing/publishing.ex:862
+#: lib/phoenix_kit_publishing/publishing.ex:863
 #: lib/phoenix_kit_publishing/web/settings.ex:881
 #: lib/phoenix_kit_publishing/web/settings.ex:894
 #, elixir-autogen, elixir-format
@@ -4997,7 +4997,7 @@ msgid "Automatic"
 msgstr "Автоматически"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:374
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1167
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1174
 #, elixir-autogen, elixir-format
 msgid "Button text"
 msgstr "Текст кнопки"
@@ -5014,7 +5014,7 @@ msgstr "Подпись"
 msgid "Choose a file or paste a link."
 msgstr "Выберите файл или вставьте ссылку."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1019
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1026
 #, elixir-autogen, elixir-format
 msgid "Choose from media library"
 msgstr "Выбрать из медиатеки"
@@ -5080,7 +5080,7 @@ msgstr "Высота (px)"
 msgid "How far the headline reaches past the text column."
 msgstr "Насколько заголовок выходит за колонку текста."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:986
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:993
 #, elixir-autogen, elixir-format
 msgid "Insert"
 msgstr "Вставить"
@@ -5154,7 +5154,7 @@ msgstr "Или загруженное видео"
 msgid "Original"
 msgstr "Оригинал"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:976
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:983
 #, elixir-autogen, elixir-format
 msgid "Other attributes are kept as they are: %{names}"
 msgstr "Остальные атрибуты сохраняются как есть: %{names}"
@@ -5306,12 +5306,12 @@ msgstr "Заголовок"
 msgid "Turns"
 msgstr "Витки"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:986
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:993
 #, elixir-autogen, elixir-format
 msgid "Update"
 msgstr "Обновить"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1187
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1194
 #, elixir-autogen, elixir-format
 msgid "Uploaded video file"
 msgstr "Загруженный видеофайл"
@@ -5321,7 +5321,7 @@ msgstr "Загруженный видеофайл"
 msgid "Use an https:// link or a path starting with /."
 msgstr "Используйте ссылку https:// или путь, начинающийся с /."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1190
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1197
 #, elixir-autogen, elixir-format
 msgid "Video file"
 msgstr "Видеофайл"
@@ -5336,7 +5336,7 @@ msgstr "Ссылка на видео"
 msgid "Vimeo video"
 msgstr "Видео Vimeo"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1189
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1196
 #, elixir-autogen, elixir-format
 msgid "Vimeo video %{id}"
 msgstr "Видео Vimeo %{id}"
@@ -5367,7 +5367,7 @@ msgstr "Максимально широко (+100%)"
 msgid "Width"
 msgstr "Ширина"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1188
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1195
 #, elixir-autogen, elixir-format
 msgid "YouTube video %{id}"
 msgstr "Видео YouTube %{id}"
@@ -5473,7 +5473,7 @@ msgstr "Мягкая"
 msgid "Text link"
 msgstr "Текстовая ссылка"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1127
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1134
 #, elixir-autogen, elixir-format
 msgid "An uploaded video is chosen, so this link will not be saved."
 msgstr "Выбрано загруженное видео, поэтому эта ссылка не будет сохранена."

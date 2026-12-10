@@ -31,8 +31,8 @@ msgstr "“翻译为所有语言”将为所有已启用的语言创建或覆盖
 #: lib/phoenix_kit_publishing/web/html.ex:2898
 #: lib/phoenix_kit_publishing/web/html.ex:2913
 #: lib/phoenix_kit_publishing/web/html.ex:2921
-#: lib/phoenix_kit_publishing/web/html.ex:3237
-#: lib/phoenix_kit_publishing/web/html.ex:3241
+#: lib/phoenix_kit_publishing/web/html.ex:3244
+#: lib/phoenix_kit_publishing/web/html.ex:3248
 #, elixir-autogen, elixir-format
 msgid "%B %-d, %Y"
 msgstr "%Y年%-m月%-d日"
@@ -53,7 +53,7 @@ msgstr[0] "%{count} 个版本"
 
 #: lib/phoenix_kit_publishing/web/html.ex:2915
 #: lib/phoenix_kit_publishing/web/html.ex:2923
-#: lib/phoenix_kit_publishing/web/html.ex:3254
+#: lib/phoenix_kit_publishing/web/html.ex:3261
 #: lib/phoenix_kit_publishing/web/listing.ex:916
 #: lib/phoenix_kit_publishing/web/listing.ex:941
 #, elixir-autogen, elixir-format
@@ -152,12 +152,12 @@ msgstr "另一篇帖子"
 msgid "Applies to all languages in this version."
 msgstr "适用于此版本中的所有语言。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3837
+#: lib/phoenix_kit_publishing/web/html.ex:3844
 #, elixir-autogen, elixir-format
 msgid "Apr"
 msgstr "4月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3820
+#: lib/phoenix_kit_publishing/web/html.ex:3827
 #, elixir-autogen, elixir-format
 msgid "April"
 msgstr "4月"
@@ -173,12 +173,12 @@ msgstr "4月"
 msgid "Archived"
 msgstr "已归档"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3844
+#: lib/phoenix_kit_publishing/web/html.ex:3851
 #, elixir-autogen, elixir-format
 msgid "Aug"
 msgstr "8月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3824
+#: lib/phoenix_kit_publishing/web/html.ex:3831
 #, elixir-autogen, elixir-format
 msgid "August"
 msgstr "8月"
@@ -195,12 +195,12 @@ msgstr "自动保存失败——点击“保存”重试"
 
 #: lib/phoenix_kit_publishing/web/html.ex:2188
 #: lib/phoenix_kit_publishing/web/html.ex:2509
-#: lib/phoenix_kit_publishing/web/preview.ex:340
+#: lib/phoenix_kit_publishing/web/preview.ex:372
 #, elixir-autogen, elixir-format
 msgid "Back to %{group}"
 msgstr "返回 %{group}"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:232
+#: lib/phoenix_kit_publishing/web/preview.ex:264
 #, elixir-autogen, elixir-format
 msgid "Back to Editor"
 msgstr "返回编辑器"
@@ -243,7 +243,7 @@ msgstr "已发布帖子的渲染 HTML 缓存。使用内容哈希作为键，因
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:455
 #: lib/phoenix_kit_publishing/web/editor.ex:5821
 #: lib/phoenix_kit_publishing/web/editor.ex:5882
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:983
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:990
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "取消"
@@ -540,12 +540,12 @@ msgstr "数据库更新失败"
 msgid "Date"
 msgstr "日期"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3848
+#: lib/phoenix_kit_publishing/web/html.ex:3855
 #, elixir-autogen, elixir-format
 msgid "Dec"
 msgstr "12月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3828
+#: lib/phoenix_kit_publishing/web/html.ex:3835
 #, elixir-autogen, elixir-format
 msgid "December"
 msgstr "12月"
@@ -697,7 +697,7 @@ msgstr "提取 AI 响应失败：%{reason}"
 msgid "Failed to read source post: %{reason}"
 msgstr "读取源帖子失败：%{reason}"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:205
+#: lib/phoenix_kit_publishing/web/preview.ex:208
 #, elixir-autogen, elixir-format
 msgid "Failed to render preview."
 msgstr "预览渲染失败。"
@@ -728,12 +728,12 @@ msgstr "已清除特色图片"
 msgid "Featured image selected"
 msgstr "已选择特色图片"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3835
+#: lib/phoenix_kit_publishing/web/html.ex:3842
 #, elixir-autogen, elixir-format
 msgid "Feb"
 msgstr "2月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3818
+#: lib/phoenix_kit_publishing/web/html.ex:3825
 #, elixir-autogen, elixir-format
 msgid "February"
 msgstr "2月"
@@ -945,32 +945,32 @@ msgstr "条目命名"
 msgid "Items called \"%{plural}\"."
 msgstr "条目称为“%{plural}”。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3834
+#: lib/phoenix_kit_publishing/web/html.ex:3841
 #, elixir-autogen, elixir-format
 msgid "Jan"
 msgstr "1月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3817
+#: lib/phoenix_kit_publishing/web/html.ex:3824
 #, elixir-autogen, elixir-format
 msgid "January"
 msgstr "1月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3843
+#: lib/phoenix_kit_publishing/web/html.ex:3850
 #, elixir-autogen, elixir-format
 msgid "Jul"
 msgstr "7月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3823
+#: lib/phoenix_kit_publishing/web/html.ex:3830
 #, elixir-autogen, elixir-format
 msgid "July"
 msgstr "7月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3842
+#: lib/phoenix_kit_publishing/web/html.ex:3849
 #, elixir-autogen, elixir-format
 msgid "Jun"
 msgstr "6月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3822
+#: lib/phoenix_kit_publishing/web/html.ex:3829
 #, elixir-autogen, elixir-format
 msgid "June"
 msgstr "6月"
@@ -1005,7 +1005,7 @@ msgstr "离开"
 msgid "Legal pages like terms and privacy policy. Items called \"%{plural}\"."
 msgstr "法律页面，例如服务条款和隐私政策。条目称为“%{plural}”。"
 
-#: lib/phoenix_kit_publishing/publishing.ex:871
+#: lib/phoenix_kit_publishing/publishing.ex:874
 #: lib/phoenix_kit_publishing/web/settings.ex:759
 #: lib/phoenix_kit_publishing/web/settings.ex:1136
 #, elixir-autogen, elixir-format
@@ -1027,17 +1027,17 @@ msgstr "管理端点"
 msgid "Manage Prompts"
 msgstr "管理提示词"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3836
+#: lib/phoenix_kit_publishing/web/html.ex:3843
 #, elixir-autogen, elixir-format
 msgid "Mar"
 msgstr "3月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3819
+#: lib/phoenix_kit_publishing/web/html.ex:3826
 #, elixir-autogen, elixir-format
 msgid "March"
 msgstr "3月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3821
+#: lib/phoenix_kit_publishing/web/html.ex:3828
 #, elixir-autogen, elixir-format
 msgid "May"
 msgstr "5月"
@@ -1047,7 +1047,7 @@ msgstr "5月"
 msgid "Memory"
 msgstr "内存"
 
-#: lib/phoenix_kit_publishing/publishing.ex:873
+#: lib/phoenix_kit_publishing/publishing.ex:876
 #: lib/phoenix_kit_publishing/web/settings.ex:1166
 #: lib/phoenix_kit_publishing/web/settings.ex:1174
 #, elixir-autogen, elixir-format
@@ -1126,7 +1126,7 @@ msgstr "没有其他已启用的语言可供翻译"
 msgid "No post"
 msgstr "缺少帖子"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:129
+#: lib/phoenix_kit_publishing/web/preview.ex:131
 #, elixir-autogen, elixir-format
 msgid "No post specified"
 msgstr "未指定帖子"
@@ -1172,12 +1172,12 @@ msgstr "未找到"
 msgid "Not published"
 msgstr "未发布"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3847
+#: lib/phoenix_kit_publishing/web/html.ex:3854
 #, elixir-autogen, elixir-format
 msgid "Nov"
 msgstr "11月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3827
+#: lib/phoenix_kit_publishing/web/html.ex:3834
 #, elixir-autogen, elixir-format
 msgid "November"
 msgstr "11月"
@@ -1227,12 +1227,12 @@ msgstr "确定"
 msgid "ON — primary language URLs are prefixless (e.g. /blog/post). Managed on the Languages page."
 msgstr "开启——主要语言的 URL 不带前缀（例如 /blog/post）。在“语言”页面中管理。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3846
+#: lib/phoenix_kit_publishing/web/html.ex:3853
 #, elixir-autogen, elixir-format
 msgid "Oct"
 msgstr "10月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3826
+#: lib/phoenix_kit_publishing/web/html.ex:3833
 #, elixir-autogen, elixir-format
 msgid "October"
 msgstr "10月"
@@ -1330,7 +1330,7 @@ msgstr "帖子已移至回收站"
 #: lib/phoenix_kit_publishing/web/editor.ex:660
 #: lib/phoenix_kit_publishing/web/listing.ex:241
 #: lib/phoenix_kit_publishing/web/post_show.ex:82
-#: lib/phoenix_kit_publishing/web/preview.ex:121
+#: lib/phoenix_kit_publishing/web/preview.ex:123
 #, elixir-autogen, elixir-format
 msgid "Post not found"
 msgstr "未找到帖子"
@@ -1367,17 +1367,17 @@ msgstr "帖子、新闻文章和动态。条目称为“%{plural}”。"
 #: lib/phoenix_kit_publishing/web/editor.ex:4260
 #: lib/phoenix_kit_publishing/web/listing.ex:1795
 #: lib/phoenix_kit_publishing/web/post_show.ex:212
-#: lib/phoenix_kit_publishing/web/preview.ex:33
+#: lib/phoenix_kit_publishing/web/preview.ex:35
 #, elixir-autogen, elixir-format
 msgid "Preview"
 msgstr "预览"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:248
+#: lib/phoenix_kit_publishing/web/preview.ex:280
 #, elixir-autogen, elixir-format
 msgid "Preview Error"
 msgstr "预览错误"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:224
+#: lib/phoenix_kit_publishing/web/preview.ex:256
 #, elixir-autogen, elixir-format
 msgid "Preview Mode"
 msgstr "预览模式"
@@ -1427,7 +1427,7 @@ msgstr "已发布（线上）"
 #: lib/phoenix_kit_publishing/web/listing.ex:58
 #: lib/phoenix_kit_publishing/web/new.ex:42
 #: lib/phoenix_kit_publishing/web/post_show.ex:52
-#: lib/phoenix_kit_publishing/web/preview.ex:34
+#: lib/phoenix_kit_publishing/web/preview.ex:36
 #: lib/phoenix_kit_publishing/web/settings.ex:71
 #, elixir-autogen, elixir-format
 msgid "Publishing"
@@ -1494,7 +1494,7 @@ msgstr "正在重新生成…"
 #: lib/phoenix_kit_publishing/web/editor.ex:5235
 #: lib/phoenix_kit_publishing/web/editor.ex:5264
 #: lib/phoenix_kit_publishing/web/editor.ex:5635
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1028
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1035
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr "移除"
@@ -1507,7 +1507,7 @@ msgstr "移除"
 msgid "Removing…"
 msgstr "正在移除…"
 
-#: lib/phoenix_kit_publishing/publishing.ex:876
+#: lib/phoenix_kit_publishing/publishing.ex:879
 #: lib/phoenix_kit_publishing/web/settings.ex:765
 #: lib/phoenix_kit_publishing/web/settings.ex:1309
 #: lib/phoenix_kit_publishing/web/settings.ex:1342
@@ -1624,12 +1624,12 @@ msgstr "选择端点…"
 msgid "Semantic URLs ideal for evergreen content."
 msgstr "语义化 URL，非常适合长期有效的内容。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3845
+#: lib/phoenix_kit_publishing/web/html.ex:3852
 #, elixir-autogen, elixir-format
 msgid "Sep"
 msgstr "9月"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3825
+#: lib/phoenix_kit_publishing/web/html.ex:3832
 #, elixir-autogen, elixir-format
 msgid "September"
 msgstr "9月"
@@ -1831,7 +1831,7 @@ msgstr "您正在编辑的版本已被删除，且没有其他可用版本。"
 msgid "The version you were editing was deleted. Switched to version %{version}."
 msgstr "您正在编辑的版本已被删除。已切换到版本 %{version}。"
 
-#: lib/phoenix_kit_publishing/web/preview.ex:226
+#: lib/phoenix_kit_publishing/web/preview.ex:258
 #, elixir-autogen, elixir-format
 msgid "This is how the post will appear to visitors"
 msgstr "帖子将以此样式向访客显示"
@@ -2242,7 +2242,7 @@ msgstr "可选"
 msgid "your-group"
 msgstr "your-group"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3207
+#: lib/phoenix_kit_publishing/web/html.ex:3214
 #, elixir-autogen, elixir-format
 msgid "%{count} min read"
 msgid_plural "%{count} min read"
@@ -3342,7 +3342,7 @@ msgid "Notes"
 msgstr "注释"
 
 #: lib/phoenix_kit_publishing/web/html.ex:2318
-#: lib/phoenix_kit_publishing/web/preview.ex:306
+#: lib/phoenix_kit_publishing/web/preview.ex:338
 #, elixir-autogen, elixir-format
 msgid "live"
 msgstr "线上"
@@ -3663,37 +3663,37 @@ msgstr "编辑分组"
 msgid "Edit post"
 msgstr "编辑帖子"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1556
+#: lib/phoenix_kit_publishing/renderer.ex:1740
 #, elixir-autogen, elixir-format
 msgid "Error rendering audio"
 msgstr "渲染音频时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1915
+#: lib/phoenix_kit_publishing/renderer.ex:2099
 #, elixir-autogen, elixir-format
 msgid "Error rendering component"
 msgstr "渲染组件时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1577
+#: lib/phoenix_kit_publishing/renderer.ex:1761
 #, elixir-autogen, elixir-format
 msgid "Error rendering embed"
 msgstr "渲染嵌入内容时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1600
+#: lib/phoenix_kit_publishing/renderer.ex:1784
 #, elixir-autogen, elixir-format
 msgid "Error rendering entity form"
 msgstr "渲染实体表单时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1514
+#: lib/phoenix_kit_publishing/renderer.ex:1698
 #, elixir-autogen, elixir-format
 msgid "Error rendering image"
 msgstr "渲染图片时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1982
+#: lib/phoenix_kit_publishing/renderer.ex:2166
 #, elixir-autogen, elixir-format
 msgid "Error rendering showcase"
 msgstr "渲染展示横幅时出错"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1535
+#: lib/phoenix_kit_publishing/renderer.ex:1719
 #, elixir-autogen, elixir-format
 msgid "Error rendering video"
 msgstr "渲染视频时出错"
@@ -3802,7 +3802,7 @@ msgstr "该 URL slug 是另一篇帖子以前的地址"
 msgid "View this post on the public site"
 msgstr "在公开网站上查看此帖子"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3841
+#: lib/phoenix_kit_publishing/web/html.ex:3848
 #, elixir-autogen, elixir-format
 msgctxt "month abbreviation"
 msgid "May"
@@ -3818,17 +3818,17 @@ msgstr "删除分组前，请先将其移至回收站。"
 msgid "Couldn't create this group."
 msgstr "无法创建此分组。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3645
+#: lib/phoenix_kit_publishing/web/html.ex:3652
 #, elixir-autogen, elixir-format
 msgid "Next page"
 msgstr "下一页"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3552
+#: lib/phoenix_kit_publishing/web/html.ex:3559
 #, elixir-autogen, elixir-format
 msgid "Pagination"
 msgstr "分页"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3644
+#: lib/phoenix_kit_publishing/web/html.ex:3651
 #, elixir-autogen, elixir-format
 msgid "Previous page"
 msgstr "上一页"
@@ -3853,12 +3853,12 @@ msgstr "此分组已重命名为 %{slug}。您的修改仍会保存；刷新页�
 msgid "Compact — Page 7 of 62, with a page box"
 msgstr "紧凑 — 第 7 页，共 62 页，带页码输入框"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3604
+#: lib/phoenix_kit_publishing/web/html.ex:3611
 #, elixir-autogen, elixir-format
 msgid "Go"
 msgstr "跳转"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3591
+#: lib/phoenix_kit_publishing/web/html.ex:3598
 #, elixir-autogen, elixir-format
 msgid "Go to page"
 msgstr "跳至页码"
@@ -3868,7 +3868,7 @@ msgstr "跳至页码"
 msgid "How a listing with more posts than fit on a page moves between pages."
 msgstr "当列表中的帖子超过一页时，如何在各页之间切换。"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3575
+#: lib/phoenix_kit_publishing/web/html.ex:3582
 #, elixir-autogen, elixir-format
 msgid "Page %{page} of %{total}"
 msgstr "第 %{page} 页，共 %{total} 页"
@@ -4031,14 +4031,14 @@ msgstr "字段名称"
 msgid "Field value"
 msgstr "字段值"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3640
-#: lib/phoenix_kit_publishing/web/html.ex:3643
+#: lib/phoenix_kit_publishing/web/html.ex:3647
+#: lib/phoenix_kit_publishing/web/html.ex:3650
 #, elixir-autogen, elixir-format
 msgid "Newer posts"
 msgstr "较新的帖子"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3641
-#: lib/phoenix_kit_publishing/web/html.ex:3642
+#: lib/phoenix_kit_publishing/web/html.ex:3648
+#: lib/phoenix_kit_publishing/web/html.ex:3649
 #, elixir-autogen, elixir-format
 msgid "Older posts"
 msgstr "较早的帖子"
@@ -4531,14 +4531,14 @@ msgstr "访问设置已更新"
 msgid "After this, the reader types the password or opens the link again. Rotating a password or revoking a link ends it at once."
 msgstr "到期后，读者需要重新输入密码或再次打开链接。更换密码或撤销链接会立即终止访问。"
 
-#: lib/phoenix_kit_publishing/publishing.ex:865
+#: lib/phoenix_kit_publishing/publishing.ex:868
 #: lib/phoenix_kit_publishing/web/settings.ex:1062
 #: lib/phoenix_kit_publishing/web/settings.ex:1077
 #, elixir-autogen, elixir-format
 msgid "Protected posts: a signed-in reader without access sees"
 msgstr "受保护文章：无权访问的已登录读者会看到"
 
-#: lib/phoenix_kit_publishing/publishing.ex:863
+#: lib/phoenix_kit_publishing/publishing.ex:866
 #: lib/phoenix_kit_publishing/web/settings.ex:1048
 #, elixir-autogen, elixir-format
 msgid "Protected posts: days a password or secret link keeps a reader in"
@@ -4769,7 +4769,7 @@ msgstr "已在应用配置中设置，配置优先于此开关。"
 msgid "Several people type into one post at once and see each other's edits as they happen. Off: each editor saves its own copy, and a save over text somebody else saved meanwhile is refused and kept."
 msgstr "多人可同时编辑同一篇文章，并实时看到彼此的修改。关闭时：每个编辑器各自保存副本，若他人在此期间已保存，覆盖保存会被拒绝并保留你的文本。"
 
-#: lib/phoenix_kit_publishing/publishing.ex:862
+#: lib/phoenix_kit_publishing/publishing.ex:863
 #: lib/phoenix_kit_publishing/web/settings.ex:881
 #: lib/phoenix_kit_publishing/web/settings.ex:894
 #, elixir-autogen, elixir-format
@@ -4957,7 +4957,7 @@ msgid "Automatic"
 msgstr "自动"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:374
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1167
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1174
 #, elixir-autogen, elixir-format
 msgid "Button text"
 msgstr "按钮文字"
@@ -4974,7 +4974,7 @@ msgstr "说明文字"
 msgid "Choose a file or paste a link."
 msgstr "请选择文件或粘贴链接。"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1019
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1026
 #, elixir-autogen, elixir-format
 msgid "Choose from media library"
 msgstr "从媒体库选择"
@@ -5040,7 +5040,7 @@ msgstr "高度（px）"
 msgid "How far the headline reaches past the text column."
 msgstr "标题超出正文栏的宽度。"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:986
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:993
 #, elixir-autogen, elixir-format
 msgid "Insert"
 msgstr "插入"
@@ -5114,7 +5114,7 @@ msgstr "或已上传的视频"
 msgid "Original"
 msgstr "原图"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:976
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:983
 #, elixir-autogen, elixir-format
 msgid "Other attributes are kept as they are: %{names}"
 msgstr "其他属性保持不变：%{names}"
@@ -5266,12 +5266,12 @@ msgstr "标题"
 msgid "Turns"
 msgstr "圈数"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:986
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:993
 #, elixir-autogen, elixir-format
 msgid "Update"
 msgstr "更新"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1187
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1194
 #, elixir-autogen, elixir-format
 msgid "Uploaded video file"
 msgstr "已上传的视频文件"
@@ -5281,7 +5281,7 @@ msgstr "已上传的视频文件"
 msgid "Use an https:// link or a path starting with /."
 msgstr "请使用 https:// 链接或以 / 开头的路径。"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1190
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1197
 #, elixir-autogen, elixir-format
 msgid "Video file"
 msgstr "视频文件"
@@ -5296,7 +5296,7 @@ msgstr "视频链接"
 msgid "Vimeo video"
 msgstr "Vimeo 视频"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1189
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1196
 #, elixir-autogen, elixir-format
 msgid "Vimeo video %{id}"
 msgstr "Vimeo 视频 %{id}"
@@ -5327,7 +5327,7 @@ msgstr "最宽（+100%）"
 msgid "Width"
 msgstr "宽度"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1188
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1195
 #, elixir-autogen, elixir-format
 msgid "YouTube video %{id}"
 msgstr "YouTube 视频 %{id}"
@@ -5433,7 +5433,7 @@ msgstr "柔和"
 msgid "Text link"
 msgstr "文字链接"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1127
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1134
 #, elixir-autogen, elixir-format
 msgid "An uploaded video is chosen, so this link will not be saved."
 msgstr "已选择上传的视频，因此不会保存此链接。"
