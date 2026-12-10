@@ -85,32 +85,9 @@ defmodule PhoenixKit.Modules.Publishing.Shared do
     |> String.replace(~r/(?<!\\)<[A-Z][A-Za-z]*\b[^>]*\/?>/, " ")
     |> String.replace(~r/(?<!\\)<[A-Z][A-Za-z]*\b[^>]*\z/s, " ")
     |> Renderer.unmask_scanned_code()
-    |> strip_spoilers()
   end
 
   def strip_components(other), do: other
-
-  # A `||spoiler||` is hidden on the page, so an excerpt (a card, the feed,
-  # the meta description) leaves its text out, with the space before it.
-  # Pipes in code are code.
-  @excerpt_code_re ~r/```.*?```|~~~.*?~~~|`[^`\n]*`/s
-  @excerpt_spoiler_re ~r/[ \t]*\|\|(?=\S)(.+?)(?<=\S)\|\|/s
-
-  defp strip_spoilers_outside_code(part) do
-    if Regex.match?(@excerpt_code_re, part),
-      do: part,
-      else: Regex.replace(@excerpt_spoiler_re, part, "")
-  end
-
-  defp strip_spoilers(markdown) do
-    if String.contains?(markdown, "||") do
-      @excerpt_code_re
-      |> Regex.split(markdown, include_captures: true)
-      |> Enum.map_join(&strip_spoilers_outside_code/1)
-    else
-      markdown
-    end
-  end
 
   # ============================================================================
   # UUID Validation

@@ -944,7 +944,6 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
   end
 
   describe "the excerpt of a body with a spoiler" do
-    alias PhoenixKit.Modules.Publishing.Shared
     alias PhoenixKit.Modules.Publishing.Web.HTML
 
     # A spoiler is hidden on the page; a card, a feed or a meta description
@@ -953,7 +952,7 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
       assert HTML.extract_excerpt("Intro with ||the hidden ending|| and more.") ==
                "Intro with and more."
 
-      refute Shared.strip_components("a ||secret|| b") =~ "secret"
+      refute HTML.extract_excerpt("a ||secret|| b") =~ "secret"
     end
 
     test "keeps pipes in code" do

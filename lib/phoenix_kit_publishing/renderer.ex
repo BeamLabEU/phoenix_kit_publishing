@@ -1220,7 +1220,6 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
                      "transition-colors hover:bg-transparent hover:text-inherit " <>
                      "focus-visible:bg-transparent focus-visible:text-inherit " <>
                      "aria-expanded:bg-transparent aria-expanded:text-inherit"
-  @spoiler_re ~r/\|\|(?=\S)(.+?)(?<=\S)\|\|/s
   @spoiler_split_re ~r/(<[^>]*>)/
   @code_open_re ~r/^<(code|pre)\b/i
   @code_close_re ~r/^<\/(code|pre)>/i
@@ -1249,13 +1248,198 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     end
   end
 
-  defp spoiler_text(text),
-    do:
-      Regex.replace(
-        @spoiler_re,
-        text,
-        ~s(<span class="pk-spoiler #{@spoiler_classes}" role="button" aria-expanded="false">\\1</span>)
-      )
+  @excerpt_code_open_re ~r/^<(code|pre|style)\b/i
+  @excerpt_code_close_re ~r/^<\/(code|pre|style)>/i
+
+  @spoiler_open ~s(<span class="pk-spoiler #{@spoiler_classes}" role="button" aria-expanded="false">)
+
+  @doc false
+  # The opening tag of a spoiler this renderer made (the admin preview arms it).
+  @spec spoiler_open_tag() :: String.t()
+  def spoiler_open_tag, do: @spoiler_open
+
+  # `||x||` in one text chunk, as the regex `\|\|(?=\S)(.+?)(?<=\S)\|\|`
+  # (byte-wise, leftmost first) pairs them, in linear time: a lazy regex
+  # rescans the rest of the chunk from every opener that never closes.
+  # An opener is `||` with a non-space after it; its closer the first `||`
+  # at least one byte on with a non-space before it.
+  defp spoiler_text(text) do
+    {openers, closers} = spoiler_marks(text)
+
+    text
+    |> pair_spoilers(openers, closers, 0, [])
+    |> IO.iodata_to_binary()
+  end
+
+  defp pair_spoilers(text, openers, closers, cursor, acc) do
+    case Enum.drop_while(openers, &(&1 < cursor)) do
+      [] ->
+        finish_spoilers(text, cursor, acc)
+
+      [open | openers] ->
+        case Enum.drop_while(closers, &(&1 < open + 3)) do
+          [] ->
+            finish_spoilers(text, cursor, acc)
+
+          [close | closers] ->
+            acc = [
+              acc,
+              binary_part(text, cursor, open - cursor),
+              @spoiler_open,
+              binary_part(text, open + 2, close - open - 2),
+              "</span>"
+            ]
+
+            pair_spoilers(text, openers, closers, close + 2, acc)
+        end
+    end
+  end
+
+  defp finish_spoilers(text, cursor, acc),
+    do: [acc, binary_part(text, cursor, byte_size(text) - cursor)]
+
+  # Every position where `||` starts (overlapping ones too: `|||`), sorted
+  # into openers and closers.
+  defp spoiler_marks(text) do
+    size = byte_size(text)
+
+    pairs =
+      text
+      |> :binary.matches("|")
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.flat_map(fn [a, b] -> if b == a + 1, do: [a], else: [] end)
+
+    openers = Enum.filter(pairs, &(&1 + 2 < size and not space_byte?(:binary.at(text, &1 + 2))))
+    closers = Enum.filter(pairs, &(&1 >= 1 and not space_byte?(:binary.at(text, &1 - 1))))
+    {openers, closers}
+  end
+
+  # PCRE's `\s` without Unicode: space, \t, \n, \v, \f, \r.
+  defp space_byte?(byte), do: byte in [?\s, ?\t, ?\n, ?\v, ?\f, ?\r]
+
+  @doc false
+  # The rendered HTML with every spoiler gone (and the spaces before it), for
+  # an excerpt: spoilers are found exactly as the page finds them. `cut:
+  # true` says the HTML is the start of a longer text cut mid-paragraph
+  # (`<!-- more -->` inside a line, a length cap): a `||` opener left in the
+  # last text, outside code, may close past the cut, so the text from it on
+  # goes too.
+  @spec drop_spoilers(String.t(), keyword()) :: String.t()
+  def drop_spoilers(html, opts \\ []) when is_binary(html) do
+    if String.contains?(html, "||") or String.contains?(html, "pk-spoiler") do
+      tokens =
+        @spoiler_split_re
+        |> Regex.split(html, include_captures: true)
+        |> walk_spoiler_tokens(0, false, [])
+
+      tokens
+      |> then(&if(Keyword.get(opts, :cut, false), do: cut_dangling(&1), else: &1))
+      |> Enum.map(&elem(&1, 1))
+      |> IO.iodata_to_binary()
+    else
+      html
+    end
+  end
+
+  @doc false
+  # Whether the last text of rendered HTML holds a `||` opener outside code
+  # (what `drop_spoilers(html, cut: true)` would cut).
+  @spec dangling_spoiler?(String.t()) :: boolean()
+  def dangling_spoiler?(html) when is_binary(html) do
+    String.contains?(html, "||") and
+      @spoiler_split_re
+      |> Regex.split(html, include_captures: true)
+      |> walk_spoiler_tokens(0, false, [])
+      |> last_text()
+      |> case do
+        {:text, text} -> dangling_at(text) != nil
+        _ -> false
+      end
+  end
+
+  # Tokens as `{:tag | :text | :code, iodata}` (code: text inside
+  # code/pre/style), spoilers removed.
+  defp walk_spoiler_tokens([], _depth, _in_spoiler, acc), do: Enum.reverse(acc)
+
+  # Inside a spoiler (its text has no tags): everything up to its `</span>` goes.
+  defp walk_spoiler_tokens([chunk | rest], depth, true, acc),
+    do: walk_spoiler_tokens(rest, depth, chunk != "</span>", acc)
+
+  defp walk_spoiler_tokens([chunk | rest], depth, false, acc) do
+    case spoiler_token(chunk, depth) do
+      :spoiler -> walk_spoiler_tokens(rest, depth, true, trim_before_spoiler(acc))
+      {token, depth} -> walk_spoiler_tokens(rest, depth, false, [token | acc])
+    end
+  end
+
+  defp spoiler_token(chunk, depth) do
+    cond do
+      depth == 0 and String.starts_with?(chunk, "<span class=\"pk-spoiler ") -> :spoiler
+      Regex.match?(@excerpt_code_open_re, chunk) -> {{:tag, chunk}, depth + 1}
+      Regex.match?(@excerpt_code_close_re, chunk) -> {{:tag, chunk}, max(depth - 1, 0)}
+      String.starts_with?(chunk, "<") -> {{:tag, chunk}, depth}
+      depth > 0 -> {{:code, chunk}, depth}
+      true -> {{:text, chunk}, depth}
+    end
+  end
+
+  defp trim_before_spoiler([{:text, text} | acc]), do: [{:text, trim_blanks_end(text)} | acc]
+
+  defp trim_before_spoiler(acc), do: acc
+
+  defp trim_blanks_end(""), do: ""
+
+  defp trim_blanks_end(text) do
+    if :binary.last(text) in [?\s, ?\t],
+      do: trim_blanks_end(binary_part(text, 0, byte_size(text) - 1)),
+      else: text
+  end
+
+  # The last token with words in it (the blank text between block tags and
+  # the tags themselves do not count).
+  defp last_text(tokens) do
+    tokens
+    |> Enum.reverse()
+    |> Enum.find(fn
+      {:tag, _} -> false
+      {_, text} -> String.trim(text) != ""
+    end)
+  end
+
+  defp cut_dangling(tokens) do
+    index =
+      tokens
+      |> Enum.with_index()
+      |> Enum.reverse()
+      |> Enum.find_value(fn
+        {{:tag, _}, _} -> nil
+        {{kind, text}, i} -> if String.trim(text) != "", do: {kind, i}
+      end)
+
+    case index do
+      {:text, i} ->
+        {:text, text} = Enum.at(tokens, i)
+
+        case dangling_at(text) do
+          nil -> tokens
+          at -> List.replace_at(tokens, i, {:text, binary_part(text, 0, at)})
+        end
+
+      _ ->
+        tokens
+    end
+  end
+
+  # The first `||` opener in a text with its spoilers already gone: any
+  # opener there found no closer in the chunk, and the first one is the one
+  # a closer past the cut would pair with.
+  defp dangling_at(text) do
+    case spoiler_marks(text) do
+      {[at | _], _} -> at
+      _ -> nil
+    end
+  end
 
   defp normalize_markdown(content) when is_binary(content) do
     # Apply the prose normalizer ONLY outside code regions. Run over the whole

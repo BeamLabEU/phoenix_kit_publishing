@@ -3036,20 +3036,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   """
   @spec extract_excerpt(term()) :: String.t()
   def extract_excerpt(content) when is_binary(content) do
-    excerpt_markdown =
-      if String.contains?(content, "<!-- more -->") do
-        # Extract content before <!-- more --> tag
-        content
-        |> String.split("<!-- more -->")
-        |> List.first()
-        |> String.trim()
-      else
-        # The first paragraph with words in it: a gap left at the top of
-        # the body (an `&nbsp;` paragraph) is not the excerpt.
-        content
-        |> String.split(~r/\n\s*\n/)
-        |> Enum.find("", &(not blank_paragraph?(&1)))
-        |> String.trim()
+    {excerpt_markdown, cut?} =
+      case String.split(content, "<!-- more -->", parts: 2) do
+        [before, _rest] ->
+          # A marker inside a line leaves the paragraph open, so a spoiler
+          # may run past it (the page drops the comment and joins the two
+          # halves); on a line of its own it ends the paragraph.
+          {String.trim(before), not Regex.match?(~r/(?:\A|\n) {0,3}\z/, before)}
+
+        [_] ->
+          # The first paragraph with words in it: a gap left at the top of
+          # the body (an `&nbsp;` paragraph) is not the excerpt.
+          paragraph =
+            content
+            |> String.split(~r/\n\s*\n/)
+            |> Enum.find("", &(not blank_paragraph?(&1)))
+            |> String.trim()
+
+          {paragraph, false}
       end
 
     # PHK components must not reach the preview: rendering a <Note> here
@@ -3057,12 +3061,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     # and a truncated component tag survives tag-stripping as escaped junk.
     # Publication links reduce to their visible text — an excerpt is
     # plain-text-ish, and per-row target resolution would be a read per link.
+    # Spoilers are hidden on the page, so they leave the rendered HTML here,
+    # found exactly as the page finds them (`Renderer.drop_spoilers/2`).
     html =
       excerpt_markdown
       |> close_open_fence()
       |> Shared.strip_components()
       |> Renderer.post_links_to_text()
       |> Renderer.render_markdown()
+      |> Renderer.drop_spoilers(cut: cut?)
 
     # Strip HTML tags to get plain text
     html

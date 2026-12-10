@@ -407,7 +407,37 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
     |> List.first()
     |> case do
       nil -> ""
-      text -> String.slice(text, 0, 300)
+      text -> slice_excerpt(text)
+    end
+  end
+
+  # The excerpt is Markdown, rendered later (`Web.HTML.extract_excerpt/1`,
+  # which leaves spoilers out). A cut inside a `||spoiler||` would leave its
+  # opening half as plain text there, so a cut that leaves a spoiler open
+  # (in the rendered text, as the page reads it) steps back before it,
+  # a few hundred characters at most.
+  @excerpt_chars 300
+
+  defp slice_excerpt(text) do
+    sliced = String.slice(text, 0, @excerpt_chars)
+
+    if sliced != text and String.contains?(sliced, "||"),
+      do: close_cut_spoiler(sliced),
+      else: sliced
+  end
+
+  defp close_cut_spoiler(markdown) do
+    if Renderer.dangling_spoiler?(Renderer.render_markdown(markdown)) do
+      # A pipe in the rendered text starts at a `|` or an entity's `&`.
+      case :binary.matches(markdown, ["|", "&"]) do
+        [] ->
+          ""
+
+        marks ->
+          markdown |> binary_part(0, marks |> List.last() |> elem(0)) |> close_cut_spoiler()
+      end
+    else
+      markdown
     end
   end
 
