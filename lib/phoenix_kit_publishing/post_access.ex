@@ -39,6 +39,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   require Logger
 
   alias PhoenixKit.Modules.Publishing.ActivityLog
+  alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.PostAccess.Viewer
@@ -47,6 +48,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   alias PhoenixKit.Modules.Publishing.PublishingPost
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SitemapRefresh
+  alias PhoenixKit.Modules.Publishing.SiteSettings
 
   @gate_kinds Rule.gate_kinds()
   @login_kinds ~w(signed_in role user)
@@ -923,7 +925,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
         ""
 
       dates ->
-        date = dates |> Enum.max(DateTime) |> DateTime.to_date() |> Date.to_iso8601()
+        date = dates |> Enum.max(DateTime) |> SiteSettings.format_date()
         " " <> gettext("(until %{date})", date: date)
     end
   end
@@ -1077,8 +1079,10 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
         DateTime.truncate(dt, :second)
 
       match?({:ok, _}, Date.from_iso8601(value)) ->
+        # The last second of that day on the site's clock: "ends on the
+        # 11th" read in UTC ended it hours early (or late) for the site.
         {:ok, date} = Date.from_iso8601(value)
-        DateTime.new!(date, ~T[23:59:59], "Etc/UTC")
+        Constants.from_site_wall(date, ~T[23:59:59])
 
       true ->
         nil

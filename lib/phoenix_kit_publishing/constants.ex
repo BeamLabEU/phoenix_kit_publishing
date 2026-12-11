@@ -112,6 +112,62 @@ defmodule PhoenixKit.Modules.Publishing.Constants do
   def site_tz, do: PhoenixKit.Settings.get_setting_cached("time_zone", "0")
 
   @doc """
+  Today's date on the site's clock — the day a view is counted on, the day
+  a "until <date>" rule runs out at the end of. `Date.utc_today/0` is a
+  different day for part of every day east or west of UTC.
+  """
+  @spec site_today(String.t()) :: Date.t()
+  def site_today(tz \\ site_tz()),
+    do: DateTime.utc_now() |> to_site_wall(tz) |> DateTime.to_date()
+
+  @doc """
+  An instant as the `"YYYY-MM-DDTHH:MM"` stamp of the site's wall clock —
+  what a `datetime-local` input labelled with the site's zone shows, and
+  what `parse_wall_stamp/2` reads back.
+  """
+  @spec wall_stamp(DateTime.t(), String.t()) :: String.t()
+  def wall_stamp(%DateTime{} = instant, tz \\ site_tz()) do
+    instant
+    |> to_site_wall(tz)
+    |> DateTime.to_naive()
+    |> NaiveDateTime.to_iso8601()
+    |> binary_part(0, 16)
+  end
+
+  @doc """
+  A publication date as a writer or a caller gives it, as the instant it
+  names: a wall-clock stamp without an offset (`"2026-12-11T19:00"`, with or
+  without seconds — the site's clock, as the editor's inputs and the API's
+  `publish_at` are labelled) is read in the site's zone; an ISO 8601 stamp
+  with an offset (`Z` included) is that instant. `nil` for anything else.
+  """
+  @spec parse_wall_stamp(term(), String.t()) :: DateTime.t() | nil
+  def parse_wall_stamp(value, tz \\ site_tz())
+
+  def parse_wall_stamp(value, tz) when is_binary(value) do
+    value = String.trim(value)
+
+    case DateTime.from_iso8601(value) do
+      {:ok, instant, _offset} ->
+        instant
+
+      _ ->
+        case NaiveDateTime.from_iso8601(pad_seconds(value)) do
+          {:ok, naive} ->
+            from_site_wall(NaiveDateTime.to_date(naive), NaiveDateTime.to_time(naive), tz)
+
+          _ ->
+            nil
+        end
+    end
+  end
+
+  def parse_wall_stamp(_value, _tz), do: nil
+
+  defp pad_seconds(value) when byte_size(value) == 16, do: value <> ":00"
+  defp pad_seconds(value), do: value
+
+  @doc """
   A UTC instant as the site's wall clock, tagged UTC as a carrier — the
   stamp a timestamp-mode post gets at creation. Resolved for the instant
   itself, so a named zone follows daylight saving on that date.

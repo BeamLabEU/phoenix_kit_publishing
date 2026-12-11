@@ -335,8 +335,41 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
         })
 
       assert html =~ "Date and time (Europe/Tallinn)"
-      assert view |> element("#status-dialog-confirm") |> render() =~ "18:00"
-      refute html =~ "20:00"
+      assert has_element?(view, ~s(input[name="at"][value="2030-01-05T18:00"]))
+      confirm_button = view |> element("#status-dialog-confirm") |> render()
+      assert confirm_button =~ "18:00"
+      refute confirm_button =~ "20:00"
+    end
+
+    test "a scheduled time in a non-UTC zone: the address is the wall clock, the version the instant" do
+      {:ok, _} = Settings.update_setting("time_zone", "Europe/Tallinn")
+      slug = group!("timestamp")
+      post = post!(slug)
+      view = open(slug, post)
+
+      render_click(view, "status_action", %{"action" => "schedule"})
+      confirm(view, %{"when" => "schedule", "at" => "2030-01-05T18:00"})
+
+      stored = DBStorage.get_post_by_uuid(post[:uuid])
+      assert {stored.post_date, stored.post_time} == {~D[2030-01-05], ~T[18:00:00]}
+      # Tallinn is UTC+2 in January.
+      assert DBStorage.get_version(post[:uuid], 1).published_at == ~U[2030-01-05 16:00:00Z]
+    end
+
+    test "a slug post's displayed date is typed and shown on the site's clock" do
+      {:ok, _} = Settings.update_setting("time_zone", "-5")
+      slug = group!("slug")
+      post = post!(slug, %{slug: "zoned-display"})
+      view = open(slug, post)
+
+      render_click(view, "status_action", %{"action" => "publish"})
+      confirm(view, %{"display_at" => "2026-02-10T09:30"})
+
+      assert DBStorage.get_version(post[:uuid], 1).published_at == ~U[2026-02-10 14:30:00Z]
+
+      # Reopened, the field shows the wall clock it was typed in.
+      view = open(slug, post)
+      assert has_element?(view, ~s(input[name="published_at"][value="2026-02-10T09:30"]))
     end
 
     test "a time in the past is refused in the dialog" do

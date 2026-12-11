@@ -104,7 +104,41 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   # `dirty?/3` compared this call's minute against the last one and flipped the
   # post to "Unsaved changes" the moment the clock ticked over — with nothing
   # typed. Absent means absent; the writer picks a date or publishing stamps one.
-  defp get_published_at(post), do: post.metadata.published_at || ""
+  #
+  # The form holds the site's wall clock (`"YYYY-MM-DDTHH:MM"`), the time the
+  # field is labelled with; the stored value is an instant.
+  defp get_published_at(post), do: wall_stamp(post.metadata.published_at)
+
+  @doc """
+  A publication date as the form holds it: the `"YYYY-MM-DDTHH:MM"` wall
+  clock of the site — an instant (an ISO 8601 stamp with an offset, or a
+  `DateTime`) moved into the site's zone, a wall-clock stamp cut to the
+  minute. `""` for nothing; text that is neither is returned as it is.
+  """
+  @spec wall_stamp(term()) :: String.t()
+  def wall_stamp(nil), do: ""
+  def wall_stamp(%DateTime{} = instant), do: Constants.wall_stamp(instant)
+
+  def wall_stamp(value) when is_binary(value) do
+    trimmed = String.trim(value)
+
+    cond do
+      trimmed == "" ->
+        ""
+
+      match?({:ok, _, _}, DateTime.from_iso8601(trimmed)) ->
+        {:ok, instant, _} = DateTime.from_iso8601(trimmed)
+        Constants.wall_stamp(instant)
+
+      Regex.match?(~r/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/, trimmed) ->
+        binary_part(trimmed, 0, 16)
+
+      true ->
+        trimmed
+    end
+  end
+
+  def wall_stamp(_value), do: ""
 
   defp get_url_slug_for_form(post) do
     url_slug_from_metadata = Map.get(post.metadata, :url_slug)
@@ -228,32 +262,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
     end
   end
 
-  defp normalize_published_at(nil), do: ""
-
-  defp normalize_published_at(value) when is_binary(value) do
-    trimmed = String.trim(value)
-
-    cond do
-      trimmed == "" ->
-        ""
-
-      String.length(trimmed) == 16 and String.contains?(trimmed, "T") ->
-        trimmed <> ":00Z"
-
-      true ->
-        case DateTime.from_iso8601(trimmed) do
-          {:ok, dt, _} ->
-            dt
-            |> floor_datetime_to_minute()
-            |> DateTime.to_iso8601()
-
-          _ ->
-            trimmed
-        end
-    end
-  end
-
-  defp normalize_published_at(_), do: ""
+  defp normalize_published_at(value), do: wall_stamp(value)
 
   # ============================================================================
   # Form Tracking
@@ -645,20 +654,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   Converts a published_at value to datetime-local input format.
   """
   @spec datetime_local_value(String.t() | nil) :: String.t()
-  def datetime_local_value(nil), do: ""
-
-  def datetime_local_value(value) do
-    case DateTime.from_iso8601(value) do
-      {:ok, dt, _} ->
-        dt
-        |> floor_datetime_to_minute()
-        |> DateTime.to_naive()
-        |> NaiveDateTime.to_iso8601()
-
-      _ ->
-        value
-    end
-  end
+  def datetime_local_value(value), do: wall_stamp(value)
 
   @doc """
   Updates form with selected media file. The field defaults to the featured

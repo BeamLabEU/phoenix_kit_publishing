@@ -441,8 +441,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   end
 
   def build_virtual_post(group_slug, _mode, primary_language, now) do
-    date = DateTime.to_date(now)
-    time = DateTime.to_time(now)
+    # The post's address is on the site's clock, as `Posts.create_post/2`
+    # stamps it.
+    wall = Constants.to_site_wall(now)
+    date = DateTime.to_date(wall)
+    time = DateTime.to_time(wall)
 
     %{
       group: group_slug,

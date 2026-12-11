@@ -2379,22 +2379,18 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
   defp demotes_live_version?(_version, _status), do: false
 
+  # The version's `published_at` is an instant. The editor and the API send
+  # the site's wall clock (`"2026-12-11T19:00"`, the time their inputs are
+  # labelled with), read here in the site's zone; a stamp with an offset is
+  # the instant it names. Writing the wall clock as if it were UTC put every
+  # hand-set date `offset` hours off in the feed, the API and the admin lists.
   defp parse_published_at_from_params(params) do
     case Map.get(params, "published_at") do
-      nil ->
-        nil
-
-      "" ->
-        nil
-
-      dt_string when is_binary(dt_string) ->
-        case DateTime.from_iso8601(dt_string) do
-          {:ok, dt, _} -> dt
-          _ -> nil
-        end
-
-      dt ->
-        dt
+      nil -> nil
+      "" -> nil
+      stamp when is_binary(stamp) -> Constants.parse_wall_stamp(stamp)
+      %DateTime{} = dt -> dt
+      _ -> nil
     end
   end
 
@@ -2424,7 +2420,9 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       nil ->
         attrs
 
-      %DateTime{} = dt ->
+      %DateTime{} = instant ->
+        # The post's date and time are its address on the site's clock.
+        dt = Constants.to_site_wall(instant)
         new_date = DateTime.to_date(dt)
         new_time = %Time{hour: dt.hour, minute: dt.minute, second: 0, microsecond: {0, 0}}
 

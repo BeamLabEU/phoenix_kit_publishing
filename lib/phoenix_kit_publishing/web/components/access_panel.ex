@@ -21,11 +21,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   use Phoenix.LiveComponent
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
+  import PhoenixKitWeb.Components.Core.DateInput, only: [date_input: 1]
   import PhoenixKitWeb.Components.Core.Icon
 
   alias PhoenixKit.Modules.Publishing.PostAccess
   alias PhoenixKit.Modules.Publishing.PostAccess.Viewer
   alias PhoenixKit.Modules.Publishing.PublishingAccessRule
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Users.Auth
   alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKit.Users.Roles
@@ -349,7 +351,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
               {rule_label(rule, @role_names)}
               <span :if={rule.note} class="text-base-content/60">— {rule.note}</span>
               <span :if={rule.expires_at} class="text-base-content/60">
-                {gettext("until %{date}", date: Date.to_iso8601(DateTime.to_date(rule.expires_at)))}
+                {gettext("until %{date}", date: SiteSettings.format_date(rule.expires_at))}
               </span>
               <span :if={rule.revoked_at} class="badge badge-ghost badge-xs">{gettext("revoked")}</span>
             </span>
@@ -441,10 +443,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
             }
             class="input input-sm w-full"
           />
-          <label class="flex items-center gap-2 text-xs">
-            {gettext("Ends on")}
-            <input type="date" name="rule[expires_at]" class="input input-xs" />
-          </label>
+          <%!-- Core's date field: typed and shown in the site's date format,
+               its calendar starting on the site's first weekday. The date
+               is a day on the site's clock (`PostAccess` ends the rule at
+               its last second there). --%>
+          <div class="flex items-center gap-2 text-xs">
+            <span aria-hidden="true">{gettext("Ends on")}</span>
+            <.date_input
+              id={"#{@id}-rule-expires"}
+              name="rule[expires_at]"
+              label={gettext("Ends on")}
+              size="xs"
+              bare
+              wrapper_class="w-36"
+            />
+          </div>
           <%!-- A new password keeps the current end date unless one is
                typed above or this box lifts it. --%>
           <label
