@@ -3951,7 +3951,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         "[&>.collapse-content]:pb-4"
 
   defp drawer_accordion_title_class,
-    do: "px-0 py-3 min-h-0 after:!end-0 text-sm font-semibold"
+    do: "ps-0 pe-8 py-3 min-h-0 after:!end-1 text-sm font-semibold"
 
   # The one label style of the settings column.
   attr :for, :string, default: nil
@@ -5198,7 +5198,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           aria-label={gettext("Settings")}
           class={[
             "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-base-100",
-            "xl:static xl:z-auto xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:min-w-0",
+            "xl:static xl:z-auto xl:sticky xl:top-20 xl:max-h-[calc(100dvh-8rem)] xl:min-w-0",
             "xl:rounded-box xl:border xl:border-base-200",
             not @settings_open? && "hidden",
             @settings_open? and not @settings_sheet? && "max-xl:hidden"
@@ -5206,7 +5206,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           phx-window-keydown={@settings_open? && "close_settings"}
           phx-key="Escape"
         >
-          <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-base-200 bg-base-100 px-4 py-2.5">
+          <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-base-200 bg-base-100 px-5 py-2.5">
             <.icon name="hero-cog-6-tooth" class="w-4 h-4 text-base-content/60" />
             <h2 class="flex-1 text-sm font-semibold">{gettext("Settings")}</h2>
             <.button
@@ -5231,7 +5231,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             </.button>
           </div>
 
-          <div class="px-4 pb-6 [overflow-wrap:anywhere]">
+          <div class="px-5 pb-6 [overflow-wrap:anywhere]">
             <.form
               for={@form}
               id="publishing-settings"
