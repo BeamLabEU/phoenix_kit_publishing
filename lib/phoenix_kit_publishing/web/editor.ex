@@ -3947,7 +3947,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # drawer's rules.
   defp drawer_accordion_class,
     do:
-      "border-0 bg-transparent shadow-none rounded-none [&>.collapse-content]:px-0 " <>
+      "!border-0 !bg-transparent !shadow-none !rounded-none [&>.collapse-content]:px-0 " <>
         "[&>.collapse-content]:pb-4"
 
   defp drawer_accordion_title_class,
