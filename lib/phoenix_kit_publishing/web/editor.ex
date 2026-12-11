@@ -4403,7 +4403,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           variant={if open?, do: "primary", else: "outline"}
           size="xs"
           class={["shadow-none relative gap-1", shown]}
-          phx-click={event}
+          phx-click={JS.push(event) |> drawer_js(if open?, do: :close, else: :open)}
           aria-controls="editor-settings"
           aria-expanded={to_string(open?)}
           title={gettext("Settings")}
@@ -5020,7 +5020,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   id="editor-glance-path"
                   class="link link-hover font-mono truncate min-w-0"
                   title={@glance_path}
-                  phx-click={JS.push("open_settings") |> JS.set_attribute({"open", "open"}, to: "#settings-url")}
+                  phx-click={
+                    JS.push("open_settings")
+                    |> drawer_js(:open)
+                    |> JS.set_attribute({"open", "open"}, to: "#settings-url")
+                  }
                 >
                   {@glance_path}
                 </button>
@@ -5164,7 +5168,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             not @settings_open? && "hidden",
             @settings_open? and not @settings_sheet? && "max-xl:hidden"
           ]}
-          phx-window-keydown={@settings_open? && "close_settings"}
+          phx-window-keydown={@settings_open? && escape_settings_js(assigns)}
           phx-key="Escape"
         >
           <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-base-200 bg-base-100 px-5 py-2.5">
@@ -5175,7 +5179,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               variant="primary"
               size="sm"
               class="xl:hidden shadow-none"
-              phx-click="close_settings"
+              phx-click={JS.push("close_settings") |> drawer_js(:close)}
             >
               {gettext("Done")}
             </.button>
@@ -5184,7 +5188,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               variant="ghost"
               size="sm"
               class="hidden xl:inline-flex btn-square"
-              phx-click="close_settings"
+              phx-click={JS.push("close_settings") |> drawer_js(:close)}
               aria-label={gettext("Close settings")}
               title={gettext("Close settings")}
             >
@@ -5736,6 +5740,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                           "Override how this post looks when shared on social media. Leave a field blank to use the post's own title, description, or featured image."
                         )}
                       </p>
+                      <%!-- What the dot on the gear and on this section is about. --%>
+                      <div
+                        :if={@settings_attention?}
+                        id="settings-share-image-missing"
+                        class="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs text-base-content/80 flex items-start gap-2"
+                      >
+                        <.icon name="hero-photo" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-warning" />
+                        <span>
+                          {gettext(
+                            "No image for link previews: when this post is shared, the preview has no picture. Choose an OG image below, or a featured image under Display."
+                          )}
+                        </span>
+                      </div>
                       <div
                         :if={@og_module_active?}
                         class="rounded-md border border-info/30 bg-info/5 px-2.5 py-2 text-xs text-base-content/80 flex items-start gap-2"
@@ -6122,6 +6139,40 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       _ = Collaborative.flush_body(socket)
       Status.apply_action(socket)
     end
+  end
+
+  # The drawer opens and closes at the click, not a round trip later: a
+  # temporary class shows the outcome until the server's answer, which sets
+  # the same state for good, arrives. Temporary, not sticky (JS.add_class
+  # would be): if the server decides otherwise (Escape meant for a dialog),
+  # its state wins once the class lapses.
+  @drawer_pending_ms 2000
+
+  @doc false
+  def drawer_js(js \\ %JS{}, open_or_close)
+
+  def drawer_js(js, :open) do
+    js
+    |> JS.transition("!block", to: "#editor-settings", time: @drawer_pending_ms)
+    |> JS.transition(
+      "xl:!grid-cols-[minmax(0,1fr)_22rem] 2xl:!grid-cols-[minmax(0,1fr)_24rem]",
+      to: "#editor-grid",
+      time: @drawer_pending_ms
+    )
+  end
+
+  def drawer_js(js, :close) do
+    js
+    |> JS.transition("!hidden", to: "#editor-settings", time: @drawer_pending_ms)
+    |> JS.transition("xl:!grid-cols-1", to: "#editor-grid", time: @drawer_pending_ms)
+  end
+
+  # Escape meant for a dialog on top leaves the drawer: only the server's
+  # check then, without the instant close.
+  defp escape_settings_js(assigns) do
+    if dialog_open?(assigns),
+      do: "close_settings",
+      else: JS.push("close_settings") |> drawer_js(:close)
   end
 
   defp dialog_open?(assigns) do

@@ -86,7 +86,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
         |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
 
       for id <- ~w(og-overrides settings-access settings-url) do
-        assert has_element?(view, "##{id}.border-0.shadow-none summary.font-semibold")
+        assert has_element?(view, "##{id}.\\!border-0.\\!shadow-none summary.font-semibold")
       end
 
       # The panel's own heading is for screen readers: the section names it.
