@@ -944,17 +944,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
           >
             <span
               :if={(@dialog.values["title"] || "") |> String.trim() != ""}
-              class="font-semibold text-base-content"
+              class="min-w-0 font-semibold text-base-content wrap-anywhere"
             >
               {@dialog.values["title"]}
             </span>
-            <span class={["btn pointer-events-none" | cta_preview_classes(@dialog.values)]}>
+            <span class={["btn pointer-events-none max-w-full h-auto whitespace-normal wrap-anywhere" | cta_preview_classes(@dialog.values)]}>
               {cta_preview_text(@dialog.values["body"])}
             </span>
           </div>
           <span
             :if={@dialog.values["style"] != "banner"}
-            class={["btn pointer-events-none" | cta_preview_classes(@dialog.values)]}
+            class={["btn pointer-events-none max-w-full h-auto whitespace-normal wrap-anywhere" | cta_preview_classes(@dialog.values)]}
           >
             {cta_preview_text(@dialog.values["body"])}
           </span>
@@ -1012,8 +1012,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     <div class="space-y-1" data-field={@field.name}>
       <span class="label-text text-sm font-medium">{@field.label}</span>
       <div class="flex flex-wrap items-center gap-2">
-        <span :if={@value not in [nil, ""]} class="badge badge-ghost max-w-full truncate">
-          {@file_label || @value}
+        <span
+          :if={@value not in [nil, ""]}
+          class="badge badge-ghost max-w-full min-w-0"
+          title={@file_label || @value}
+          data-media-label
+        >
+          <span class="min-w-0 truncate">{@file_label || @value}</span>
         </span>
         <button
           type="button"

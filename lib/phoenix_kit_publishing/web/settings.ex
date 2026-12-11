@@ -1222,7 +1222,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
                   <%= for group <- @cache_groups do %>
                     <% cache = @cache_status[group["slug"]] %>
                     <.table_default_row>
-                      <.table_default_cell class="font-medium">{group["name"]}</.table_default_cell>
+                      <.table_default_cell class="font-medium wrap-anywhere" data-group-name>{group["name"]}</.table_default_cell>
                       <.table_default_cell class="text-center">
                         <%= if cache.post_count do %>
                           <span class="font-mono text-sm">{cache.post_count}</span>
@@ -1409,7 +1409,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
                     <% slug = group["slug"] %>
                     <% enabled = @render_cache_per_group[slug] %>
                     <.table_default_row>
-                      <.table_default_cell class="font-medium">{group["name"]}</.table_default_cell>
+                      <.table_default_cell class="font-medium wrap-anywhere" data-group-name>{group["name"]}</.table_default_cell>
                       <.table_default_cell class="text-center">
                         <input
                           type="checkbox"

@@ -177,6 +177,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
       assert text == ~s(<Video file_uuid="#{file.uuid}" />\n\n)
     end
 
+    test "a long file name stays inside the dialog: cut with an ellipsis, full name on hover",
+         %{view: view} do
+      open_video_dialog(view)
+      render_click(view, "component_dialog_pick_media", %{"field" => "file_uuid"})
+      name = String.duplicate("verylongfilename", 12) <> ".mp4"
+
+      file =
+        MediaFixtures.file!(%{
+          original_file_name: name,
+          mime_type: "video/mp4",
+          file_type: "video",
+          ext: "mp4"
+        })
+
+      send(view.pid, {:media_selected, [file.uuid]})
+
+      assert has_element?(
+               view,
+               "[data-media-label].max-w-full.min-w-0[title='#{name}'] span.min-w-0.truncate",
+               name
+             )
+    end
+
     test "a picked file that is not a video is refused", %{view: view} do
       open_video_dialog(view)
       render_click(view, "component_dialog_pick_media", %{"field" => "file_uuid"})
@@ -491,6 +514,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorComponentDialogTest do
                view,
                "#component-dialog-cta-preview [data-cta-style=banner] .btn",
                "Go"
+             )
+    end
+
+    test "a long CTA title and button text wrap inside the preview", %{view: view} do
+      long = String.duplicate("Unbreakable", 20)
+      edit_action(view, ~s(<CTA style="banner" title="#{long}" action="/x">#{long}</CTA>))
+
+      assert has_element?(
+               view,
+               "#component-dialog-cta-preview [data-cta-style=banner] span.min-w-0.wrap-anywhere",
+               long
+             )
+
+      assert has_element?(
+               view,
+               "#component-dialog-cta-preview .btn.max-w-full.whitespace-normal.wrap-anywhere",
+               long
              )
     end
 

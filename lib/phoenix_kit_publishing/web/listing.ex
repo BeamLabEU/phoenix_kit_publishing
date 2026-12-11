@@ -1582,13 +1582,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
       <.table_default_cell lead>
         <div class="flex items-center gap-2 min-w-0">
           <%= if @trashed do %>
-            <span class="text-lg font-semibold leading-snug min-w-0 line-clamp-2 [overflow-wrap:anywhere] sm:line-clamp-none sm:truncate text-base-content/70">
+            <span
+              class="text-lg font-semibold leading-snug min-w-0 line-clamp-2 [overflow-wrap:anywhere] sm:line-clamp-none sm:truncate text-base-content/70"
+              title={@title}
+            >
               {@title}
             </span>
           <% else %>
             <.link
               navigate={@edit_url}
               class="text-lg font-semibold leading-snug min-w-0 line-clamp-2 [overflow-wrap:anywhere] sm:line-clamp-none sm:truncate link link-hover"
+              title={@title}
               data-post-title
             >
               {@title}

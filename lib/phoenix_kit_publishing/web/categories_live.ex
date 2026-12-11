@@ -571,17 +571,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
                     <td class="w-8"></td>
                   <% end %>
                   <.table_default_cell>
-                    <div class={["flex items-center gap-2", depth_indent(depth)]}>
+                    <div class={["flex min-w-0 items-center gap-2", depth_indent(depth)]}>
                       <%= if MapSet.member?(@parents_with_children, category.uuid) do %>
                         <.icon name="hero-folder" class="w-4 h-4 shrink-0 text-warning" />
                       <% else %>
                         <.icon name="hero-tag" class="w-4 h-4 shrink-0 text-base-content/40" />
                       <% end %>
-                      <span class="font-medium">{category.name}</span>
+                      <span class="font-medium min-w-0 wrap-anywhere" data-category-name>{category.name}</span>
                     </div>
                   </.table_default_cell>
                   <.table_default_cell class="font-mono text-xs text-base-content/60">
-                    {category.slug}
+                    <%!-- One line, cut with "…" (full slug on hover): a slug
+                      has no spaces, so it would otherwise set the column's
+                      width and push the table off a phone. --%>
+                    <span
+                      class="block max-w-32 truncate sm:max-w-48 lg:max-w-xs"
+                      title={category.slug}
+                      data-category-slug
+                    >
+                      {category.slug}
+                    </span>
                   </.table_default_cell>
                   <.table_default_cell class="text-right tabular-nums">
                     {Map.get(@counts, category.uuid, 0)}
@@ -722,8 +731,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
       <%!-- Move to… (re-parent dialog) --%>
       <.modal show={@move != nil} on_close="cancel_move" id="category-move-modal">
         <:title>
-          <.icon name="hero-folder-arrow-down" class="w-5 h-5" />
-          {gettext("Move “%{name}”", name: @move && @move.name)}
+          <.icon name="hero-folder-arrow-down" class="w-5 h-5 shrink-0" />
+          <span class="min-w-0 wrap-anywhere">{gettext("Move “%{name}”", name: @move && @move.name)}</span>
         </:title>
         <.form for={to_form(%{}, as: :move)} id="category-move-form" phx-submit="confirm_move">
           <div :if={@move}>

@@ -290,14 +290,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
           <div class="breadcrumbs text-sm mb-6">
             <ul>
               <%= for breadcrumb <- @breadcrumbs do %>
-                <li>{breadcrumb.label}</li>
+                <li class="min-w-0">
+                  <span class="block max-w-48 truncate sm:max-w-xs" title={breadcrumb.label}>
+                    {breadcrumb.label}
+                  </span>
+                </li>
               <% end %>
             </ul>
           </div>
 
           <%!-- Post Header --%>
           <header class="mb-8 border-b pb-6">
-            <h1 class="text-3xl font-bold">
+            <h1 class="text-3xl font-bold wrap-anywhere" data-post-title>
               {@post.metadata.title || Constants.default_title()}
             </h1>
             <%= if has_publication_date?(@post) do %>

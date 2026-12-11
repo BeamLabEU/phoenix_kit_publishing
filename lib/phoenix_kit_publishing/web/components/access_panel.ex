@@ -324,7 +324,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
           </a>
         </div>
 
-        <p class="text-sm" data-access-summary>{@summary}</p>
+        <p class="text-sm wrap-anywhere" data-access-summary>{@summary}</p>
 
         <div :if={@message} class={["alert text-sm py-2", message_class(@message)]}>
           {elem(@message, 1)}
@@ -340,7 +340,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
 
         <ul :if={@gates != []} class="space-y-1 text-sm">
           <li :for={rule <- @gates} class="flex items-start justify-between gap-2" data-access-rule={rule.kind}>
-            <span>
+            <%!-- Role names and the note are user text: a long word breaks
+                  here instead of pushing the buttons out of the panel. --%>
+            <span class="min-w-0 wrap-anywhere" data-access-rule-text>
               {rule_label(rule, @role_names)}
               <span :if={rule.note} class="text-base-content/60">— {rule.note}</span>
               <span :if={rule.expires_at} class="text-base-content/60">
@@ -348,7 +350,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
               </span>
               <span :if={rule.revoked_at} class="badge badge-ghost badge-xs">{gettext("revoked")}</span>
             </span>
-            <span class="flex gap-1">
+            <span class="flex shrink-0 gap-1">
               <button
                 :if={rule.kind == "token" and is_nil(rule.revoked_at)}
                 type="button"
@@ -408,8 +410,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
           <input type="hidden" name="rule[kind]" value={@adding} />
           <div :if={@adding == "role"} class="space-y-1">
             <label :for={role <- @roles} class="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="rule[role_uuids][]" value={role.uuid} class="checkbox checkbox-xs" />
-              {role.name}
+              <input type="checkbox" name="rule[role_uuids][]" value={role.uuid} class="checkbox checkbox-xs shrink-0" />
+              <span class="min-w-0 wrap-anywhere">{role.name}</span>
             </label>
           </div>
           <textarea

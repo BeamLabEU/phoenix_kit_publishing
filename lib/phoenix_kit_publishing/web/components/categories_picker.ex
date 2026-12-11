@@ -187,9 +187,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.CategoriesPicker do
         <div :if={@selected_categories != []} class="mb-2 flex flex-wrap gap-1.5">
           <span
             :for={category <- @selected_categories}
-            class="badge badge-soft badge-primary gap-1 py-2.5"
+            class="badge badge-soft badge-primary gap-1 py-2.5 max-w-full min-w-0"
+            title={PublishingCategory.translated_name(category, @language)}
+            data-category-chip
           >
-            {PublishingCategory.translated_name(category, @language)}
+            <%!-- `truncate` + the chip's `max-w-full`: a long name ends in
+                  "…" inside the settings column, never past it. --%>
+            <span class="min-w-0 truncate">{PublishingCategory.translated_name(category, @language)}</span>
             <%!-- Two things this button has to say, neither of them free.
 
                   `cursor-pointer`: Tailwind v4's preflight stopped giving
@@ -208,7 +212,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.CategoriesPicker do
             <button
               :if={not @disabled}
               type="button"
-              class="cursor-pointer opacity-60 hover:opacity-100 [&.phx-click-loading]:pointer-events-none [&.phx-click-loading]:opacity-100"
+              class="shrink-0 cursor-pointer opacity-60 hover:opacity-100 [&.phx-click-loading]:pointer-events-none [&.phx-click-loading]:opacity-100"
               aria-label={gettext("Remove %{name}", name: category.name)}
               phx-click="category_remove"
               phx-value-uuid={category.uuid}

@@ -713,10 +713,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
             <.checkbox field={@form[:show_top_back_link]}>
               {gettext("Show the top back link")}
               <:description>
-                {gettext(
-                  "A subtle 'Back to %{group}' link above the post, mirroring the footer button.",
-                  group: @group["name"]
-                )}
+                <%!-- The group's name is user text: a long word breaks. --%>
+                <span class="wrap-anywhere" data-back-link-hint>
+                  {gettext(
+                    "A subtle 'Back to %{group}' link above the post, mirroring the footer button.",
+                    group: @group["name"]
+                  )}
+                </span>
               </:description>
             </.checkbox>
 
