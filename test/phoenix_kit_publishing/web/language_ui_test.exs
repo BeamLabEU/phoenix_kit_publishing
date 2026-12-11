@@ -76,11 +76,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       refute has_element?(view, "button[phx-click=toggle_ai_translation]")
       refute has_element?(view, "#ai-translation-modal")
       refute has_element?(view, "#clear-translation-button")
-      refute html =~ "Applies to all languages in this version."
+      refute html =~ "Applies to all languages"
       refute html =~ "Translations keep their own URL slugs."
 
       # What a one-language site needs stays.
-      assert has_element?(view, "#post-status-select")
+      assert has_element?(view, "#status-pill")
       assert has_element?(view, "#slug-input")
       assert has_element?(view, "#og-overrides")
       assert has_element?(view, "#post-access-panel")
@@ -91,7 +91,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       view = open_editor(ctx.conn, ctx.slug, ctx.post)
 
       refute has_element?(view, "button[phx-click=toggle_ai_translation]")
-      refute render(view) =~ "Applies to all languages in this version."
+      refute render(view) =~ "Applies to all languages"
     end
 
     test "content left in a language no longer enabled can still be cleared", ctx do
@@ -137,8 +137,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       html = render(view)
 
       assert has_element?(view, "button[phx-click=toggle_ai_translation]")
-      assert html =~ "Applies to all languages in this version."
       assert html =~ "Translations keep their own URL slugs."
+
+      # The status applies to the version: the publish dialog says so.
+      html = render_click(view, "status_action", %{"action" => "publish"})
+
+      assert html =~ "Applies to all languages of v1 (DE-DE, EN-US)." or
+               html =~ "Applies to all languages of v1 (EN-US)."
+
       # The primary language can't be cleared (the context refuses it), so
       # it gets no button.
       refute has_element?(view, "#clear-translation-button")
@@ -170,36 +176,42 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
     end
   end
 
-  describe "editor settings column" do
+  describe "editor settings drawer" do
     setup do
       languages!(["en-US"])
     end
 
-    test "every direct child is a section; cards and buttons sit inside one", ctx do
+    test "every section is an accordion; Access sits outside the settings form", ctx do
       view = open_editor(ctx.conn, ctx.slug, ctx.post)
 
-      refute has_element?(view, "#editor-side > details")
+      for id <- ~w(settings-url settings-display settings-version settings-custom-fields
+                   settings-audio og-overrides) do
+        assert has_element?(
+                 view,
+                 "#editor-settings #publishing-settings #editor-side > details##{id}"
+               )
+      end
+
       refute has_element?(view, "#editor-side > button")
-      assert has_element?(view, "#editor-side > section #og-overrides")
-      # Access sits below the column, outside the editor form.
-      assert has_element?(view, "#editor-side-after #post-access-panel")
+      # Access sits below the sections, outside the settings form.
+      assert has_element?(view, "#editor-side-after #settings-access #post-access-panel")
+      refute has_element?(view, "#publishing-settings #post-access-panel")
       refute has_element?(view, "#publishing-meta #post-access-panel")
     end
 
-    test "the layout follows the room the editor gets, not the viewport", ctx do
+    test "it docks beside the editor on a wide screen and is a sheet on a narrow one", ctx do
       view = open_editor(ctx.conn, ctx.slug, ctx.post)
-      html = render(view)
 
-      # The fields block is the query container; the sidebar starts at @4xl.
-      assert has_element?(view, "[data-translatable=fields].\\@container")
-      assert html =~ "@4xl:grid-cols-[minmax(0,1fr)_20rem]"
-      refute html =~ "lg:grid-cols-[minmax(0,1fr)_20rem]"
+      # Closed: the editor has the whole width.
+      assert has_element?(view, "#editor-settings.hidden")
+      refute render(view) =~ "xl:grid-cols-[minmax(0,1fr)_22rem]"
 
-      # Stacked below the editor: a two-column grid of narrow sections.
-      for id <- ["#editor-side", "#editor-side-after"] do
-        assert has_element?(view, "#{id}.grid.\\@2xl\\:grid-cols-2.\\@4xl\\:grid-cols-1")
-        assert has_element?(view, "#{id}.\\[\\&\\>\\*\\]\\:max-w-lg")
-      end
+      render_click(view, "toggle_settings", %{})
+
+      refute has_element?(view, "#editor-settings.hidden")
+      assert render(view) =~ "xl:grid-cols-[minmax(0,1fr)_22rem]"
+      # Narrow: a full-screen sheet; wide: docked in the grid's second column.
+      assert has_element?(view, "#editor-settings.fixed.inset-0.xl\\:sticky")
 
       # Buttons sit next to what they act on, not at the far edge.
       refute has_element?(view, "[data-custom-fields] .justify-between")

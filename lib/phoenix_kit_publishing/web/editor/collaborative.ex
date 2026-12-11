@@ -1273,6 +1273,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
+  @doc """
+  Re-reads the post after a change made outside the form (a status change
+  through `Editor.Status`): every field this editor has not changed takes
+  its stored value, as for a colleague's save.
+  """
+  @spec refresh_stored(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def refresh_stored(socket) do
+    if post_uuid(socket), do: reload_fields(socket, [], nil), else: socket
+  end
+
   # Re-reads the post and takes the stored value of EVERY field this editor
   # has not changed and is not typing in — not only the fields the notice
   # names: the baseline moves for all of them, so a field another writer

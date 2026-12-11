@@ -153,7 +153,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
     assert diffs != []
 
     for diff <- diffs do
-      refute diff =~ "post-status-select", "the metadata form was re-sent on a keystroke"
+      refute diff =~ "status-pill", "the status row was re-sent on a keystroke"
+      refute diff =~ "settings-display", "the settings drawer was re-sent on a keystroke"
+      refute diff =~ "post-featured-checkbox", "the metadata form was re-sent on a keystroke"
       refute diff =~ "open_new_version_modal", "the toolbar was re-sent on a keystroke"
     end
 

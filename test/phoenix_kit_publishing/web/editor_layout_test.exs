@@ -42,14 +42,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLayoutTest do
   end
 
   @fields ~s(div[id^="editor-fields-"][data-translatable="fields"])
-  @grid @fields <> " > div.grid"
-  @column @grid <> " > form#publishing-meta > div.min-w-0"
+  @grid @fields <> " > div#editor-grid"
+  @column @grid <> " > div#editor-main-column"
 
   test "Leaf sits in a min-w-0 column of a minmax(0,…) grid inside a container", %{html: html} do
-    # The block is a container (inline-size containment): nothing inside it
-    # widens the page.
-    assert class_of(html, @fields) =~ "@container"
-
     grid = class_of(html, @grid)
     assert grid =~ "grid-cols-1"
 
@@ -59,9 +55,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLayoutTest do
       assert hd(tracks) =~ ~r/^minmax\(0,1fr\)_/, "track list #{hd(tracks)}"
     end
 
-    assert class_of(html, "form#publishing-meta") =~ "contents"
+    # The editor column is a container (inline-size containment): nothing
+    # inside it widens the page.
+    column = class_of(html, @column)
+    assert column =~ "@container"
+    assert column =~ "min-w-0"
+
     # Leaf is inside the wrapper that makes a long word wrap.
-    wrapper = @column <> " > div#editor-main-fields"
+    wrapper = @column <> " > form#publishing-meta > div#editor-main-fields"
     assert class_of(html, wrapper) =~ "[overflow-wrap:anywhere]"
     assert [_] = html |> query(wrapper <> " #content-editor") |> Enum.to_list()
   end

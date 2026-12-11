@@ -75,9 +75,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       assert html =~ "<form"
     end
 
-    # The settings column draws every section alike: flat, the column's
-    # label style, a rule above (Social and Access were bordered cards).
-    test "the settings column's sections share one style", %{conn: conn, group: group} do
+    # The settings drawer draws every section alike: flat accordions under
+    # one rule each (Social and Access were bordered cards).
+    test "the settings drawer's sections share one style", %{conn: conn, group: group} do
       {:ok, post} = Posts.create_post(group["slug"], %{title: "Side"})
 
       {:ok, view, _html} =
@@ -85,8 +85,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
         |> put_test_scope(fake_scope())
         |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
 
-      assert has_element?(view, "#og-overrides.border-0.shadow-none summary.uppercase")
-      assert has_element?(view, "[data-access-panel].border-t h3.uppercase")
+      for id <- ~w(og-overrides settings-access settings-url) do
+        assert has_element?(view, "##{id}.border-0.shadow-none summary.font-semibold")
+      end
+
+      # The panel's own heading is for screen readers: the section names it.
+      assert has_element?(view, "#settings-access [data-access-panel] h3.sr-only")
       refute has_element?(view, "[data-access-panel].card")
     end
 
@@ -201,7 +205,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
 
       assert has_element?(
                view,
-               ~s(#publishing-meta input[type="hidden"][name="featured_image_uuid"])
+               ~s(#publishing-settings input[type="hidden"][name="featured_image_uuid"])
              )
 
       refute has_element?(view, "#post-audio-preview")
@@ -211,7 +215,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
 
       assert has_element?(
                view,
-               ~s(#publishing-meta input[type="hidden"][name="audio_uuid"][value="#{uuid}"])
+               ~s(#publishing-settings input[type="hidden"][name="audio_uuid"][value="#{uuid}"])
              )
 
       # The player shows which file is set, in place of its uuid.
@@ -452,7 +456,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
                %{"package" => "billing", "version" => "0.33.0"}
     end
 
-    test "warns before a save takes the live version down", %{
+    test "the publish dialog warns that the live version will be archived", %{
       conn: conn,
       group: group,
       post: post
@@ -465,13 +469,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
         |> put_test_scope(fake_scope())
         |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit?v=2")
 
-      # A <select> can't carry a data-confirm, so the consequence has to be
-      # stated before the writer saves.
-      html =
-        render_change(view, "update_meta", %{"status" => "published", "_target" => ["status"]})
+      # The consequence is stated in the dialog, before anything is saved.
+      html = render_click(view, "status_action", %{"action" => "publish"})
 
-      assert html =~ "which is live now"
-      assert html =~ "archive v1"
+      assert html =~ "Publishing v2 will archive live v1."
     end
 
     test "no publish warning when there is nothing live to take down", %{
@@ -489,10 +490,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
         |> put_test_scope(fake_scope())
         |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
 
-      html =
-        render_change(view, "update_meta", %{"status" => "published", "_target" => ["status"]})
+      html = render_click(view, "status_action", %{"action" => "publish"})
 
-      refute html =~ "which is live now"
+      refute html =~ "will archive live"
     end
 
     test "keeps the slug-truncation warning while the title stays over the URL cap",

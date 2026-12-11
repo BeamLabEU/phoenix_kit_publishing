@@ -209,9 +209,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
                "[data-group-actions] a[data-group-public-link][href$='/#{group["slug"]}']"
              )
 
-      html = conn |> editor(group, post) |> render()
-      assert html =~ "Public URL"
-      assert html =~ "View Public"
+      view = editor(conn, group, post)
+      assert has_element?(view, "#editor-glance-path", "/#{group["slug"]}/choir-master")
+      assert render(view) =~ "View Public"
 
       assert conn
              |> mount("/admin/publishing")
@@ -317,8 +317,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
       group: group,
       post: post
     } do
-      html = conn |> editor(group, post) |> render()
-      refute html =~ "Public URL"
+      view = editor(conn, group, post)
+      html = render(view)
+      refute has_element?(view, "#editor-glance-path")
       refute html =~ "View Public"
       refute html =~ "/#{group["slug"]}/choir-master"
     end
@@ -359,9 +360,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
     test "the editor shows the hook's address", %{conn: conn, group: group, post: post} do
       url = "https://choir.example/#{group["slug"]}/choir-master/"
       view = editor(conn, group, post)
-      html = render(view)
-      assert html =~ "Public URL"
-      assert html =~ url
+      assert has_element?(view, "#editor-glance-path", url)
       assert has_element?(view, "a[href='#{url}']", "View Public")
     end
 
@@ -376,9 +375,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.PublicUrlLinksTest do
       refute has_element?(view, "a[data-post-public-link]")
       refute has_element?(view, "a[data-group-public-link]")
 
-      html = conn |> editor(group, post) |> render()
-      refute html =~ "Public URL"
-      refute html =~ "View Public"
+      view = editor(conn, group, post)
+      refute has_element?(view, "#editor-glance-path")
+      refute render(view) =~ "View Public"
     end
 
     test "public pages on still use the hook", %{conn: conn, group: group, post: post} do
