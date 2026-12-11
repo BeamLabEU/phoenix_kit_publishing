@@ -78,8 +78,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
           at_text: String.t() | nil,
           since_text: String.t() | nil,
           version: pos_integer() | nil,
-          timestamp?: boolean(),
-          new?: boolean()
+          timestamp?: boolean()
         }
 
   # ============================================================================
@@ -107,8 +106,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       at_text: stamp_text(at),
       since_text: since_text(state, post, timestamp?),
       version: version,
-      timestamp?: timestamp?,
-      new?: assigns[:is_new_post] == true
+      timestamp?: timestamp?
     }
   end
 
@@ -925,13 +923,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     end
   end
 
-  defp now_stamp do
-    DateTime.utc_now()
-    |> Constants.to_site_wall()
-    |> DateTime.to_naive()
-    |> NaiveDateTime.to_iso8601()
-    |> String.slice(0, 16)
-  end
+  defp now_stamp, do: Constants.wall_stamp(DateTime.utc_now())
 
   # The status (and date) go through the editor's save, with the form's
   # other pending changes.

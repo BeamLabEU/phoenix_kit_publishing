@@ -322,8 +322,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
 
   @doc """
   Whether any saved version of the post has been public. Reads the persisted
-  `version_statuses`, never the form's status select, so choosing "published"
-  on an unsaved post does not count.
+  `version_statuses`, never the form's status, so a status the form holds
+  but has not saved does not count.
   """
   @spec ever_public?(map() | nil) :: boolean()
   def ever_public?(post) when is_map(post) do
@@ -649,12 +649,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   def floor_datetime_to_minute(%DateTime{} = datetime) do
     %DateTime{datetime | second: 0, microsecond: {0, 0}}
   end
-
-  @doc """
-  Converts a published_at value to datetime-local input format.
-  """
-  @spec datetime_local_value(String.t() | nil) :: String.t()
-  def datetime_local_value(value), do: wall_stamp(value)
 
   @doc """
   Updates form with selected media file. The field defaults to the featured

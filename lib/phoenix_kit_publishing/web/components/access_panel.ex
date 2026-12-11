@@ -281,20 +281,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   # ===========================================================================
 
   defp panel_class(:page), do: "card bg-base-100 shadow-lg"
-  defp panel_class(:section), do: "border-t border-base-200 pt-5"
   defp panel_class(:bare), do: nil
   defp panel_class(_card), do: "card bg-base-100 border border-base-300"
 
   defp panel_body_class(:page), do: "card-body gap-3"
-  defp panel_body_class(variant) when variant in [:section, :bare], do: "flex flex-col gap-3"
+  defp panel_body_class(:bare), do: "flex flex-col gap-3"
   defp panel_body_class(_card), do: "card-body gap-3 p-4"
 
   defp panel_title_class(:page), do: "card-title text-lg"
   # Inside a section titled "Access" already (the editor's settings drawer).
   defp panel_title_class(:bare), do: "sr-only"
-
-  defp panel_title_class(:section),
-    do: "text-xs font-semibold uppercase tracking-wide text-base-content/60"
 
   defp panel_title_class(_card), do: "font-semibold"
 
@@ -302,8 +298,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   def render(assigns) do
     ~H"""
     <%!-- `variant`: `:page` (a settings page, beside core's form_section
-      cards) takes their look, `:section` the editor's settings column
-      (flat, its label style); `:card` is a bordered card. --%>
+      cards) takes their look, `:bare` sits flat inside a section that
+      names it already (the editor's settings drawer); `:card` is a
+      bordered card. --%>
     <section
       id={@id}
       class={panel_class(@variant)}

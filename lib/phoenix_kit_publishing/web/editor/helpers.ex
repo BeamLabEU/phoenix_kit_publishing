@@ -324,8 +324,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   def media_title(file_uuid) when is_binary(file_uuid), do: alt_from_file(file_uuid)
 
   @doc """
-  An inline `<Audio>` player for a chosen file. Distinct from the sidebar's
-  "Audio version", which is the whole post read aloud — this one drops a
+  An inline `<Audio>` player for a chosen file. Distinct from the settings
+  drawer's "Audio version", which is the whole post read aloud — this one drops a
   player at the cursor.
   """
   @spec audio_component_markup(String.t()) :: String.t()

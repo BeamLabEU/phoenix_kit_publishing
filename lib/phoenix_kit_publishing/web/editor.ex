@@ -102,7 +102,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # Template Helper Delegations
   # ============================================================================
 
-  defdelegate datetime_local_value(value), to: Forms
   defdelegate featured_image_preview_url(value), to: Helpers
   defdelegate audio_preview_url(value), to: Helpers
   defdelegate format_language_list(codes), to: Helpers
@@ -3223,16 +3222,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # `icon` is raw SVG rather than a heroicon class because Leaf renders these
   # in its own toolbar, outside this app's CSS: a `hero-*` class only works
   # where that stylesheet reached, and Leaf's toolbar sits in its own markup.
-  # The version that saving would take down, or nil when saving changes
-  # nothing about what is published.
-  #
-  # This used to warn whenever the status select read "published" and the post
-  # had more than one version, counting every other version as about to be
-  # archived. Both halves were wrong. `archive_other_published_versions!` only
-  # touches versions whose own status is "published", and only one can be — so
-  # a post with five versions loses ONE, not four. And on the version that is
-  # already live there is nothing to take down at all: it is its own target,
-  # so the warning fired on exactly the save that changes nothing.
   # The AI translate buttons share one gate for their `btn-disabled` look; the
   # `disabled` attribute adds the editor's own read-only guard on top.
   defp ai_translate_disabled?(assigns) do
@@ -3927,7 +3916,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp drawer_accordion_title_class,
     do: "ps-0 pe-8 py-3 min-h-0 after:!end-1 text-sm font-semibold"
 
-  # The one label style of the settings column.
+  # The one label style of the settings drawer.
   attr :for, :string, default: nil
   attr :class, :string, default: nil
   attr :inline, :boolean, default: false
@@ -3951,7 +3940,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     """
   end
 
-  # The one hint style of the settings column.
+  # The one hint style of the settings drawer.
   attr :rest, :global
   slot :inner_block, required: true
 
@@ -3961,11 +3950,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     """
   end
 
-  # A version-level switch of the settings column: the checkbox with its
+  # A version-level switch of the settings drawer: the checkbox with its
   # label beside it and the hint under the label text. The hidden "false"
   # is disabled in lockstep with the checkbox: a disabled checkbox is
   # left out of the form's serialization while an enabled hidden input is
-  # not, so a still-enabled sibling control (the status select while
+  # not, so a change to any still-enabled field of the drawer's form (while
   # viewing an older version) would submit false and clobber the stored
   # flag.
   attr :id, :string, required: true
