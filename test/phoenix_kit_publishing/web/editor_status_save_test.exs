@@ -11,6 +11,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusSaveTest do
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.Web.Editor
   alias PhoenixKit.Settings
   alias PhoenixKitPublishing.Test.Repo, as: TestRepo
 
@@ -119,6 +120,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusSaveTest do
 
       {:ok, stored} = Publishing.read_post_by_uuid(ctx.uuid, "de-DE", 1)
       assert stored.url_slug == "eigene-adresse"
+    end
+  end
+
+  test "the drawer's click classes hold no patch back" do
+    for way <- [:open, :close], [_op, args] <- Editor.drawer_js(way).ops do
+      assert args[:blocking] == false
     end
   end
 end

@@ -1448,7 +1448,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   `phx-mounted` of a marker the editor renders for each go-to): the place
   is scrolled into view by focusing its first control and flashes briefly.
   """
-  @spec goto_js(String.t()) :: JS.t()
+  @spec goto_js(String.t()) :: struct()
   def goto_js("url"),
     do: reveal(JS.set_attribute({"open", "open"}, to: "#settings-url"), "#settings-url")
 
@@ -1470,7 +1470,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       {"transition-[box-shadow,background-color] duration-1000 ease-in rounded-md",
        "ring-2 ring-primary bg-primary/10", ""},
       to: selector,
-      time: 1200
+      time: 1200,
+      blocking: false
     )
   end
 end

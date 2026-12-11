@@ -83,6 +83,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     |> assign(:collab_left, nil)
     |> assign(:collab_fresh_mount?, fresh_mount?(socket))
     |> assign(:collab_ready_seen?, false)
+    |> assign(:collab_joined?, false)
+    |> assign(:collab_revision_held?, false)
     # Whether the page's Leaf script edits live: it says so with its first
     # `ready` or operation (`guard/2`).
     |> assign(:collab_client?, false)
@@ -284,14 +286,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         keep_rooms_text(socket, markdown, ready[:revision])
 
       true ->
-        # A socket that came back: Leaf adopts what the surface holds when it
-        # differs and the room has not moved past it. Only then is the room's
-        # run ended (one call into the room, so not on every ready).
-        cond do
-          not leaf_will_adopt?(socket, markdown, ready[:revision]) -> {:cont, socket}
-          Collab.seal_run(socket.assigns.collab_doc) == :ok -> {:cont, socket}
-          true -> {:halt, Phoenix.LiveView.put_flash(socket, :error, unkept_room_message())}
-        end
+        returned_surface(socket, markdown, ready[:revision])
     end
   end
 
@@ -405,15 +400,56 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
-  # Leaf.Collab's own test for adopting a `ready` (see its `leaf_ready`).
-  defp leaf_will_adopt?(socket, markdown, revision) do
+  # A socket that came back says what its surface holds and the last revision
+  # it heard. Leaf adopts that text over the room's whenever the room has not
+  # moved past the revision, which is right for what was typed offline in THIS
+  # room. But a room that idled out starts again at revision 0, so a tab that
+  # slept through it always looks ahead: its old text went over everything the
+  # others wrote since. So:
+  #
+  #   * the same text: nothing to settle;
+  #   * exactly the room's revision: Leaf adopts it, the room's text kept first;
+  #   * any other: the room's text stands (Leaf's resync), and the surface's,
+  #     which may hold typing nobody else has, is kept as a copy first.
+  defp returned_surface(socket, markdown, revision) do
     %{room: room, deny: deny} = socket.assigns.leaf_collab
     snapshot = Room.snapshot(room)
+    heard = (is_integer(revision) && revision) || 0
 
-    markdown != snapshot.document and markdown != Leaf.strip_denied(snapshot.document, deny) and
-      snapshot.revision <= ((is_integer(revision) && revision) || 0)
+    cond do
+      markdown == snapshot.document or markdown == Leaf.strip_denied(snapshot.document, deny) ->
+        {:cont, announce_held_revision(socket, snapshot.revision)}
+
+      heard == snapshot.revision ->
+        if Collab.seal_run(socket.assigns.collab_doc) == :ok,
+          do: {:cont, assign(socket, :collab_revision_held?, false)},
+          else: {:halt, Phoenix.LiveView.put_flash(socket, :error, unkept_room_message())}
+
+      keep_surface(socket, markdown) == :ok ->
+        send(self(), {:leaf_resync, %{editor_id: @editor_id}})
+        {:halt, socket |> assign(:collab_revision_held?, false) |> load_stash()}
+
+      true ->
+        {:halt, Phoenix.LiveView.put_flash(socket, :error, unkept_room_message())}
+    end
   catch
-    :exit, _reason -> false
+    :exit, _reason -> {:cont, socket}
+  end
+
+  defp announce_held_revision(socket, revision) do
+    if socket.assigns[:collab_revision_held?], do: send_revision(revision)
+    assign(socket, :collab_revision_held?, false)
+  end
+
+  defp keep_surface(socket, markdown) do
+    case Collab.parse_document_id(socket.assigns.collab_doc) do
+      {:ok, {post_uuid, version, language}} when is_binary(markdown) ->
+        {module, function} = Collab.Store.keeper()
+        apply(module, function, [post_uuid, version, language, markdown, []])
+
+      _ ->
+        {:error, :not_found}
+    end
   end
 
   defp handing_over?(socket), do: is_binary(socket.assigns[:awaiting_buffer_ref])
@@ -530,13 +566,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     :exit, _reason -> socket
   end
 
-  defp contributed(socket, document_id) when is_binary(document_id),
-    do:
-      assign(
-        socket,
-        :body_contributed,
-        MapSet.put(socket.assigns[:body_contributed] || MapSet.new(), document_id)
-      )
+  # The first edit since the room's last write records who made it, not the
+  # write: a page closed within the write's delay is gone by then.
+  defp contributed(socket, document_id) when is_binary(document_id) do
+    contributed = socket.assigns[:body_contributed] || MapSet.new()
+
+    if MapSet.member?(contributed, document_id),
+      do: socket,
+      else:
+        socket
+        |> assign(:body_contributed, MapSet.put(contributed, document_id))
+        |> attribute(document_id)
+  end
 
   defp contributed(socket, _document_id), do: socket
 
@@ -1040,9 +1081,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
       )
 
     state = socket.assigns.leaf_collab
-    send_revision(state.revision)
+
+    # A page that came back joins its first room before it has said what it
+    # holds (`leaf_ready`). Told the room's revision now, it would claim that
+    # revision for the old text on its screen, and Leaf would adopt the text;
+    # it is told once its `ready` is settled (`returned_surface/3`).
+    hold? = socket.assigns[:collab_fresh_mount?] == false and not socket.assigns[:collab_joined?]
+    unless hold?, do: send_revision(state.revision)
 
     socket
+    |> assign(:collab_joined?, true)
+    |> assign(:collab_revision_held?, hold?)
     |> assign(:collab_doc, document_id)
     |> assign(:collab_ready_seen?, false)
     |> assign(:content, state.content)
@@ -1160,14 +1209,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   end
 
   @doc """
-  Notes the body revision the room just wrote, and — when this editor typed
-  in it since its last write — records who edited the post
+  Notes the body revision the room just wrote. This editor's next edit is
+  the first of a new write, and records who edited the post again
   (`Posts.record_live_body_edit/4`).
   """
   @spec body_saved(Phoenix.LiveView.Socket.t(), String.t(), integer()) ::
           Phoenix.LiveView.Socket.t()
   def body_saved(socket, document_id, revision) do
-    socket = attribute(socket, document_id)
+    contributed = socket.assigns[:body_contributed] || MapSet.new()
+    socket = assign(socket, :body_contributed, MapSet.delete(contributed, document_id))
 
     if socket.assigns[:collab_doc] == document_id do
       assign(
@@ -1181,27 +1231,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   end
 
   defp attribute(socket, document_id) do
-    contributed = socket.assigns[:body_contributed] || MapSet.new()
+    case Collab.parse_document_id(document_id) do
+      {:ok, {post_uuid, version, language}} ->
+        logged = socket.assigns[:body_logged] || %{}
+        now = System.monotonic_time(:millisecond)
+        log? = now - Map.get(logged, document_id, now - @log_every_ms) >= @log_every_ms
 
-    with true <- MapSet.member?(contributed, document_id),
-         {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
-      logged = socket.assigns[:body_logged] || %{}
-      now = System.monotonic_time(:millisecond)
-      log? = now - Map.get(logged, document_id, now - @log_every_ms) >= @log_every_ms
+        Posts.record_live_body_edit(
+          post_uuid,
+          version,
+          language,
+          Shared.actor_uuid_from_socket(socket),
+          log_activity: log?
+        )
 
-      Posts.record_live_body_edit(
-        post_uuid,
-        version,
-        language,
-        Shared.actor_uuid_from_socket(socket),
-        log_activity: log?
-      )
+        assign(
+          socket,
+          :body_logged,
+          if(log?, do: Map.put(logged, document_id, now), else: logged)
+        )
 
-      socket
-      |> assign(:body_contributed, MapSet.delete(contributed, document_id))
-      |> assign(:body_logged, if(log?, do: Map.put(logged, document_id, now), else: logged))
-    else
-      _ -> socket
+      _ ->
+        socket
     end
   end
 

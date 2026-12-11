@@ -35,7 +35,8 @@ defmodule PhoenixKit.Modules.Publishing.PresenceHelpers do
           required(:group_slug) => String.t(),
           required(:post_uuid) => String.t(),
           required(:version) => pos_integer() | nil,
-          required(:language) => String.t() | nil
+          required(:language) => String.t() | nil,
+          optional(:collab_session) => String.t() | nil
         }
 
   @doc "The topic every editor of one post is tracked on."

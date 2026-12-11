@@ -34,6 +34,17 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLinesBoundsTest do
              within(3_000, fn -> EmptyLines.count(body, protect: ["Gallery"]) end)
   end
 
+  test "thousands of components are put back in bounded time" do
+    body = "Text.\n\n\n" <> String.duplicate("<Image/>\n", 20_000)
+
+    assert {:ok, marked} =
+             within(3_000, fn ->
+               EmptyLines.mark(body, protect: ["Image"], marker: EmptyLines.new_marker())
+             end)
+
+    assert length(String.split(marked, "<Image/>")) == 20_001
+  end
+
   test "escaped and unescaped tags are still told apart" do
     assert EmptyLines.count("\\\\<Gallery>\n![a](/a.png)\n\n\n![b](/b.png)\n</Gallery>",
              protect: ["Gallery"]

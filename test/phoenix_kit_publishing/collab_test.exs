@@ -800,7 +800,7 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
 
     test "a hand-over the caller has given up on prepares nothing", %{doc: doc} do
       {:ok, _} = Store.load(doc)
-      past = System.monotonic_time(:millisecond) - 1
+      past = Collab.now_ms() - 1
 
       assert {:error, :late} = Store.prepare(doc, "New.", "Hello.", past)
       assert %{pending: nil} = Process.get({Store, doc})
@@ -894,6 +894,16 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
       :ok = Collab.replace_body(post.uuid, 1, post.language, "Outside.")
 
       assert_receive {:leaf_collab_adopted, %{document: "Outside."}}, 2_000
+    end
+
+    test "ending the run keeps the room's text the row holds too", %{doc: doc, post: post} do
+      {:ok, _} = Collab.ensure_room(doc)
+      %{applied: true} = edit(doc, 6, " Written.")
+      assert :ok = Collab.flush(doc)
+
+      # What replaces the room's text is written over the row next.
+      assert :ok = Collab.seal_run(doc)
+      assert "Hello. Written." in stash_contents(post)
     end
 
     test "ending the run keeps the room's unwritten text", %{doc: doc, post: post} do

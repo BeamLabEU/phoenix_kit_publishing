@@ -30,6 +30,17 @@ defmodule PhoenixKit.Modules.Publishing.GroupPostStatsTest do
     assert stats.languages == ["de-DE", "en-US", "fr-FR"]
   end
 
+  test "a live post dated ahead is not the last one published" do
+    group = group!("Stats ahead")
+    post = post!(group, contents: [{"en-US", "", %{}}])
+    v1 = DBStorage.get_version(post.uuid, 1)
+    ahead = DateTime.utc_now() |> DateTime.add(5, :day) |> DateTime.truncate(:second)
+    {:ok, _} = DBStorage.update_version(v1, %{status: "published", published_at: ahead})
+    {:ok, _} = DBStorage.update_post(post, %{active_version_uuid: v1.uuid})
+
+    assert %{published: 1, last_published_at: nil} = DBStorage.group_post_stats(group.slug)
+  end
+
   test "an empty group" do
     group = group!("Empty stats")
 

@@ -644,7 +644,7 @@ User-driven actions (`mode: "manual"`):
 |--------|---------------|
 | `publishing.post.created` / `.updated` / `.trashed` / `.restored` / `.unpublished` / `.categorized` | `publishing_post` |
 | `publishing.group.created` / `.updated` / `.trashed` / `.restored` / `.deleted` | `publishing_group` |
-| `publishing.version.created` / `.published` / `.deleted` / `.scheduled` / `.unscheduled` | `publishing_version` (`.scheduled` / `.unscheduled`: `ScheduledRelease`, metadata `version`) |
+| `publishing.version.created` / `.published` / `.deleted` / `.scheduled` / `.unscheduled` | `publishing_version` (`.scheduled` / `.unscheduled`: `ScheduledRelease`, metadata `version_number`; taking the post down drops a pending release) |
 | `publishing.translation.added` / `.cleared` / `.deleted` | `publishing_content` |
 | `publishing.category.created` / `.updated` / `.deleted` | `publishing_category` |
 | `publishing.category.reordered` | `publishing_group` |
@@ -714,8 +714,8 @@ fail-closed: unprovable or raising means dangerous):
 |---|---|
 | `publish_post`, `unpublish_post`, `schedule_post`, `trash_posts`, `translate_post`, `delete_categories`, `trash_groups`, `restore_groups` | always (`danger: :always`) |
 | `create_post` | `content` trips the text rule |
-| `update_post` | the text rule on `content`; or the post is not trashed, has an active version and the target version is the active one or is `published` / `archived`; or `slug` differs on a post with an active version |
-| `set_translation` | the text rule on `content`; or the live-version clause of `update_post` |
+| `update_post` | the text rule on `content`; or the post is not trashed, has an active version and the target version is the active one or is `published` / `archived`; or the target version waits for a scheduled release (`data["scheduled_at"]`), which makes it public by itself; or `slug` differs on a post with an active version |
+| `set_translation` | the text rule on `content`; or the live-version or scheduled-release clause of `update_post` |
 | `restore_posts` | a trashed post to restore has an active version |
 | `upsert_categories`, `upsert_groups` | a row updates an existing record and effectively changes it (creating is never dangerous) |
 

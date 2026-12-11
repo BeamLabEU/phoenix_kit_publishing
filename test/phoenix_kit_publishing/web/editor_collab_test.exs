@@ -1470,4 +1470,113 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert live.metadata.featured == true
     assert assigns_of(ann).form["featured"] == false
   end
+
+  # What a page whose socket came back announces: the text on its screen and
+  # the last revision it heard.
+  defp come_back(view, markdown, revision) do
+    :sys.replace_state(view.pid, fn state ->
+      put_in(state.socket.assigns[:collab_fresh_mount?], false)
+    end)
+
+    send(
+      view.pid,
+      {:leaf_ready, %{editor_id: "content-editor", markdown: markdown, revision: revision}}
+    )
+
+    _ = render(view)
+  end
+
+  test "a page that slept through a room's end does not put its old text over the new room's",
+       ctx do
+    {ben, _} = open(ctx, @ben, "ben-live@example.com")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    type(ben, 6, " Ben wrote.")
+    assert :ok = Collab.flush(doc)
+
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    # Heard from an earlier room, which had got further than this one.
+    come_back(ann, "Hello. Old.", 40)
+
+    assert :ok = Collab.flush(doc)
+    assert %{document: "Hello. Ben wrote."} = Room.snapshot(Collab.room(doc))
+    assert stored(ctx).content == "Hello. Ben wrote."
+    # Typing nobody else has is not lost either.
+    assert %{entries: [%{content: "Hello. Old."}]} = Posts.live_stash(ctx.uuid, 1, "en-US")
+  end
+
+  test "a page that came back with text typed offline in this room replaces, and keeps, the saved text",
+       ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    doc = Collab.document_id(ctx.uuid, 1, "en-US")
+    type(ann, 6, " Saved.")
+    assert :ok = Collab.flush(doc)
+    %{revision: revision} = Room.snapshot(Collab.room(doc))
+
+    come_back(ann, "Hello. Typed offline.", revision)
+    assert :ok = Collab.flush(doc)
+
+    assert stored(ctx).content == "Hello. Typed offline."
+    contents = Enum.map(Posts.live_stash(ctx.uuid, 1, "en-US").entries, & &1.content)
+    assert "Hello. Saved." in contents
+  end
+
+  test "an edit is attributed to its writer before the room's write", ctx do
+    {ann, _} = open(ctx, @ann, "ann-live@example.com")
+    type(ann, 6, " Quick fix.")
+
+    # The page may be gone by the time the room writes.
+    assert DBStorage.get_post_by_uuid(ctx.uuid).updated_by_uuid == @ann
+  end
+
+  test "a new translation's save keeps what somebody else put in it meanwhile", ctx do
+    {:ok, _} =
+      Settings.update_json_setting("languages_config", %{
+        "languages" =>
+          for {code, name, pos} <- [{"en-US", "English", 0}, {"fr-FR", "French", 1}] do
+            %{
+              "code" => code,
+              "name" => name,
+              "is_default" => code == "en-US",
+              "is_enabled" => true,
+              "position" => pos
+            }
+          end
+      })
+
+    {ann, _} = open(ctx, @ann, "ann-live@example.com", "fr-FR")
+    assert assigns_of(ann).is_new_translation == true
+
+    {:ok, _} = Publishing.add_language_to_post(ctx.slug, ctx.uuid, "fr-FR", 1)
+
+    {:ok, _} =
+      Publishing.update_post(
+        ctx.slug,
+        stored(ctx, "fr-FR"),
+        %{"title" => "Collègue", "og_title" => "Le leur", "url_slug" => "collegue"},
+        publish: false
+      )
+
+    render_change(ann, "update_meta", %{"title" => "Le mien", "_target" => ["title"]})
+    _ = render_click(ann, "save", %{})
+
+    fresh = stored(ctx, "fr-FR")
+    assert fresh.metadata.title == "Le mien"
+    assert fresh.metadata.og["title"] == "Le leur"
+    assert fresh.url_slug == "collegue"
+  end
+
+  test "form recovery after a reconnect takes every field, not the first one", ctx do
+    {ann, html} = open(ctx, @ann, "ann-live@example.com")
+    assert html =~ ~s(phx-auto-recover="recover_meta")
+
+    # What LiveView sends for a form it recovers.
+    render_change(ann, "recover_meta", %{
+      "_target" => ["slug"],
+      "slug" => "shared",
+      "og_title" => "Typed offline",
+      "version_label" => "Spring"
+    })
+
+    assert %{"og_title" => "Typed offline", "version_label" => "Spring"} = assigns_of(ann).form
+  end
 end

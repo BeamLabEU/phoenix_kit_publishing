@@ -697,7 +697,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
       pid ->
         caller = self()
         ref = make_ref()
-        deadline = System.monotonic_time(:millisecond) + @in_room_ms
+        deadline = now_ms() + @in_room_ms
 
         :sys.replace_state(pid, &run_before(&1, deadline, caller, ref, fun), @in_room_ms)
 
@@ -712,11 +712,18 @@ defmodule PhoenixKit.Modules.Publishing.Collab do
   end
 
   defp run_before(state, deadline, caller, ref, fun) do
-    if System.monotonic_time(:millisecond) < deadline,
+    if now_ms() < deadline,
       do: send(caller, {ref, run_in_room(fun, deadline)})
 
     state
   end
+
+  # The deadline is set on the caller's node and read on the room's, which a
+  # `:global` room puts anywhere in the cluster: monotonic clocks of two nodes
+  # have nothing in common, the system clocks agree.
+  @doc false
+  @spec now_ms() :: integer()
+  def now_ms, do: System.system_time(:millisecond)
 
   # `fun` gets the deadline too, to check again before an effect that a
   # caller who gave up must not see (`Store.prepare/4`).

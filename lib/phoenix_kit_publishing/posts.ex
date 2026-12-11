@@ -2191,16 +2191,14 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   @spec update_version_defaults(struct(), map(), map(), map()) :: :ok | {:error, term()}
   def update_version_defaults(version, params, post, legacy_promotions \\ %{}) do
     existing_data = data_of(version)
-    post_metadata = post[:metadata] || %{}
 
     new_data =
       existing_data
       |> Map.merge(legacy_promotions)
       |> maybe_put_version_field("featured_image_uuid", Map.get(params, "featured_image_uuid"))
-      |> maybe_put_version_field(
-        "description",
-        Map.get(params, "description", post_metadata[:description])
-      )
+      # Absent: left alone, like the title and the body (`kept_title/3`) — the
+      # caller's post map can predate somebody else's change of it.
+      |> maybe_put_version_field("description", Map.get(params, "description"))
       |> maybe_put_version_field("seo_title", Map.get(params, "seo_title"))
       |> maybe_put_version_field("tags", resolve_tags(version, params))
       |> maybe_put_version_field("category_uuids", resolve_category_uuids(params, post[:group]))

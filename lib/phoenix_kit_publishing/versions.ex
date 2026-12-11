@@ -487,6 +487,7 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
         end
 
         set_active_version_status(repo, active_version, target_status)
+        clear_pending_releases!(repo, db_post.uuid)
       end)
 
     case tx_result do
@@ -527,6 +528,22 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
 
         {:error, reason}
     end
+  end
+
+  # A post taken down stays down: a version scheduled to replace the live one
+  # (`ScheduledRelease`) would bring it back at its time. Runs under the post
+  # lock, like every other write of the marker.
+  defp clear_pending_releases!(repo, post_uuid) do
+    for %{data: %{"scheduled_at" => _} = data} = version <- DBStorage.list_versions(post_uuid) do
+      case DBStorage.update_version(version, %{
+             data: Map.drop(data, ["scheduled_at", "scheduled_by"])
+           }) do
+        {:ok, _} -> :ok
+        {:error, reason} -> repo.rollback(reason)
+      end
+    end
+
+    :ok
   end
 
   @doc """

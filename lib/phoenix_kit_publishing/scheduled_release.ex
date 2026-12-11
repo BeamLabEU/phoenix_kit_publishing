@@ -55,8 +55,8 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
   alias PhoenixKit.Modules.Publishing.ActivityLog
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
+  alias PhoenixKit.Modules.Publishing.PublishingVersion
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
-  alias PhoenixKit.Modules.Publishing.Schemas.PublishingVersion
   alias PhoenixKit.Modules.Publishing.Versions
 
   require Logger

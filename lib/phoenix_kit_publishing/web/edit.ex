@@ -33,6 +33,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SiteSettings
+  alias PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI.Components.AITranslate.FormGlue
 
@@ -268,7 +269,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
     |> assign(:page_title, gettext("Edit %{name}", name: name))
     |> assign(:page_heading, name)
     |> assign(:page_heading_path, Routes.path("/admin/publishing/#{slug}"))
-    |> assign(:page_crumbs, [])
+    |> assign(:page_crumbs, group_crumbs(name, slug))
+  end
+
+  # A core without `page_heading` (it came with `<.datetime_input>`, after this
+  # module's floor) draws no heading link, so the trail carries the group.
+  defp group_crumbs(name, slug) do
+    if SiteDatetimeInput.core?(),
+      do: [],
+      else: [%{label: name, path: Routes.path("/admin/publishing/#{slug}")}]
   end
 
   # Incoming params win key by key; `name_i18n` merges per language so a

@@ -420,11 +420,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     is_new_translation = Map.get(socket.assigns, :is_new_translation, false)
 
     # Check if translation was created in background
-    {socket, is_new_translation} =
+    {socket, params, is_new_translation} =
       if is_new_translation do
-        check_background_translation_creation(socket)
+        case check_background_translation_creation(socket) do
+          {socket, true} -> {socket, params, true}
+          {socket, false} -> rebase_on_stored_translation(socket, params)
+        end
       else
-        {socket, false}
+        {socket, params, false}
       end
 
     cond do
@@ -448,8 +451,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     # which would trick us into thinking the translation was already created.
     case re_read_post(socket, target_language, socket.assigns.post[:version]) do
       {:ok, real_post}
-      when real_post.language == target_language and
-             real_post.content != nil and real_post.content != "" ->
+      when real_post.language == target_language ->
         # The body baseline stays what this editor loaded (an empty new
         # translation): the row's body is somebody else's, and the save's
         # body check must refuse to write over it rather than take it as
@@ -468,6 +470,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       _ ->
         {socket, true}
     end
+  end
+
+  # The language somebody else added meanwhile: the fields this editor left
+  # blank, and a url_slug that only followed the title, are theirs. They are
+  # taken into the form, so neither this save nor the next one clears them.
+  defp rebase_on_stored_translation(socket, params) do
+    stored = Forms.stored_form(socket.assigns.post)
+    form = socket.assigns.form
+
+    theirs =
+      Enum.filter(@translation_row_fields, fn field ->
+        form[field] in [nil, ""] or
+          (field == "url_slug" and socket.assigns[:url_slug_manually_set] != true)
+      end)
+
+    form = Map.merge(form, Map.take(stored, theirs))
+    {Phoenix.Component.assign(socket, :form, form), Map.drop(params, theirs), false}
   end
 
   # ============================================================================

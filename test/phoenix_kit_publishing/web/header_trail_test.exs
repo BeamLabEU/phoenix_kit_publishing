@@ -13,6 +13,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HeaderTrailTest do
 
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitPublishing.Test.MediaFixtures
@@ -68,10 +69,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.HeaderTrailTest do
 
     assert %{
              section: {"Publishing", ^pub_path},
-             crumbs: [],
+             crumbs: crumbs,
              title: ^title,
              heading: {^name, ^group_path}
            } = trail(conn, "/admin/publishing/edit-group/#{slug}")
+
+    # A core that draws no `page_heading` gets the group in the trail.
+    if SiteDatetimeInput.core?(),
+      do: assert(crumbs == []),
+      else: assert(crumbs == [{name, group_path}])
   end
 
   test "group listing: Publishing / <group>", %{conn: conn, group: group} do

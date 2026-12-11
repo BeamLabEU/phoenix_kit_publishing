@@ -216,4 +216,27 @@ defmodule PhoenixKit.Integration.Publishing.ScheduledReleaseTest do
     assert seconds in 3000..3600
     assert active_number(ctx.uuid) == 1
   end
+
+  test "a post taken down stays down: its pending release is dropped", ctx do
+    assert :ok = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, ahead(120))
+    assert :ok = Versions.unpublish_post(ctx.slug, ctx.uuid)
+
+    assert ScheduledRelease.scheduled_at(DBStorage.get_version(ctx.uuid, 2)) == nil
+    assert ScheduledRelease.release_due(ctx.uuid, ~U[2999-01-01 00:00:00Z]) == []
+    assert active_number(ctx.uuid) == nil
+  end
+
+  test "a save that says nothing of the description leaves the stored one", ctx do
+    save = fn post, params ->
+      {:ok, _} = Publishing.update_post(ctx.slug, post, params, publish: false)
+    end
+
+    {:ok, v2} = Publishing.read_post_by_uuid(ctx.uuid, nil, 2)
+    save.(v2, %{"description" => "OLD"})
+    {:ok, stale} = Publishing.read_post_by_uuid(ctx.uuid, nil, 2)
+    save.(v2, %{"description" => "NEW"})
+
+    save.(stale, %{"title" => "Other"})
+    assert DBStorage.get_version(ctx.uuid, 2).data["description"] == "NEW"
+  end
 end

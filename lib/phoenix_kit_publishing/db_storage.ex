@@ -541,6 +541,7 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
 
   def groups_post_stats(group_slugs) when is_list(group_slugs) do
     published = Constants.status_published()
+    now = DateTime.utc_now()
 
     counts =
       from(p in PublishingPost,
@@ -549,9 +550,13 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
         on: v.uuid == p.active_version_uuid,
         where: g.slug in ^group_slugs and is_nil(p.trashed_at),
         group_by: g.slug,
-        select:
-          {g.slug, count(p.uuid), filter(count(p.uuid), v.status == ^published),
-           filter(max(v.published_at), v.status == ^published)}
+        select: {
+          g.slug,
+          count(p.uuid),
+          filter(count(p.uuid), v.status == ^published),
+          # A post dated ahead is not published yet: the card would say "0s ago".
+          filter(max(v.published_at), v.status == ^published and v.published_at <= ^now)
+        }
       )
       |> repo().all()
       |> Map.new(fn {slug, posts, live, last} -> {slug, {posts, live, last}} end)

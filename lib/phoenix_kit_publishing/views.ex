@@ -137,7 +137,9 @@ defmodule PhoenixKit.Modules.Publishing.Views do
   # back, `curl -b` without `-c`) from counting on every request — the marker
   # alone used to skip the check. Everything else is its hashed address.
   defp repeat_visitor?(conn, post_uuid) do
-    not VisitorTable.first_view_today?(post_uuid, visitor_key(conn))
+    # The day the counter's row is for (`record_view/1`): the site's.
+    day = Date.to_iso8601(Constants.site_today())
+    not VisitorTable.first_view_today?(post_uuid, visitor_key(conn), day)
   end
 
   defp visitor_key(conn) do

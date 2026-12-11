@@ -190,6 +190,10 @@ defmodule PhoenixKit.Modules.Publishing.PublicUrl do
       )
 
       nil
+  catch
+    kind, _reason ->
+      Logger.warning("[Publishing] #{inspect(module)}.#{fun} failed (#{kind})")
+      nil
   end
 
   defp warn_once(key, message_fun) do

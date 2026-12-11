@@ -1121,8 +1121,6 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     end)
   end
 
-  defp heal_signed_file_urls(other), do: other
-
   # Prefixes that route content down the mixed markdown+XML pipeline.
   # Named distinctly from `@component_tags` (the Leaf preserve-tags list at
   # the top of this file) — reusing that attribute here silently shadowed it

@@ -1029,6 +1029,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
+  # The socket came back: the browser sends the whole form as it stands, with
+  # its first input for a target. All of it is taken (`only_target/2` would
+  # keep that one field): the rest is what the writer typed while offline.
+  def handle_event("recover_meta", params, socket),
+    do: handle_event("update_meta", Map.delete(params, "_target"), socket)
+
   def handle_event("update_meta", params, socket) do
     if socket.assigns.readonly? or socket.assigns.translation_locked? do
       {:noreply, socket}
@@ -4993,6 +4999,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             for={@form}
             id="publishing-meta"
             phx-change="update_meta"
+            phx-auto-recover="recover_meta"
             phx-submit="noop"
           >
             <%!-- `[overflow-wrap:anywhere]`: a long unbroken word (a URL, a
@@ -5225,6 +5232,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               for={@form}
               id="publishing-settings"
               phx-change="update_meta"
+              phx-auto-recover="recover_meta"
               phx-submit="noop"
             >
               <div id="editor-side" class="divide-y divide-base-200">
@@ -6180,7 +6188,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # temporary class shows the outcome until the server's answer, which sets
   # the same state for good, arrives. Temporary, not sticky (JS.add_class
   # would be): if the server decides otherwise (Escape meant for a dialog),
-  # its state wins once the class lapses.
+  # its state wins once the class lapses. Not blocking: LiveView holds every
+  # patch, reply and pushed event back until a blocking transition ends.
   @drawer_pending_ms 2000
 
   @doc false
@@ -6188,18 +6197,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   def drawer_js(js, :open) do
     js
-    |> JS.transition("!block", to: "#editor-settings", time: @drawer_pending_ms)
+    |> JS.transition("!block", to: "#editor-settings", time: @drawer_pending_ms, blocking: false)
     |> JS.transition(
       "xl:!grid-cols-[minmax(0,1fr)_22rem] 2xl:!grid-cols-[minmax(0,1fr)_24rem]",
       to: "#editor-grid",
-      time: @drawer_pending_ms
+      time: @drawer_pending_ms,
+      blocking: false
     )
   end
 
   def drawer_js(js, :close) do
     js
-    |> JS.transition("!hidden", to: "#editor-settings", time: @drawer_pending_ms)
-    |> JS.transition("xl:!grid-cols-1", to: "#editor-grid", time: @drawer_pending_ms)
+    |> JS.transition("!hidden", to: "#editor-settings", time: @drawer_pending_ms, blocking: false)
+    |> JS.transition("xl:!grid-cols-1",
+      to: "#editor-grid",
+      time: @drawer_pending_ms,
+      blocking: false
+    )
   end
 
   # Escape meant for a dialog on top leaves the drawer: only the server's

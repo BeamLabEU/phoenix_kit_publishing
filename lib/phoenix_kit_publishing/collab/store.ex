@@ -147,7 +147,7 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
 
       # The keep took so long that the caller has given up: no adoption
       # follows, so none is prepared (a copy kept is harmless).
-      is_integer(deadline) and System.monotonic_time(:millisecond) >= deadline ->
+      is_integer(deadline) and Collab.now_ms() >= deadline ->
         {:error, :late}
 
       true ->
@@ -163,16 +163,20 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
 
   @doc false
   # Run inside the room before something replaces its text wholesale (an
-  # editor's reconciliation): keeps the room's text unless the row holds it,
-  # and a later refusal starts a new kept copy instead of replacing the one
-  # this run made.
+  # editor's reconciliation): keeps the room's text, also when the row holds
+  # it (the room writes the replacement over the row next), and a later
+  # refusal starts a new kept copy instead of replacing the one this run made.
   @spec seal(Collab.document_id()) :: :ok | {:error, term()}
   def seal(document_id) do
     case Process.get(key(document_id)) do
       %{} = state ->
-        # The text about to be replaced, unless the row holds it: an editor's
-        # reconciliation drops whatever the others typed that it lacks.
-        result = if is_binary(state.text), do: keep(document_id, state.text), else: :ok
+        # The text about to be replaced: an editor's reconciliation drops
+        # whatever the others typed that it lacks.
+        result =
+          if is_binary(state.text) and String.trim(state.text) != "",
+            do: keep(document_id, state.text, stored: true),
+            else: :ok
+
         Process.put(key(document_id), %{state | run: new_run()})
         result
 
@@ -286,10 +290,10 @@ defmodule PhoenixKit.Modules.Publishing.Collab.Store do
     end
   end
 
-  defp keep(document_id, text) do
+  defp keep(document_id, text, opts \\ []) do
     with {:ok, {post_uuid, version, language}} <- Collab.parse_document_id(document_id) do
       {module, function} = keeper()
-      apply(module, function, [post_uuid, version, language, text, []])
+      apply(module, function, [post_uuid, version, language, text, opts])
     end
   rescue
     e -> {:error, {:keep_raised, Exception.message(e)}}

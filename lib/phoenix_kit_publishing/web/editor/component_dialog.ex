@@ -177,6 +177,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       |> Enum.reject(&(&1 == "body"))
       |> Map.new(&{&1, Map.get(attr_map, &1, "")})
       |> put_body(tag, inner, names)
+      |> Map.new(fn {name, value} -> {name, from_xml(value, tag)} end)
 
     %{
       new(tag, %{}, opts)
@@ -822,11 +823,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     attrs =
       (form_attrs ++ state.extra)
       |> in_written_order(Map.get(state, :order, []))
-      |> Enum.map_join("", fn {k, v} -> ~s( #{k}="#{attr_value(v)}") end)
+      |> Enum.map_join("", fn {k, v} -> ~s( #{k}="#{v |> attr_value() |> to_xml(tag)}") end)
 
     body =
       if Enum.any?(fields, &(&1.name == "body")),
-        do: inner_text(tag, values["body"]),
+        do: tag |> inner_text(values["body"]) |> to_xml(tag),
         else: state.inner
 
     write(tag, attrs, body)
@@ -878,6 +879,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     |> String.replace("\"", "”")
     |> String.replace(["<", ">"], "")
   end
+
+  # The tags the page renders through its XML parser, which refuses the whole
+  # component over a bare `&` or `<`. The others are read by pattern, entities
+  # and all, so they keep the text as typed.
+  @xml_tags ~w(Headline CTA)
+
+  defp to_xml(text, tag) when tag in @xml_tags do
+    text
+    |> String.replace(~r/&(?!(?:[A-Za-z]+|#\d+|#x[0-9A-Fa-f]+);)/, "&amp;")
+    |> String.replace(~r{<(?![A-Za-z/])}, "&lt;")
+  end
+
+  defp to_xml(text, _tag), do: text
+
+  # What the form shows for text `to_xml/2` wrote.
+  defp from_xml(text, tag) when tag in @xml_tags and is_binary(text) do
+    text
+    |> String.replace(~r/&lt;(?![A-Za-z\/])/, "<")
+    |> String.replace("&amp;", "&")
+  end
+
+  defp from_xml(text, _tag), do: text
 
   defp inner_text(tag, value) do
     value

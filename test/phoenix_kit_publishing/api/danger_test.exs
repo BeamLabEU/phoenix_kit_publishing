@@ -170,5 +170,12 @@ defmodule PhoenixKit.Modules.Publishing.API.DangerTest do
       assert Danger.live_condition(live, %{uuid: "b", status: "draft"}, "other")
       refute Danger.live_condition(live, %{uuid: "b", status: "draft"}, "s")
     end
+
+    test "a draft waiting for its scheduled release goes public by itself" do
+      scheduled = %{uuid: "b", status: "draft", data: %{"scheduled_at" => "2099-01-01T09:00"}}
+
+      assert Danger.live_condition(%{active_version_uuid: "a", slug: "s"}, scheduled, nil)
+      assert Danger.live_condition(%{active_version_uuid: nil, slug: "s"}, scheduled, nil)
+    end
   end
 end

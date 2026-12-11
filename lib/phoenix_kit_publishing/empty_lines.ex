@@ -286,21 +286,26 @@ defmodule PhoenixKit.Modules.Publishing.EmptyLines do
     # `restore/2` would otherwise replace with a component's source.
     nonce = nonce()
 
-    ranges
-    |> Enum.reverse()
-    |> Enum.with_index()
-    |> Enum.reduce({markdown, %{}}, fn {{start, len}, i}, {md, store} ->
-      token = @token_prefix <> nonce <> "x" <> Integer.to_string(i) <> @token_suffix
-      raw = binary_part(md, start, len)
-      rest = binary_part(md, start + len, byte_size(md) - start - len)
-      {binary_part(md, 0, start) <> token <> rest, Map.put(store, token, raw)}
-    end)
+    # One walk over the body: a replacement per range copied all of it each time.
+    {pieces, store, at} =
+      ranges
+      |> Enum.with_index()
+      |> Enum.reduce({[], %{}, 0}, fn {{start, len}, i}, {pieces, store, at} ->
+        token = @token_prefix <> nonce <> "x" <> Integer.to_string(i) <> @token_suffix
+        before = binary_part(markdown, at, start - at)
+
+        {[pieces, before, token], Map.put(store, token, binary_part(markdown, start, len)),
+         start + len}
+      end)
+
+    rest = binary_part(markdown, at, byte_size(markdown) - at)
+    {IO.iodata_to_binary([pieces, rest]), store}
   end
 
   defp restore(markdown, store) when map_size(store) == 0, do: markdown
 
   defp restore(markdown, store),
-    do: Enum.reduce(store, markdown, fn {token, raw}, md -> String.replace(md, token, raw) end)
+    do: String.replace(markdown, Map.keys(store), &Map.fetch!(store, &1))
 
   # Every unescaped `<Tag …/>` and every `<Tag …>` with the close that
   # balances it (a tag inside a tag of the same name nests), found in one

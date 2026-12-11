@@ -261,4 +261,37 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialogTest do
       end
     end
   end
+
+  describe "text the page's XML parser refuses" do
+    alias PhoenixKit.Modules.Publishing.Renderer
+
+    test "an ampersand or a `<` in a headline or a call to action renders, and reads back" do
+      for {tag, values} <- [
+            {"Headline", %{"body" => "Tom & Jerry < Spike"}},
+            {"CTA",
+             %{"body" => "Terms & conditions", "action" => "/go?utm_source=a&utm_medium=b"}}
+          ] do
+        {:ok, dialog} =
+          tag
+          |> ComponentDialog.new()
+          |> ComponentDialog.change(values)
+          |> ComponentDialog.submit()
+
+        markup = ComponentDialog.to_markup(dialog)
+        html = Renderer.render_markdown(ComponentDialog.insert_text(dialog))
+
+        refute html =~ "Error rendering", markup
+
+        {:ok, again} = ComponentDialog.from_markup(markup)
+        assert again.values["body"] == values["body"]
+        assert Map.take(again.values, Map.keys(values)) == values
+        assert ComponentDialog.to_markup(again) == markup
+      end
+    end
+
+    test "the components read by pattern keep the text as typed" do
+      dialog = ComponentDialog.new("Showcase") |> ComponentDialog.change(%{"body" => "A & B"})
+      assert ComponentDialog.to_markup(dialog) =~ "A & B"
+    end
+  end
 end
