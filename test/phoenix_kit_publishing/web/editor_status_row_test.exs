@@ -483,7 +483,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
           ])
 
         assert fields[Editor.settings_open_key()] == true
+
+        # Reopened: wide screens get it back, a phone doesn't open covered by
+        # the full-screen sheet; the phone gear opens the sheet.
+        view = open(slug, post)
+        assert has_element?(view, "#editor-settings.max-xl\\:hidden")
+        assert has_element?(view, "#settings-toggle[aria-expanded=true]")
+        assert has_element?(view, "#settings-toggle-sheet[aria-expanded=false]")
+
+        render_click(view, "toggle_settings_sheet", %{})
+        refute has_element?(view, "#editor-settings.max-xl\\:hidden")
+        refute has_element?(view, "#editor-settings.hidden")
+
+        render_click(view, "toggle_settings_sheet", %{})
+        assert has_element?(view, "#editor-settings.hidden")
       end
+    end
+
+    test "on a phone the sheet sits above the site header, so Done is reachable" do
+      slug = group!("slug")
+      view = open(slug, post!(slug, %{slug: "sheet-post"}))
+      assert has_element?(view, "#editor-settings.z-\\[60\\]")
     end
 
     test "the at-a-glance line shows the address and a featured chip" do

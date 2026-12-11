@@ -282,6 +282,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:status_dialog, nil)
       # The settings drawer, open or closed as this person left it.
       |> assign(:settings_open?, settings_open_pref(socket))
+      # A drawer remembered open applies to wide screens only: on a phone it
+      # is a full-screen sheet, so it opens only when asked for here.
+      |> assign(:settings_sheet?, false)
       |> assign(:current_path, Routes.path("/admin/publishing/#{group_slug}/edit"))
 
     {:ok, socket}
@@ -969,6 +972,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   def handle_event("toggle_settings", _params, socket),
     do: {:noreply, set_settings_open(socket, not socket.assigns.settings_open?)}
+
+  def handle_event("toggle_settings_sheet", _params, socket),
+    do: {:noreply, set_settings_open(socket, not socket.assigns.settings_sheet?)}
 
   def handle_event("open_settings", _params, socket),
     do: {:noreply, set_settings_open(socket, true)}
@@ -4420,23 +4426,32 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         <% end %>
         <%!-- The settings drawer's gear, at the right end of the bar (icon
               only on a phone). A dot when something worth a look is missing. --%>
+        <%!-- Two copies, one per screen size: below xl the drawer is a
+              full-screen sheet that a remembered "open" doesn't show, so
+              the phone gear opens the sheet instead of toggling that. --%>
         <.button
+          :for={
+            {id, event, shown, open?} <- [
+              {"settings-toggle", "toggle_settings", "hidden xl:inline-flex", @settings_open?},
+              {"settings-toggle-sheet", "toggle_settings_sheet", "xl:hidden", @settings_sheet?}
+            ]
+          }
           :if={@post}
           type="button"
-          id="settings-toggle"
-          variant={if @settings_open?, do: "primary", else: "outline"}
+          id={id}
+          variant={if open?, do: "primary", else: "outline"}
           size="xs"
-          class="shadow-none relative gap-1"
-          phx-click="toggle_settings"
+          class={["shadow-none relative gap-1", shown]}
+          phx-click={event}
           aria-controls="editor-settings"
-          aria-expanded={to_string(@settings_open?)}
+          aria-expanded={to_string(open?)}
           title={gettext("Settings")}
         >
           <.icon name="hero-cog-6-tooth" class="w-3.5 h-3.5" />
           <span class="hidden sm:inline">{gettext("Settings")}</span>
           <span
             :if={@settings_attention?}
-            id="settings-attention-dot"
+            id={if id == "settings-toggle", do: "settings-attention-dot", else: nil}
             class="absolute -top-1 -end-1 size-2 rounded-full bg-warning ring-2 ring-base-100"
             aria-hidden="true"
           >
@@ -5182,10 +5197,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           id="editor-settings"
           aria-label={gettext("Settings")}
           class={[
-            "fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-base-100",
+            "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-base-100",
             "xl:static xl:z-auto xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:min-w-0",
             "xl:rounded-box xl:border xl:border-base-200",
-            not @settings_open? && "hidden"
+            not @settings_open? && "hidden",
+            @settings_open? and not @settings_sheet? && "max-xl:hidden"
           ]}
           phx-window-keydown={@settings_open? && "close_settings"}
           phx-key="Escape"
@@ -6176,7 +6192,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defp set_settings_open(socket, open?) do
     if open? != socket.assigns.settings_open?, do: remember_settings_open(socket, open?)
-    assign(socket, :settings_open?, open?)
+    assign(socket, settings_open?: open?, settings_sheet?: open?)
   end
 
   defp remember_settings_open(socket, open?) do
