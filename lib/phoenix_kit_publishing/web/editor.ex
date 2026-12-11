@@ -4300,47 +4300,62 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               filled badge here flashes constantly while typing. Only the
               blocked state keeps a loud badge — it carries a reason the
               writer must act on. --%>
-        <%= cond do %>
-          <% @flush_slow? -> %>
-            <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
-              <span class="loading loading-spinner loading-xs"></span>
-              {gettext("Collecting your edits…")}
-            </span>
-          <% @leaf_conflict? -> %>
-            <span class="badge badge-error badge-sm h-auto gap-1">
-              <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
-              {gettext("Text not saved")}
-            </span>
-          <% @is_autosaving -> %>
-            <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
-              <span class="loading loading-spinner loading-xs"></span>
-              {gettext("Saving...")}
-            </span>
-          <% @autosave_blocked -> %>
-            <span class="badge badge-error badge-sm h-auto gap-1">
-              <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
-              {@autosave_blocked}
-            </span>
-          <% @has_pending_changes -> %>
-            <.status_dot
-              variant={:warning}
-              size={:xs}
-              label={gettext("Unsaved changes")}
-              class="text-base-content/50"
-            />
-          <% @body_pending? -> %>
-            <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
-              <span class="loading loading-spinner loading-xs"></span>
-              {gettext("Saving...")}
-            </span>
-          <% @is_new_post -> %>
-            <span class="text-xs text-base-content/50">{gettext("New")}</span>
-          <% true -> %>
-            <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
-              <.icon name="hero-check" class="w-3 h-3 text-success/70" />
-              {gettext("Saved")}
-            </span>
-        <% end %>
+        <%!-- With the connection lost LiveView marks the page `phx-client-error`:
+              the save state below would then still read "Saved" next to text
+              the server doesn't have yet, so it gives way to an honest offline
+              note (CSS only, no round trip, so it shows while disconnected). Leaf
+              sends what was typed once the connection is back. --%>
+        <span
+          id="editor-offline-status"
+          role="status"
+          class="hidden in-[.phx-client-error]:inline-flex items-center gap-1.5 text-xs text-warning"
+        >
+          <.icon name="hero-signal-slash" class="w-3.5 h-3.5 shrink-0" />
+          {gettext("Offline – your changes will be sent when you reconnect")}
+        </span>
+        <span class="contents in-[.phx-client-error]:hidden">
+          <%= cond do %>
+            <% @flush_slow? -> %>
+              <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
+                <span class="loading loading-spinner loading-xs"></span>
+                {gettext("Collecting your edits…")}
+              </span>
+            <% @leaf_conflict? -> %>
+              <span class="badge badge-error badge-sm h-auto gap-1">
+                <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
+                {gettext("Text not saved")}
+              </span>
+            <% @is_autosaving -> %>
+              <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
+                <span class="loading loading-spinner loading-xs"></span>
+                {gettext("Saving...")}
+              </span>
+            <% @autosave_blocked -> %>
+              <span class="badge badge-error badge-sm h-auto gap-1">
+                <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
+                {@autosave_blocked}
+              </span>
+            <% @has_pending_changes -> %>
+              <.status_dot
+                variant={:warning}
+                size={:xs}
+                label={gettext("Unsaved changes")}
+                class="text-base-content/50"
+              />
+            <% @body_pending? -> %>
+              <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
+                <span class="loading loading-spinner loading-xs"></span>
+                {gettext("Saving...")}
+              </span>
+            <% @is_new_post -> %>
+              <span class="text-xs text-base-content/50">{gettext("New")}</span>
+            <% true -> %>
+              <span class="inline-flex items-center gap-1.5 text-xs text-base-content/50">
+                <.icon name="hero-check" class="w-3 h-3 text-success/70" />
+                {gettext("Saved")}
+              </span>
+          <% end %>
+        </span>
         <.button
           type="button"
           phx-click="save"
@@ -4349,6 +4364,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           size="xs"
           class={[
             "shadow-none gap-1",
+            # Offline a click would go nowhere: LiveView drops pushes while
+            # disconnected.
+            "in-[.phx-client-error]:pointer-events-none in-[.phx-client-error]:opacity-50",
             @save_disabled? && "btn-disabled pointer-events-none opacity-60"
           ]}
           disabled={@save_disabled?}
@@ -4910,6 +4928,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             not cover the screen from inside one. --%>
       <div
         id="editor-grid"
+        data-pk-unsent-guard
         class={[
           "grid grid-cols-1 gap-6",
           @settings_open? && "xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]"

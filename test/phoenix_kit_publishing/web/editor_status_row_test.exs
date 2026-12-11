@@ -841,6 +841,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
              )
     end
 
+    test "offline, the save state gives way to an honest note and Save now rests" do
+      slug = group!("slug")
+      view = open(slug, post!(slug, %{slug: "offline-post"}))
+
+      # Shown by CSS once LiveView marks the page disconnected.
+      assert has_element?(
+               view,
+               "#editor-offline-status.hidden.in-\\[\\.phx-client-error\\]\\:inline-flex",
+               "Offline"
+             )
+
+      assert has_element?(view, "span.contents.in-\\[\\.phx-client-error\\]\\:hidden")
+      # The close-tab guard (core's, inert on a core without it) covers the editor.
+      assert has_element?(view, "#editor-grid[data-pk-unsent-guard]")
+    end
+
     test "on a phone the sheet sits above the site header, so Done is reachable" do
       slug = group!("slug")
       view = open(slug, post!(slug, %{slug: "sheet-post"}))
