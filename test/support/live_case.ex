@@ -133,7 +133,10 @@ defmodule PhoenixKitPublishing.LiveCase do
       uuid: user_uuid,
       email: email,
       first_name: "Test",
-      last_name: "User"
+      last_name: "User",
+      # What the session would load from the users table (e.g. remembered
+      # editor preferences); a fixed scope can't read it back on its own.
+      custom_fields: Keyword.get(opts, :custom_fields, %{})
     }
 
     %PhoenixKit.Users.Auth.Scope{

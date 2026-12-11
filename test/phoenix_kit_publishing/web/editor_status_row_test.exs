@@ -72,12 +72,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
     post
   end
 
-  defp open(slug, post, version \\ 1, user \\ @ann) do
+  defp open(slug, post, version \\ 1, user \\ @ann, custom_fields \\ %{}) do
     email = if user == @ann, do: "ann-status@example.com", else: "ben-status@example.com"
 
     {:ok, view, _} =
       build_conn()
-      |> put_test_scope(fake_scope(user_uuid: user, email: email))
+      |> put_test_scope(fake_scope(user_uuid: user, email: email, custom_fields: custom_fields))
       |> live("/admin/publishing/#{slug}/#{post[:uuid]}/edit?v=#{version}")
 
     _ = render(view)
@@ -518,9 +518,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
 
         assert fields[Editor.settings_open_key()] == true
 
-        # Reopened: wide screens get it back, a phone doesn't open covered by
-        # the full-screen sheet; the phone gear opens the sheet.
-        view = open(slug, post)
+        # Reopened (the session loads the stored fields): wide screens get it
+        # back, a phone doesn't open covered by the full-screen sheet; the
+        # phone gear opens the sheet.
+        view = open(slug, post, 1, @ann, fields)
         assert has_element?(view, "#editor-settings.max-xl\\:hidden")
         assert has_element?(view, "#settings-toggle[aria-expanded=true]")
         assert has_element?(view, "#settings-toggle-sheet[aria-expanded=false]")
