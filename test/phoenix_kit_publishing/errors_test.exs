@@ -68,6 +68,12 @@ defmodule PhoenixKit.Modules.Publishing.ErrorsTest do
                "Every time slot on this post's date is taken. Change the date or time, then try again."
 
       assert Errors.message(:title_required) == "Title is required to publish"
+      assert Errors.message(:schedule_in_past) == "Pick a time later than now."
+
+      assert Errors.message(:slot_taken) ==
+               "Another post of this group is published at that minute."
+
+      assert Errors.message(:already_live) == "This version is live already."
       assert Errors.message(:unpublished) == "Unpublished"
       assert Errors.message(:version_access_disabled) == "Version access is disabled"
 

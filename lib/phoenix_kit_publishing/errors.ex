@@ -53,6 +53,9 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
           | :cache_miss
           | :category_not_found
           | :invalid_published_at
+          | :schedule_in_past
+          | :slot_taken
+          | :already_live
           | :cannot_delete_live
           | :category_cycle
           | :comments_unavailable
@@ -151,6 +154,9 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
   def message(:invalid_slug), do: gettext("Invalid slug")
   def message(:category_not_found), do: gettext("Category not found")
   def message(:invalid_published_at), do: gettext("Invalid publish date")
+  def message(:schedule_in_past), do: gettext("Pick a time later than now.")
+  def message(:slot_taken), do: gettext("Another post of this group is published at that minute.")
+  def message(:already_live), do: gettext("This version is live already.")
   def message(:invalid_status), do: gettext("Invalid status")
   def message(:invalid_type), do: gettext("Invalid type")
   def message(:invalid_version), do: gettext("Invalid version")

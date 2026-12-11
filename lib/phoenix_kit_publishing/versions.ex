@@ -356,6 +356,18 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
         do: %{status: Constants.status_published()},
         else: %{status: Constants.status_published(), published_at: UtilsDate.utc_now()}
 
+    # A version published by any path is no longer waiting for its release
+    # time (`ScheduledRelease`): a job or read that comes later finds no
+    # schedule and does nothing.
+    publish_attrs =
+      case target_version.data do
+        %{"scheduled_at" => _} = data ->
+          Map.put(publish_attrs, :data, Map.drop(data, ["scheduled_at", "scheduled_by"]))
+
+        _ ->
+          publish_attrs
+      end
+
     case DBStorage.update_version(target_version, publish_attrs) do
       {:ok, published_version} ->
         case DBStorage.update_post(db_post, %{active_version_uuid: published_version.uuid}) do

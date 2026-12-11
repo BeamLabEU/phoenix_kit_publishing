@@ -17,6 +17,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.Renderer
+  alias PhoenixKit.Modules.Publishing.ScheduledRelease
   alias PhoenixKit.Modules.Publishing.Web.Controller.AccessGate
   alias PhoenixKit.Modules.Publishing.Web.Controller.Language
   alias PhoenixKit.Modules.Publishing.Web.Controller.Listing
@@ -73,7 +74,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
   @spec render_resolved_post(Plug.Conn.t(), String.t(), post_identifier(), String.t()) ::
           render_result()
   def render_resolved_post(conn, group_slug, identifier, language) do
-    case PostFetching.fetch_post(group_slug, identifier, language) do
+    case fetch_released(group_slug, identifier, language) do
       {:ok, post} ->
         # Access first: a post the reader may not open answers the same way
         # whatever else is true of it (stub, fallback language), so the
@@ -90,6 +91,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
       {:error, reason} ->
         log_404(conn, group_slug, identifier, language, reason)
         {:error, reason}
+    end
+  end
+
+  # A version scheduled to replace the live one whose time has come
+  # (`ScheduledRelease`) is released here when its job has not run yet, and
+  # the post read again, so the page already serves it. The post map carries
+  # the pending times (`version_schedules`): no query while none is due.
+  defp fetch_released(group_slug, identifier, language) do
+    case PostFetching.fetch_post(group_slug, identifier, language) do
+      {:ok, %{uuid: uuid} = post} when is_binary(uuid) ->
+        if ScheduledRelease.due?(post) and ScheduledRelease.release_due(uuid) != [],
+          do: PostFetching.fetch_post(group_slug, identifier, language),
+          else: {:ok, post}
+
+      other ->
+        other
     end
   end
 

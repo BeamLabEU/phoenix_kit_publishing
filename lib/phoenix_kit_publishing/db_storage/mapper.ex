@@ -92,7 +92,19 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
       content_updated_at: content.updated_at,
       metadata: build_metadata(post, version, content, effective_status, effective_published_at)
     }
+    |> put_version_schedules(all_versions)
     |> maybe_override_title(opts)
+  end
+
+  # A version waiting to replace the live one at a set time
+  # (`ScheduledRelease`): `version_schedules`, `%{version_number =>
+  # "YYYY-MM-DDTHH:MM"}` on the site's wall clock — only when a version
+  # carries one, so a post without leaves the map as it was.
+  defp put_version_schedules(map, versions) do
+    case version_schedules(versions) do
+      schedules when map_size(schedules) == 0 -> map
+      schedules -> Map.put(map, :version_schedules, schedules)
+    end
   end
 
   @doc """
@@ -458,6 +470,13 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
   defp safe_mode_atom("timestamp"), do: :timestamp
   defp safe_mode_atom("slug"), do: :slug
   defp safe_mode_atom(_), do: :timestamp
+
+  defp version_schedules(versions) do
+    for %{data: %{"scheduled_at" => at}} = version <- versions,
+        is_binary(at),
+        into: %{},
+        do: {version.version_number, at}
+  end
 
   # Only the versions that carry one.
   defp version_labels(versions) do

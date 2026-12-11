@@ -798,7 +798,9 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     # Carry forward version-level data (featured_image, tags, seo, etc.), but
     # not the label: it names the version it was given to ("Billing 0.27"),
     # and a copy is the next one.
-    source_data = Map.delete(source_version.data || %{}, "label")
+    # Nor a pending release time (`ScheduledRelease`): it schedules the
+    # version it was set on, never its copy.
+    source_data = Map.drop(source_version.data || %{}, ["label", "scheduled_at", "scheduled_by"])
 
     version_data =
       Map.merge(source_data, %{"created_from" => source_version.version_number})
