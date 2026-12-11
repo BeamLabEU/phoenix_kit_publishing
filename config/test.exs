@@ -9,15 +9,7 @@ config :phoenix_kit_publishing, PhoenixKitPublishing.Test.Repo,
   username: System.get_env("PGUSER", "postgres"),
   password: System.get_env("PGPASSWORD", "postgres"),
   hostname: System.get_env("PGHOST", "localhost"),
-  # PGDATABASE points the suite at a database that already exists (a shared
-  # CI or dev box); unset, the name follows MIX_TEST_PARTITION as before.
-  # PGDATABASE overrides the partition suffix, so a partitioned run sets it per
-  # partition or leaves it unset.
-  database:
-    System.get_env(
-      "PGDATABASE",
-      "phoenix_kit_publishing_test#{System.get_env("MIX_TEST_PARTITION")}"
-    ),
+  database: "phoenix_kit_publishing_test#{System.get_env("MIX_TEST_PARTITION")}",
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
 

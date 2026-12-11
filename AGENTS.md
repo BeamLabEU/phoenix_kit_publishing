@@ -205,11 +205,11 @@ under "Depends on", in the same change that starts using a newer core API. To ru
 suite against an unreleased core, point `PHOENIX_KIT_PATH` at a checkout, as above.
 Every core API the suite once probed for ships in the floor, so `test_helper.exs`
 excludes nothing but `:integration`, and that only when the database cannot be reached.
-The test database is `PGDATABASE` when set, else
-`phoenix_kit_publishing_test#{MIX_TEST_PARTITION}` (`config/test.exs`), so a second
-suite or a parallel checkout either exports `PGDATABASE` or sets `MIX_TEST_PARTITION`
-(for example `_api`) and creates that database with `createdb`; `PGDATABASE` wins over
-the partition suffix. The pool size is `System.schedulers_online() * 2`.
+The test database name is hard-coded in
+`config/test.exs` as `phoenix_kit_publishing_test#{MIX_TEST_PARTITION}` (`PGDATABASE`
+is ignored), so a second suite or a parallel checkout sets `MIX_TEST_PARTITION`
+(for example `_api`), creates that database with `createdb`, and the pool size is
+`System.schedulers_online() * 2`.
 
 ```bash
 MIX_TEST_PARTITION=_api createdb phoenix_kit_publishing_test_api   # once
