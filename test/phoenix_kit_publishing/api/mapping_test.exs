@@ -165,13 +165,13 @@ defmodule PhoenixKit.Modules.Publishing.API.MappingTest do
         # `ScheduledRelease` (the editor's schedule): no API tool calls it;
         # the API's `schedule_post` still moves the post date. Its release
         # check (`publish_version/4`'s `:release_of`, `not_scheduled`,
-        # `not_a_draft`) is an option no API tool passes.
+        # `not_a_draft`, `superseded`) is an option no API tool passes.
         @error_atoms ++
           ~w(group_not_active wrong_group no_translated_name not_configured other_library miss comments_unavailable)a ++
           ~w(password login forbidden invalid_kind empty_rule password_too_short rate_limited)a ++
           ~w(password_too_long no_defaults)a ++
           ~w(conflict unavailable busy stash_failed store late)a ++
-          ~w(already_live schedule_in_past not_scheduled not_a_draft)a
+          ~w(already_live schedule_in_past not_scheduled not_a_draft superseded)a
       )
 
     atoms =

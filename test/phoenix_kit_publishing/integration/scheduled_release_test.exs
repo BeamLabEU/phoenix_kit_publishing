@@ -165,6 +165,21 @@ defmodule PhoenixKit.Integration.Publishing.ScheduledReleaseTest do
     assert active_number(ctx.uuid) == 2
   end
 
+  test "a late release never puts an older version over a newer live one", ctx do
+    # v2 waits for a time that has passed (a stalled queue); meanwhile v3 went
+    # live by hand.
+    put_stamp(ctx.uuid, 2, ahead(-1))
+    {:ok, _v3} = Versions.create_version_from(ctx.slug, ctx.uuid, 1)
+    :ok = Versions.publish_version(ctx.slug, ctx.uuid, 3)
+    assert active_number(ctx.uuid) == 3
+
+    assert ScheduledRelease.release_due(ctx.uuid) == []
+    assert active_number(ctx.uuid) == 3
+    assert DBStorage.get_version(ctx.uuid, 2).status == "draft"
+    # Spent: the marker is dropped, so nothing tries again.
+    assert ScheduledRelease.scheduled_at(DBStorage.get_version(ctx.uuid, 2)) == nil
+  end
+
   test "an archived version that still carries a schedule is never released", ctx do
     put_stamp(ctx.uuid, 2, ahead(-1))
     {:ok, _} = DBStorage.update_version(DBStorage.get_version(ctx.uuid, 2), %{status: "archived"})

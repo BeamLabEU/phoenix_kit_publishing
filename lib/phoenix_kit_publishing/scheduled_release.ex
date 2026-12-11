@@ -63,7 +63,7 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
 
   @worker PhoenixKit.Modules.Publishing.ScheduledRelease.Worker
   # Reasons a release can never succeed: retrying them on every read is noise.
-  @spent [:title_required, :post_trashed, :not_a_draft]
+  @spent [:title_required, :post_trashed, :not_a_draft, :superseded]
   @stamp ~r/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\z/
 
   @doc """
