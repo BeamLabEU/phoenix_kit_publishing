@@ -821,9 +821,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
 
   defp publish_extra(_dialog), do: %{}
 
+  # The time is checked again: it can run out between the confirm's check
+  # and now (Leaf's flush, a new post's first save).
   defp schedule(socket, dialog) do
-    {:ok, stamp} = schedule_stamp(dialog.at)
+    case schedule_stamp(dialog.at) do
+      {:ok, stamp} -> schedule(socket, dialog, stamp)
+      {:error, reason} -> {:noreply, error(socket, reason)}
+    end
+  end
 
+  defp schedule(socket, dialog, stamp) do
     if other_version_public?(socket, dialog) do
       # v3 stays live until v4's time: the version waits in its own data.
       socket = save_pending(socket)

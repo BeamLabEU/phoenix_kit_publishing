@@ -497,6 +497,33 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       assert DBStorage.get_version(post[:uuid], 1).status == "draft"
     end
 
+    test "a time that passes while the editor flushes is refused, not a crash" do
+      slug = group!("timestamp")
+      post = post!(slug)
+      view = open(slug, post)
+
+      render_click(view, "status_action", %{"action" => "schedule"})
+      render_submit(view, "status_dialog_confirm", %{"at" => wall(60)})
+      assert {_ref, _} = assigns_of(view).pending_after_flush
+
+      # The check passed; the time runs out before Leaf answers the flush.
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns.status_dialog, &%{&1 | at: wall(-1)})
+      end)
+
+      {ref, _} = assigns_of(view).pending_after_flush
+
+      send(
+        view.pid,
+        {:leaf_flushed,
+         %{editor_id: "content-editor", ref: ref, markdown: "Body.", html: "", dirty: false}}
+      )
+
+      wait_until(fn -> assigns_of(view).pending_after_flush == nil end)
+      assert has_element?(view, "#status-dialog-error", "Pick a time later than now.")
+      assert DBStorage.get_version(post[:uuid], 1).status == "draft"
+    end
+
     test "a slug post: a date gives Publish dated …, empty Publish now" do
       slug = group!("slug")
       view = open(slug, post!(slug, %{slug: "dated"}))
