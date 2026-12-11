@@ -182,7 +182,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLive do
     # The listing map carries `published_at` as an ISO 8601 string; both go
     # through the public pages' locale-aware date format.
     case map_field(metadata, :published_at) || post_field(post, :date) do
-      %Date{} = date -> PublishingHTML.format_date(DateTime.new!(date, ~T[00:00:00]))
+      %Date{} = date -> PublishingHTML.format_date(date)
       formatted when is_binary(formatted) -> PublishingHTML.format_date(formatted)
       _ -> ""
     end

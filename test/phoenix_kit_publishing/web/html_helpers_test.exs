@@ -10,13 +10,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTMLHelpersTest do
   alias PhoenixKit.Modules.Publishing.Web.HTML
 
   describe "format_date/1" do
-    test "formats a DateTime to 'Month dd, YYYY'" do
+    # No settings here (no database): core's defaults, `Y-m-d` on UTC. The
+    # site's formats and zone: `site_time_test.exs`.
+    test "formats a DateTime in the site's date format" do
       dt = ~U[2026-04-27 12:00:00Z]
-      assert HTML.format_date(dt) == "April 27, 2026"
+      assert HTML.format_date(dt) == "2026-04-27"
     end
 
     test "formats an ISO 8601 string the same way" do
-      assert HTML.format_date("2026-04-27T12:00:00Z") == "April 27, 2026"
+      assert HTML.format_date("2026-04-27T12:00:00Z") == "2026-04-27"
     end
 
     test "returns the original string when the binary isn't ISO 8601" do
@@ -34,13 +36,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTMLHelpersTest do
     test "formats a DateTime with 'date at HH:MM'" do
       dt = ~U[2026-04-27 14:30:00Z]
       result = HTML.format_date_with_time(dt)
-      assert result =~ "April 27, 2026"
+      assert result =~ "2026-04-27"
       assert result =~ "14:30"
     end
 
     test "parses ISO string and renders date-with-time" do
       result = HTML.format_date_with_time("2026-04-27T14:30:00Z")
-      assert result =~ "April 27, 2026"
+      assert result =~ "2026-04-27"
       assert result =~ "14:30"
     end
 

@@ -19,6 +19,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   alias PhoenixKit.Modules.Publishing.Web.CSP
   alias PhoenixKit.Modules.Storage
   alias PhoenixKit.Settings
+  alias PhoenixKit.Utils.Date, as: UtilsDate
 
   @timestamp_modes Constants.timestamp_modes()
 
@@ -1933,7 +1934,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span class="min-w-0 font-semibold wrap-anywhere">{comment_author_name(@comment)}</span>
         <time class="text-xs text-base-content/50" datetime={DateTime.to_iso8601(@comment.inserted_at)}>
-          {Calendar.strftime(@comment.inserted_at, "%Y-%m-%d %H:%M")}
+          {format_date_with_time(@comment.inserted_at)}
         </time>
       </div>
       <div class="mt-1 text-sm wrap-anywhere">
@@ -2905,53 +2906,70 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   end
 
   @doc """
-  Formats a date for display using locale-aware month names.
+  A publication date as a reader sees it: the date on the site's clock (an
+  instant — a `DateTime` or an ISO 8601 stamp — is moved into the site's
+  `time_zone`), written in the site's `date_format` (Settings → General; a
+  viewer's country format wins, as everywhere in core). The long format
+  (`F j, Y`) keeps this module's translated month names and the language's
+  own word order ("11. Dezember 2026"). Text that is no date is returned as
+  it is.
   """
   @spec format_date(term()) :: String.t()
-  def format_date(datetime) when is_struct(datetime, DateTime) do
-    datetime
-    |> DateTime.to_date()
-    |> locale_strftime(gettext("%B %-d, %Y"))
-  end
+  def format_date(%Date{} = date), do: display_date(date)
+
+  def format_date(%DateTime{} = datetime),
+    do: datetime |> Constants.to_site_wall() |> DateTime.to_date() |> display_date()
 
   def format_date(datetime_string) when is_binary(datetime_string) do
     case DateTime.from_iso8601(datetime_string) do
-      {:ok, datetime, _} ->
-        datetime
-        |> DateTime.to_date()
-        |> locale_strftime(gettext("%B %-d, %Y"))
-
-      _ ->
-        datetime_string
+      {:ok, datetime, _} -> format_date(datetime)
+      _ -> datetime_string
     end
   end
 
   def format_date(_), do: ""
 
   @doc """
-  Formats a date with time for display.
-  Used when multiple posts exist on the same date.
+  An instant's date and time on the site's clock, in the site's date and
+  time formats ("11.12.2026 at 19:00"). Used when several posts share a date.
   """
   @spec format_date_with_time(term()) :: String.t()
-  def format_date_with_time(datetime) when is_struct(datetime, DateTime) do
-    date_str = locale_strftime(datetime, gettext("%B %-d, %Y"))
-    time_str = Calendar.strftime(datetime, "%H:%M")
-    gettext("%{date} at %{time}", date: date_str, time: time_str)
+  def format_date_with_time(%DateTime{} = datetime) do
+    wall = Constants.to_site_wall(datetime)
+
+    gettext("%{date} at %{time}",
+      date: display_date(DateTime.to_date(wall)),
+      time: display_time(DateTime.to_time(wall))
+    )
   end
 
   def format_date_with_time(datetime_string) when is_binary(datetime_string) do
     case DateTime.from_iso8601(datetime_string) do
-      {:ok, datetime, _} ->
-        date_str = locale_strftime(datetime, gettext("%B %-d, %Y"))
-        time_str = Calendar.strftime(datetime, "%H:%M")
-        gettext("%{date} at %{time}", date: date_str, time: time_str)
-
-      _ ->
-        datetime_string
+      {:ok, datetime, _} -> format_date_with_time(datetime)
+      _ -> datetime_string
     end
   end
 
   def format_date_with_time(_), do: ""
+
+  # A calendar date in the site's (or the viewer's country's) date format.
+  # Cached settings: a listing formats one date per card.
+  defp display_date(%Date{} = date) do
+    settings = SiteSettings.date_time_settings()
+
+    case UtilsDate.viewer_date_format(Map.get(settings, "date_format", "Y-m-d")) do
+      "F j, Y" -> locale_strftime(date, gettext("%B %-d, %Y"))
+      format -> UtilsDate.format_date(date, format)
+    end
+  end
+
+  # A wall-clock time in the site's time format (`H:i` or `h:i A`).
+  defp display_time(%Time{} = time),
+    do:
+      UtilsDate.format_time(
+        time,
+        Map.get(SiteSettings.date_time_settings(), "time_format", "H:i")
+      )
 
   @doc """
   Checks if a post has a publication date to display.
@@ -3000,6 +3018,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   @spec format_date_for_url(term()) :: String.t()
   def format_date_for_url(datetime) when is_struct(datetime, DateTime) do
     datetime
+    |> Constants.to_site_wall()
     |> DateTime.to_date()
     |> Date.to_iso8601()
   end
@@ -3007,9 +3026,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   def format_date_for_url(datetime_string) when is_binary(datetime_string) do
     case DateTime.from_iso8601(datetime_string) do
       {:ok, datetime, _} ->
-        datetime
-        |> DateTime.to_date()
-        |> Date.to_iso8601()
+        format_date_for_url(datetime)
 
       _ ->
         "2025-01-01"
@@ -3024,6 +3041,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   @spec format_time_for_url(term()) :: String.t()
   def format_time_for_url(datetime) when is_struct(datetime, DateTime) do
     datetime
+    |> Constants.to_site_wall()
     |> DateTime.to_time()
     |> Time.truncate(:second)
     |> Time.to_string()
@@ -3033,11 +3051,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   def format_time_for_url(datetime_string) when is_binary(datetime_string) do
     case DateTime.from_iso8601(datetime_string) do
       {:ok, datetime, _} ->
-        datetime
-        |> DateTime.to_time()
-        |> Time.truncate(:second)
-        |> Time.to_string()
-        |> String.slice(0..4)
+        format_time_for_url(datetime)
 
       _ ->
         "00:00"
@@ -3265,11 +3279,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   defp format_timestamp_date(post) do
     cond do
       is_struct(post[:date], Date) ->
-        locale_strftime(post.date, gettext("%B %-d, %Y"))
+        display_date(post.date)
 
       is_binary(post[:date]) ->
         case Date.from_iso8601(post.date) do
-          {:ok, date} -> locale_strftime(date, gettext("%B %-d, %Y"))
+          {:ok, date} -> display_date(date)
           _ -> post.date
         end
 
@@ -3281,7 +3295,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   # Formats a timestamp post's date with time for display (e.g., "December 31, 2025 at 03:42")
   defp format_timestamp_date_with_time(post) do
     date_str = format_timestamp_date(post)
-    time_str = get_timestamp_time(post)
+
+    # The post's time is the site's wall clock already (its address).
+    time_str =
+      case Time.from_iso8601(pad_clock(get_timestamp_time(post))) do
+        {:ok, time} -> display_time(time)
+        _ -> get_timestamp_time(post)
+      end
+
     gettext("%{date} at %{time}", date: date_str, time: time_str)
   end
 
@@ -3319,6 +3340,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         format_time_for_url(post.metadata.published_at)
     end
   end
+
+  defp pad_clock(<<_::binary-size(5)>> = clock), do: clock <> ":00"
+  defp pad_clock(clock), do: clock
 
   defp build_public_path(segments) do
     parts =
