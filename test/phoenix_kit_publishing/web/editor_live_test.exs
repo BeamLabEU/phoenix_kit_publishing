@@ -472,7 +472,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       # The consequence is stated in the dialog, before anything is saved.
       html = render_click(view, "status_action", %{"action" => "publish"})
 
-      assert html =~ "Publishing v2 will archive live v1."
+      assert html =~ "This replaces the version that is live now, which is then archived."
     end
 
     test "no publish warning when there is nothing live to take down", %{
@@ -492,7 +492,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
 
       html = render_click(view, "status_action", %{"action" => "publish"})
 
-      refute html =~ "will archive live"
+      refute html =~ "This replaces the version that is live now"
     end
 
     test "keeps the slug-truncation warning while the title stays over the URL cap",

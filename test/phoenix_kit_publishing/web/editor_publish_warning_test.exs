@@ -20,7 +20,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorPublishWarningTest do
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
 
-  @warning "will archive live"
+  @warning "This replaces the version that is live now"
 
   setup do
     slug = "publishwarn-#{System.unique_integer([:positive])}"
@@ -77,8 +77,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorPublishWarningTest do
       |> LazyHTML.text()
 
     assert warning =~ @warning
-    assert warning =~ "archive live v1"
+    # The live one is linked; no count, no number.
+    assert html =~ ~r/data-check="archives-live".*href="[^"]*v=1/s
     refute warning =~ "the other"
+    refute warning =~ ~r/\bv\d/
   end
 
   test "no warning when nothing is published yet", ctx do

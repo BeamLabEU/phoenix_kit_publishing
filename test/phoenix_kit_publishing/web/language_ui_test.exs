@@ -4,7 +4,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
   language to choose from.
 
   With one enabled language (or the Languages module off) the editor shows
-  no AI Translate entry, no "all languages" / "own URL slugs" texts and no
+  no AI Translate entry, no "not translated yet" / "own URL slugs" texts and no
   Clear translation; the post page shows no Languages card nor "Default
   Language" row; and the settings page leaves out the prefix and switcher
   rows. With two
@@ -76,8 +76,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       refute has_element?(view, "button[phx-click=toggle_ai_translation]")
       refute has_element?(view, "#ai-translation-modal")
       refute has_element?(view, "#clear-translation-button")
-      refute html =~ "Applies to all languages"
       refute html =~ "Translations keep their own URL slugs."
+      render_click(view, "status_action", %{"action" => "publish"})
+      refute has_element?(view, "[data-check=untranslated]")
+      render_click(view, "status_dialog_cancel", %{})
 
       # What a one-language site needs stays.
       assert has_element?(view, "#status-pill")
@@ -91,7 +93,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       view = open_editor(ctx.conn, ctx.slug, ctx.post)
 
       refute has_element?(view, "button[phx-click=toggle_ai_translation]")
-      refute render(view) =~ "Applies to all languages"
+      render_click(view, "status_action", %{"action" => "publish"})
+      refute has_element?(view, "[data-check=untranslated]")
     end
 
     test "content left in a language no longer enabled can still be cleared", ctx do
@@ -139,11 +142,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       assert has_element?(view, "button[phx-click=toggle_ai_translation]")
       assert html =~ "Translations keep their own URL slugs."
 
-      # The status applies to the version: the publish dialog says so.
-      html = render_click(view, "status_action", %{"action" => "publish"})
-
-      assert html =~ "Applies to all languages of v1 (DE-DE, EN-US)." or
-               html =~ "Applies to all languages of v1 (EN-US)."
+      # The publish dialog names what is not translated yet.
+      render_click(view, "status_action", %{"action" => "publish"})
+      assert has_element?(view, "[data-check=untranslated]", "Not translated yet:")
 
       # The primary language can't be cleared (the context refuses it), so
       # it gets no button.

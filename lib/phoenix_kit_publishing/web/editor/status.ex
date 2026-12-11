@@ -18,6 +18,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   (`ScheduledRelease`) and replaces the live one at its time, so the post
   never leaves the public site in between.
 
+  The publish dialog names the post (its title in the language being
+  edited), never a version number, nor do its flashes. Its one field is
+  the publication time: empty means now (core's field shows "Now" with the
+  site's clock ticking), and the confirm button follows the value as it
+  changes (`intent/1`): Publish now, Schedule for …, Publish dated … (a
+  timestamp post's past time, or a slug post's displayed date). Its checks
+  say where the post will be (`address/1`, the at-a-glance path, moved to
+  the chosen time where a timestamp post's address follows it), which
+  enabled languages are not translated yet, and what is missing; a check
+  that leads somewhere is a button that closes the dialog (saving nothing)
+  and opens its place (`goto_js/1`).
+
   A dialog remembers the post's state when it opened (`fingerprint/2`). A
   colleague's change to it (a status or date saved, a version published)
   disables the confirm button with a note; confirming checks the stored
@@ -44,13 +56,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
+  alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.ScheduledRelease
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SiteSettings
+  alias PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput
+  alias PhoenixKit.Modules.Publishing.Web.Editor
   alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
   alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
   alias PhoenixKit.Modules.Publishing.Web.Editor.Persistence
+  alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
 
   @menu_id "status-menu"
 
@@ -356,7 +372,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     older? = socket.assigns[:viewing_older_version] == true
 
     if action in menu_actions(view, older?) or (action == :publish_now and view.state == :draft) do
-      assign(socket, :status_dialog, new_dialog(socket, action, view))
+      socket
+      |> assign(:status_dialog, new_dialog(socket, action, view))
+      |> assign(:settings_goto, nil)
     else
       socket
     end
@@ -365,8 +383,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   defp new_dialog(socket, action, view) do
     assigns = socket.assigns
     timestamp? = view.timestamp?
-
-    when_value = if action in [:schedule, :reschedule], do: "schedule", else: "now"
+    live = live_version(assigns)
 
     %{
       action: action,
@@ -374,19 +391,52 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       state: view.state,
       pending?: view.pending?,
       timestamp?: timestamp?,
-      when: when_value,
-      at: view.at || default_schedule_stamp(),
+      at: initial_at(action, view, timestamp?),
       display_at: display_at(assigns),
+      intent: nil,
       error: nil,
       stale: nil,
       fingerprint: fingerprint(assigns),
-      live_version: live_version(assigns),
+      live_version: live,
+      # The live version is public now (not a post dated ahead): a schedule
+      # then leaves the address where it is (`ScheduledRelease`).
+      other_public?: live != nil and not post_ahead?(assigns[:post] || %{}),
       live_url: live_url(assigns),
-      languages: dialog_languages(assigns),
+      untranslated: untranslated(assigns),
       featured_image?: (assigns[:form] || %{})["featured_image_uuid"] not in [nil, ""],
       primary_title?: primary_title?(assigns),
-      time_zone: time_zone_label()
+      post_title: post_title(assigns),
+      time_zone: time_zone_label(),
+      core_input?: SiteDatetimeInput.core?(),
+      public: public_kind(),
+      base_path: assigns[:glance_path],
+      language: assigns[:current_language],
+      group_slug: assigns[:group_slug]
     }
+    |> put_intent()
+  end
+
+  # The field of a timestamp post: a schedule starts from the time set (or
+  # tomorrow at 09:00), a publish from empty, which means now.
+  defp initial_at(action, view, true = _timestamp?) when action in [:schedule, :reschedule],
+    do: view.at || default_schedule_stamp()
+
+  defp initial_at(_action, _view, _timestamp?), do: ""
+
+  defp public_kind do
+    case PublicUrl.mode() do
+      :none -> :none
+      :own -> :own
+      {:hook, _module} -> :hook
+    end
+  end
+
+  # The title in the language being edited, as typed.
+  defp post_title(assigns) do
+    case (assigns[:form] || %{})["title"] do
+      title when is_binary(title) -> String.trim(title)
+      _ -> ""
+    end
   end
 
   # Tomorrow at 09:00 on the site's clock: a time ahead of now, which the
@@ -416,7 +466,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     end)
   end
 
-  # The editor of the live version, for the dialog's "View vN".
+  # The editor of the live version, for the dialog's "view it".
   defp live_url(assigns) do
     with number when is_integer(number) <- live_version(assigns),
          %{uuid: uuid} = post when is_binary(uuid) <- assigns[:post] do
@@ -426,10 +476,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     end
   end
 
-  defp dialog_languages(assigns) do
-    if length(assigns[:all_enabled_languages] || []) > 1 do
-      ((assigns[:post] || %{})[:available_languages] || [])
-      |> Enum.map(&String.upcase/1)
+  # The site's enabled languages this version has no translation in yet,
+  # by name (core's rules: no region while a language is the only enabled
+  # variant). None on a one-language site.
+  defp untranslated(assigns) do
+    enabled = assigns[:all_enabled_languages] || []
+
+    if length(enabled) > 1 do
+      have =
+        ((assigns[:post] || %{})[:available_languages] || [])
+        |> MapSet.new(&String.downcase/1)
+
+      enabled
+      |> Enum.reject(&MapSet.member?(have, String.downcase(&1)))
+      |> Enum.map(&LanguageHelpers.display_name(&1, alongside: enabled))
+      |> Enum.reject(&is_nil/1)
     else
       []
     end
@@ -446,6 +507,90 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
 
     is_binary(title) and String.trim(title) != ""
   end
+
+  @doc """
+  What confirming the publish dialog does with the value in its field:
+  `:now` (empty), `:schedule` (a timestamp post, a time ahead; also any time
+  in the Schedule/Reschedule dialogs, which refuse a past one), `:backdate`
+  (a timestamp post, a time gone by: published dated then), `:dated` (a slug
+  post with a displayed date) or `:invalid`. Nil for the other dialogs.
+  """
+  @spec intent(map()) :: :now | :schedule | :backdate | :dated | :invalid | nil
+  def intent(%{action: action, timestamp?: true} = dialog) when action in @form_actions do
+    case dialog.at do
+      at when at in [nil, ""] ->
+        :now
+
+      at ->
+        timed_intent(action, ScheduledRelease.instant(String.slice(at, 0, 16)))
+    end
+  end
+
+  def intent(%{action: action} = dialog) when action in @form_actions,
+    do: if(dialog.display_at in [nil, ""], do: :now, else: :dated)
+
+  def intent(_dialog), do: nil
+
+  defp timed_intent(_action, nil), do: :invalid
+
+  defp timed_intent(action, %DateTime{} = instant) do
+    if DateTime.compare(instant, DateTime.utc_now()) == :gt or action in [:schedule, :reschedule],
+      do: :schedule,
+      else: :backdate
+  end
+
+  defp put_intent(dialog), do: Map.put(dialog, :intent, intent(dialog))
+
+  @doc """
+  Where the post will be once the dialog's action is done: its public path
+  (the at-a-glance line's, moved to the chosen date and time where a
+  timestamp post's address follows it), `:off` when public pages are off,
+  nil when there is no address to show.
+  """
+  @spec address(map()) :: String.t() | :off | nil
+  def address(%{public: :none}), do: :off
+
+  def address(dialog) do
+    case moved_stamp(dialog) do
+      stamp when is_binary(stamp) and dialog.public == :own ->
+        path_at(dialog, stamp) || dialog.base_path
+
+      _ ->
+        dialog.base_path
+    end
+  end
+
+  # The address a timestamp post moves to: the time chosen, unless a
+  # schedule waits beside a live version; now, for a post dated ahead that
+  # is published now.
+  defp moved_stamp(%{timestamp?: true} = dialog) do
+    case dialog.intent do
+      :schedule -> if dialog.other_public?, do: nil, else: dialog.at
+      :backdate -> dialog.at
+      :now -> if dialog.state == :scheduled and not dialog.pending?, do: now_stamp()
+      _ -> nil
+    end
+  end
+
+  defp moved_stamp(_dialog), do: nil
+
+  defp path_at(%{language: language, group_slug: group_slug}, stamp)
+       when is_binary(language) and is_binary(group_slug) do
+    case wall_naive(String.slice(stamp, 0, 16)) do
+      %NaiveDateTime{} = naive ->
+        PublishingHTML.build_public_path_with_time(
+          language,
+          group_slug,
+          Date.to_iso8601(NaiveDateTime.to_date(naive)),
+          Calendar.strftime(naive, "%H:%M")
+        )
+
+      nil ->
+        nil
+    end
+  end
+
+  defp path_at(_dialog, _stamp), do: nil
 
   @doc "The post's stored state the dialog was opened on."
   @spec fingerprint(map()) :: term()
@@ -467,25 +612,32 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   @doc "The dialog's own inputs changed (when, the time)."
   @spec change(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
   def change(%{assigns: %{status_dialog: %{} = dialog}} = socket, params) do
-    dialog =
+    changed =
       dialog
-      |> put_param(params, "when", ["now", "schedule"])
-      |> put_param(params, "at", :any)
-      |> put_param(params, "display_at", :any)
+      |> put_param(params, "at")
+      |> put_param(params, "display_at")
       |> Map.put(:error, nil)
 
-    dialog = if dialog.timestamp?, do: dialog, else: %{dialog | when: "now"}
-    assign(socket, :status_dialog, dialog)
+    # The intent is what the button showed: re-read when the value changes,
+    # kept when it does not (a submit sends the field again), so a confirm
+    # can tell a time that went by from one typed in the past.
+    changed =
+      if {changed.at, changed.display_at} == {dialog.at, dialog.display_at},
+        do: changed,
+        else: put_intent(changed)
+
+    assign(socket, :status_dialog, changed)
   end
 
   def change(socket, _params), do: socket
 
-  defp put_param(dialog, params, key, allowed) do
-    with {:ok, value} when is_binary(value) <- Map.fetch(params, key),
-         true <- allowed == :any or value in allowed do
-      Map.put(dialog, String.to_existing_atom(key), String.trim(value))
-    else
-      _ -> dialog
+  defp put_param(dialog, params, key) do
+    case Map.fetch(params, key) do
+      {:ok, value} when is_binary(value) ->
+        Map.put(dialog, String.to_existing_atom(key), String.trim(value))
+
+      _ ->
+        dialog
     end
   end
 
@@ -522,6 +674,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   @spec precheck(Phoenix.LiveView.Socket.t()) ::
           {:ok, Phoenix.LiveView.Socket.t()} | {:error, Phoenix.LiveView.Socket.t()}
   def precheck(%{assigns: %{status_dialog: %{} = dialog}} = socket) do
+    # The field's meaning now; the button said `dialog.intent`, read when it
+    # was last drawn. A time that passed in between is not published as a
+    # backdate the button never offered.
+    intent = intent(dialog)
+
     cond do
       dialog.stale ->
         {:error, socket}
@@ -529,11 +686,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       fingerprint(socket.assigns) != dialog.fingerprint ->
         {:error, assign(socket, :status_dialog, %{dialog | stale: stale_message(nil)})}
 
-      schedules?(dialog) ->
-        case schedule_stamp(dialog.at) do
-          {:ok, _stamp} -> {:ok, socket}
-          {:error, reason} -> {:error, error(socket, reason)}
-        end
+      intent == :invalid ->
+        {:error, error(socket, :invalid_published_at)}
+
+      intent == :schedule or (dialog.intent == :schedule and intent == :backdate) ->
+        check_schedule(socket, dialog)
 
       true ->
         {:ok, socket}
@@ -542,7 +699,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
 
   def precheck(socket), do: {:error, socket}
 
-  defp schedules?(dialog), do: dialog.action in @form_actions and dialog.when == "schedule"
+  defp check_schedule(socket, dialog) do
+    case schedule_stamp(dialog.at) do
+      {:ok, _stamp} -> {:ok, socket}
+      {:error, reason} -> {:error, error(socket, reason)}
+    end
+  end
 
   defp schedule_stamp(value) when is_binary(value) do
     stamp = String.slice(value, 0, 16)
@@ -590,7 +752,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   defp ensure_created(socket), do: {:ok, socket}
 
   defp run(socket, %{action: action} = dialog) when action in @form_actions do
-    if dialog.when == "schedule" and dialog.timestamp?,
+    dialog = put_intent(dialog)
+
+    if dialog.intent == :schedule,
       do: schedule(socket, dialog),
       else: publish_now(socket, dialog)
   end
@@ -633,27 +797,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     end
   end
 
-  # Publish now. A timestamp post dated ahead (scheduled) is moved to now so
-  # it is public at once; a slug post takes the displayed date from the
-  # dialog when one is set.
+  # Publish now. A timestamp post given a past time is published dated then
+  # (its address follows); one dated ahead (scheduled) is moved to now so it
+  # is public at once; a slug post takes the displayed date from the dialog
+  # when one is set.
   defp publish_now(socket, dialog) do
-    extra =
-      cond do
-        dialog.timestamp? and dialog.state == :scheduled and not dialog.pending? ->
-          %{"published_at" => now_stamp()}
-
-        not dialog.timestamp? and dialog.display_at not in [nil, ""] ->
-          %{"published_at" => String.slice(dialog.display_at, 0, 16)}
-
-        true ->
-          %{}
-      end
+    extra = publish_extra(dialog)
 
     case slot_free(socket, dialog, extra["published_at"]) do
       :ok -> save_status(socket, dialog, Constants.status_published(), extra)
       {:error, reason} -> {:noreply, error(socket, reason)}
     end
   end
+
+  defp publish_extra(%{timestamp?: true, intent: :backdate} = dialog),
+    do: %{"published_at" => String.slice(dialog.at, 0, 16)}
+
+  defp publish_extra(%{timestamp?: true, state: :scheduled, pending?: false}),
+    do: %{"published_at" => now_stamp()}
+
+  defp publish_extra(%{timestamp?: false, display_at: at}) when at not in [nil, ""],
+    do: %{"published_at" => String.slice(at, 0, 16)}
+
+  defp publish_extra(_dialog), do: %{}
 
   defp schedule(socket, dialog) do
     {:ok, stamp} = schedule_stamp(dialog.at)
@@ -805,43 +971,37 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     {:noreply, error(Collaborative.refresh_stored(socket), reason)}
   end
 
+  # What happened, in words; never a version number (the versions are the
+  # least of what the writer is thinking about here).
   defp done_message(%{action: action} = dialog) when action in @form_actions do
     cond do
-      dialog.when == "schedule" and dialog.timestamp? ->
+      dialog.intent == :schedule ->
         at = stamp_text(dialog[:stamp])
 
-        if dialog.live_version,
+        if dialog.other_public?,
           do:
-            gettext("v%{version} is scheduled for %{time}. v%{live} stays live until then.",
-              version: dialog.version,
-              time: at,
-              live: dialog.live_version
+            gettext("Scheduled for %{time}. The version that is live now stays live until then.",
+              time: at
             ),
-          else:
-            gettext("v%{version} is scheduled for %{time}.", version: dialog.version, time: at)
+          else: gettext("Scheduled for %{time}.", time: at)
 
       dialog.live_version ->
-        gettext("v%{version} is live. v%{live} archived.",
-          version: dialog.version,
-          live: dialog.live_version
-        )
+        gettext("Published. The previous version was archived.")
 
       true ->
-        gettext("v%{version} is live.", version: dialog.version)
+        gettext("Published.")
     end
   end
 
-  defp done_message(%{action: :unpublish} = dialog),
-    do: gettext("v%{version} is no longer public. It is a draft now.", version: dialog.version)
+  defp done_message(%{action: :unpublish}),
+    do: gettext("No longer public. It is a draft now.")
 
-  defp done_message(%{action: :archive} = dialog),
-    do: gettext("v%{version} is archived.", version: dialog.version)
+  defp done_message(%{action: :archive}), do: gettext("Archived.")
 
-  defp done_message(%{action: :cancel_schedule} = dialog),
-    do: gettext("The schedule is cancelled. v%{version} is a draft.", version: dialog.version)
+  defp done_message(%{action: :cancel_schedule}),
+    do: gettext("The schedule is cancelled. This version is a draft again.")
 
-  defp done_message(%{action: :to_draft} = dialog),
-    do: gettext("v%{version} is a draft now.", version: dialog.version)
+  defp done_message(%{action: :to_draft}), do: gettext("Moved to draft.")
 
   defp group(socket), do: socket.assigns.group_slug
   defp post_uuid(socket), do: socket.assigns.post[:uuid]
@@ -869,11 +1029,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   def status_dialog(%{dialog: nil} = assigns), do: ~H""
 
   def status_dialog(%{dialog: %{action: action}} = assigns) when action in @form_actions do
+    assigns = assign(assigns, :address, address(assigns.dialog))
+
     ~H"""
     <.modal id="status-dialog" show on_close="status_dialog_cancel" max_width="lg">
       <:title>
-        <.icon name="hero-rocket-launch" class="w-5 h-5 text-primary" />
-        {dialog_title(@dialog)}
+        <.icon
+          name={if @dialog.intent == :schedule, do: "hero-clock", else: "hero-rocket-launch"}
+          class="w-5 h-5 text-primary shrink-0"
+        />
+        <.dialog_heading dialog={@dialog} />
       </:title>
       <form
         id="status-dialog-form"
@@ -881,107 +1046,93 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
         phx-submit="status_dialog_confirm"
         class="space-y-4"
       >
-        <fieldset :if={@dialog.action == :publish and @dialog.timestamp?} class="space-y-2">
-          <legend class="text-sm font-semibold mb-1">{gettext("When")}</legend>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              type="radio"
-              name="when"
-              value="now"
-              class="radio radio-primary radio-sm"
-              checked={@dialog.when == "now"}
-            />
-            <span class="text-sm">{gettext("Publish now")}</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              type="radio"
-              name="when"
-              value="schedule"
-              class="radio radio-primary radio-sm"
-              checked={@dialog.when == "schedule"}
-            />
-            <span class="text-sm">{gettext("Schedule for…")}</span>
-          </label>
-        </fieldset>
-
-        <div :if={@dialog.timestamp? and @dialog.when == "schedule"}>
+        <div :if={@dialog.timestamp?}>
           <label for="status-dialog-at" class="block text-sm font-medium mb-1">
-            {gettext("Date and time (%{zone})", zone: @dialog.time_zone)}
+            {field_label(@dialog)}
           </label>
           <.site_datetime_input
             id="status-dialog-at"
             name="at"
             value={@dialog.at}
-            label={gettext("Date and time")}
-            required
+            label={gettext("When")}
+            empty_text={gettext("Now")}
           />
         </div>
 
         <div :if={not @dialog.timestamp?}>
           <label for="status-dialog-display-at" class="block text-sm font-medium mb-1">
-            {gettext("Displayed publication date (%{zone})", zone: @dialog.time_zone)}
+            {field_label(@dialog)}
           </label>
           <.site_datetime_input
             id="status-dialog-display-at"
             name="display_at"
             value={@dialog.display_at}
-            label={gettext("Displayed publication date")}
+            label={gettext("Publication date")}
+            empty_text={gettext("Now")}
           />
-          <p class="mt-1 text-xs text-base-content/60">
-            {gettext(
-              "Shown on the post. Leave empty to use the moment it is published. Posts of this group are not scheduled."
-            )}
-          </p>
         </div>
 
         <ul class="space-y-1.5" id="status-dialog-checks">
+          <li :if={@address == :off} class="flex items-start gap-2 text-sm" data-check="public-off">
+            <.icon name="hero-eye-slash" class="w-4 h-4 mt-0.5 shrink-0 text-base-content/60" />
+            <span>{gettext("Public pages are off, so the post has no public address.")}</span>
+          </li>
+          <li :if={is_binary(@address)}>
+            <.check_button
+              target="url"
+              check="address"
+              icon="hero-link"
+              icon_class="text-base-content/60"
+            >
+              {address_text(@dialog, @address)}
+            </.check_button>
+          </li>
           <li
-            :if={@dialog.live_version && schedules_dialog?(@dialog)}
+            :if={@dialog.intent == :schedule and @dialog.other_public?}
             class="flex items-start gap-2 text-sm"
+            data-check="stays-live"
           >
             <.icon name="hero-information-circle" class="w-4 h-4 mt-0.5 shrink-0 text-info" />
             <span>
               {gettext(
-                "v%{live} stays live until then; at that time v%{version} replaces it and v%{live} is archived.",
-                live: @dialog.live_version,
-                version: @dialog.version
+                "The version that is live now stays live until then; at that time this one replaces it."
               )}
             </span>
           </li>
           <li
-            :if={@dialog.live_version && not schedules_dialog?(@dialog)}
+            :if={@dialog.live_version && not (@dialog.intent == :schedule and @dialog.other_public?)}
             class="flex items-start gap-2 text-sm"
             data-check="archives-live"
           >
             <.icon name="hero-exclamation-triangle" class="w-4 h-4 mt-0.5 shrink-0 text-warning" />
             <span>
-              {gettext("Publishing v%{version} will archive live v%{live}.",
-                version: @dialog.version,
-                live: @dialog.live_version
-              )}
+              {gettext("This replaces the version that is live now, which is then archived.")}
               <a
                 :if={@dialog.live_url}
                 href={@dialog.live_url}
                 target="_blank"
                 class="link link-primary whitespace-nowrap"
               >
-                {gettext("View v%{live}", live: @dialog.live_version)}
+                {gettext("View it")}
               </a>
             </span>
           </li>
-          <li :if={@dialog.languages != []} class="flex items-start gap-2 text-sm">
-            <.icon name="hero-language" class="w-4 h-4 mt-0.5 shrink-0 text-base-content/60" />
-            <span class="[overflow-wrap:anywhere]">
-              {gettext("Applies to all languages of v%{version} (%{languages}).",
-                version: @dialog.version,
-                languages: Enum.join(@dialog.languages, ", ")
+          <li :if={@dialog.untranslated != []}>
+            <.check_button
+              target="languages"
+              check="untranslated"
+              icon="hero-language"
+              icon_class="text-base-content/60"
+            >
+              {gettext("Not translated yet: %{languages}",
+                languages: Enum.join(@dialog.untranslated, ", ")
               )}
-            </span>
+            </.check_button>
           </li>
-          <li :if={not @dialog.featured_image?} class="flex items-start gap-2 text-sm">
-            <.icon name="hero-photo" class="w-4 h-4 mt-0.5 shrink-0 text-warning" />
-            <span>{gettext("No featured image.")}</span>
+          <li :if={not @dialog.featured_image?}>
+            <.check_button target="image" check="no-image" icon="hero-photo" icon_class="text-warning">
+              {gettext("No featured image.")}
+            </.check_button>
           </li>
           <li :if={not @dialog.primary_title?} class="flex items-start gap-2 text-sm">
             <.icon name="hero-exclamation-triangle" class="w-4 h-4 mt-0.5 shrink-0 text-error" />
@@ -999,6 +1150,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
           type="submit"
           form="status-dialog-form"
           id="status-dialog-confirm"
+          data-intent={@dialog.intent}
           class={[
             "btn btn-primary h-auto min-h-10 py-2 whitespace-normal min-w-0 shrink",
             @dialog.stale && "btn-disabled"
@@ -1019,9 +1171,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       <:title>
         <.icon
           name={action_icon(@dialog.action)}
-          class={if(destructive?(@dialog.action), do: "w-5 h-5 text-error", else: "w-5 h-5 text-primary")}
+          class={
+            if(destructive?(@dialog.action),
+              do: "w-5 h-5 text-error shrink-0",
+              else: "w-5 h-5 text-primary shrink-0"
+            )
+          }
         />
-        {dialog_title(@dialog)}
+        <.dialog_heading dialog={@dialog} />
       </:title>
       <form id="status-dialog-form" phx-submit="status_dialog_confirm" class="space-y-3">
         <p class="text-sm">{confirm_text(@dialog)}</p>
@@ -1050,6 +1207,67 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     """
   end
 
+  # The field's label. Core's field names the site's zone itself when the
+  # browser's differs (its notice), so the label does not say it twice; the
+  # browser's own input does not, so the label carries it.
+  defp field_label(%{timestamp?: true, core_input?: true}), do: gettext("When")
+
+  defp field_label(%{timestamp?: true} = dialog),
+    do: gettext("When (%{zone})", zone: dialog.time_zone)
+
+  defp field_label(%{core_input?: true}), do: gettext("Publication date")
+
+  defp field_label(dialog),
+    do: gettext("Publication date (%{zone})", zone: dialog.time_zone)
+
+  defp address_text(%{intent: :schedule} = dialog, path) do
+    case stamp_text(dialog.at) do
+      nil -> gettext("Will be live at %{path}", path: path)
+      at -> gettext("Will go live at %{path} on %{time}", path: path, time: at)
+    end
+  end
+
+  defp address_text(_dialog, path), do: gettext("Will be live at %{path}", path: path)
+
+  attr :dialog, :map, required: true
+
+  # The post's title, truncated, whole on hover.
+  defp dialog_heading(assigns) do
+    ~H"""
+    <span
+      id="status-dialog-heading"
+      class="truncate min-w-0"
+      title={if @dialog.post_title != "", do: @dialog.post_title}
+    >
+      {dialog_title(@dialog)}
+    </span>
+    """
+  end
+
+  attr :target, :string, required: true
+  attr :check, :string, required: true
+  attr :icon, :string, required: true
+  attr :icon_class, :string, default: nil
+  slot :inner_block, required: true
+
+  # A check that leads somewhere: a quiet link with its icon, a real button.
+  defp check_button(assigns) do
+    ~H"""
+    <button
+      type="button"
+      data-check={@check}
+      data-goto={@target}
+      class="group flex items-start gap-2 text-sm text-start w-full min-w-0 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-primary"
+      phx-click={goto_click(@target)}
+    >
+      <.icon name={@icon} class={"w-4 h-4 mt-0.5 shrink-0 #{@icon_class}"} />
+      <span class="[overflow-wrap:anywhere] decoration-base-content/40 underline-offset-2 group-hover:underline group-focus-visible:underline">
+        {render_slot(@inner_block)}
+      </span>
+    </button>
+    """
+  end
+
   attr :dialog, :map, required: true
 
   defp dialog_notes(assigns) do
@@ -1075,88 +1293,91 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     """
   end
 
-  defp schedules_dialog?(dialog), do: dialog.timestamp? and dialog.when == "schedule"
+  # Titles and texts name the post, never a version number.
+  defp dialog_title(dialog) do
+    title = if dialog.post_title in [nil, ""], do: gettext("Untitled"), else: dialog.post_title
+    title_for(dialog, title)
+  end
 
-  defp dialog_title(%{action: action, version: v}) when action in [:schedule, :reschedule],
-    do:
-      if(action == :reschedule,
-        do: gettext("Reschedule v%{version}", version: v),
-        else: gettext("Schedule v%{version}", version: v)
-      )
+  defp title_for(%{action: :schedule}, title), do: gettext("Schedule “%{title}”", title: title)
 
-  defp dialog_title(%{action: action, version: v}) when action in @form_actions,
-    do: gettext("Publish v%{version}", version: v)
+  defp title_for(%{action: :reschedule}, title),
+    do: gettext("Reschedule “%{title}”", title: title)
 
-  defp dialog_title(%{action: :unpublish, version: v}),
-    do: gettext("Unpublish v%{version}?", version: v)
+  defp title_for(%{action: action}, title) when action in @form_actions,
+    do: gettext("Publish “%{title}”", title: title)
 
-  defp dialog_title(%{action: :archive, version: v}),
-    do: gettext("Archive v%{version}?", version: v)
+  defp title_for(%{action: :unpublish}, title), do: gettext("Unpublish “%{title}”?", title: title)
+  defp title_for(%{action: :archive}, title), do: gettext("Archive “%{title}”?", title: title)
+  defp title_for(%{action: :cancel_schedule}, _title), do: gettext("Cancel the schedule?")
 
-  defp dialog_title(%{action: :cancel_schedule}), do: gettext("Cancel the schedule?")
+  defp title_for(%{action: :to_draft}, title),
+    do: gettext("Move “%{title}” to draft?", title: title)
 
-  defp dialog_title(%{action: :to_draft, version: v}),
-    do: gettext("Move v%{version} to draft?", version: v)
-
-  defp confirm_text(%{action: :unpublish, version: v}),
+  defp confirm_text(%{action: :unpublish}),
     do:
       gettext(
-        "v%{version} leaves the public site: readers get “not found” at its address until a version is published again. Its text stays, as a draft.",
-        version: v
+        "The post leaves the public site: readers get “not found” at its address until a version is published again. Its text stays, as a draft."
       )
 
-  defp confirm_text(%{action: :archive, state: state, version: v})
-       when state in [:published],
-       do:
-         gettext(
-           "v%{version} leaves the public site: readers get “not found” at its address until a version is published again.",
-           version: v
-         )
-
-  defp confirm_text(%{action: :archive, state: :scheduled, pending?: true, version: v}),
+  defp confirm_text(%{action: :archive, state: :published}),
     do:
-      gettext("v%{version} will not be published at its scheduled time. Nothing public changes.",
-        version: v
+      gettext(
+        "The post leaves the public site: readers get “not found” at its address until a version is published again."
       )
 
-  defp confirm_text(%{action: :archive, state: :scheduled, version: v}),
+  defp confirm_text(%{action: :archive, state: :scheduled, pending?: true}),
     do:
-      gettext("v%{version} will not be published at its scheduled time.",
-        version: v
-      )
+      gettext("This version will not be published at its scheduled time. Nothing public changes.")
 
-  defp confirm_text(%{action: :archive, version: v}),
-    do: gettext("v%{version} is archived. Nothing public changes.", version: v)
+  defp confirm_text(%{action: :archive, state: :scheduled}),
+    do: gettext("This version will not be published at its scheduled time.")
 
-  defp confirm_text(%{action: :cancel_schedule, pending?: true, version: v, live_version: live})
+  defp confirm_text(%{action: :archive}),
+    do: gettext("This version is archived. Nothing public changes.")
+
+  defp confirm_text(%{action: :cancel_schedule, pending?: true, live_version: live})
        when is_integer(live),
        do:
          gettext(
-           "v%{version} will not replace v%{live}, which stays live. v%{version} is a draft again.",
-           version: v,
-           live: live
+           "This version will not replace the one that is live, which stays live. It is a draft again."
          )
 
-  defp confirm_text(%{action: :cancel_schedule, version: v}),
-    do:
-      gettext("v%{version} will not be published at its scheduled time. It is a draft again.",
-        version: v
-      )
+  defp confirm_text(%{action: :cancel_schedule}),
+    do: gettext("This version will not be published at its scheduled time. It is a draft again.")
 
-  defp confirm_text(%{action: :to_draft, version: v}),
-    do: gettext("v%{version} becomes a draft. Nothing public changes.", version: v)
+  defp confirm_text(%{action: :to_draft}),
+    do: gettext("This version becomes a draft. Nothing public changes.")
 
   defp cancel_label(%{action: :cancel_schedule}), do: gettext("Keep the schedule")
   defp cancel_label(_dialog), do: gettext("Cancel")
 
+  # The button says what confirming does with the field's value, and
+  # follows it as it changes (`change/2` on the form's phx-change).
   defp confirm_label(%{action: action} = dialog) when action in @form_actions do
-    if dialog.timestamp? and dialog.when == "schedule" do
-      case stamp_text(dialog.at) do
-        nil -> gettext("Schedule")
-        at -> gettext("Schedule for %{time}", time: at)
-      end
-    else
-      gettext("Publish now")
+    case dialog.intent do
+      :schedule ->
+        case stamp_text(dialog.at) do
+          nil -> gettext("Schedule")
+          at -> gettext("Schedule for %{time}", time: at)
+        end
+
+      :backdate ->
+        gettext("Publish dated %{date}", date: stamp_text(dialog.at))
+
+      :dated ->
+        case wall_naive(dialog.display_at) do
+          %NaiveDateTime{} = naive ->
+            gettext("Publish dated %{date}",
+              date: SiteSettings.format_date(NaiveDateTime.to_date(naive))
+            )
+
+          nil ->
+            gettext("Publish")
+        end
+
+      _now_or_invalid ->
+        gettext("Publish now")
     end
   end
 
@@ -1164,4 +1385,66 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   defp confirm_label(%{action: :archive}), do: gettext("Archive")
   defp confirm_label(%{action: :cancel_schedule}), do: gettext("Cancel schedule")
   defp confirm_label(%{action: :to_draft}), do: gettext("Move to draft")
+
+  # ============================================================================
+  # A check that leads somewhere
+  # ============================================================================
+
+  @goto_targets ~w(url image languages)
+
+  @doc "The places a check of the publish dialog leads to."
+  @spec goto_targets() :: [String.t()]
+  def goto_targets, do: @goto_targets
+
+  # The click: the dialog closes at once (its hook's ordinary close, which
+  # tells the server; nothing is saved), the server is told where to go,
+  # and the drawer opens at the click at the section, not a round trip
+  # later.
+  defp goto_click(target) do
+    JS.dispatch("pk:close-ask-leave", to: "#status-dialog")
+    |> JS.push("status_dialog_goto", value: %{to: target})
+    |> open_section(target)
+  end
+
+  defp open_section(js, target) when target in ["url", "image"] do
+    js
+    |> Editor.drawer_js(:open)
+    |> JS.set_attribute({"open", "open"}, to: section_details(target))
+  end
+
+  defp open_section(js, _target), do: js
+
+  defp section_details("url"), do: "#settings-url"
+  defp section_details("image"), do: "#settings-display"
+
+  @doc """
+  Run once the server has closed the dialog and opened the drawer (the
+  `phx-mounted` of a marker the editor renders for each go-to): the place
+  is scrolled into view by focusing its first control and flashes briefly.
+  """
+  @spec goto_js(String.t()) :: JS.t()
+  def goto_js("url"),
+    do: reveal(JS.set_attribute({"open", "open"}, to: "#settings-url"), "#settings-url")
+
+  def goto_js("image") do
+    JS.set_attribute({"open", "open"}, to: "#settings-display")
+    |> reveal("#settings-featured-image")
+  end
+
+  def goto_js("languages"), do: reveal(%JS{}, "#editor-language-line")
+  def goto_js(_target), do: %JS{}
+
+  # Focus scrolls it into view (at once, no smooth scrolling); the ring fades
+  # out over a second (a colour change, no movement). No end classes: they
+  # would stay on the element after the transition.
+  defp reveal(js, selector) do
+    js
+    |> JS.focus_first(to: selector)
+    |> JS.transition(
+      {"transition-[box-shadow,background-color] duration-1000 ease-in rounded-md",
+       "ring-2 ring-primary bg-primary/10", ""},
+      to: selector,
+      time: 1200
+    )
+  end
 end

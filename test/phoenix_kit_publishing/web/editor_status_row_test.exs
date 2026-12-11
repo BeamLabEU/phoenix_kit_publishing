@@ -14,10 +14,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
+  alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.PublishingPost
   alias PhoenixKit.Modules.Publishing.ScheduledRelease
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Versions
+  alias PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput
   alias PhoenixKit.Modules.Publishing.Web.Editor
   alias PhoenixKit.Modules.Publishing.Web.Editor.Status
   alias PhoenixKit.Settings
@@ -124,6 +127,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
 
   defp assigns_of(view), do: :sys.get_state(view.pid).socket.assigns
 
+  defp dialog_text(view) do
+    view |> element("#status-dialog") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+  end
+
+  defp flash_text(html) do
+    html |> LazyHTML.from_fragment() |> LazyHTML.query("#flash-info") |> LazyHTML.text()
+  end
+
+  # Core's field names the zone itself (its notice); the browser's input
+  # gets it in the label.
+  defp when_label(zone) do
+    if SiteDatetimeInput.core?(), do: ~r/^\s*When\s*$/, else: "When (#{zone})"
+  end
+
   defp active_number(uuid) do
     post = DBStorage.get_post_by_uuid(uuid)
 
@@ -223,8 +240,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       view = open(slug, post)
 
       render_change(view, "update_meta", %{"title" => "Changed", "_target" => ["title"]})
-      html = render_click(view, "status_action", %{"action" => "publish"})
-      assert html =~ "Publish v1"
+      render_click(view, "status_action", %{"action" => "publish"})
+      # The post's title, as typed in this language, whole on hover.
+      assert has_element?(view, "#status-dialog-heading[title=Changed]", "Publish “Changed”")
       assert has_element?(view, "#status-dialog-confirm", "Publish now")
 
       render_click(view, "status_dialog_cancel", %{})
@@ -242,9 +260,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       view = open(slug, post, 2)
 
       render_change(view, "update_meta", %{"title" => "Second take", "_target" => ["title"]})
-      html = render_click(view, "status_action", %{"action" => "publish"})
-      assert html =~ "Publishing v2 will archive live v1."
-      assert has_element?(view, "[data-check=archives-live] a", "View v1")
+      render_click(view, "status_action", %{"action" => "publish"})
+
+      assert has_element?(
+               view,
+               "[data-check=archives-live]",
+               "This replaces the version that is live now"
+             )
+
+      assert has_element?(view, "[data-check=archives-live] a[href*='v=1']", "View it")
+      refute dialog_text(view) =~ ~r/\bv\d/
 
       html = confirm(view)
 
@@ -252,7 +277,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       assert DBStorage.get_version(post[:uuid], 1).status == "archived"
       {:ok, stored} = Posts.read_post_by_uuid(post[:uuid], nil, 2)
       assert stored.metadata.title == "Second take"
-      assert html =~ "v2 is live. v1 archived."
+      assert flash_text(html) == "Published. The previous version was archived."
       refute has_element?(view, "#status-dialog")
       assert has_element?(view, "#status-pill.btn-success")
     end
@@ -265,16 +290,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       view = open(slug, post, 2)
 
       render_click(view, "status_action", %{"action" => "publish"})
-      html = render_change(view, "status_dialog_change", %{"when" => "schedule"})
-      assert html =~ "Date and time (UTC)"
-      refute html =~ "Publication Date & Time"
-      assert html =~ "v1 stays live until then"
+      assert has_element?(view, "label[for=status-dialog-at]", when_label("UTC"))
+      refute has_element?(view, "[data-check=stays-live]")
 
+      # A time ahead: the button and the checks follow the field.
       at = wall(180)
-      render_change(view, "status_dialog_change", %{"when" => "schedule", "at" => at})
+      render_change(view, "status_dialog_change", %{"at" => at})
       assert has_element?(view, "#status-dialog-confirm", "Schedule for #{Status.stamp_text(at)}")
+      assert has_element?(view, "[data-check=stays-live]", "stays live until then")
+      refute has_element?(view, "[data-check=archives-live]")
+      # The address does not move while the live version waits.
+      assert has_element?(view, "[data-check=address]", "/2026-03-03")
+      refute dialog_text(view) =~ ~r/\bv\d/
 
-      html = confirm(view, %{"when" => "schedule", "at" => at})
+      html = confirm(view, %{"at" => at})
 
       assert active_number(post[:uuid]) == 1
       assert DBStorage.get_version(post[:uuid], 1).status == "published"
@@ -283,7 +312,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       assert {stored.post_date, stored.post_time} == {~D[2026-03-03], ~T[10:00:00]}
 
       assert_enqueued(worker: ScheduledRelease.Worker, args: %{"version" => 2, "stamp" => at})
-      assert html =~ "v1 stays live until then."
+
+      assert flash_text(html) ==
+               "Scheduled for #{Status.stamp_text(at)}. The version that is live now stays live until then."
+
       assert has_element?(view, "#editor-status-row[data-status=scheduled]")
       assert menu(view) == ~w(publish_now reschedule cancel_schedule archive)
 
@@ -302,7 +334,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       at = wall(24 * 60)
 
       render_click(view, "status_action", %{"action" => "schedule"})
-      confirm(view, %{"when" => "schedule", "at" => at})
+      confirm(view, %{"at" => at})
 
       stored = DBStorage.get_post_by_uuid(post[:uuid])
 
@@ -328,13 +360,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
 
       render_click(view, "status_action", %{"action" => "schedule"})
 
-      html =
-        render_change(view, "status_dialog_change", %{
-          "when" => "schedule",
-          "at" => "2030-01-05T18:00"
-        })
+      render_change(view, "status_dialog_change", %{"at" => "2030-01-05T18:00"})
 
-      assert html =~ "Date and time (Europe/Tallinn)"
+      assert has_element?(view, "label[for=status-dialog-at]", when_label("Europe/Tallinn"))
       assert has_element?(view, ~s(input[name="at"][value="2030-01-05T18:00"]))
       confirm_button = view |> element("#status-dialog-confirm") |> render()
       assert confirm_button =~ "18:00"
@@ -348,7 +376,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       view = open(slug, post)
 
       render_click(view, "status_action", %{"action" => "schedule"})
-      confirm(view, %{"when" => "schedule", "at" => "2030-01-05T18:00"})
+      confirm(view, %{"at" => "2030-01-05T18:00"})
 
       stored = DBStorage.get_post_by_uuid(post[:uuid])
       assert {stored.post_date, stored.post_time} == {~D[2030-01-05], ~T[18:00:00]}
@@ -377,7 +405,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       view = open(slug, post!(slug))
 
       render_click(view, "status_action", %{"action" => "schedule"})
-      render_submit(view, "status_dialog_confirm", %{"when" => "schedule", "at" => wall(-60)})
+      render_submit(view, "status_dialog_confirm", %{"at" => wall(-60)})
       assert has_element?(view, "#status-dialog-error", "Pick a time later than now.")
       assert DBStorage.get_version(assigns_of(view).post.uuid, 1).status == "draft"
     end
@@ -386,10 +414,261 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       slug = group!("slug")
       view = open(slug, post!(slug, %{slug: "sluggy"}))
 
-      html = render_click(view, "status_action", %{"action" => "publish"})
+      render_click(view, "status_action", %{"action" => "publish"})
       assert has_element?(view, "#status-dialog-display-at")
+      refute has_element?(view, "input[name=at]")
+
+      label =
+        if SiteDatetimeInput.core?(), do: "Publication date", else: "Publication date (UTC)"
+
+      assert view |> element("label[for=status-dialog-display-at]") |> render() =~ label
+      # No hint telling how the field works: the empty field says "Now".
+      refute render(view) =~ "Leave empty"
+    end
+  end
+
+  describe "the publish dialog follows its field" do
+    test "a timestamp post: empty is now, ahead schedules, past backdates" do
+      slug = group!("timestamp")
+      post = post!(slug)
+      view = open(slug, post)
+
+      render_click(view, "status_action", %{"action" => "publish"})
+      # Empty means now: no radio, no hint, the button says so.
       refute has_element?(view, "input[name=when]")
-      assert html =~ "Displayed publication date (UTC)"
+      assert has_element?(view, ~s(input[name="at"][value=""]))
+      assert has_element?(view, "#status-dialog-confirm[data-intent=now]", "Publish now")
+
+      ahead = wall(24 * 60)
+      render_change(view, "status_dialog_change", %{"at" => ahead})
+
+      assert has_element?(
+               view,
+               "#status-dialog-confirm[data-intent=schedule]",
+               "Schedule for #{Status.stamp_text(ahead)}"
+             )
+
+      # Nothing is live: the address follows the time chosen.
+      [date, time] = String.split(ahead, "T")
+      assert has_element?(view, "[data-check=address]", "Will go live at")
+      assert has_element?(view, "[data-check=address]", "/#{slug}/#{date}/#{time}")
+
+      past = "2025-06-01T08:15"
+      render_change(view, "status_dialog_change", %{"at" => past})
+
+      assert has_element?(
+               view,
+               "#status-dialog-confirm[data-intent=backdate]",
+               "Publish dated #{Status.stamp_text(past)}"
+             )
+
+      assert has_element?(view, "[data-check=address]", "Will be live at")
+      assert has_element?(view, "[data-check=address]", "/#{slug}/2025-06-01/08:15")
+
+      render_change(view, "status_dialog_change", %{"at" => ""})
+      assert has_element?(view, "#status-dialog-confirm[data-intent=now]", "Publish now")
+
+      # Confirmed with a past time: published, dated then (its address).
+      render_change(view, "status_dialog_change", %{"at" => past})
+      html = confirm(view, %{"at" => past})
+
+      assert DBStorage.get_version(post[:uuid], 1).status == "published"
+      stored = DBStorage.get_post_by_uuid(post[:uuid])
+      assert {stored.post_date, stored.post_time} == {~D[2025-06-01], ~T[08:15:00]}
+      assert flash_text(html) == "Published."
+    end
+
+    test "a time that passed while the dialog was open is refused, not backdated" do
+      slug = group!("timestamp")
+      post = post!(slug)
+      view = open(slug, post)
+
+      render_click(view, "status_action", %{"action" => "publish"})
+      render_change(view, "status_dialog_change", %{"at" => wall(60)})
+      assert has_element?(view, "#status-dialog-confirm[data-intent=schedule]")
+
+      # The button said "Schedule for …"; by the confirm the time is gone.
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns.status_dialog, &%{&1 | at: wall(-1)})
+      end)
+
+      render_submit(view, "status_dialog_confirm", %{})
+      assert has_element?(view, "#status-dialog-error", "Pick a time later than now.")
+      assert DBStorage.get_version(post[:uuid], 1).status == "draft"
+    end
+
+    test "a slug post: a date gives Publish dated …, empty Publish now" do
+      slug = group!("slug")
+      view = open(slug, post!(slug, %{slug: "dated"}))
+
+      render_click(view, "status_action", %{"action" => "publish"})
+      assert has_element?(view, "#status-dialog-confirm[data-intent=now]", "Publish now")
+      assert has_element?(view, "[data-check=address]", "Will be live at /#{slug}/dated")
+
+      render_change(view, "status_dialog_change", %{"display_at" => "2026-02-10T09:30"})
+
+      assert has_element?(
+               view,
+               "#status-dialog-confirm[data-intent=dated]",
+               "Publish dated #{SiteSettings.format_date(~D[2026-02-10])}"
+             )
+
+      # A slug post's address does not follow the date.
+      assert has_element?(view, "[data-check=address]", "Will be live at /#{slug}/dated")
+
+      render_change(view, "status_dialog_change", %{"display_at" => ""})
+      assert has_element?(view, "#status-dialog-confirm", "Publish now")
+    end
+
+    test "public pages off: the dialog says so instead of an address" do
+      {:ok, _} = Settings.update_boolean_setting("publishing_public_enabled", false)
+
+      try do
+        slug = group!("slug")
+        view = open(slug, post!(slug, %{slug: "hidden-away"}))
+        render_click(view, "status_action", %{"action" => "publish"})
+
+        assert has_element?(view, "[data-check=public-off]", "Public pages are off")
+        refute has_element?(view, "[data-check=address]")
+      after
+        {:ok, _} = Settings.update_boolean_setting("publishing_public_enabled", true)
+      end
+    end
+
+    test "no version number anywhere in the dialogs or what they report" do
+      slug = group!("timestamp")
+      post = date_post!(slug, ~D[2026-03-03], ~T[10:00:00])
+      :ok = Versions.publish_version(slug, post[:uuid], 1)
+      {:ok, _} = Versions.create_version_from(slug, post[:uuid], 1)
+      view = open(slug, post, 2)
+
+      for action <- ~w(publish schedule archive) do
+        render_click(view, "status_action", %{"action" => action})
+        refute dialog_text(view) =~ ~r/\bv\d/, "#{action}: #{dialog_text(view)}"
+        render_click(view, "status_dialog_cancel", %{})
+      end
+
+      view = open(slug, post, 1)
+
+      for action <- ~w(unpublish archive) do
+        render_click(view, "status_action", %{"action" => action})
+        refute dialog_text(view) =~ ~r/\bv\d/, "#{action}: #{dialog_text(view)}"
+        render_click(view, "status_dialog_cancel", %{})
+      end
+
+      render_click(view, "status_action", %{"action" => "archive"})
+      html = confirm(view)
+      assert flash_text(html) == "Archived."
+    end
+  end
+
+  describe "the dialog's checks lead to their place" do
+    test "No featured image: closes the dialog, opens the drawer at the image, saves nothing" do
+      slug = group!("slug")
+      post = post!(slug, %{slug: "no-image"})
+      view = open(slug, post)
+
+      render_change(view, "update_meta", %{"title" => "Unsaved", "_target" => ["title"]})
+      render_click(view, "status_action", %{"action" => "publish"})
+
+      button = element(view, "button[data-check=no-image][data-goto=image]", "No featured image.")
+      js = button |> render() |> LazyHTML.from_fragment() |> LazyHTML.attribute("phx-click")
+      # Closed and opened at the click, before the server answers.
+      assert hd(js) =~ "pk:close-ask-leave"
+      assert hd(js) =~ "#settings-display"
+
+      render_click(button)
+
+      refute has_element?(view, "#status-dialog")
+      refute has_element?(view, "#editor-settings.hidden")
+      assert has_element?(view, "#settings-display #settings-featured-image")
+      assert has_element?(view, "[id^=settings-goto-][phx-mounted*='#settings-featured-image']")
+
+      # Nothing saved: neither the status nor the form's pending title.
+      assert DBStorage.get_version(post[:uuid], 1).status == "draft"
+      {:ok, stored} = Posts.read_post_by_uuid(post[:uuid], nil, 1)
+      assert stored.metadata.title == "Status row"
+      assert assigns_of(view).has_pending_changes
+    end
+
+    test "the address opens the drawer at the URL section" do
+      slug = group!("slug")
+      view = open(slug, post!(slug, %{slug: "where"}))
+      render_click(view, "status_action", %{"action" => "publish"})
+
+      view |> element("button[data-check=address][data-goto=url]") |> render_click()
+
+      refute has_element?(view, "#status-dialog")
+      refute has_element?(view, "#editor-settings.hidden")
+      assert has_element?(view, "[id^=settings-goto-][phx-mounted*='#settings-url']")
+    end
+
+    test "an unknown place does nothing" do
+      slug = group!("slug")
+      view = open(slug, post!(slug, %{slug: "nowhere"}))
+      render_click(view, "status_action", %{"action" => "publish"})
+
+      render_click(view, "status_dialog_goto", %{"to" => "elsewhere"})
+      assert has_element?(view, "#status-dialog")
+    end
+  end
+
+  describe "languages not translated yet" do
+    setup do
+      {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
+
+      languages =
+        [{"en-US", "English (United States)"}, {"de-DE", "German"}, {"fr-FR", "French"}]
+        |> Enum.with_index()
+        |> Enum.map(fn {{code, name}, i} ->
+          %{
+            "code" => code,
+            "name" => name,
+            "is_default" => i == 0,
+            "is_enabled" => true,
+            "position" => i
+          }
+        end)
+
+      {:ok, _} = Settings.update_json_setting("languages_config", %{"languages" => languages})
+
+      :ok
+    end
+
+    test "are named, never coded, and lead to the language line" do
+      slug = group!("slug")
+      post = post!(slug, %{slug: "untranslated"})
+      {:ok, _} = Publishing.add_language_to_post(slug, post[:uuid], "fr-FR", 1)
+      view = open(slug, post)
+
+      render_click(view, "status_action", %{"action" => "publish"})
+      enabled = ["en-US", "de-DE", "fr-FR"]
+      german = LanguageHelpers.display_name("de-DE", alongside: enabled)
+      assert is_binary(german)
+
+      line = view |> element("[data-check=untranslated]") |> render()
+      assert line =~ "Not translated yet: #{german}"
+      refute line =~ LanguageHelpers.display_name("fr-FR", alongside: enabled)
+      refute line =~ ~r/de-DE|DE-DE|EN-US/
+      refute render(view) =~ "Applies to all languages"
+
+      view |> element("button[data-check=untranslated][data-goto=languages]") |> render_click()
+      refute has_element?(view, "#status-dialog")
+      # The line is above the title, not in the drawer.
+      assert has_element?(view, "#editor-settings.hidden")
+      assert has_element?(view, "[id^=settings-goto-][phx-mounted*='#editor-language-line']")
+    end
+
+    test "nothing is said when every enabled language is translated" do
+      slug = group!("slug")
+      post = post!(slug, %{slug: "all-there"})
+
+      for code <- ["de-DE", "fr-FR"],
+          do: {:ok, _} = Publishing.add_language_to_post(slug, post[:uuid], code, 1)
+
+      view = open(slug, post)
+      render_click(view, "status_action", %{"action" => "publish"})
+      refute has_element?(view, "[data-check=untranslated]")
     end
   end
 
@@ -411,7 +690,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       html = confirm(view)
       assert DBStorage.get_post_by_uuid(ctx.post[:uuid]).active_version_uuid == nil
       assert DBStorage.get_version(ctx.post[:uuid], 1).status == "draft"
-      assert html =~ "v1 is no longer public."
+      assert flash_text(html) == "No longer public. It is a draft now."
       assert has_element?(view, "#editor-status-row[data-status=draft]")
     end
 

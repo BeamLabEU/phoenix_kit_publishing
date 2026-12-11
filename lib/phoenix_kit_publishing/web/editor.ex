@@ -283,6 +283,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:show_cancel_confirm, false)
       # The status menu's open dialog (`Editor.Status`), nil while closed.
       |> assign(:status_dialog, nil)
+      |> assign(:settings_goto, nil)
       # The settings drawer, open or closed as this person left it.
       |> assign(:settings_open?, settings_open_pref(socket))
       # A drawer remembered open applies to wide screens only: on a phone it
@@ -952,6 +953,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # Cancel saves nothing.
   def handle_event("status_dialog_cancel", _params, socket),
     do: {:noreply, Status.close(socket)}
+
+  # A check of the publish dialog leads to its place: the dialog closes
+  # (saving nothing), the drawer opens there, or the language line flashes.
+  def handle_event("status_dialog_goto", %{"to" => to}, socket) do
+    if to in Status.goto_targets() do
+      socket = Status.close(socket)
+      socket = if to == "languages", do: socket, else: set_settings_open(socket, true)
+      {:noreply, assign(socket, :settings_goto, {to, System.unique_integer([:positive])})}
+    else
+      {:noreply, socket}
+    end
+  end
 
   # Confirm saves at once: Leaf's last keystrokes are collected first (a live
   # document's room writes the body), then the action runs.
@@ -5345,7 +5358,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                   <:title>{gettext("Display")}</:title>
                   <:content>
                     <div class="space-y-5">
-                      <section>
+                      <section id="settings-featured-image">
                         <%!-- A heading, not a <label>: there is no control to name. --%>
                         <.side_label>{gettext("Featured Image")}</.side_label>
                         <.field_hint hints={@field_hints} field="featured_image_uuid" />
@@ -5964,6 +5977,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
     <%!-- The status menu's dialogs (`Editor.Status`). --%>
     <Status.status_dialog dialog={@status_dialog} />
+    <%!-- A check of the publish dialog led somewhere: once this patch has
+          closed the dialog and opened the drawer, the place is scrolled to
+          and flashes (`Status.goto_js/1`). A new id per go-to, so it runs
+          each time. --%>
+    <span
+      :if={@settings_goto}
+      id={"settings-goto-#{elem(@settings_goto, 1)}"}
+      class="hidden"
+      phx-mounted={Status.goto_js(elem(@settings_goto, 0))}
+    >
+    </span>
 
     <%!-- New Version Modal --%>
     <.modal
