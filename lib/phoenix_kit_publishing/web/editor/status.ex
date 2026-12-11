@@ -35,6 +35,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   import PhoenixKitWeb.Components.Core.Icon, only: [icon: 1]
   import PhoenixKitWeb.Components.Core.PopoverPanel
 
+  import PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput,
+    only: [site_datetime_input: 1]
+
   alias Phoenix.LiveView.JS
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Constants
@@ -160,10 +163,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
 
   def stamp_text(_stamp), do: nil
 
+  # A wall-clock stamp as it is; an instant (the stored publication date)
+  # on the site's clock.
   defp wall_naive(value) do
     case DateTime.from_iso8601(value) do
       {:ok, dt, _} ->
-        DateTime.to_naive(dt)
+        dt |> Constants.to_site_wall() |> DateTime.to_naive()
 
       _ ->
         value = if byte_size(value) == 16, do: value <> ":00", else: value
@@ -635,10 +640,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     extra =
       cond do
         dialog.timestamp? and dialog.state == :scheduled and not dialog.pending? ->
-          %{"published_at" => now_stamp() <> ":00Z"}
+          %{"published_at" => now_stamp()}
 
         not dialog.timestamp? and dialog.display_at not in [nil, ""] ->
-          %{"published_at" => String.slice(dialog.display_at, 0, 16) <> ":00Z"}
+          %{"published_at" => String.slice(dialog.display_at, 0, 16)}
 
         true ->
           %{}
@@ -668,7 +673,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
 
       finish(socket, Map.put(dialog, :stamp, stamp), result)
     else
-      published_at = stamp <> ":00Z"
+      published_at = stamp
 
       case slot_free(socket, dialog, published_at) do
         :ok ->
@@ -706,8 +711,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   defp slot_free(_socket, _dialog, nil), do: :ok
 
   defp slot_free(socket, _dialog, published_at) do
-    {:ok, dt, _} = DateTime.from_iso8601(published_at)
-    date = DateTime.to_date(dt)
+    # A wall-clock stamp of the site, as the post's address is.
+    {:ok, dt} = NaiveDateTime.from_iso8601(String.slice(published_at, 0, 16) <> ":00")
+    date = NaiveDateTime.to_date(dt)
     time = %Time{hour: dt.hour, minute: dt.minute, second: 0, microsecond: {0, 0}}
 
     case DBStorage.get_post_by_uuid(post_uuid(socket)) do
@@ -903,29 +909,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
           <label for="status-dialog-at" class="block text-sm font-medium mb-1">
             {gettext("Date and time (%{zone})", zone: @dialog.time_zone)}
           </label>
-          <input
-            type="datetime-local"
+          <.site_datetime_input
             id="status-dialog-at"
             name="at"
             value={@dialog.at}
-            class="input input-sm w-full max-w-xs"
+            label={gettext("Date and time")}
             required
           />
-          <p :if={stamp_text(@dialog.at)} class="mt-1 text-xs text-base-content/60">
-            {gettext("Displays as:")} {stamp_text(@dialog.at)}
-          </p>
         </div>
 
         <div :if={not @dialog.timestamp?}>
           <label for="status-dialog-display-at" class="block text-sm font-medium mb-1">
             {gettext("Displayed publication date (%{zone})", zone: @dialog.time_zone)}
           </label>
-          <input
-            type="datetime-local"
+          <.site_datetime_input
             id="status-dialog-display-at"
             name="display_at"
             value={@dialog.display_at}
-            class="input input-sm w-full max-w-xs"
+            label={gettext("Displayed publication date")}
           />
           <p class="mt-1 text-xs text-base-content/60">
             {gettext(

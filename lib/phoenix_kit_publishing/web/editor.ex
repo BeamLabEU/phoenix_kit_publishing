@@ -74,6 +74,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   import PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher
   import PhoenixKit.Modules.Publishing.Web.Components.EditorFaces, only: [editor_faces: 1]
 
+  import PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput,
+    only: [site_datetime_input: 1]
+
   require Logger
 
   # Save quickly — DB writes are ~5ms, no reason to delay
@@ -2812,35 +2815,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
-  # The Publication Date value formatted per the site's Date/Time Format
-  # settings (Settings → General). Accepts the shapes the form can hold: a
-  # full ISO8601 with offset, or the naive "YYYY-MM-DDTHH:MM[:SS]" a
-  # datetime-local input submits. Nil when empty or unparseable — the
-  # preview line simply doesn't render then.
-  defp published_at_preview(value) when is_binary(value) and value != "" do
-    naive =
-      case DateTime.from_iso8601(value) do
-        {:ok, dt, _} ->
-          DateTime.to_naive(dt)
-
-        _ ->
-          padded = if byte_size(value) == 16, do: value <> ":00", else: value
-
-          case NaiveDateTime.from_iso8601(padded) do
-            {:ok, naive} -> naive
-            _ -> nil
-          end
-      end
-
-    # Date and time apart: the value is the site's wall clock, and core
-    # shifts a NaiveDateTime into the site's zone as if it were UTC.
-    naive &&
-      SiteSettings.format_date(NaiveDateTime.to_date(naive)) <>
-        " " <> SiteSettings.format_time(NaiveDateTime.to_time(naive))
-  end
-
-  defp published_at_preview(_), do: nil
-
   # The alias half of a `[[post:UUID|Alias]]` token — `|` and `]` would
   # terminate the token early, so they can't survive into it.
   defp mention_alias(title) do
@@ -3929,19 +3903,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         do: Forms.default_translation_url_slug(form["title"], form["slug"]),
         else: form["url_slug"]
       )
-
-  # The publication date as the public site shows it: a native
-  # datetime-local renders in the BROWSER locale's format, which need not
-  # match the site's Date/Time Format settings.
-  attr :value, :any, default: nil
-
-  defp published_at_hint(assigns) do
-    assigns = assign(assigns, :preview, published_at_preview(assigns.value))
-
-    ~H"""
-    <.side_hint :if={@preview}>{gettext("Displays as:")} {@preview}</.side_hint>
-    """
-  end
 
   # The settings drawer's sections (core's accordion), flat, divided by the
   # drawer's rules.
@@ -5553,26 +5514,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                           <.side_label for="post-published-at-input">
                             {gettext("Displayed publication date (%{zone})", zone: @time_zone_label)}
                           </.side_label>
-                          <.input
-                            type="datetime-local"
+                          <%!-- Core's date-and-time field when the loaded core has
+                                it (the site's formats, and a notice when the
+                                browser's zone is not the site's); else a native
+                                datetime-local with a "Displays as:" line, since the
+                                browser draws it in ITS locale's format. --%>
+                          <.site_datetime_input
                             name="published_at"
                             id="post-published-at-input"
+                            label={gettext("Displayed publication date")}
                             phx-focus="field_focus"
                             phx-blur="field_blur"
                             phx-value-field="published_at"
                             data-rev={@field_rev}
-                            value={datetime_local_value(@form["published_at"])}
-                            class={[
-                              "input-sm",
-                              (@edit_disabled? or @viewing_older_version) && "bg-base-200"
-                            ]}
+                            value={@form["published_at"]}
+                            class={(@edit_disabled? or @viewing_older_version) && "bg-base-200"}
                             readonly={@edit_disabled? or @viewing_older_version}
                           />
-                          <%!-- A native datetime-local renders in the BROWSER locale's
-                                format, which need not match the site's Date/Time
-                                Format settings — so echo the value in the configured
-                                format, the way it will appear on the public site. --%>
-                          <.published_at_hint value={@form["published_at"]} />
                           <.field_hint hints={@field_hints} field="published_at" />
                         </div>
                       </div>
@@ -6304,7 +6262,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defp stash_time(at) when is_binary(at) do
     case DateTime.from_iso8601(at) do
-      {:ok, dt, _} -> Calendar.strftime(dt, "%Y-%m-%d %H:%M UTC")
+      # On the site's clock, in its date and time format, like every other
+      # time the editor shows.
+      {:ok, dt, _} -> SiteSettings.format_date_time(dt)
       _ -> at
     end
   end

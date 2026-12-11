@@ -536,6 +536,24 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   a core without the slot compiles and keeps the faces after the line. Read-only now means only a version deleted under the
   editor; `translation_locked?` still pauses editing while an AI
   translation writes the document.
+- **Dates follow core's settings** (`time_zone`, `date_format`,
+  `time_format`; `site_time_test.exs`). A version's `published_at` is an
+  instant; a post's `post_date`/`post_time` (its address) and every date a
+  writer types are the site's wall clock (`Constants.wall_stamp/2`,
+  `parse_wall_stamp/2`, `to_site_wall/2`, `from_site_wall/3`, `site_today/1`).
+  `Posts.update_post/4` reads a `"published_at"` without an offset
+  (`"2026-12-11T19:00"`, what the editor and the API send) on the site's
+  clock and one with an offset (`Z` too) as the instant it names; the
+  editor's form holds the wall clock (`Forms.wall_stamp/1`). Admin dates
+  go through `SiteSettings` (cached), public ones through `Web.HTML`'s
+  `format_date/1` / `format_date_with_time/1` (the site's date format, the
+  long `F j, Y` with this module's translated month names). Never
+  `Date.utc_today/0` or `Calendar.strftime` with a fixed pattern for a date
+  a person reads. Date-and-time inputs go through
+  `Web.Components.SiteDatetimeInput` (core's `<.datetime_input>`, with its
+  browser-zone notice, when the loaded core has it; feature-detected, off
+  with `config :phoenix_kit_publishing, :core_datetime_input, false`), a
+  date alone through core's `<.date_input>`.
 - **Admin LiveView assigns available on every admin page:**
   `@phoenix_kit_current_scope`, `@current_locale`, `@url_path`.
 - **Confirmations follow core's rule** (core guide, "Buttons and
