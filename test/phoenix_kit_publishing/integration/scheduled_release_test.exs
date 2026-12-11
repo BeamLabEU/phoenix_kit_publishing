@@ -93,8 +93,10 @@ defmodule PhoenixKit.Integration.Publishing.ScheduledReleaseTest do
   end
 
   test "the job releases v2 at its time: v2 live, v1 archived, the marker gone", ctx do
-    stamp = ahead(60)
-    :ok = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, stamp)
+    :ok = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, ahead(60))
+    # Its time has come.
+    stamp = ahead(-1)
+    put_stamp(ctx.uuid, 2, stamp)
 
     assert :ok =
              perform_job(Worker, %{"post_uuid" => ctx.uuid, "version" => 2, "stamp" => stamp})
@@ -145,5 +147,58 @@ defmodule PhoenixKit.Integration.Publishing.ScheduledReleaseTest do
 
     :ok = Versions.publish_version(ctx.slug, ctx.uuid, 2)
     assert ScheduledRelease.scheduled_at(DBStorage.get_version(ctx.uuid, 2)) == nil
+  end
+
+  test "a release checks its marker and the draft under the publish lock", ctx do
+    put_stamp(ctx.uuid, 2, ahead(-1))
+
+    # A release for a time the version no longer carries publishes nothing.
+    assert {:error, :not_scheduled} =
+             Versions.publish_version(ctx.slug, ctx.uuid, 2, release_of: ahead(-30))
+
+    assert active_number(ctx.uuid) == 1
+    assert ScheduledRelease.release(ctx.uuid, 2, ahead(-30)) == :skipped
+    assert active_number(ctx.uuid) == 1
+
+    # The marker it carries still releases it.
+    assert ScheduledRelease.release_due(ctx.uuid) == [2]
+    assert active_number(ctx.uuid) == 2
+  end
+
+  test "an archived version that still carries a schedule is never released", ctx do
+    put_stamp(ctx.uuid, 2, ahead(-1))
+    {:ok, _} = DBStorage.update_version(DBStorage.get_version(ctx.uuid, 2), %{status: "archived"})
+
+    assert ScheduledRelease.release_due(ctx.uuid) == []
+    assert active_number(ctx.uuid) == 1
+    assert DBStorage.get_version(ctx.uuid, 2).status == "archived"
+    # The marker is dropped, so later reads find nothing due.
+    assert ScheduledRelease.scheduled_at(DBStorage.get_version(ctx.uuid, 2)) == nil
+  end
+
+  test "a release that cannot publish (no title) drops its schedule and leaves v1 live", ctx do
+    put_stamp(ctx.uuid, 2, ahead(-1))
+    v2 = DBStorage.get_version(ctx.uuid, 2)
+
+    for content <- DBStorage.list_contents(v2.uuid),
+        do: {:ok, _} = DBStorage.update_content(content, %{title: ""})
+
+    assert {:error, :title_required} =
+             ScheduledRelease.release(ctx.uuid, 2, ScheduledRelease.scheduled_at(v2))
+
+    assert active_number(ctx.uuid) == 1
+    assert ScheduledRelease.scheduled_at(DBStorage.get_version(ctx.uuid, 2)) == nil
+    assert ScheduledRelease.release_due(ctx.uuid) == []
+  end
+
+  test "a job that runs before its time (the site's zone changed since) waits", ctx do
+    stamp = ahead(60)
+    put_stamp(ctx.uuid, 2, stamp)
+
+    assert {:snooze, seconds} =
+             perform_job(Worker, %{"post_uuid" => ctx.uuid, "version" => 2, "stamp" => stamp})
+
+    assert seconds in 3000..3600
+    assert active_number(ctx.uuid) == 1
   end
 end

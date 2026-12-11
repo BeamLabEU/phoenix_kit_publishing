@@ -33,11 +33,19 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
       it before the page is built — no query when nothing is due;
     * the editor, on loading the post.
 
-  A release claims the version first, under the post's row lock (the marker
-  is checked and dropped in one transaction), so two paths that run at once
-  publish it once. A version published, archived or rescheduled in the
-  meantime is left alone: a job carries the time it was inserted for and
-  does nothing when the version no longer carries it.
+  A release publishes the version only if it is still a draft carrying the
+  time being released, checked inside the publish's own transaction under
+  the post's row lock (`Versions.publish_version/4`'s `:release_of`), and
+  the publish drops the marker in that same transaction. So two paths that
+  run at once publish it once, an older release can never land after a
+  newer one, and a version published, archived or rescheduled in the
+  meantime is left alone. A job carries the time it was inserted for, does
+  nothing when the version no longer carries it, and waits (snoozes) when
+  that time is still ahead on the site's clock (the zone changed since).
+
+  A release that cannot publish for good (no primary title, the post in the
+  trash, the version archived) drops the marker and logs it, so it is not
+  retried on every read; one that failed otherwise keeps it and is retried.
 
   A version scheduled while no other version is public still goes the old
   way (date and time moved, version published): nothing is taken away from
@@ -54,6 +62,8 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
   require Logger
 
   @worker PhoenixKit.Modules.Publishing.ScheduledRelease.Worker
+  # Reasons a release can never succeed: retrying them on every read is noise.
+  @spent [:title_required, :post_trashed, :not_a_draft]
   @stamp ~r/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\z/
 
   @doc """
@@ -162,25 +172,64 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
   end
 
   @doc """
-  Releases `version` if it still carries `stamp`: claims it (drops the
-  marker under the post lock), then publishes it, attributed to whoever
-  scheduled it. `:skipped` when the version no longer waits for that time.
+  Releases `version` if it is still a draft carrying `stamp`: publishes it,
+  attributed to whoever scheduled it. `:skipped` when the version no longer
+  waits for that time (or cannot be released for good — the marker is then
+  dropped).
   """
   @spec release(String.t(), pos_integer(), String.t()) :: :ok | :skipped | {:error, term()}
   def release(post_uuid, version_number, stamp) do
-    repo = PhoenixKit.RepoHelper.repo()
+    with %{group: %{slug: group_slug}} <- DBStorage.get_post_by_uuid(post_uuid, [:group]),
+         %{} = version <- DBStorage.get_version(post_uuid, version_number),
+         ^stamp <- scheduled_at(version) do
+      by = version.data["scheduled_by"]
+      opts = [actor_uuid: by, release_of: stamp]
 
-    claimed =
-      repo.transaction(fn ->
-        DBStorage.lock_post_row!(repo, post_uuid) || repo.rollback(:not_found)
-        claim(DBStorage.get_version(post_uuid, version_number), stamp)
-      end)
+      case Versions.publish_version(group_slug, post_uuid, version_number, opts) do
+        :ok ->
+          :ok
 
-    case claimed do
-      {:ok, {:claimed, by}} -> publish(post_uuid, version_number, by)
-      {:ok, :none} -> :skipped
-      {:error, :not_found} -> :skipped
-      {:error, reason} -> {:error, reason}
+        {:error, reason} when reason in [:not_scheduled, :not_found, :version_not_found] ->
+          :skipped
+
+        {:error, reason} when reason in @spent ->
+          drop(post_uuid, version_number, stamp)
+
+          Logger.warning(
+            "[Publishing] scheduled release of v#{version_number} dropped: #{inspect(reason)}"
+          )
+
+          if reason == :title_required, do: {:error, reason}, else: :skipped
+
+        {:error, reason} = error ->
+          Logger.warning(
+            "[Publishing] scheduled release of v#{version_number} failed: #{inspect(reason)}"
+          )
+
+          error
+      end
+    else
+      _ -> :skipped
+    end
+  end
+
+  @doc """
+  What a release job for `stamp` does now: `:gone` when the version no
+  longer carries it, `{:wait, seconds}` while its time is still ahead,
+  `:due` once it has come.
+  """
+  @spec job_step(String.t(), pos_integer(), String.t(), DateTime.t()) ::
+          :gone | :due | {:wait, pos_integer()}
+  def job_step(post_uuid, version_number, stamp, now \\ DateTime.utc_now()) do
+    with %{} = version <- DBStorage.get_version(post_uuid, version_number),
+         ^stamp <- scheduled_at(version),
+         %DateTime{} = at <- instant(stamp) do
+      case DateTime.diff(at, now) do
+        seconds when seconds > 0 -> {:wait, seconds}
+        _ -> :due
+      end
+    else
+      _ -> :gone
     end
   end
 
@@ -220,27 +269,15 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
     end
   end
 
-  defp publish(post_uuid, version_number, by) do
-    case DBStorage.get_post_by_uuid(post_uuid, [:group]) do
-      %{group: %{slug: group_slug}, trashed_at: nil} ->
-        case Versions.publish_version(group_slug, post_uuid, version_number, actor_uuid: by) do
-          :ok ->
-            :ok
+  # A release that can never publish: the marker goes, under the post lock,
+  # if it is still the one being released.
+  defp drop(post_uuid, version_number, stamp) do
+    repo = PhoenixKit.RepoHelper.repo()
 
-          {:error, reason} = error ->
-            # The claim is not given back: a release that cannot publish (no
-            # primary title) would otherwise be retried on every read. The
-            # version stays a draft; publish_version logged the failure.
-            Logger.warning(
-              "[Publishing] scheduled release of v#{version_number} failed: #{inspect(reason)}"
-            )
-
-            error
-        end
-
-      _ ->
-        :skipped
-    end
+    repo.transaction(fn ->
+      DBStorage.lock_post_row!(repo, post_uuid) || repo.rollback(:not_found)
+      claim(DBStorage.get_version(post_uuid, version_number), stamp)
+    end)
   end
 
   defp stamp_due?(stamp, now, tz) do
@@ -293,7 +330,13 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
       changeset =
         @worker.new(args,
           scheduled_at: instant(stamp),
-          unique: [period: :infinity, keys: [:post_uuid, :version, :stamp]]
+          # One pending job per release; a finished one does not block the
+          # same time being set again.
+          unique: [
+            period: :infinity,
+            keys: [:post_uuid, :version, :stamp],
+            states: [:available, :scheduled, :executing, :retryable]
+          ]
         )
 
       case Oban.insert(changeset) do
@@ -321,7 +364,9 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease.Worker do
   @moduledoc """
   Releases a scheduled version at its time (`ScheduledRelease.release/3`).
   A job whose version no longer carries the time it was queued for (it was
-  published, rescheduled or cancelled since) does nothing.
+  published, rescheduled or cancelled since) does nothing; one that runs
+  before that time on the site's clock (the zone changed since it was
+  queued) waits until then.
   """
 
   use Oban.Worker, queue: :default, max_attempts: 3
@@ -331,12 +376,20 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease.Worker do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"post_uuid" => uuid, "version" => version, "stamp" => stamp}})
       when is_binary(uuid) and is_integer(version) and is_binary(stamp) do
-    case ScheduledRelease.release(uuid, version, stamp) do
-      {:error, reason} when reason in [:title_required, :post_trashed] -> :ok
-      {:error, reason} -> {:error, reason}
-      _ -> :ok
+    case ScheduledRelease.job_step(uuid, version, stamp) do
+      :gone -> :ok
+      {:wait, seconds} -> {:snooze, seconds}
+      :due -> run(uuid, version, stamp)
     end
   end
 
   def perform(_job), do: :ok
+
+  defp run(uuid, version, stamp) do
+    case ScheduledRelease.release(uuid, version, stamp) do
+      {:error, :title_required} -> :ok
+      {:error, reason} -> {:error, reason}
+      _ -> :ok
+    end
+  end
 end

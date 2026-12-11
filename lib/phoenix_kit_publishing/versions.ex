@@ -153,6 +153,10 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
 
   - `:source_id` - ID of the source (e.g., socket.id) to include in broadcasts,
     allowing receivers to ignore their own messages
+  - `:release_of` - a scheduled release (`ScheduledRelease`): publish only a
+    draft that still carries this `"scheduled_at"` stamp, checked under the
+    publish lock. `{:error, :not_scheduled}` when it carries another (or
+    none), `{:error, :not_a_draft}` when it is no longer a draft.
 
   ## Examples
 
@@ -284,6 +288,7 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
           repo.rollback(:version_not_found)
         end
 
+        release_check!(repo, target_version, Keyword.get(opts, :release_of))
         validate_primary_title!(repo, target_version)
         archive_other_published_versions!(repo, versions, version)
         publish_and_activate!(repo, locked_post, target_version)
@@ -307,6 +312,10 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
         )
 
         :ok
+
+      # A release whose version moved on in between: nothing failed.
+      {:error, :not_scheduled} ->
+        {:error, :not_scheduled}
 
       {:error, reason} ->
         ActivityLog.log_failed_mutation(
@@ -337,6 +346,19 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
   defp lock_post!(repo, post_uuid) do
     from(p in PublishingPost, where: p.uuid == ^post_uuid, lock: "FOR UPDATE")
     |> repo.one()
+  end
+
+  # A scheduled release publishes only the draft that still carries the time
+  # it releases — read here, under the lock the publish holds, so a version
+  # published, archived or rescheduled since the release read it is left alone.
+  defp release_check!(_repo, _version, nil), do: :ok
+
+  defp release_check!(repo, version, stamp) do
+    cond do
+      Map.get(version.data || %{}, "scheduled_at") != stamp -> repo.rollback(:not_scheduled)
+      version.status != Constants.status_draft() -> repo.rollback(:not_a_draft)
+      true -> :ok
+    end
   end
 
   defp archive_other_published_versions!(repo, versions, target_version_number) do
