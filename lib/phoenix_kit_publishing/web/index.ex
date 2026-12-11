@@ -617,7 +617,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                           @endpoint_url
                         ) %>
                     <div
-                      class="@container flex flex-nowrap items-center gap-1.5 mt-auto min-w-0 -mx-1 px-1 overflow-x-clip"
+                      class="@container flex flex-nowrap items-center gap-1.5 mt-auto min-w-0"
                       data-card-actions
                     >
                       <%= if @view_mode == "active" do %>
@@ -665,7 +665,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                           <span
                             class="tooltip inline-flex min-w-0"
                             data-tip={gettext("Nothing published yet")}
-                            title={gettext("Nothing published yet")}
                             tabindex="0"
                             data-public-disabled
                           >

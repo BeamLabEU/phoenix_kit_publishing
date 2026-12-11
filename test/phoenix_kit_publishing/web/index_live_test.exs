@@ -65,7 +65,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
            )
 
     # The reason as a native tooltip too (a disabled button gets no hover).
-    assert has_element?(view, "[data-public-disabled][title='Nothing published yet']")
+    assert has_element?(
+             view,
+             "[data-public-disabled][data-tip='Nothing published yet']:not([title])"
+           )
+
     refute has_element?(view, "a[href$='/#{group["slug"]}']", "Public")
   end
 
@@ -517,7 +521,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
 
       assert has_element?(view, actions <> ".\\@container")
       # Never spills out of the card: the row can shrink and clips sideways.
-      assert has_element?(view, actions <> ".min-w-0.overflow-x-clip")
+      assert has_element?(view, actions <> ".min-w-0:not(.overflow-x-clip)")
 
       for label <- ["Open", "Settings"] do
         button = actions <> " .btn[aria-label='#{label}']"
