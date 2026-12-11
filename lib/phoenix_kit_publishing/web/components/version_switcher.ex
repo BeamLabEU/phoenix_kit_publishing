@@ -25,12 +25,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
   """
 
   alias PhoenixKit.Modules.Publishing.Constants
-  alias PhoenixKit.Utils.Date, as: UtilsDate
+  alias PhoenixKit.Modules.Publishing.SiteSettings
 
   use Phoenix.Component
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
   import PhoenixKitWeb.Components.Core.StatusDot, only: [status_dot: 1]
+  import PhoenixKit.Modules.Publishing.Web.Components.EditorFaces, only: [editor_faces: 1]
 
   @doc """
   Renders a compact inline version switcher.
@@ -45,6 +46,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
   - `phx_target` - Target for the event
   - `class` - Additional CSS classes
   - `size` - Size variant: :xs, :sm, :md (default: :sm)
+  - `faces` - Map of version number => the people editing it (`EditorFaces`),
+    drawn beside that version
+  - `scope` - The viewer's scope, for the faces' pictures
 
   Note: Only ONE version can have status "published" at a time. This is the live version.
   """
@@ -56,6 +60,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
   attr :phx_target, :any, default: nil
   attr :class, :string, default: ""
   attr :size, :atom, default: :sm, values: [:xs, :sm, :md]
+  attr :faces, :map, default: %{}
+  attr :scope, :any, default: nil
 
   def publishing_version_switcher(assigns) do
     # Sort versions in ascending order
@@ -88,6 +94,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
           on_click={@on_click}
           phx_target={@phx_target}
           size={@size}
+          faces={Map.get(@faces, version, [])}
+          scope={@scope}
         />
       <% end %>
     </div>
@@ -102,6 +110,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
   attr :on_click, :string, default: nil
   attr :phx_target, :any, default: nil
   attr :size, :atom, default: :sm
+  attr :faces, :list, default: []
+  attr :scope, :any, default: nil
 
   defp version_item(assigns) do
     ~H"""
@@ -121,6 +131,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
           is_live={@is_live}
           size={@size}
         />
+        <.editor_faces people={@faces} scope={@scope} class="ml-1" />
       </button>
     <% else %>
       <span
@@ -134,6 +145,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
           is_live={@is_live}
           size={@size}
         />
+        <.editor_faces people={@faces} scope={@scope} class="ml-1" />
       </span>
     <% end %>
     """
@@ -249,7 +261,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.VersionSwitcher do
   defp format_version_date(_), do: nil
 
   defp site_date_time(datetime) do
-    UtilsDate.format_datetime_with_user_format(datetime) <>
-      " " <> UtilsDate.format_time_with_user_format(datetime)
+    SiteSettings.format_date_time(datetime)
   end
 end

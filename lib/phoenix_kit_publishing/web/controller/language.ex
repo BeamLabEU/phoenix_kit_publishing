@@ -422,14 +422,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.Language do
   end
 
   @doc """
-  Gets a language's display name.
+  The name to show for a language (`LanguageHelpers.display_name/2`; options
+  as there), or the code upcased when no language has it.
   """
-  @spec get_language_name(String.t()) :: String.t()
-  def get_language_name(code) do
-    case Languages.get_language(code) do
-      %{"name" => name} -> name
-      _ -> String.upcase(code)
-    end
+  @spec get_language_name(String.t(), keyword()) :: String.t()
+  def get_language_name(code, opts \\ []) do
+    LanguageHelpers.display_name(code, opts) || String.upcase(code)
   end
 
   @doc """

@@ -12,6 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
   alias PhoenixKit.Modules.Publishing.Web.Editor.Translation
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
   alias PhoenixKit.Modules.Storage
@@ -33,9 +34,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     lang_info = Publishing.get_language_info(language_code)
     default_language = LanguageHelpers.get_primary_language()
 
-    # Get language names for display
-    current_language_name = if lang_info, do: lang_info.name, else: String.upcase(language_code)
-    default_language_name = get_language_name(default_language)
+    # The two names can show side by side ("Translate from <default> to
+    # <current>"), so each is named alongside the other: an en-GB post on a
+    # site with only en-US enabled reads "English (United Kingdom)" against
+    # "English (United States)", not "English" twice.
+    pair = [language_code, default_language]
+
+    current_language_name =
+      LanguageHelpers.display_name(lang_info, alongside: pair) ||
+        String.upcase(language_code)
+
+    default_language_name = get_language_name(default_language, alongside: pair)
 
     socket
     |> Phoenix.Component.assign(:current_language, language_code)
@@ -52,14 +61,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   end
 
   @doc """
-  Gets the language name for a language code.
+  The name to show for a language code (`LanguageHelpers.display_name/2`;
+  options as there), or the code upcased when no language has it.
   """
-  @spec get_language_name(String.t()) :: String.t()
-  def get_language_name(language_code) do
-    case Publishing.get_language_info(language_code) do
-      %{name: name} -> name
-      _ -> String.upcase(language_code)
-    end
+  @spec get_language_name(String.t(), keyword()) :: String.t()
+  def get_language_name(language_code, opts \\ []) do
+    LanguageHelpers.display_name(language_code, opts) || String.upcase(language_code)
   end
 
   @doc """
@@ -74,7 +81,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
         ""
 
       count <= 3 ->
-        Enum.map_join(language_codes, ", ", &get_language_name/1)
+        Enum.map_join(language_codes, ", ", &get_language_name(&1, alongside: language_codes))
 
       true ->
         "#{count} languages"
@@ -121,7 +128,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
       %{
         code: lang_code,
         display_code: display_code,
-        name: if(lang_info, do: lang_info.name, else: lang_code),
+        name: LanguageHelpers.display_name(lang_info, alongside: all_languages) || lang_code,
         flag: if(lang_info, do: lang_info.flag, else: ""),
         status: status,
         exists: content_exists,
@@ -140,7 +147,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   # ============================================================================
 
   @doc """
-  Builds the public URL for a post.
+  The public address the editor shows for a post (`Publishing.public_post_url/4`:
+  the host's `:public_url` hook, else Publishing's own page while public pages
+  are on), or `nil`: not published, no slug or date yet, or no public page.
+  A path (`/…`) or an absolute URL; `PublicUrl.absolute/2` makes it an href.
   """
   @spec build_public_url(map(), String.t() | nil) :: String.t() | nil
   def build_public_url(post, language) do
@@ -165,7 +175,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
 
   defp build_slug_mode_url(group_slug, post, language) do
     if post.slug do
-      PublishingHTML.build_post_url(group_slug, post, language)
+      Publishing.public_post_url(group_slug, post, language)
     else
       nil
     end
@@ -174,7 +184,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   defp build_timestamp_mode_url(group_slug, post, language) do
     if post.metadata.published_at do
       case DateTime.from_iso8601(post.metadata.published_at) do
-        {:ok, _datetime, _} -> PublishingHTML.build_post_url(group_slug, post, language)
+        {:ok, _datetime, _} -> Publishing.public_post_url(group_slug, post, language)
         _ -> nil
       end
     else
@@ -235,11 +245,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   `@content` reaches Leaf once, on its first render: the surface is
   `phx-update="ignore"`, so assigning a new value afterwards changes nothing
   on screen. A new document reaches the client through `action: :set_content`
-  alone. Every place that swapped the buffer — a language or version switch,
-  a lock takeover, a reload after someone else saved, a spectator sync — used
-  to push a `"set-content"` event instead, which core's MarkdownEditor hook
-  listened for and Leaf never did; so since the move to Leaf each of them
-  left the previous text in the editor until the page was reloaded.
+  alone: a language or version switch, a reload after someone else saved, a
+  kept text put back. (These once pushed a `"set-content"` event, which only
+  core's old MarkdownEditor hook listened for, and left the previous text on
+  screen.)
 
   `mark_saved` follows `has_pending_changes` as it stands when this is
   called, so the two clean-state trackers (`mark_clean/1`) keep agreeing:
@@ -272,6 +281,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     Process.send_after(self(), {:handover_check, ref}, @handover_timeout_ms)
 
     socket
+    # A component form open on the text being replaced holds a ref (or a
+    # bookmark) into it: closed and released.
+    |> ComponentDialog.close()
     |> Phoenix.Component.assign(:content, content)
     |> Phoenix.Component.assign(:awaiting_buffer_ref, ref)
     |> then(fn socket ->
@@ -290,20 +302,30 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   """
   @spec gallery_markup(list()) :: String.t()
   def gallery_markup(file_uuids) when is_list(file_uuids) do
-    lines =
-      file_uuids
-      |> Enum.filter(&is_binary/1)
-      |> Enum.map_join("\n", fn uuid ->
-        safe = String.replace(uuid, ~r/[^0-9a-fA-F-]/, "")
-        ~s(<Image file_uuid="#{safe}" alt="#{alt_from_file(uuid)}"/>)
-      end)
+    ~s(\n<Gallery height="520" radius="420" turns="2">\n#{gallery_images(file_uuids)}\n</Gallery>\n)
+  end
 
-    ~s(\n<Gallery height="520" radius="420" turns="2">\n#{lines}\n</Gallery>\n)
+  @doc "One `<Image>` line per chosen file: a gallery's body."
+  @spec gallery_images(list()) :: String.t()
+  def gallery_images(file_uuids) when is_list(file_uuids) do
+    file_uuids
+    |> Enum.filter(&is_binary/1)
+    |> Enum.map_join("\n", fn uuid ->
+      safe = String.replace(uuid, ~r/[^0-9a-fA-F-]/, "")
+      ~s(<Image file_uuid="#{safe}" alt="#{alt_from_file(uuid)}"/>)
+    end)
   end
 
   @doc """
-  An inline `<Audio>` player for a chosen file. Distinct from the sidebar's
-  "Audio version", which is the whole post read aloud — this one drops a
+  A title for a picked file, from its original name (`"Image"` when it has
+  none), safe inside an attribute.
+  """
+  @spec media_title(String.t()) :: String.t()
+  def media_title(file_uuid) when is_binary(file_uuid), do: alt_from_file(file_uuid)
+
+  @doc """
+  An inline `<Audio>` player for a chosen file. Distinct from the settings
+  drawer's "Audio version", which is the whole post read aloud — this one drops a
   player at the cursor.
   """
   @spec audio_component_markup(String.t()) :: String.t()
@@ -419,8 +441,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   end
 
   def build_virtual_post(group_slug, _mode, primary_language, now) do
-    date = DateTime.to_date(now)
-    time = DateTime.to_time(now)
+    # The post's address is on the site's clock, as `Posts.create_post/2`
+    # stamps it.
+    wall = Constants.to_site_wall(now)
+    date = DateTime.to_date(wall)
+    time = DateTime.to_time(wall)
 
     %{
       group: group_slug,
@@ -479,6 +504,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
           %{metadata: %{featured_image_uuid: file_uuid}},
           "medium"
         )
+    end
+  end
+
+  @doc """
+  The URL the editor's audio preview plays: the post's audio file as the
+  public page serves it (`Web.HTML`'s player), or `nil` while the field holds
+  no file uuid.
+  """
+  @spec audio_preview_url(term()) :: String.t() | nil
+  def audio_preview_url(value) do
+    with uuid when is_binary(uuid) <- sanitize_featured_image_uuid(value),
+         {:ok, uuid} <- Ecto.UUID.cast(uuid) do
+      PhoenixKit.Modules.Storage.URLSigner.signed_url(uuid, "original")
+    else
+      _ -> nil
     end
   end
 

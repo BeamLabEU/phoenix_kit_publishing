@@ -26,10 +26,12 @@ defmodule PhoenixKit.Modules.Publishing do
   alias PhoenixKit.Modules.Languages
   alias PhoenixKit.Modules.Publishing.ActivityLog
   alias PhoenixKit.Modules.Publishing.API
+  alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PermissionBackfill
   alias PhoenixKit.Modules.Publishing.PostAccess.FileGuard
+  alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.SlugHelpers
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
   # ============================================================================
@@ -76,6 +78,18 @@ defmodule PhoenixKit.Modules.Publishing do
           {:ok, %{String.t() => non_neg_integer()}} | {:error, atom()}
   defdelegate category_counts(group_slug, opts \\ []),
     to: PhoenixKit.Modules.Publishing.Web.Controller.Listing
+
+  @doc """
+  The public address the admin links to for a post, or `nil` when it has
+  none: the host's `:public_url` hook when configured, else Publishing's own
+  public path while `publishing_public_enabled` is on. See `PublicUrl`.
+  """
+  defdelegate public_post_url(group_slug, post, language, opts \\ []),
+    to: PublicUrl,
+    as: :post_url
+
+  @doc "The public address of a group's listing, or `nil`; see `public_post_url/4`."
+  defdelegate public_group_url(group_slug, language, opts \\ []), to: PublicUrl, as: :group_url
 
   defdelegate get_language_info(language_code), to: LanguageHelpers
   defdelegate enabled_language_codes(), to: LanguageHelpers
@@ -150,6 +164,7 @@ defmodule PhoenixKit.Modules.Publishing do
   defdelegate group_name(slug), to: Groups
   defdelegate translated_group_name(group, lang), to: Groups
   defdelegate get_group_mode(group_slug), to: Groups
+  defdelegate group_mode_and_name(group_slug), to: Groups
   defdelegate preset_types(), to: Groups
   defdelegate valid_types(), to: Groups
   defdelegate restore_group(slug), to: Groups
@@ -167,6 +182,9 @@ defmodule PhoenixKit.Modules.Publishing do
 
   @doc "The admin dashboard's post figures for a group (counts, last publish, languages)."
   defdelegate group_post_stats(group_slug), to: DBStorage
+
+  @doc "`group_post_stats/1` for several groups at once, keyed by slug."
+  defdelegate groups_post_stats(group_slugs), to: DBStorage
   defdelegate list_raw_posts(group_slug, status \\ nil), to: Posts
   defdelegate create_post(group_slug, opts \\ %{}), to: Posts
 
@@ -841,7 +859,10 @@ defmodule PhoenixKit.Modules.Publishing do
                 %{label: gettext_noop("Pagination Style"), keywords: "pager"},
                 gettext_noop("Posts per page"),
                 gettext_noop("Reading speed (words per minute)"),
-                %{label: gettext_noop("Editing lock timeout (minutes)"), keywords: "lock"},
+                %{
+                  label: gettext_noop("Simultaneous editing"),
+                  keywords: "live collaboration lock"
+                },
                 gettext_noop("Protected posts: days a password or secret link keeps a reader in"),
                 %{
                   label: gettext_noop("Protected posts: a signed-in reader without access sees"),
@@ -868,30 +889,35 @@ defmodule PhoenixKit.Modules.Publishing do
   @impl PhoenixKit.Module
   @spec children() :: [Supervisor.child_spec() | module()]
   def children do
+    # Live editing: a Registry and the DynamicSupervisor the per-document
+    # `Leaf.Collab.Room`s are started under, on demand (`Publishing.Collab`).
     [
-      PhoenixKit.Modules.Publishing.Presence,
-      # Owns the ListingCache regeneration-lock ETS table so it outlives the
-      # transient request processes that would otherwise create (and destroy) it.
-      PhoenixKit.Modules.Publishing.ListingCache.LockTableOwner,
-      # Erases this node's cached listings when another node invalidates a
-      # group — without it, multi-node deploys served stale listings on peer
-      # nodes after a rename/trash/delete until an unrelated local mutation.
-      PhoenixKit.Modules.Publishing.ListingCache.CacheSync,
-      # Owns the per-day visitor table behind publishing_unique_views, swept
-      # once a day; without it the counter counts every open.
-      PhoenixKit.Modules.Publishing.Views.VisitorTable,
-      # The password limiter's fallback counter (PostAccess.LocalLimits): used
-      # while core's rate-limit backend is down, so attempts stay limited.
-      PhoenixKit.Modules.Publishing.PostAccess.LocalLimits,
-      # Per-post render cache (Renderer.render_post_cached/1). Without this the
-      # cache GenServer never starts, so every published view re-renders markdown
-      # and logs a per-request warning. max_size bounds growth — the cache key
-      # folds in a content hash, so each edit mints a new key (FIFO-evicted).
-      Supervisor.child_spec(
-        {PhoenixKit.Cache, name: :publishing_posts, ttl: :timer.hours(24), max_size: 2000},
-        id: :publishing_posts_cache
-      )
-    ]
+      PhoenixKit.Modules.Publishing.Presence
+    ] ++
+      Collab.children() ++
+      [
+        # Owns the ListingCache regeneration-lock ETS table so it outlives the
+        # transient request processes that would otherwise create (and destroy) it.
+        PhoenixKit.Modules.Publishing.ListingCache.LockTableOwner,
+        # Erases this node's cached listings when another node invalidates a
+        # group — without it, multi-node deploys served stale listings on peer
+        # nodes after a rename/trash/delete until an unrelated local mutation.
+        PhoenixKit.Modules.Publishing.ListingCache.CacheSync,
+        # Owns the per-day visitor table behind publishing_unique_views, swept
+        # once a day; without it the counter counts every open.
+        PhoenixKit.Modules.Publishing.Views.VisitorTable,
+        # The password limiter's fallback counter (PostAccess.LocalLimits): used
+        # while core's rate-limit backend is down, so attempts stay limited.
+        PhoenixKit.Modules.Publishing.PostAccess.LocalLimits,
+        # Per-post render cache (Renderer.render_post_cached/1). Without this the
+        # cache GenServer never starts, so every published view re-renders markdown
+        # and logs a per-request warning. max_size bounds growth — the cache key
+        # folds in a content hash, so each edit mints a new key (FIFO-evicted).
+        Supervisor.child_spec(
+          {PhoenixKit.Cache, name: :publishing_posts, ttl: :timer.hours(24), max_size: 2000},
+          id: :publishing_posts_cache
+        )
+      ]
   end
 
   @impl PhoenixKit.Module

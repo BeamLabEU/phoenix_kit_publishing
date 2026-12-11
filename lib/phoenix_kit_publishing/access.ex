@@ -15,6 +15,7 @@ defmodule PhoenixKit.Modules.Publishing.Access do
 
   alias PhoenixKit.Users.Auth.Scope
 
+  @base "publishing"
   @manage "publishing.manage"
   @settings "publishing.settings"
 
@@ -29,6 +30,15 @@ defmodule PhoenixKit.Modules.Publishing.Access do
   @doc "True when the scope may create, edit, trash, restore or delete groups."
   @spec can_manage_groups?(term()) :: boolean()
   def can_manage_groups?(scope), do: Scope.can?(scope, @manage)
+
+  @doc """
+  True when the scope holds the base key, which covers writing posts. Core's
+  admin session already gates every Publishing page on it; an event that
+  changes a post from a list checks it again, so a crafted event from a
+  page that outlived a revoked key changes nothing.
+  """
+  @spec can_edit_posts?(term()) :: boolean()
+  def can_edit_posts?(scope), do: Scope.can?(scope, @base)
 
   @doc "True when the scope may open and change the settings page."
   @spec can_change_settings?(term()) :: boolean()

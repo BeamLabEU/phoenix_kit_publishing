@@ -109,13 +109,13 @@ defmodule PhoenixKit.Modules.Publishing.Views.VisitorTable do
       ])
     end
 
-    sweep()
+    sweep(oldest_kept())
     {:ok, schedule_sweep(%{})}
   end
 
   @impl true
   def handle_info(:sweep, state) do
-    sweep()
+    sweep(oldest_kept())
     {:noreply, schedule_sweep(state)}
   end
 
@@ -132,6 +132,9 @@ defmodule PhoenixKit.Modules.Publishing.Views.VisitorTable do
     tomorrow = now |> DateTime.to_date() |> Date.add(1)
     DateTime.diff(DateTime.new!(tomorrow, ~T[00:00:00], "Etc/UTC"), now, :millisecond)
   end
+
+  # The site's day can still be yesterday's UTC date after UTC midnight.
+  defp oldest_kept, do: Date.utc_today() |> Date.add(-1) |> Date.to_iso8601()
 
   defp today, do: Date.to_iso8601(Date.utc_today())
 end

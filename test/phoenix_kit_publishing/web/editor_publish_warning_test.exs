@@ -1,6 +1,7 @@
 defmodule PhoenixKit.Modules.Publishing.Web.EditorPublishWarningTest do
   @moduledoc """
-  The warning that saving will take the live version down.
+  The warning that publishing will take the live version down — in the
+  publish dialog (`Editor.Status`) since the status left the settings.
 
   It fired whenever the status select read "published" and the post had more
   than one version, and claimed every other version was about to be archived.
@@ -19,7 +20,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorPublishWarningTest do
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
 
-  @warning "which is live now"
+  @warning "This replaces the version that is live now"
 
   setup do
     slug = "publishwarn-#{System.unique_integer([:positive])}"
@@ -37,13 +38,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorPublishWarningTest do
     {view, html}
   end
 
-  # The warning is about what SAVING would do, so it only appears once the
-  # status select actually reads "published".
+  # The warning is about what publishing would do, so it is in the dialog
+  # Publish… opens.
   defp choose_published(view) do
-    render_change(view, "update_meta", %{
-      "status" => "published",
-      "_target" => ["status"]
-    })
+    render_click(view, "status_action", %{"action" => "publish"})
   end
 
   test "no warning while editing the version that is already live", ctx do
@@ -75,12 +73,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorPublishWarningTest do
     warning =
       html
       |> LazyHTML.from_fragment()
-      |> LazyHTML.query("p.text-warning")
+      |> LazyHTML.query("[data-check=archives-live]")
       |> LazyHTML.text()
 
     assert warning =~ @warning
-    assert warning =~ "archive v1"
+    # The live one is linked; no count, no number.
+    assert html =~ ~r/data-check="archives-live".*href="[^"]*v=1/s
     refute warning =~ "the other"
+    refute warning =~ ~r/\bv\d/
   end
 
   test "no warning when nothing is published yet", ctx do

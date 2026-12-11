@@ -10,12 +10,15 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   Content rows hold per-language title + body + url_slug.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   require Logger
 
   alias PhoenixKit.Modules.Languages.DialectMapper
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.ActivityLog
   alias PhoenixKit.Modules.Publishing.Categories
+  alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.Constants
 
   @status_published Constants.status_published()
@@ -28,6 +31,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.PostAccess
+  alias PhoenixKit.Modules.Publishing.Posts.LiveStash
+  alias PhoenixKit.Modules.Publishing.PublishingPost
   alias PhoenixKit.Modules.Publishing.PublishingVersion
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
@@ -610,21 +615,12 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
       db_post ->
         db_post = StaleFixer.fix_stale_post(db_post)
-        group_slug = db_post.group.slug
         resolved_language = resolve_language_to_dialect(language)
         version_number = if version, do: normalize_version_number(version), else: nil
 
-        if db_post.post_date && db_post.post_time do
-          DBStorage.read_post_by_datetime(
-            group_slug,
-            db_post.post_date,
-            db_post.post_time,
-            resolved_language,
-            version_number
-          )
-        else
-          DBStorage.read_post(group_slug, db_post.slug, resolved_language, version_number)
-        end
+        # The fixer answers the row as it stands after any repair (group
+        # preloaded); reading the post again by slug or date found the same row.
+        DBStorage.read_loaded_post(db_post, resolved_language, version_number)
     end
   rescue
     e in [Ecto.QueryError, DBConnection.ConnectionError] ->
@@ -700,12 +696,16 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
     locked_check = Shared.get_option(opts_map, :locked_check)
 
-    result = update_post_in_db(group_slug, post, params, audit_meta, locked_check)
+    result =
+      write_through_live_room(post, params, fn ->
+        update_post_in_db(group_slug, post, params, audit_meta, locked_check)
+      end)
 
     case result do
       {:ok, updated_post} ->
         ListingCache.regenerate(group_slug)
         if sitemap_changed?(post, updated_post), do: SitemapRefresh.request()
+        notify_moved_live_room(updated_post, post, params)
 
         unless Map.get(opts_map, :skip_broadcast, false) do
           PublishingPubSub.broadcast_post_updated(group_slug, updated_post)
@@ -740,6 +740,249 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     end
 
     maybe_publish_after_save(result, group_slug, post, params, opts_map, audit_meta)
+  end
+
+  @doc """
+  Writes the body of one language of one version, and nothing else — the
+  live-editing store's flush (`Publishing.Collab.Store`).
+
+  Only the `content` column moves (with `updated_at`), plus what is derived
+  from the body: the version's tags, the group listing and the
+  `:post_updated` broadcast. Title, slug and every other field stay as the row
+  has them; they are saved field by field by the editor.
+
+  `expected` is what the writer saw: `nil` skips the check, a string is the
+  body it last read, and a list holds the digests (`Collab.Store.digest/1`)
+  of every text the room has held since it last agreed with the row. When
+  the row holds something else — an AI translation, the machine API or an
+  import replaced it without the room seeing it — the answer is
+  `{:error, :conflict}` and the body is not written, so live editing never
+  overwrites a body it did not see. The refused text is kept on the row as
+  a recoverable copy instead (`live_stash/3`), so it is never lost, even
+  when the room stops right after. A row that already holds `document`
+  answers `:ok`.
+
+  Options: `:run` — the writer's run (`Collab.Store`): a refused write
+  replaces the kept copy the same run made, and starts a new one otherwise.
+  """
+  @spec write_live_body(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t() | [binary()] | nil,
+          keyword()
+        ) ::
+          :ok | {:error, :conflict | :not_found | term()}
+  def write_live_body(post_uuid, version_number, language, document, expected, opts \\ [])
+      when is_binary(post_uuid) and is_binary(language) and is_binary(document) do
+    repo = PhoenixKit.RepoHelper.repo()
+    run = Keyword.get(opts, :run)
+
+    repo
+    |> write_live_body_tx(post_uuid, version_number, language, document, {expected, run})
+    |> after_live_body_write(post_uuid, version_number, language)
+  rescue
+    e ->
+      if db_exception?(e) do
+        Logger.warning("[Publishing] write_live_body DB error: #{inspect(e)}")
+        {:error, :db_update_failed}
+      else
+        reraise(e, __STACKTRACE__)
+      end
+  end
+
+  defp write_live_body_tx(repo, post_uuid, version_number, language, document, {expected, run}) do
+    repo.transaction(fn ->
+      # The same lock every save and publish takes, so the tags merge below
+      # cannot race a field save's version.data write.
+      locked = DBStorage.lock_post_row!(repo, post_uuid)
+      version = locked && DBStorage.get_version(post_uuid, version_number)
+      row = version && DBStorage.lock_content_row!(repo, version.uuid, language)
+
+      cond do
+        is_nil(row) ->
+          repo.rollback(:not_found)
+
+        row.content == document ->
+          {:unchanged, LiveStash.settle_live_stash(repo, row, document)}
+
+        not seen_by_writer?(row.content || "", expected) ->
+          {:conflict, LiveStash.stash_live_body(repo, row, document, run, true)}
+
+        true ->
+          {:written, group_slug} = write_live_body_row(repo, row, version, document)
+          {{:written, group_slug}, LiveStash.settle_live_stash(repo, row, document)}
+      end
+    end)
+  end
+
+  defp seen_by_writer?(_stored, nil), do: true
+  defp seen_by_writer?(stored, expected) when is_binary(expected), do: stored == expected
+
+  defp seen_by_writer?(stored, digests) when is_list(digests),
+    do: Collab.Store.digest(stored) in digests
+
+  defp after_live_body_write(result, post_uuid, version_number, language) do
+    LiveStash.log_evicted(
+      Collab.document_id(post_uuid, version_number, language),
+      match?({:ok, _}, result)
+    )
+
+    case result do
+      {:ok, {outcome, stash_changed?}} ->
+        if stash_changed?,
+          do: Collab.live_stash_changed(Collab.document_id(post_uuid, version_number, language))
+
+        live_body_outcome(outcome, post_uuid)
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp live_body_outcome(:unchanged, _post_uuid), do: :ok
+  defp live_body_outcome(:conflict, _post_uuid), do: {:error, :conflict}
+
+  defp live_body_outcome({:written, group_slug}, post_uuid) when is_binary(group_slug) do
+    ListingCache.regenerate(group_slug)
+    PublishingPubSub.broadcast_post_updated(group_slug, %{uuid: post_uuid})
+    :ok
+  end
+
+  defp live_body_outcome({:written, _no_group}, _post_uuid), do: :ok
+
+  defp write_live_body_row(repo, row, version, document) do
+    with {:ok, _} <- DBStorage.update_content(row, %{content: document}),
+         :ok <- refresh_version_tags(version) do
+      group_slug =
+        case DBStorage.get_post_by_uuid(version.post_uuid, [:group]) do
+          %{group: %{slug: slug}} -> slug
+          _ -> nil
+        end
+
+      {:written, group_slug}
+    else
+      {:error, reason} -> repo.rollback(reason)
+    end
+  end
+
+  @doc """
+  Records that `actor_uuid` edited the body of one language of a post live:
+  the post's `updated_by_uuid` (what the post list's "last edited by"
+  reads) and, unless `log_activity: false`, a `publishing.post.updated`
+  activity entry (`via: "live_editing"`). Called by the editor of each
+  person whose typing a room's write carried; the write itself
+  (`write_live_body/5`) runs in the room, which does not know who typed
+  what.
+
+  Coalesced, since a room writes after every pause in the typing: the post
+  row is touched only when the editor changes or its last touch is a
+  minute old, and the editor logs at most one entry per person and
+  document every ten minutes (`Web.Editor.Collaborative`).
+  """
+  @spec record_live_body_edit(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          keyword() | map()
+        ) :: :ok
+  def record_live_body_edit(post_uuid, version_number, language, actor_uuid, opts \\ [])
+      when is_binary(post_uuid) do
+    if is_binary(actor_uuid) do
+      repo = PhoenixKit.RepoHelper.repo()
+      now = UtilsDate.utc_now()
+      stale = DateTime.add(now, -60, :second)
+
+      from(p in PublishingPost,
+        where: p.uuid == ^post_uuid,
+        where:
+          is_nil(p.updated_by_uuid) or p.updated_by_uuid != ^actor_uuid or
+            p.updated_at < ^stale
+      )
+      |> repo.update_all(set: [updated_by_uuid: actor_uuid, updated_at: now])
+    end
+
+    if Map.get(Map.new(opts), :log_activity, true) != false do
+      ActivityLog.log_manual(
+        "publishing.post.updated",
+        actor_uuid,
+        "publishing_post",
+        post_uuid,
+        %{"language" => language, "version" => version_number, "via" => "live_editing"},
+        opts
+      )
+    end
+
+    :ok
+  rescue
+    e ->
+      Logger.warning("[Publishing] record_live_body_edit failed: #{Exception.message(e)}")
+      :ok
+  end
+
+  # The recoverable copies of live text the row refused live in
+  # `Posts.LiveStash`; the public calls stay here.
+  defdelegate live_stash(post_uuid, version_number, language), to: __MODULE__.LiveStash
+
+  defdelegate discard_live_stash(post_uuid, version_number, language, index, content),
+    to: __MODULE__.LiveStash
+
+  defdelegate keep_live_text(post_uuid, version_number, language, text, opts \\ []),
+    to: __MODULE__.LiveStash
+
+  defdelegate clear_live_conflict(post_uuid, version_number, language),
+    to: __MODULE__.LiveStash
+
+  defdelegate settle_live_copy(post_uuid, version_number, language, text),
+    to: __MODULE__.LiveStash
+
+  # Tags are the body's hashtags (see `resolve_tags/2`): a body write
+  # re-derives them across every language of the version.
+  defp refresh_version_tags(version) do
+    version = DBStorage.get_version_by_uuid(version.uuid) || version
+    tags = resolve_tags(version, %{"content" => ""})
+
+    if tags == data_of(version)["tags"] do
+      :ok
+    else
+      case DBStorage.update_version(version, %{data: Map.put(data_of(version), "tags", tags)}) do
+        {:ok, _} -> :ok
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  # A body is committed and handed to the document's open live room under
+  # the document's lock (`Collab.write_body/5`).
+  defp write_through_live_room(post, %{"content" => content}, write) when is_binary(content),
+    do: Collab.write_body(post[:uuid], post[:version] || 1, post[:language], content, write)
+
+  defp write_through_live_room(_post, _params, write), do: write.()
+
+  # A save whose body landed in another document than the post map named
+  # (the write resolved another version or language) was not handed to that
+  # document's room under the lock; it is told now (`Collab.replace_body/4`).
+  defp notify_moved_live_room(updated_post, post, %{"content" => content})
+       when is_binary(content) do
+    case live_document(updated_post, post) do
+      {uuid, version, language} = target when is_binary(uuid) and is_binary(language) ->
+        if target != live_document(%{}, post),
+          do: Collab.replace_body(uuid, version, language, content)
+
+      _ ->
+        :ok
+    end
+
+    :ok
+  end
+
+  defp notify_moved_live_room(_updated_post, _post, _params), do: :ok
+
+  defp live_document(updated_post, post) do
+    {updated_post[:uuid] || post[:uuid], updated_post[:version] || post[:version] || 1,
+     updated_post[:language] || post[:language]}
   end
 
   # A save that moved or hid a public URL: the post's slug (shared by every
@@ -994,7 +1237,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   defp db_content_to_post_map(content) do
     version = content.version
     post = version.post
-    version_data = version.data || %{}
+    version_data = data_of(version)
 
     %{
       # The post's identity, so the old-slug 301 can be refused for a
@@ -1486,7 +1729,11 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         # the post to its new address. The UI reported a failed save while the
         # old URL had already stopped working, and the redirect that would have
         # covered it is recorded by the part that rolled back.
-        desired_slug = Map.get(params, "slug") || post[:slug] || db_post.slug
+        # Absent means "leave it": the stored slug, never the caller's copy of
+        # the post. An editor's map can predate a colleague's rename, and
+        # falling back to it renamed the post back on a save that never
+        # touched the slug.
+        desired_slug = Map.get(params, "slug") || db_post.slug
 
         do_update_post_in_db(
           db_post,
@@ -1595,7 +1842,10 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     if version do
       language = post[:language] || LanguageHelpers.get_primary_language()
       post_metadata = post[:metadata] || %{}
-      content = Map.get(params, "content", post[:content] || "")
+      # nil = the save carries no body: the row keeps the one it has
+      # (`upsert_post_content/6`). Live editing writes the body through its
+      # room, so a field save must not write the editor's copy over it.
+      content = Map.get(params, "content")
       new_title = resolve_post_title(params, post, content)
       new_status = Map.get(params, "status", post_metadata[:status] || "draft")
 
@@ -1753,10 +2003,18 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
   # Writes title + content + language + url_slug to the content row.
   # Content rows no longer carry status or featured_image_uuid — those live on the version.
+  # A save without "content" or "title" leaves that column as the row has it:
+  # partial saves (a status change from the listing, a field save from the
+  # editor, the machine API's metadata tools) must not write a stale copy of
+  # the body or title back over a newer one. A row that does not exist yet
+  # takes the caller's post as before.
   defp upsert_post_content(version, language, new_title, content, params, post) do
     existing_content = DBStorage.get_content(version.uuid, language)
     existing_url_slug = if existing_content, do: existing_content.url_slug
     existing_data = if existing_content, do: existing_content.data || %{}, else: %{}
+
+    content = kept_body(content, existing_content, post)
+    new_title = kept_title(new_title, existing_content, params)
 
     resolved_url_slug =
       case Map.fetch(params, "url_slug") do
@@ -1790,10 +2048,20 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     end
   end
 
+  defp kept_body(content, _existing, _post) when is_binary(content), do: content
+  defp kept_body(nil, %{content: content}, _post), do: content || ""
+  defp kept_body(nil, nil, post), do: post[:content] || ""
+
+  defp kept_title(new_title, nil, _params), do: new_title
+
+  defp kept_title(new_title, existing, params) do
+    if Map.has_key?(params, "title"), do: new_title, else: existing.title || new_title
+  end
+
   # `_stale_fixer` is the merge-conflict recovery stash (StaleFixer's
   # discarded-body snapshots) — without it in the whitelist, the first edit
   # after a heal wiped the only copy of the discarded text.
-  @content_only_data_keys ~w(previous_url_slugs updated_by_uuid custom_css og _stale_fixer)
+  @content_only_data_keys ~w(previous_url_slugs updated_by_uuid custom_css og _stale_fixer _live_stash)
   @og_override_form_keys ~w(og_title og_description og_image_uuid)
   @legacy_promotable_keys ~w(description featured_image_uuid seo_title excerpt)
 
@@ -1875,7 +2143,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   defp collect_legacy_content_promotions(version, language) do
     existing_content = DBStorage.get_content(version.uuid, language)
     content_data = (existing_content && existing_content.data) || %{}
-    version_data = version.data || %{}
+    version_data = data_of(version)
 
     Enum.reduce(@legacy_promotable_keys, %{}, fn key, acc ->
       maybe_promote_key(acc, key, content_data, version_data)
@@ -1922,17 +2190,15 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   """
   @spec update_version_defaults(struct(), map(), map(), map()) :: :ok | {:error, term()}
   def update_version_defaults(version, params, post, legacy_promotions \\ %{}) do
-    existing_data = version.data || %{}
-    post_metadata = post[:metadata] || %{}
+    existing_data = data_of(version)
 
     new_data =
       existing_data
       |> Map.merge(legacy_promotions)
       |> maybe_put_version_field("featured_image_uuid", Map.get(params, "featured_image_uuid"))
-      |> maybe_put_version_field(
-        "description",
-        Map.get(params, "description", post_metadata[:description])
-      )
+      # Absent: left alone, like the title and the body (`kept_title/3`) — the
+      # caller's post map can predate somebody else's change of it.
+      |> maybe_put_version_field("description", Map.get(params, "description"))
       |> maybe_put_version_field("seo_title", Map.get(params, "seo_title"))
       |> maybe_put_version_field("tags", resolve_tags(version, params))
       |> maybe_put_version_field("category_uuids", resolve_category_uuids(params, post[:group]))
@@ -2111,22 +2377,18 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
   defp demotes_live_version?(_version, _status), do: false
 
+  # The version's `published_at` is an instant. The editor and the API send
+  # the site's wall clock (`"2026-12-11T19:00"`, the time their inputs are
+  # labelled with), read here in the site's zone; a stamp with an offset is
+  # the instant it names. Writing the wall clock as if it were UTC put every
+  # hand-set date `offset` hours off in the feed, the API and the admin lists.
   defp parse_published_at_from_params(params) do
     case Map.get(params, "published_at") do
-      nil ->
-        nil
-
-      "" ->
-        nil
-
-      dt_string when is_binary(dt_string) ->
-        case DateTime.from_iso8601(dt_string) do
-          {:ok, dt, _} -> dt
-          _ -> nil
-        end
-
-      dt ->
-        dt
+      nil -> nil
+      "" -> nil
+      stamp when is_binary(stamp) -> Constants.parse_wall_stamp(stamp)
+      %DateTime{} = dt -> dt
+      _ -> nil
     end
   end
 
@@ -2156,7 +2418,9 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       nil ->
         attrs
 
-      %DateTime{} = dt ->
+      %DateTime{} = instant ->
+        # The post's date and time are its address on the site's clock.
+        dt = Constants.to_site_wall(instant)
         new_date = DateTime.to_date(dt)
         new_time = %Time{hour: dt.hour, minute: dt.minute, second: 0, microsecond: {0, 0}}
 
@@ -2176,4 +2440,9 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # This prevents dropping the post slug when it matches the group slug
   defp drop_group_prefix([group_slug | rest], group_slug) when rest != [], do: rest
   defp drop_group_prefix(list, _), do: list
+
+  # A content or version row's `data` map. The schema defaults it to `%{}`,
+  # but a row written before that default (or by hand) can hold NULL.
+  defp data_of(%{data: %{} = data}), do: data
+  defp data_of(_row), do: %{}
 end

@@ -75,6 +75,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       assert html =~ "<form"
     end
 
+    # The settings drawer draws every section alike: flat accordions under
+    # one rule each (Social and Access were bordered cards).
+    test "the settings drawer's sections share one style", %{conn: conn, group: group} do
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Side"})
+
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope())
+        |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
+
+      for id <- ~w(og-overrides settings-access settings-url) do
+        assert has_element?(view, "##{id}.\\!border-0.\\!shadow-none summary.font-semibold")
+      end
+
+      # The panel's own heading is for screen readers: the section names it.
+      assert has_element?(view, "#settings-access [data-access-panel] h3.sr-only")
+      refute has_element?(view, "[data-access-panel].card")
+    end
+
     test "/:group/:post_uuid/edit loads an existing post", %{conn: conn, group: group} do
       {:ok, post} = Posts.create_post(group["slug"], %{title: "Editor Subject"})
 
@@ -110,6 +129,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       %{post: post}
     end
 
+    # Live editing off: a body edit reaches the LiveView itself (a live
+    # document's goes to its room — see editor_collab_test.exs).
+    @tag live_editing: false
     test "body edits from the Leaf editor reach the LiveView", %{
       conn: conn,
       group: group,
@@ -164,35 +186,40 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       assert :sys.get_state(view.pid).socket.assigns.autosave_timer
     end
 
-    test "typing body text refreshes the collaborative lock's activity clock", %{
+    test "media ids are picked, never typed: hidden fields carry them", %{
       conn: conn,
       group: group,
       post: post
     } do
-      {:ok, view, _} =
+      {:ok, view, _html} =
         conn
         |> put_test_scope(fake_scope())
         |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
 
-      before = assigns_of(view)[:last_activity_at]
+      # The old "Advanced: Manual Media ID" accordion and the audio text box
+      # are gone; a uuid at hand goes in through the picker's ⋮ menu.
+      refute has_element?(view, "#featured-image-advanced")
+      refute has_element?(view, "#post-audio-input")
+      refute has_element?(view, ~s(input[type="text"][name="featured_image_uuid"]))
+      refute has_element?(view, ~s(input[type="text"][name="audio_uuid"]))
 
-      # The editor reports body edits as a process message, not a phx event.
-      # That handler used to skip touch_activity entirely, so a writer working
-      # only in the body never refreshed the lock: it lapsed mid-session, the
-      # handler then dropped every keystroke, and Save persisted the stale
-      # pre-lapse buffer.
-      send(
-        view.pid,
-        {:leaf_changed, %{editor_id: "content-editor", markdown: "Fresh prose.", html: ""}}
-      )
+      assert has_element?(
+               view,
+               ~s(#publishing-settings input[type="hidden"][name="featured_image_uuid"])
+             )
 
-      _ = render(view)
+      refute has_element?(view, "#post-audio-preview")
 
-      # last_activity_at is System.monotonic_time(:second) — an integer.
-      after_typing = assigns_of(view)[:last_activity_at]
-      assert is_integer(after_typing)
-      assert before == nil or after_typing >= before
-      assert assigns_of(view)[:content] == "Fresh prose."
+      uuid = "019fbc11-2222-7333-8444-555566667777"
+      render_change(view, "update_meta", %{"audio_uuid" => uuid, "_target" => ["audio_uuid"]})
+
+      assert has_element?(
+               view,
+               ~s(#publishing-settings input[type="hidden"][name="audio_uuid"][value="#{uuid}"])
+             )
+
+      # The player shows which file is set, in place of its uuid.
+      assert view |> element("#post-audio-preview") |> render() =~ uuid
     end
 
     test "a blank title says autosave is blocked instead of a bare 'Unsaved changes'", %{
@@ -429,7 +456,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
                %{"package" => "billing", "version" => "0.33.0"}
     end
 
-    test "warns before a save takes the live version down", %{
+    test "the publish dialog warns that the live version will be archived", %{
       conn: conn,
       group: group,
       post: post
@@ -442,13 +469,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
         |> put_test_scope(fake_scope())
         |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit?v=2")
 
-      # A <select> can't carry a data-confirm, so the consequence has to be
-      # stated before the writer saves.
-      html =
-        render_change(view, "update_meta", %{"status" => "published", "_target" => ["status"]})
+      # The consequence is stated in the dialog, before anything is saved.
+      html = render_click(view, "status_action", %{"action" => "publish"})
 
-      assert html =~ "which is live now"
-      assert html =~ "archive v1"
+      assert html =~ "This replaces the version that is live now, which is then archived."
     end
 
     test "no publish warning when there is nothing live to take down", %{
@@ -466,10 +490,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
         |> put_test_scope(fake_scope())
         |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
 
-      html =
-        render_change(view, "update_meta", %{"status" => "published", "_target" => ["status"]})
+      html = render_click(view, "status_action", %{"action" => "publish"})
 
-      refute html =~ "which is live now"
+      refute html =~ "This replaces the version that is live now"
     end
 
     test "keeps the slug-truncation warning while the title stays over the URL cap",
@@ -617,6 +640,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       assert is_binary(html)
     end
 
+    @tag live_editing: false
     test "save event persists changes through the Persistence submodule",
          %{conn: conn, group: group, post: post} do
       # The save stamps updated_by_uuid, so the scope's user must actually
@@ -891,6 +915,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorLiveTest do
       send(view.pid, {:leaf_insert_request, %{type: :video}})
       send(view.pid, {:leaf_insert_request, %{type: :image}})
       assert is_binary(render(view))
+    end
+
+    test "the image button asks for the media library, not Leaf's URL dialog",
+         %{conn: conn, group: group, post: post} do
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope())
+        |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/edit")
+
+      # Leaf's main image button sends `insert_request` (→ the media
+      # library) only when an upload handler is set; without one it opens
+      # its own by-URL dialog.
+      assert render(view) =~ ~s(data-has-upload="true")
+      send(view.pid, {:leaf_insert_request, %{type: :image}})
+      assert render(view) =~ "media"
     end
 
     test "an unknown insert type is ignored",

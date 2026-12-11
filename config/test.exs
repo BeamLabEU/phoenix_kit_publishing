@@ -40,6 +40,14 @@ config :phoenix_kit_publishing, PhoenixKitPublishing.Test.DispatchEndpoint,
   render_errors: [formats: [html: PhoenixKitPublishing.Test.Layouts]],
   live_view: [signing_salt: "publishing-dispatch-live-view-salt-123456"]
 
+# Live-editing rooms write only when a test asks (`Collab.flush/1`, Save, a
+# room stopping): a timer write racing a test's own steps made the conflict
+# tests flaky. Rooms nobody is in stop quickly.
+config :phoenix_kit_publishing, :live_editing,
+  flush_after: 60_000,
+  flush_at_most_every: 60_000,
+  idle_after: 300
+
 config :phoenix, :json_library, Jason
 
 config :logger, level: :warning

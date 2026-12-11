@@ -131,12 +131,50 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
   @dirty_flag {__MODULE__, :listing_cache_dirty}
 
   def fix_stale_post(%PublishingPost{} = post) do
+    # Pre-fetch all versions and contents once to avoid redundant queries
+    fix_with_context(post, build_post_context(post), true)
+  end
+
+  @doc """
+  `fix_stale_post/1` over many posts — the admin listing's sweep of a whole
+  group. The versions and contents are read for a chunk of posts at a time
+  (two queries per 100 posts instead of two per post), and nothing is
+  read back afterwards: the sweep wants the repairs, not the posts.
+  """
+  @sweep_chunk 100
+
+  @spec sweep_posts([PublishingPost.t()]) :: :ok
+  def sweep_posts(posts) when is_list(posts) do
+    posts
+    |> Enum.chunk_every(@sweep_chunk)
+    |> Enum.each(fn chunk ->
+      versions_by_post = chunk |> Enum.map(& &1.uuid) |> DBStorage.batch_load_versions()
+
+      contents_by_version =
+        versions_by_post
+        |> Map.values()
+        |> List.flatten()
+        |> Enum.map(& &1.uuid)
+        |> DBStorage.batch_load_contents()
+
+      Enum.each(chunk, fn post ->
+        versions = Map.get(versions_by_post, post.uuid, [])
+
+        ctx = %{
+          versions: versions,
+          contents_by_version: Map.take(contents_by_version, Enum.map(versions, & &1.uuid))
+        }
+
+        fix_with_context(post, ctx, false)
+      end)
+    end)
+  end
+
+  defp fix_with_context(post, ctx, read_back?) do
     Process.put(@dirty_flag, false)
 
     try do
-      # Pre-fetch all versions and contents once to avoid redundant queries
-      ctx = build_post_context(post)
-      result = do_fix_stale_post(post, ctx)
+      result = do_fix_stale_post(post, ctx, read_back?)
 
       if Process.get(@dirty_flag) == true, do: invalidate_group_listing(result)
 
@@ -208,14 +246,13 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
     %{versions: versions, contents_by_version: contents_by_version}
   end
 
-  defp do_fix_stale_post(post, ctx) do
+  defp do_fix_stale_post(post, ctx, read_back?) do
     # Trash (soft-delete) empty posts (no content + no featured image in any
     # version) — abandoned drafts. Skip recently created posts so the editor has
     # time to autosave, and skip already-trashed posts so a restore isn't fought
     # in a tight loop. Trash (not hard-delete) keeps it recoverable and logged.
     if empty_post?(ctx) and past_grace_period?(post) and is_nil(post.trashed_at) do
       trash_empty_post(post)
-      post
     else
       post = apply_stale_fix(post, build_post_fixes(post, ctx), &DBStorage.update_post/2)
 
@@ -236,18 +273,20 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
         Enum.each(contents, &fix_stale_content/1)
       end
 
-      DBStorage.get_post_by_uuid(post.uuid, [:group]) || post
+      if read_back?, do: DBStorage.get_post_by_uuid(post.uuid, [:group]) || post, else: post
     end
   end
 
   # `fix_stale_post/1` runs on the read path, so two concurrent requests can both
   # decide to trash the same empty post — the loser hits Ecto.StaleEntryError.
   # A read must never 500 over that benign race; the post is trashed either way.
+  #
+  # Answers the post as it now stands — trashed when the write went through —
+  # so a reader of the result (`Posts.read_post_by_uuid/3`) sees it trashed.
   defp trash_empty_post(post) do
-    Logger.info("[Publishing] Trashing empty post #{post.uuid} (no content in any version)")
-
-    case DBStorage.update_post(post, %{trashed_at: DateTime.utc_now()}) do
-      {:ok, _} ->
+    case trash_if_still_empty(post) do
+      {:ok, %DateTime{} = trashed_at} ->
+        Logger.info("[Publishing] Trashed empty post #{post.uuid} (no content in any version)")
         mark_listing_dirty()
 
         # Self-healing, not a person's action: AGENTS.md lists it as `auto`.
@@ -259,14 +298,37 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
           metadata: %{"reason" => "empty_post", "group_uuid" => post.group_uuid}
         })
 
-      {:error, _reason} ->
-        :ok
+        %{post | trashed_at: trashed_at}
+
+      _kept ->
+        post
     end
   rescue
     Ecto.StaleEntryError ->
       Logger.debug("[Publishing] Empty post #{post.uuid} already removed by a concurrent request")
 
-      :ok
+      post
+  end
+
+  # The emptiness the caller decided on may be stale: the listing's sweep
+  # reads a hundred posts' versions and contents before fixing any of them,
+  # and an autosave can land in between. So the decision is taken again on
+  # the post row locked (`lock_post_row!/2`, the lock every content save
+  # takes) with its versions and contents read under it; a post that has
+  # gained content, or was trashed meanwhile, is left alone.
+  defp trash_if_still_empty(post) do
+    repo = RepoHelper.repo()
+
+    repo.transaction(fn ->
+      with %PublishingPost{trashed_at: nil} = locked <- DBStorage.lock_post_row!(repo, post.uuid),
+           true <- empty_post?(build_post_context(locked)),
+           {:ok, trashed} <- DBStorage.update_post(locked, %{trashed_at: DateTime.utc_now()}) do
+        trashed.trashed_at
+      else
+        {:error, reason} -> repo.rollback(reason)
+        _still_in_use -> :kept
+      end
+    end)
   end
 
   defp empty_post?(ctx) do

@@ -20,7 +20,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
   alias PhoenixKit.Modules.Publishing.PublishingCategory
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
-  alias PhoenixKit.Settings
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKit.Utils.Tree
   alias PhoenixKitWeb.Components.TreePicker
@@ -35,7 +35,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
 
         {:ok,
          socket
-         |> assign(:project_title, Settings.get_project_title())
+         |> assign(:project_title, SiteSettings.project_title())
          |> assign(:page_title, gettext("Categories"))
          |> assign(:page_subtitle, group["name"])
          |> assign(:page_section, gettext("Publishing"))
@@ -239,7 +239,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
       {:ok, 0} ->
         {:noreply,
          socket
-         |> put_flash(:info, gettext("Order unchanged — use “Move to…” to change a parent."))
+         |> put_flash(:warning, gettext("Order unchanged — use “Move to…” to change a parent."))
          |> reload_tree()}
 
       {:ok, _changed} ->
@@ -506,6 +506,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
 
   defp parent_error_message(_), do: gettext("Couldn't save this category.")
 
+  # The tree's indent as a class (literal, so Tailwind sees each one) rather
+  # than an inline `style`; deeper levels share the last step.
+  defp depth_indent(0), do: nil
+  defp depth_indent(1), do: "pl-5"
+  defp depth_indent(2), do: "pl-10"
+  defp depth_indent(3), do: "pl-15"
+  defp depth_indent(_), do: "pl-20"
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -550,27 +558,39 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
                 event="reorder_categories"
                 enabled={length(@tree) > 1}
               >
-                <.sortable_row :for={{category, depth} <- @tree} item_id={category.uuid}>
+                <%!-- A right-click on the row opens its ⋮ menu at the pointer,
+                  as on the kit's other lists. --%>
+                <.sortable_row
+                  :for={{category, depth} <- @tree}
+                  item_id={category.uuid}
+                  data-row-menu-context
+                >
                   <%= if Map.get(@sibling_counts, category.parent_uuid, 0) > 1 do %>
                     <.drag_handle_cell title={gettext("Drag to reorder (among siblings)")} />
                   <% else %>
                     <td class="w-8"></td>
                   <% end %>
                   <.table_default_cell>
-                    <div
-                      class="flex items-center gap-2"
-                      style={depth > 0 && "padding-left: #{depth * 1.25}rem"}
-                    >
+                    <div class={["flex min-w-0 items-center gap-2", depth_indent(depth)]}>
                       <%= if MapSet.member?(@parents_with_children, category.uuid) do %>
                         <.icon name="hero-folder" class="w-4 h-4 shrink-0 text-warning" />
                       <% else %>
                         <.icon name="hero-tag" class="w-4 h-4 shrink-0 text-base-content/40" />
                       <% end %>
-                      <span class="font-medium">{category.name}</span>
+                      <span class="font-medium min-w-0 wrap-anywhere" data-category-name>{category.name}</span>
                     </div>
                   </.table_default_cell>
                   <.table_default_cell class="font-mono text-xs text-base-content/60">
-                    {category.slug}
+                    <%!-- One line, cut with "…" (full slug on hover): a slug
+                      has no spaces, so it would otherwise set the column's
+                      width and push the table off a phone. --%>
+                    <span
+                      class="block max-w-24 truncate sm:max-w-48 lg:max-w-xs"
+                      title={category.slug}
+                      data-category-slug
+                    >
+                      {category.slug}
+                    </span>
                   </.table_default_cell>
                   <.table_default_cell class="text-right tabular-nums">
                     {Map.get(@counts, category.uuid, 0)}
@@ -711,8 +731,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
       <%!-- Move to… (re-parent dialog) --%>
       <.modal show={@move != nil} on_close="cancel_move" id="category-move-modal">
         <:title>
-          <.icon name="hero-folder-arrow-down" class="w-5 h-5" />
-          {gettext("Move “%{name}”", name: @move && @move.name)}
+          <.icon name="hero-folder-arrow-down" class="w-5 h-5 shrink-0" />
+          <span class="min-w-0 wrap-anywhere">{gettext("Move “%{name}”", name: @move && @move.name)}</span>
         </:title>
         <.form for={to_form(%{}, as: :move)} id="category-move-form" phx-submit="confirm_move">
           <div :if={@move}>

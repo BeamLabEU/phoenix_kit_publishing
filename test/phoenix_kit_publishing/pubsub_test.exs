@@ -27,17 +27,12 @@ defmodule PhoenixKit.Modules.Publishing.PubSubTest do
       assert topic == "publishing:blog:post:hello-world:translations"
     end
 
-    test "editor_form_topic includes form key" do
-      topic = PublishingPubSub.editor_form_topic("blog:hello-world:en")
-      assert topic == "publishing:editor_forms:blog:hello-world:en"
+    test "post_fields_topic is keyed by the post uuid" do
+      assert PublishingPubSub.post_fields_topic("abc") == "publishing:post:abc:fields"
     end
 
     test "cache_topic includes blog slug" do
       assert PublishingPubSub.cache_topic("blog") == "publishing:blog:cache"
-    end
-
-    test "group_editors_topic includes group slug" do
-      assert PublishingPubSub.group_editors_topic("blog") == "publishing:blog:editors"
     end
   end
 
@@ -180,10 +175,6 @@ defmodule PhoenixKit.Modules.Publishing.PubSubTest do
     test "cache_topic includes group slug" do
       assert PublishingPubSub.cache_topic("blog") == "publishing:blog:cache"
     end
-
-    test "group_editors_topic includes group slug" do
-      assert PublishingPubSub.group_editors_topic("blog") == "publishing:blog:editors"
-    end
   end
 
   # ============================================================================
@@ -273,23 +264,25 @@ defmodule PhoenixKit.Modules.Publishing.PubSubTest do
       PublishingPubSub.unsubscribe_from_post_translations(group, slug)
     end
 
-    test "broadcast_editor_saved mirrors to the post topic under a distinct tag" do
-      group = "tg-#{System.unique_integer([:positive])}"
-      uuid = "019cce93-1111-7000-8000-000000000001"
-      form_key = "#{group}:#{uuid}:v1:en-US"
+    test "broadcast_post_fields_saved reaches the post's other editors" do
+      uuid =
+        "019cce93-1111-7000-8000-#{System.unique_integer([:positive]) |> Integer.to_string() |> String.pad_leading(12, "0")}"
 
-      :ok = PublishingPubSub.subscribe_to_editor_form(form_key)
-      :ok = PublishingPubSub.subscribe_to_post_translations(group, uuid)
+      :ok = PublishingPubSub.subscribe_to_post_fields(uuid)
 
-      PublishingPubSub.broadcast_editor_saved(form_key, "phx-source", {group, uuid})
+      payload = %{
+        post_uuid: uuid,
+        version: 1,
+        language: "en",
+        fields: ["title"],
+        by: "Ann",
+        source: "phx-a"
+      }
 
-      # Own form-key topic keeps :editor_saved; the post-wide mirror uses
-      # :sibling_editor_saved so a subscriber of BOTH doesn't reload twice.
-      assert_receive {:editor_saved, ^form_key, "phx-source"}, 500
-      assert_receive {:sibling_editor_saved, ^form_key, "phx-source"}, 500
-      refute_receive {:editor_saved, ^form_key, "phx-source"}, 100
+      :ok = PublishingPubSub.broadcast_post_fields_saved(payload)
 
-      PublishingPubSub.unsubscribe_from_post_translations(group, uuid)
+      assert_receive {:post_fields_saved, ^payload}, 500
+      PublishingPubSub.unsubscribe_from_post_fields(uuid)
     end
 
     test "broadcast_cache_changed delivers cache event" do

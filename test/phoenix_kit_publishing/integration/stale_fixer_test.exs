@@ -268,4 +268,68 @@ defmodule PhoenixKit.Integration.Publishing.StaleFixerTest do
     # A featured-image-only version is content — must not be auto-trashed.
     assert is_nil(reloaded.trashed_at)
   end
+
+  test "reading an empty post past the grace period by uuid answers not found once it is trashed" do
+    {:ok, group} = Groups.add_group(unique_name(), mode: "slug")
+    {:ok, post} = Posts.create_post(group["slug"], %{})
+    age_post(post.uuid, 600)
+
+    assert {:error, :not_found} = Posts.read_post_by_uuid(post.uuid)
+    refute is_nil(DBStorage.get_post_by_uuid(post.uuid).trashed_at)
+  end
+
+  test "sweep_posts/1 repairs a whole group as fix_stale_post/1 does, post by post" do
+    {:ok, group} = Groups.add_group(unique_name(), mode: "timestamp")
+    {:ok, empty} = Posts.create_post(group["slug"], %{})
+    {:ok, kept} = Posts.create_post(group["slug"], %{})
+    [v1] = DBStorage.list_versions(kept.uuid)
+    {:ok, _} = DBStorage.update_version(v1, %{data: %{"featured_image_uuid" => "img-123"}})
+    {:ok, fresh} = Posts.create_post(group["slug"], %{})
+    age_post(empty.uuid, 600)
+    age_post(kept.uuid, 600)
+
+    assert :ok = StaleFixer.sweep_posts(DBStorage.list_posts(group["slug"]))
+
+    refute is_nil(DBStorage.get_post_by_uuid(empty.uuid).trashed_at)
+    # Content (a featured image) and the grace period still protect a post.
+    assert is_nil(DBStorage.get_post_by_uuid(kept.uuid).trashed_at)
+    assert is_nil(DBStorage.get_post_by_uuid(fresh.uuid).trashed_at)
+  end
+
+  test "sweep_posts/1 leaves a post that gained content after the chunk was read" do
+    {:ok, group} = Groups.add_group(unique_name(), mode: "timestamp")
+    {:ok, post} = Posts.create_post(group["slug"], %{})
+    age_post(post.uuid, 600)
+    [version] = DBStorage.list_versions(post.uuid)
+    test_pid = self()
+    handler = {__MODULE__, make_ref()}
+
+    # An autosave landing right after the sweep read the chunk's contents
+    # (the batch read is the one query of contents by a list of versions).
+    :telemetry.attach(
+      handler,
+      [:phoenix_kit_publishing, :test, :repo, :query],
+      fn _event, _measurements, %{source: source, query: sql}, _config ->
+        if self() == test_pid and source == "phoenix_kit_publishing_contents" and
+             sql =~ "= ANY(" do
+          :telemetry.detach(handler)
+
+          from(c in PhoenixKit.Modules.Publishing.PublishingContent,
+            where: c.version_uuid == ^version.uuid
+          )
+          |> Repo.update_all(set: [content: "Autosaved text."])
+        end
+      end,
+      nil
+    )
+
+    try do
+      StaleFixer.sweep_posts(DBStorage.list_posts(group["slug"]))
+    after
+      :telemetry.detach(handler)
+    end
+
+    assert [%{content: "Autosaved text."}] = DBStorage.list_contents(version.uuid)
+    assert is_nil(DBStorage.get_post_by_uuid(post.uuid).trashed_at)
+  end
 end

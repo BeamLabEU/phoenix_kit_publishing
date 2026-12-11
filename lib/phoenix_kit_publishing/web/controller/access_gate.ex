@@ -237,7 +237,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessGate do
   end
 
   defp forbidden_status do
-    case Settings.get_setting("publishing_access_forbidden_status", "404") do
+    case Settings.get_setting_cached("publishing_access_forbidden_status", "404") do
       "403" -> 403
       _ -> 404
     end

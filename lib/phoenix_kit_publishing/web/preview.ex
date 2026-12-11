@@ -10,14 +10,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
 
   require Logger
 
+  alias Phoenix.HTML.Safe, as: HTMLSafe
+  alias Phoenix.LiveView.JS
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.Renderer
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.Controller.PostRendering
   alias PhoenixKit.Modules.Publishing.Web.Controller.Translations
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
-  alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
 
   import PhoenixKitWeb.Components.LanguageSwitcher
@@ -29,7 +31,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
 
     socket =
       socket
-      |> assign(:project_title, Settings.get_project_title())
+      |> assign(:project_title, SiteSettings.project_title())
       |> assign(:page_title, gettext("Preview"))
       |> assign(:page_section, gettext("Publishing"))
       |> assign(:page_section_path, Routes.path("/admin/publishing"))
@@ -191,6 +193,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
       notes_style: notes_style
     )
     |> Renderer.resolve_post_links(Map.get(post, :language))
+    |> arm_spoilers()
     |> then(&{:ok, &1})
   rescue
     # Narrow: the renderer can legitimately raise on PHK XML it can't parse
@@ -203,6 +206,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
     error in [Saxy.ParseError, RuntimeError] ->
       Logger.error("[Publishing.Preview] Markdown rendering failed: #{inspect(error)}")
       {:error, gettext("Failed to render preview.")}
+  end
+
+  # The public page arms its spoilers with an inline script
+  # (`PublishingHTML.spoiler_toggle/1`), but LiveView never runs a script it
+  # inserts, and the editor reaches this page by live navigation. So each
+  # spoiler the renderer made gets its own focus stop and a JS command that
+  # opens or closes it on a click, a tap or Enter (`aria-expanded`, which its
+  # classes read); focus alone already shows it.
+  defp arm_spoilers(html) do
+    open = Renderer.spoiler_open_tag()
+
+    if String.contains?(html, open) do
+      toggle =
+        {"aria-expanded", "true", "false"}
+        |> JS.toggle_attribute()
+        |> HTMLSafe.to_iodata()
+        |> IO.iodata_to_binary()
+
+      armed =
+        String.replace(
+          open,
+          ~s( aria-expanded="false">),
+          ~s( aria-expanded="false" tabindex="0" phx-click="#{toggle}" phx-keydown="#{toggle}" phx-key="Enter">)
+        )
+
+      String.replace(html, open, armed)
+    else
+      html
+    end
   end
 
   defp preview_notes_style(group_slug) do
@@ -218,15 +250,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
     <div class="min-h-screen bg-base-100">
     <%!-- Preview Banner --%>
     <div class="bg-warning text-warning-content py-2 px-4 sticky top-0 z-50 shadow-lg">
-      <div class="container mx-auto flex items-center justify-between">
-        <div class="flex items-center gap-3">
+      <div class="container mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div class="flex min-w-0 items-center gap-3">
           <.icon name="hero-eye" class="w-5 h-5" />
           <span class="font-semibold text-sm">{gettext("Preview Mode")}</span>
-          <span class="text-xs opacity-80">
+          <span class="hidden sm:inline text-xs opacity-80">
             — {gettext("This is how the post will appear to visitors")}
           </span>
         </div>
-        <div class="flex gap-2">
+        <div class="flex shrink-0 gap-2">
           <.button type="button" variant="ghost" size="sm" phx-click="back_to_editor">
             <.icon name="hero-pencil-square" class="w-4 h-4 mr-1" />
             {gettext("Back to Editor")}
@@ -235,7 +267,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
       </div>
     </div>
 
-    <%!-- Content --%>
+    <%!-- Content. The canvas is the reference width of a stretched or
+      full-bleed component (`--pk-bleed-width`, read by the page builder's
+      bleed margins): on the public page the column is centred in the
+      viewport, here the admin sidebar takes part of it. --%>
+    <div id="preview-canvas" class="@container overflow-x-clip [--pk-bleed-width:100cqw]">
     <%= if @error do %>
       <div class="container mx-auto px-4 py-12">
         <div class="alert alert-error">
@@ -249,20 +285,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
     <% else %>
       <%= if @post && @html_content do %>
         <%!-- Public post interface --%>
-        <article class="post-container max-w-4xl mx-auto px-6 py-8">
+        <article class="post-container max-w-4xl mx-auto px-6 py-8 [overflow-wrap:anywhere]">
           <%!-- Breadcrumb Navigation (non-interactive in preview) --%>
           <div class="breadcrumbs text-sm mb-6">
             <ul>
               <%= for breadcrumb <- @breadcrumbs do %>
-                <li>{breadcrumb.label}</li>
+                <li class="min-w-0">
+                  <span class="block max-w-48 truncate sm:max-w-xs" title={breadcrumb.label}>
+                    {breadcrumb.label}
+                  </span>
+                </li>
               <% end %>
             </ul>
           </div>
 
           <%!-- Post Header --%>
           <header class="mb-8 border-b pb-6">
+            <h1 class="text-3xl font-bold wrap-anywhere" data-post-title>
+              {@post.metadata.title || Constants.default_title()}
+            </h1>
             <%= if has_publication_date?(@post) do %>
-              <div class="flex items-center gap-2 text-sm text-base-content/70">
+              <div class="mt-3 flex items-center gap-2 text-sm text-base-content/70">
                 <.icon name="hero-calendar" class="w-4 h-4" />
                 <time datetime={@post.metadata.published_at || ""}>
                   {format_post_date(@post, @group_slug)}
@@ -344,6 +387,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Preview do
         </div>
       <% end %>
     <% end %>
+    </div>
     </div>
     """
   end

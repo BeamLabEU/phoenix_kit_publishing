@@ -273,6 +273,9 @@ msgstr "Адресу ще не вказано"
 msgid "No matches"
 msgstr "Збігів немає"
 
+msgid "Normal text"
+msgstr "Звичайний текст"
+
 msgid "Numbered List"
 msgstr "Нумерований список"
 
@@ -383,3 +386,18 @@ msgstr "результатів"
 
 msgid "stretch"
 msgstr "розтягування"
+
+msgid "{count} char"
+msgstr "{count} симв."
+
+msgid "{count} chars"
+msgstr "{count} симв."
+
+msgid "{count} min read"
+msgstr "{count} хв читання"
+
+msgid "{count} word"
+msgstr "{count} сл."
+
+msgid "{count} words"
+msgstr "{count} сл."

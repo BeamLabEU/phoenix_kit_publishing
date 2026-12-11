@@ -9,6 +9,7 @@ defmodule PhoenixKit.Modules.Publishing.API.Danger do
 
   alias PhoenixKit.Modules.Publishing.API.{Refs, TextScan, UpsertCategories, UpsertGroups}
   alias PhoenixKit.Modules.Publishing.DBStorage
+  alias PhoenixKit.Modules.Publishing.ScheduledRelease
 
   @doc false
   def guard(fun) when is_function(fun, 0) do
@@ -24,8 +25,8 @@ defmodule PhoenixKit.Modules.Publishing.API.Danger do
 
   @doc """
   update_post: the text rule on `content`; OR the post is not trashed, has an active version and
-  the target version is the active one or has status published / archived; OR `slug` is given,
-  differs from the current slug and the post has an active version (the rename moves the live
+  the target version is the active one or has status published / archived; OR the target version
+  waits for a scheduled release; OR `slug` is given, differs from the current slug and the post has an active version (the rename moves the live
   URL even when the written version is a draft). Unprovable means true.
   """
   def update_post(input, _ctx) do
@@ -36,7 +37,8 @@ defmodule PhoenixKit.Modules.Publishing.API.Danger do
 
   @doc """
   set_translation: the text rule on `content`; OR the post is not trashed, has an active version
-  and the target version is the active one or has status published / archived (no slug clause).
+  and the target version is the active one or has status published / archived; OR it waits for a
+  scheduled release (no slug clause).
   """
   def set_translation(input, _ctx) do
     guard(fn -> text_dangerous?(input) or live?(input["post"], input["version"], nil) end)
@@ -110,10 +112,13 @@ defmodule PhoenixKit.Modules.Publishing.API.Danger do
   re-read version): used by the handler's recheck and by the `:locked_check` closure.
   """
   def live_condition(locked_post, version, requested_slug) do
-    locked_post.active_version_uuid != nil and
-      (version.uuid == locked_post.active_version_uuid or
-         version.status in ["published", "archived"] or
-         (is_binary(requested_slug) and requested_slug != locked_post.slug))
+    # A draft with a pending release goes public by itself at its time
+    # (`ScheduledRelease`), so what is written to it now is public text then.
+    ScheduledRelease.scheduled_at(version) != nil or
+      (locked_post.active_version_uuid != nil and
+         (version.uuid == locked_post.active_version_uuid or
+            version.status in ["published", "archived"] or
+            (is_binary(requested_slug) and requested_slug != locked_post.slug)))
   end
 
   @doc """

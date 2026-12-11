@@ -138,8 +138,7 @@ end
 
 # Phoenix.Presence-via-`use` (PhoenixKit.Modules.Publishing.Presence)
 # needs an actual Presence GenServer running, otherwise PresenceHelpers
-# functions raise on `Presence.list/1`. The Editor LV's collaborative
-# subsystem subscribes to this via PresenceHelpers.subscribe_to_editing/1.
+# functions raise on `Presence.list/1`. The Editor tracks itself there.
 # Phoenix.Presence-via-`use` exposes child_spec/1; start under a tiny
 # supervisor so the Presence registry is up before any test runs.
 # Reference: phoenix_kit_entities AGENTS.md notes the same trap for
@@ -149,6 +148,15 @@ end
     [PhoenixKit.Modules.Publishing.Presence],
     strategy: :one_for_one,
     name: PhoenixKitPublishing.Test.PresenceSupervisor
+  )
+
+# Live editing: the Registry and DynamicSupervisor `Publishing.Collab` starts
+# the per-document rooms under (part of `Publishing.children/0` in a host).
+{:ok, _pid} =
+  Supervisor.start_link(
+    PhoenixKit.Modules.Publishing.Collab.children(),
+    strategy: :one_for_one,
+    name: PhoenixKitPublishing.Test.CollabSupervisor
   )
 
 # Pin PhoenixKit's URL prefix to "/" so public URLs built by the module
@@ -176,5 +184,7 @@ end
 # Integration tests are excluded only when the database cannot be reached. Every
 # core API the suite probes for ships in the locked core, so nothing else is
 # excluded.
-exclude = if(repo_available, do: [], else: [:integration])
+# `:collab_bench` is a measurement, not a test (collab_perf_bench_test.exs):
+# run it with `--only collab_bench`.
+exclude = if(repo_available, do: [:collab_bench], else: [:integration, :collab_bench])
 ExUnit.start(exclude: exclude)

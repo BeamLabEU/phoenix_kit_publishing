@@ -30,10 +30,57 @@ defmodule PhoenixKit.Modules.Publishing.GroupPostStatsTest do
     assert stats.languages == ["de-DE", "en-US", "fr-FR"]
   end
 
+  test "a live post dated ahead is not the last one published" do
+    group = group!("Stats ahead")
+    post = post!(group, contents: [{"en-US", "", %{}}])
+    v1 = DBStorage.get_version(post.uuid, 1)
+    ahead = DateTime.utc_now() |> DateTime.add(5, :day) |> DateTime.truncate(:second)
+    {:ok, _} = DBStorage.update_version(v1, %{status: "published", published_at: ahead})
+    {:ok, _} = DBStorage.update_post(post, %{active_version_uuid: v1.uuid})
+
+    assert %{published: 1, last_published_at: nil} = DBStorage.group_post_stats(group.slug)
+  end
+
   test "an empty group" do
     group = group!("Empty stats")
 
     assert DBStorage.group_post_stats(group.slug) ==
              %{posts: 0, published: 0, last_published_at: nil, languages: []}
+  end
+
+  test "groups_post_stats/1 answers every group at once, as group_post_stats/1 does one by one" do
+    blog = group!("Stats blog")
+    news = group!("Stats news")
+    empty = group!("Stats empty")
+
+    live = post!(blog, contents: [{"en-US", "", %{}}])
+    v1 = DBStorage.get_version(live.uuid, 1)
+
+    {:ok, _} =
+      DBStorage.update_version(v1, %{status: "published", published_at: DateTime.utc_now()})
+
+    {:ok, _} = DBStorage.update_post(live, %{active_version_uuid: v1.uuid})
+    _draft = post!(blog, contents: [{"et-EE", "", %{}}])
+    _news = post!(news, contents: [{"fr-FR", "", %{}}, {"de-DE", "", %{}}])
+
+    slugs = [blog.slug, news.slug, empty.slug, "no-such-group"]
+    batch = DBStorage.groups_post_stats(slugs)
+
+    assert Map.keys(batch) |> Enum.sort() == Enum.sort(slugs)
+
+    for slug <- slugs do
+      assert batch[slug] == DBStorage.group_post_stats(slug)
+    end
+
+    assert batch[news.slug].languages == ["de-DE", "fr-FR"]
+
+    assert batch["no-such-group"] == %{
+             posts: 0,
+             published: 0,
+             last_published_at: nil,
+             languages: []
+           }
+
+    assert DBStorage.groups_post_stats([]) == %{}
   end
 end

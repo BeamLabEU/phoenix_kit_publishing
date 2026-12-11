@@ -53,6 +53,9 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
           | :cache_miss
           | :category_not_found
           | :invalid_published_at
+          | :schedule_in_past
+          | :slot_taken
+          | :already_live
           | :cannot_delete_live
           | :category_cycle
           | :comments_unavailable
@@ -100,6 +103,7 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
           | :unpublished
           | :version_access_disabled
           | :version_not_found
+          | :version_moved
           | :ai_disabled
           | :ai_no_prompt
           | :ai_endpoint_not_found
@@ -150,6 +154,9 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
   def message(:invalid_slug), do: gettext("Invalid slug")
   def message(:category_not_found), do: gettext("Category not found")
   def message(:invalid_published_at), do: gettext("Invalid publish date")
+  def message(:schedule_in_past), do: gettext("Pick a time later than now.")
+  def message(:slot_taken), do: gettext("Another post of this group is published at that minute.")
+  def message(:already_live), do: gettext("This version is live already.")
   def message(:invalid_status), do: gettext("Invalid status")
   def message(:invalid_type), do: gettext("Invalid type")
   def message(:invalid_version), do: gettext("Invalid version")
@@ -197,6 +204,9 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
   def message(:unpublished), do: gettext("Unpublished")
   def message(:version_access_disabled), do: gettext("Version access is disabled")
   def message(:version_not_found), do: gettext("Version not found")
+
+  def message(:version_moved),
+    do: gettext("The post's versions changed at the same moment. Try again.")
 
   def message(:ai_disabled), do: gettext("AI module is not enabled")
   def message(:ai_no_prompt), do: gettext("No AI prompt selected")

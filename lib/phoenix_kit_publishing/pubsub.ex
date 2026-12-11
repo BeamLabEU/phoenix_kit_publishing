@@ -8,14 +8,13 @@ defmodule PhoenixKit.Modules.Publishing.PubSub do
   ## Features
 
   - Post lifecycle events (create, update, delete, status change)
-  - Collaborative editing with real-time form state sync
-  - Owner/spectator model for concurrent editing
+  - Field saves between the editors of one post (`post_fields_topic/1`);
+    the body is shared through a live-editing room (`Publishing.Collab`)
   """
 
   alias PhoenixKit.PubSub.Manager
 
   @topic_prefix "publishing"
-  @topic_editor_forms "publishing:editor_forms"
   @topic_groups "publishing:groups"
 
   @typep broadcast_result :: :ok | {:error, term()}
@@ -363,109 +362,38 @@ defmodule PhoenixKit.Modules.Publishing.PubSub do
   end
 
   # ============================================================================
-  # Editor Save Sync (last-save-wins model)
+  # Editor field saves (simultaneous editing)
   # ============================================================================
 
   @doc """
-  Broadcasts that a post was saved, so other editors can reload.
+  The topic every editor of a post hears field saves on.
 
-  The `source` is the socket.id of the saver, so they don't reload their own save.
+  Keyed by uuid, so it survives a slug or group rename.
   """
-  @spec broadcast_editor_saved(String.t(), String.t() | nil, {String.t(), String.t()} | nil) ::
-          broadcast_result
-  def broadcast_editor_saved(form_key, source, post_scope \\ nil) do
-    result =
-      Manager.broadcast(
-        editor_form_topic(form_key),
-        {:editor_saved, form_key, source}
-      )
+  @spec post_fields_topic(String.t()) :: String.t()
+  def post_fields_topic(post_uuid), do: "#{@topic_prefix}:post:#{post_uuid}:fields"
 
-    # Mirror onto the post's translations topic so SIBLING-language editors
-    # (subscribed there, not to this form key's topic) learn a save touched
-    # the SHARED version-level fields and can reload — see the editor's
-    # same_post_and_version? handling. A DISTINCT tag, because an editor on
-    # the saver's own form key is subscribed to BOTH topics: reusing
-    # :editor_saved made it reload twice per remote save.
-    case post_scope do
-      {group_slug, post_uuid} when is_binary(group_slug) and is_binary(post_uuid) ->
-        Manager.broadcast(
-          post_translations_topic(group_slug, post_uuid),
-          {:sibling_editor_saved, form_key, source}
-        )
+  @doc "Subscribes to a post's field saves."
+  @spec subscribe_to_post_fields(String.t()) :: subscription_result
+  def subscribe_to_post_fields(post_uuid), do: Manager.subscribe(post_fields_topic(post_uuid))
 
-      _ ->
-        :ok
-    end
-
-    result
-  end
-
-  # ============================================================================
-  # Collaborative Editor (real-time form sync)
-  # ============================================================================
+  @doc "Unsubscribes from a post's field saves."
+  @spec unsubscribe_from_post_fields(String.t()) :: :ok
+  def unsubscribe_from_post_fields(post_uuid),
+    do: Manager.unsubscribe(post_fields_topic(post_uuid))
 
   @doc """
-  Returns the topic for a specific editor form.
+  Tells the other editors of a post which fields one of them just saved:
+  `{:post_fields_saved, %{post_uuid, version, language, fields, by, source}}`.
 
-  The form_key uniquely identifies a post being edited:
-  - For existing posts: "group_slug:post_path" or "group_slug:slug"
-  - For new posts: "group_slug:new:language"
+  `fields` are the form keys written (their values are re-read from the
+  database by the receivers, never taken from the message); `by` is the
+  saver's display name for the "changed by" hint; `source` is the saving
+  socket, which ignores its own message.
   """
-  @spec editor_form_topic(String.t()) :: String.t()
-  def editor_form_topic(form_key) do
-    "#{@topic_editor_forms}:#{form_key}"
-  end
-
-  @doc """
-  Subscribes to collaborative events for a specific editor form.
-  """
-  @spec subscribe_to_editor_form(String.t()) :: subscription_result
-  def subscribe_to_editor_form(form_key) do
-    Manager.subscribe(editor_form_topic(form_key))
-  end
-
-  @doc """
-  Unsubscribes from collaborative events for a specific editor form.
-  """
-  @spec unsubscribe_from_editor_form(String.t()) :: :ok
-  def unsubscribe_from_editor_form(form_key) do
-    Manager.unsubscribe(editor_form_topic(form_key))
-  end
-
-  @doc """
-  Broadcasts a form state change to all subscribers.
-
-  Options:
-  - `:source` - The source identifier to prevent self-echoing
-  """
-  @spec broadcast_editor_form_change(String.t(), map(), keyword()) :: broadcast_result
-  def broadcast_editor_form_change(form_key, payload, opts \\ []) do
-    Manager.broadcast(
-      editor_form_topic(form_key),
-      {:editor_form_change, form_key, payload, Keyword.get(opts, :source)}
-    )
-  end
-
-  @doc """
-  Broadcasts a sync request for new joiners to get current state.
-  """
-  @spec broadcast_editor_sync_request(String.t(), String.t()) :: broadcast_result
-  def broadcast_editor_sync_request(form_key, requester_socket_id) do
-    Manager.broadcast(
-      editor_form_topic(form_key),
-      {:editor_sync_request, form_key, requester_socket_id}
-    )
-  end
-
-  @doc """
-  Broadcasts a sync response with current form state.
-  """
-  @spec broadcast_editor_sync_response(String.t(), String.t(), map()) :: broadcast_result
-  def broadcast_editor_sync_response(form_key, requester_socket_id, state) do
-    Manager.broadcast(
-      editor_form_topic(form_key),
-      {:editor_sync_response, form_key, requester_socket_id, state}
-    )
+  @spec broadcast_post_fields_saved(map()) :: broadcast_result
+  def broadcast_post_fields_saved(%{post_uuid: post_uuid} = payload) when is_binary(post_uuid) do
+    Manager.broadcast(post_fields_topic(post_uuid), {:post_fields_saved, payload})
   end
 
   # ============================================================================
@@ -580,43 +508,6 @@ defmodule PhoenixKit.Modules.Publishing.PubSub do
   end
 
   # ============================================================================
-  # Editor Presence for Group Listing
-  # ============================================================================
-
-  @doc """
-  Returns the topic for editor activity across a group.
-
-  The editor broadcasts `:editor_joined` / `:editor_left` here; nothing in this
-  module subscribes to it (a host may).
-  """
-  @spec group_editors_topic(String.t()) :: String.t()
-  def group_editors_topic(group_slug) do
-    "#{@topic_prefix}:#{group_slug}:editors"
-  end
-
-  @doc """
-  Broadcasts that a user started editing a post.
-  """
-  @spec broadcast_editor_joined(String.t(), String.t(), map()) :: broadcast_result
-  def broadcast_editor_joined(group_slug, post_slug, user_info) do
-    Manager.broadcast(
-      group_editors_topic(group_slug),
-      {:editor_joined, post_slug, user_info}
-    )
-  end
-
-  @doc """
-  Broadcasts that a user stopped editing a post.
-  """
-  @spec broadcast_editor_left(String.t(), String.t(), map()) :: broadcast_result
-  def broadcast_editor_left(group_slug, post_slug, user_info) do
-    Manager.broadcast(
-      group_editors_topic(group_slug),
-      {:editor_left, post_slug, user_info}
-    )
-  end
-
-  # ============================================================================
   # Form Key Helpers
   # ============================================================================
 
@@ -641,11 +532,8 @@ defmodule PhoenixKit.Modules.Publishing.PubSub do
   def generate_form_key(group_slug, post, mode \\ :edit)
 
   # UUID-based form key (preferred for DB posts). The VERSION is part of the
-  # key: without it, editors on v1 and v2 of the same language shared one
-  # lock/sync channel — the v2 opener became the v1 owner's spectator,
-  # received v1's buffer over its v2 state, and on owner-departure promotion
-  # autosaved v1's content into v2's row. Versions are independent branches;
-  # they must lock independently.
+  # key: versions are independent branches, and a key shared between v1 and
+  # v2 of one language mixed their documents.
   def generate_form_key(group_slug, %{uuid: uuid, language: lang} = post, :edit)
       when is_binary(uuid) and is_binary(lang) do
     case Map.get(post, :version) do
@@ -659,7 +547,7 @@ defmodule PhoenixKit.Modules.Publishing.PubSub do
     "#{group_slug}:#{path}"
   end
 
-  # Slug mode - include language for per-language locking
+  # Slug mode - include language: each translation is its own document
   def generate_form_key(group_slug, %{slug: slug, language: lang}, :edit)
       when is_binary(slug) and is_binary(lang) do
     "#{group_slug}:#{slug}:#{lang}"

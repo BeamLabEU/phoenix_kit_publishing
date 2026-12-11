@@ -12,17 +12,18 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
 
   alias Phoenix.HTML.Safe
   alias PhoenixKit.Modules.Publishing.Constants
+  alias PhoenixKit.Modules.Publishing.EmptyLines
   alias PhoenixKit.Modules.Publishing.Hashtags
   alias PhoenixKit.Modules.Publishing.PageBuilder
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Audio, as: AudioComponent
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Embed, as: EmbedComponent
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Image
+  alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Video
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Renderer.Sanitizer
   alias PhoenixKit.Modules.Publishing.RenderSignal
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
-  alias PhoenixKit.Modules.Shared.Components.Video
   alias PhoenixKit.Modules.Storage.URLSigner
   alias PhoenixKit.Settings
   # Optional dependency — available when phoenix_kit_entities is installed
@@ -56,7 +57,24 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   #      kind instead of ending at it.
   # v12: `<Image dark_src|dark_file_uuid>` renders a light/dark pair plus its
   #      stylesheet; a cached v11 entry would keep showing the light image only.
-  @cache_version "v13"
+  # v13: (undocumented above).
+  # v14: `||text||` renders as a spoiler (Leaf's toolbar writes it); a cached
+  #      v13 entry would keep showing the pipes.
+  # v15: `<Video>` plays Vimeo links, uploaded files (`file_uuid`) and direct
+  #      video-file URLs (publishing's own `Components.Video`); a cached v14
+  #      entry would keep showing core's "Unable to load video" box for them.
+  # v16: an empty line of the editor (Leaf 0.14 stores it as one more newline
+  #      than a blank line, `EmptyLines`) renders as `<p><br></p>`, by Leaf's
+  #      rules: none above the first line, none from a run inside indented
+  #      code or a component's body; the old spacer was an `&nbsp;` paragraph.
+  # v17: a single tilde stays a tilde (`~5 to ~10` was struck through).
+  # v18: text of the author's that looked like the empty-line or tilde
+  #      stand-ins stays text; a tilde after `\\` is a tilde; an escaped
+  #      `\<Gallery>` or a tag in a `~~~` fence no longer hides the empty
+  #      lines after it.
+  # v19: a table sits in an `overflow-x-auto` box (it widened the page on a
+  #      phone); a cached v18 entry would keep the bare table.
+  @cache_version "v19"
 
   @generated_styles_key :pk_publishing_generated_styles
 
@@ -387,7 +405,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     {"p", "my-4 leading-relaxed"},
     {"a", "link link-primary"},
     {"blockquote", "border-l-4 border-primary pl-4 my-4 text-base-content/70 italic"},
-    {"table", "table w-full my-4"},
+    {"table", "table w-full"},
     {"thead", "bg-base-200"},
     {"th", "font-semibold text-left p-2"},
     {"td", "border-t border-base-content/10 p-2"},
@@ -750,6 +768,15 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
           content
       end
 
+    # Empty lines of the editor, the way Leaf draws them (`EmptyLines`):
+    # marked over the whole body before it is cut into component segments,
+    # so a gap next to a component counts as it does in the editor, and a
+    # component's own body is left alone.
+    # The marker is made for this render, so no text of the author's is one;
+    # its paragraphs are emptied over the assembled document below.
+    empty_line = EmptyLines.new_marker()
+    content = EmptyLines.mark(content, protect: @component_tags, marker: empty_line)
+
     {time, result} =
       :timer.tc(fn ->
         if has_embedded_components?(content) do
@@ -773,7 +800,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
         _ -> {notes_section(notes), notes_css(notes)}
       end
 
-    healed = heal_signed_file_urls(result)
+    healed = result |> EmptyLines.show(empty_line) |> heal_signed_file_urls()
 
     # Last step over the assembled document (body + notes section), so what one
     # part leaves open cannot be completed by the next. Each Markdown segment
@@ -1094,8 +1121,6 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     end)
   end
 
-  defp heal_signed_file_urls(other), do: other
-
   # Prefixes that route content down the mixed markdown+XML pipeline.
   # Named distinctly from `@component_tags` (the Leaf preserve-tags list at
   # the top of this file) — reusing that attribute here silently shadowed it
@@ -1131,10 +1156,14 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     # anything the body left open, which keeps the regex passes below linear.
     # comrak always escapes code spans/blocks, so fenced examples render as
     # literal text regardless.
-    case MDEx.to_html(content, @mdex_options) do
+    stand_in = tilde_stand_in()
+
+    case content |> hide_lone_tildes(stand_in) |> MDEx.to_html(@mdex_options) do
       {:ok, html} ->
         html
+        |> show_lone_tildes(stand_in)
         |> Sanitizer.author()
+        |> render_spoilers()
         |> add_tailwind_classes()
 
       {:error, _reason} ->
@@ -1147,13 +1176,276 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     end
   end
 
+  # A single tilde is a tilde, as the editor shows it: comrak's strikethrough
+  # (GFM) also strikes `~between single tildes~`, which Leaf neither writes
+  # nor draws (`Leaf.Markdown.to_html/2`), so "~5 to ~10" came out struck on
+  # the page only. Each lone tilde is swapped for a stand-in comrak has no
+  # opinion about and swapped back in the html — everywhere, code and link
+  # addresses included, as Leaf does (an escape would leave a backslash
+  # wherever markdown does not read escapes).
+  #
+  # Beyond Leaf: the stand-in carries a nonce made for each render, so only
+  # the stand-ins put here are turned back (a literal U+E000 U+E001, or its
+  # percent-encoding in a link, is the author's text); and a tilde after an
+  # even number of backslashes (`\\~`: an escaped backslash) is a lone one.
+  @lone_tilde_re ~r/(?<!\\)((?:\\\\)*)(?<!~)~(?!~)/
+
+  defp tilde_stand_in do
+    nonce = 6 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower)
+    {"\u{E000}" <> nonce <> "\u{E001}", "%EE%80%80" <> nonce <> "%EE%80%81"}
+  end
+
+  defp hide_lone_tildes(markdown, {stand_in, _encoded}) do
+    if String.contains?(markdown, "~"),
+      do: Regex.replace(@lone_tilde_re, markdown, "\\1" <> stand_in),
+      else: markdown
+  end
+
+  defp show_lone_tildes(html, {stand_in, encoded}) do
+    html
+    |> String.replace(stand_in, "~")
+    |> String.replace(encoded, "~")
+  end
+
+  # `||text||` — the spoiler Leaf's toolbar writes (Discord's syntax; comrak
+  # has no extension for it, so it arrives as text). Hidden behind a grey
+  # block (in both themes) until hovered or focused, or opened with a click,
+  # a tap, Enter or Space: a button (`role`, `aria-expanded`) that the post
+  # page's script (`Web.HTML.spoiler_toggle/1`) makes focusable and toggles. Only text outside tags and outside
+  # `<code>`/`<pre>` is touched: a spoiler inside a code span is code, and a
+  # pair split by a tag (`||a **b**||`) stays text, as Leaf's own render does.
+  @spoiler_classes "rounded px-0.5 bg-base-content/25 text-transparent cursor-pointer " <>
+                     "transition-colors hover:bg-transparent hover:text-inherit " <>
+                     "focus-visible:bg-transparent focus-visible:text-inherit " <>
+                     "aria-expanded:bg-transparent aria-expanded:text-inherit"
+  @spoiler_split_re ~r/(<[^>]*>)/
+  @code_open_re ~r/^<(code|pre)\b/i
+  @code_close_re ~r/^<\/(code|pre)>/i
+
+  @doc false
+  @spec render_spoilers(String.t()) :: String.t()
+  def render_spoilers(html) when is_binary(html) do
+    if String.contains?(html, "||") do
+      html
+      |> then(&Regex.split(@spoiler_split_re, &1, include_captures: true))
+      |> Enum.map_reduce(0, &spoiler_chunk/2)
+      |> elem(0)
+      |> IO.iodata_to_binary()
+    else
+      html
+    end
+  end
+
+  # `depth`: how many `<code>`/`<pre>` the chunk sits inside.
+  defp spoiler_chunk(chunk, depth) do
+    cond do
+      Regex.match?(@code_open_re, chunk) -> {chunk, depth + 1}
+      Regex.match?(@code_close_re, chunk) -> {chunk, max(depth - 1, 0)}
+      String.starts_with?(chunk, "<") or depth > 0 -> {chunk, depth}
+      true -> {spoiler_text(chunk), depth}
+    end
+  end
+
+  @excerpt_code_open_re ~r/^<(code|pre|style)\b/i
+  @excerpt_code_close_re ~r/^<\/(code|pre|style)>/i
+
+  @spoiler_open ~s(<span class="pk-spoiler #{@spoiler_classes}" role="button" aria-expanded="false">)
+
+  @doc false
+  # The opening tag of a spoiler this renderer made (the admin preview arms it).
+  @spec spoiler_open_tag() :: String.t()
+  def spoiler_open_tag, do: @spoiler_open
+
+  # `||x||` in one text chunk, as the regex `\|\|(?=\S)(.+?)(?<=\S)\|\|`
+  # (byte-wise, leftmost first) pairs them, in linear time: a lazy regex
+  # rescans the rest of the chunk from every opener that never closes.
+  # An opener is `||` with a non-space after it; its closer the first `||`
+  # at least one byte on with a non-space before it.
+  defp spoiler_text(text) do
+    {openers, closers} = spoiler_marks(text)
+
+    text
+    |> pair_spoilers(openers, closers, 0, [])
+    |> IO.iodata_to_binary()
+  end
+
+  defp pair_spoilers(text, openers, closers, cursor, acc) do
+    case Enum.drop_while(openers, &(&1 < cursor)) do
+      [] ->
+        finish_spoilers(text, cursor, acc)
+
+      [open | openers] ->
+        case Enum.drop_while(closers, &(&1 < open + 3)) do
+          [] ->
+            finish_spoilers(text, cursor, acc)
+
+          [close | closers] ->
+            acc = [
+              acc,
+              binary_part(text, cursor, open - cursor),
+              @spoiler_open,
+              binary_part(text, open + 2, close - open - 2),
+              "</span>"
+            ]
+
+            pair_spoilers(text, openers, closers, close + 2, acc)
+        end
+    end
+  end
+
+  defp finish_spoilers(text, cursor, acc),
+    do: [acc, binary_part(text, cursor, byte_size(text) - cursor)]
+
+  # Every position where `||` starts (overlapping ones too: `|||`), sorted
+  # into openers and closers.
+  defp spoiler_marks(text) do
+    size = byte_size(text)
+
+    pairs =
+      text
+      |> :binary.matches("|")
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.flat_map(fn [a, b] -> if b == a + 1, do: [a], else: [] end)
+
+    openers = Enum.filter(pairs, &(&1 + 2 < size and not space_byte?(:binary.at(text, &1 + 2))))
+    closers = Enum.filter(pairs, &(&1 >= 1 and not space_byte?(:binary.at(text, &1 - 1))))
+    {openers, closers}
+  end
+
+  # PCRE's `\s` without Unicode: space, \t, \n, \v, \f, \r.
+  defp space_byte?(byte), do: byte in [?\s, ?\t, ?\n, ?\v, ?\f, ?\r]
+
+  @doc false
+  # The rendered HTML with every spoiler gone (and the spaces before it), for
+  # an excerpt: spoilers are found exactly as the page finds them. `cut:
+  # true` says the HTML is the start of a longer text cut mid-paragraph
+  # (`<!-- more -->` inside a line, a length cap): a `||` opener left in the
+  # last text, outside code, may close past the cut, so the text from it on
+  # goes too.
+  @spec drop_spoilers(String.t(), keyword()) :: String.t()
+  def drop_spoilers(html, opts \\ []) when is_binary(html) do
+    if String.contains?(html, "||") or String.contains?(html, "pk-spoiler") do
+      tokens =
+        @spoiler_split_re
+        |> Regex.split(html, include_captures: true)
+        |> walk_spoiler_tokens(0, false, [])
+
+      tokens
+      |> then(&if(Keyword.get(opts, :cut, false), do: cut_dangling(&1), else: &1))
+      |> Enum.map(&elem(&1, 1))
+      |> IO.iodata_to_binary()
+    else
+      html
+    end
+  end
+
+  @doc false
+  # Whether the last text of rendered HTML holds a `||` opener outside code
+  # (what `drop_spoilers(html, cut: true)` would cut).
+  @spec dangling_spoiler?(String.t()) :: boolean()
+  def dangling_spoiler?(html) when is_binary(html) do
+    String.contains?(html, "||") and
+      @spoiler_split_re
+      |> Regex.split(html, include_captures: true)
+      |> walk_spoiler_tokens(0, false, [])
+      |> last_text()
+      |> case do
+        {:text, text} -> dangling_at(text) != nil
+        _ -> false
+      end
+  end
+
+  # Tokens as `{:tag | :text | :code, iodata}` (code: text inside
+  # code/pre/style), spoilers removed.
+  defp walk_spoiler_tokens([], _depth, _in_spoiler, acc), do: Enum.reverse(acc)
+
+  # Inside a spoiler (its text has no tags): everything up to its `</span>` goes.
+  defp walk_spoiler_tokens([chunk | rest], depth, true, acc),
+    do: walk_spoiler_tokens(rest, depth, chunk != "</span>", acc)
+
+  defp walk_spoiler_tokens([chunk | rest], depth, false, acc) do
+    case spoiler_token(chunk, depth) do
+      :spoiler -> walk_spoiler_tokens(rest, depth, true, trim_before_spoiler(acc))
+      {token, depth} -> walk_spoiler_tokens(rest, depth, false, [token | acc])
+    end
+  end
+
+  defp spoiler_token(chunk, depth) do
+    cond do
+      depth == 0 and String.starts_with?(chunk, "<span class=\"pk-spoiler ") -> :spoiler
+      Regex.match?(@excerpt_code_open_re, chunk) -> {{:tag, chunk}, depth + 1}
+      Regex.match?(@excerpt_code_close_re, chunk) -> {{:tag, chunk}, max(depth - 1, 0)}
+      String.starts_with?(chunk, "<") -> {{:tag, chunk}, depth}
+      depth > 0 -> {{:code, chunk}, depth}
+      true -> {{:text, chunk}, depth}
+    end
+  end
+
+  defp trim_before_spoiler([{:text, text} | acc]), do: [{:text, trim_blanks_end(text)} | acc]
+
+  defp trim_before_spoiler(acc), do: acc
+
+  defp trim_blanks_end(""), do: ""
+
+  defp trim_blanks_end(text) do
+    if :binary.last(text) in [?\s, ?\t],
+      do: trim_blanks_end(binary_part(text, 0, byte_size(text) - 1)),
+      else: text
+  end
+
+  # The last token with words in it (the blank text between block tags and
+  # the tags themselves do not count).
+  defp last_text(tokens) do
+    tokens
+    |> Enum.reverse()
+    |> Enum.find(fn
+      {:tag, _} -> false
+      {_, text} -> String.trim(text) != ""
+    end)
+  end
+
+  defp cut_dangling(tokens) do
+    index =
+      tokens
+      |> Enum.with_index()
+      |> Enum.reverse()
+      |> Enum.find_value(fn
+        {{:tag, _}, _} -> nil
+        {{kind, text}, i} -> if String.trim(text) != "", do: {kind, i}
+      end)
+
+    case index do
+      {:text, i} ->
+        {:text, text} = Enum.at(tokens, i)
+
+        case dangling_at(text) do
+          nil -> tokens
+          at -> List.replace_at(tokens, i, {:text, binary_part(text, 0, at)})
+        end
+
+      _ ->
+        tokens
+    end
+  end
+
+  # The first `||` opener in a text with its spoilers already gone: any
+  # opener there found no closer in the chunk, and the first one is the one
+  # a closer past the cut would pair with.
+  defp dangling_at(text) do
+    case spoiler_marks(text) do
+      {[at | _], _} -> at
+      _ -> nil
+    end
+  end
+
   defp normalize_markdown(content) when is_binary(content) do
-    # Apply the prose normalizers ONLY outside code regions. Run over the whole
-    # document they corrupt code samples: the heading-indent strip deletes the
-    # indentation from `  ## comment` lines inside a fence, and the blank-line
-    # spacer injects literal &nbsp; into runs of blank lines in code. Split on
-    # code regions (delimiters included) — even segments are prose, odd are code
-    # left verbatim — then rejoin.
+    # Apply the prose normalizer ONLY outside code regions. Run over the whole
+    # document it corrupts code samples: the heading-indent strip deletes the
+    # indentation from `  ## comment` lines inside a fence. Split on code
+    # regions (delimiters included) — even segments are prose, odd are code
+    # left verbatim — then rejoin. Empty lines are not this step's business:
+    # `EmptyLines.mark/2` placed them over the whole body before.
     @code_region_regex
     |> Regex.split(content, include_captures: true)
     |> Enum.with_index()
@@ -1163,27 +1455,8 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     end)
   end
 
-  defp normalize_prose(segment) do
-    segment
-    # Remove leading indentation before Markdown headings (e.g., "  ## Title")
-    |> then(&Regex.replace(~r/^[ \t]+(?=#)/m, &1, ""))
-    # Preserve intentional blank lines: convert runs of 2+ blank lines into
-    # visible spacing so the rendered output matches what the author typed.
-    # A single blank line remains a normal paragraph break (standard Markdown).
-    |> preserve_blank_lines()
-  end
-
-  # Converts sequences of 2+ consecutive blank lines into paragraph breaks
-  # with <br> spacers. Each extra blank line beyond the first becomes one <br>.
-  defp preserve_blank_lines(content) do
-    Regex.replace(~r/\n{3,}/, content, fn match ->
-      # Number of extra blank lines beyond the standard paragraph break
-      # \n\n = 1 blank line (normal paragraph break), \n\n\n = 2 blank lines, etc.
-      extra_lines = String.length(match) - 2
-      br_tags = String.duplicate("&nbsp;\n\n", extra_lines)
-      "\n\n#{br_tags}"
-    end)
-  end
+  # Remove leading indentation before Markdown headings (e.g., "  ## Title")
+  defp normalize_prose(segment), do: Regex.replace(~r/^[ \t]+(?=#)/m, segment, "")
 
   # ============================================================================
   # Tailwind Class Injection
@@ -1195,6 +1468,23 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     html
     |> style_code_blocks()
     |> style_html_tags()
+    |> wrap_tables()
+  end
+
+  # A table wider than the column (a phone, a long cell) scrolls inside its
+  # own box instead of widening the page. Each open and close is wrapped on
+  # its own, so the boxes balance whatever the tables hold. A `<table` in
+  # code is escaped text by now.
+  @table_box ~s(<div class="overflow-x-auto my-4">)
+
+  defp wrap_tables(html) do
+    if String.contains?(html, "<table") do
+      html
+      |> then(&Regex.replace(~r/<table\b/, &1, @table_box <> "<table"))
+      |> String.replace("</table>", "</table></div>")
+    else
+      html
+    end
   end
 
   # Handles <pre><code> blocks separately from inline <code> tags.

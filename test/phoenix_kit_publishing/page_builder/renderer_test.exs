@@ -57,7 +57,9 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.RendererTest do
 
       assert out =~ ~s(class="pk-stretch")
       # 20% total = 10% per side, clamped to the column↔viewport gap.
-      assert out =~ "min(10.0%, max(0px, (100vw - 100%) / 2 - 1rem))"
+      # The reference width is the viewport unless a page names another
+      # (`--pk-bleed-width`: the admin preview's canvas).
+      assert out =~ "min(10.0%, max(0px, (var(--pk-bleed-width, 100vw) - 100%) / 2 - 1rem))"
       assert out =~ "Big Title"
     end
 
@@ -68,7 +70,10 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.RendererTest do
       {:ok, full} = Renderer.render(headline_ast(%{"align" => "full"}), %{})
       out = html(full)
       assert out =~ ~s(class="pk-stretch")
-      assert out =~ "margin-inline: calc(-1 * max(0px, (100vw - 100%) / 2 - 1rem))"
+
+      assert out =~
+               "margin-inline: calc(-1 * max(0px, (var(--pk-bleed-width, 100vw) - 100%) / 2 - 1rem))"
+
       refute out =~ "min("
     end
 

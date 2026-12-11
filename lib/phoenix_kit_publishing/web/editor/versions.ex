@@ -14,6 +14,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.Web.Editor
   alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
   alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
@@ -55,8 +56,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
           map(),
           (String.t(), map(), integer() -> map())
         ) ::
-          {Phoenix.LiveView.Socket.t(), String.t() | nil, String.t() | nil, String.t(),
-           String.t()}
+          {Phoenix.LiveView.Socket.t(), String.t()}
   def apply_version_switch(socket, version, version_post, form_builder_fn) do
     group_slug = socket.assigns.group_slug
     form = form_builder_fn.(group_slug, version_post, version)
@@ -64,13 +64,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
     actual_language = version_post.language
     new_form_key = PublishingPubSub.generate_form_key(group_slug, version_post, :edit)
 
-    # Save old form_key and post slug BEFORE assigning new one (for presence cleanup)
-    old_form_key = socket.assigns[:form_key]
-    old_post_slug = Collaborative.current_post_id(socket)
-
     socket =
       socket
       |> Phoenix.Component.assign(:post, %{version_post | group: group_slug})
+      |> Editor.assign_page_trail(version_post)
       |> Phoenix.Component.assign(:form, form)
       |> Phoenix.Component.assign(:current_version, version)
       |> Phoenix.Component.assign(:available_versions, version_post.available_versions)
@@ -82,10 +79,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
       |> Helpers.mark_clean()
       |> Phoenix.Component.assign(:form_key, new_form_key)
       |> Phoenix.Component.assign(:saved_status, form["status"])
-      |> Helpers.set_editor_content(version_post.content)
+      |> Phoenix.Component.assign(:current_language, actual_language)
+      |> Phoenix.Component.assign(:content, version_post.content)
+      # Into the new version's room (or out of live editing), then hand the
+      # document — the room's text when it is live — to Leaf.
+      |> Collaborative.sync()
+      |> then(&Helpers.set_editor_content(&1, Collaborative.body(&1)))
 
-    # Return socket with cleanup info for the caller to handle collaborative editing
-    {socket, old_form_key, old_post_slug, new_form_key, actual_language}
+    {socket, actual_language}
   end
 
   # ============================================================================
@@ -211,6 +212,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
   defp switch_to_surviving_version(socket, []) do
     # No versions left - this post is effectively deleted
     socket
+    |> Collaborative.leave()
     |> Phoenix.Component.assign(:readonly?, true)
     |> Phoenix.Component.assign(:current_version, nil)
     |> Phoenix.Component.assign(:available_versions, [])
@@ -240,24 +242,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Versions do
     # move (it is version-scoped), and the URL must stop claiming ?v=<gone>.
     form = Forms.post_form_with_primary_status(group_slug, fresh_post, surviving_version)
     new_form_key = PublishingPubSub.generate_form_key(group_slug, fresh_post, :edit)
-    # The deleted version's presence and topics go with it — handle_params
-    # sees the new key already assigned and would leave them registered.
-    old_form_key = socket.assigns[:form_key]
-    old_post_slug = Collaborative.current_post_id(socket)
 
     socket
     |> Phoenix.Component.assign(:post, %{fresh_post | group: group_slug})
+    |> Editor.assign_page_trail(fresh_post)
     |> Phoenix.Component.assign(:form, form)
     |> Phoenix.Component.assign(:form_key, new_form_key)
-    |> Collaborative.cleanup_and_setup_collaborative_editing(old_form_key, new_form_key,
-      old_post_slug: old_post_slug
-    )
     |> Phoenix.Component.assign(:available_versions, updated_versions)
     |> Phoenix.Component.assign(:current_version, surviving_version)
     |> Phoenix.Component.assign(:saved_status, form["status"])
     |> Phoenix.Component.assign(:editing_published_version, Constants.published?(form["status"]))
+    |> Phoenix.Component.assign(:content, fresh_post.content)
     |> Helpers.mark_clean()
-    |> Helpers.set_editor_content(fresh_post.content)
+    # Out of the deleted version's room and into the survivor's.
+    |> Collaborative.sync()
+    |> then(&Helpers.set_editor_content(&1, Collaborative.body(&1)))
     |> Phoenix.LiveView.push_patch(
       to:
         Helpers.build_edit_url(group_slug, fresh_post,

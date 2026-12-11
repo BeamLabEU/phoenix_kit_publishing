@@ -15,9 +15,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   alias PhoenixKit.Modules.Publishing.PublishingCategory
   alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.CSP
   alias PhoenixKit.Modules.Storage
   alias PhoenixKit.Settings
+  alias PhoenixKit.Utils.Date, as: UtilsDate
 
   @timestamp_modes Constants.timestamp_modes()
 
@@ -69,7 +71,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <% end %>
       <meta :if={@og[:url]} property="og:url" content={@og[:url]} />
       <meta :if={@og[:locale]} property="og:locale" content={@og[:locale]} />
-      <meta property="og:site_name" content={Settings.get_project_title()} />
+      <meta property="og:site_name" content={SiteSettings.project_title()} />
       <meta
         name="twitter:card"
         content={if @og[:image], do: "summary_large_image", else: "summary"}
@@ -160,7 +162,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       |> maybe_put_jsonld("author", jsonld_author(post))
       |> maybe_put_jsonld("publisher", %{
         "@type" => "Organization",
-        "name" => Settings.get_project_title()
+        "name" => SiteSettings.project_title()
       })
     end
   end
@@ -171,7 +173,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   defp jsonld_author(post) do
     case get_in(post, [:metadata, :custom_fields, "author"]) do
       name when is_binary(name) and name != "" -> %{"@type" => "Person", "name" => name}
-      _ -> %{"@type" => "Organization", "name" => Settings.get_project_title()}
+      _ -> %{"@type" => "Organization", "name" => SiteSettings.project_title()}
     end
   end
 
@@ -280,6 +282,48 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       window.addEventListener('resize', update, { passive: true });
       if (document.readyState !== 'loading') update();
       else document.addEventListener('DOMContentLoaded', update);
+    })();
+    """
+  end
+
+  @doc """
+  The post page's spoilers (`||text||`, `Renderer.render_spoilers/1`) as
+  buttons: each is made focusable, and a click, a tap, Enter or Space opens
+  or closes it (`aria-expanded`, which its classes read). Without the script
+  a spoiler still opens on hover.
+  """
+  def spoiler_toggle(assigns) do
+    ~H"""
+    <script nonce={CSP.nonce(:script)}>
+      <%= Phoenix.HTML.raw(spoiler_toggle_js()) %>
+    </script>
+    """
+  end
+
+  defp spoiler_toggle_js do
+    """
+    (function () {
+      if (window.__pkSpoilers) return;
+      window.__pkSpoilers = true;
+      function arm() {
+        var all = document.querySelectorAll('.pk-spoiler');
+        for (var i = 0; i < all.length; i++) {
+          if (!all[i].hasAttribute('tabindex')) all[i].setAttribute('tabindex', '0');
+        }
+      }
+      function toggle(el) {
+        el.setAttribute('aria-expanded', el.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
+      }
+      document.addEventListener('click', function (e) {
+        var el = e.target.closest && e.target.closest('.pk-spoiler');
+        if (el) toggle(el);
+      });
+      document.addEventListener('keydown', function (e) {
+        var el = e.target.closest && e.target.closest('.pk-spoiler');
+        if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(el); }
+      });
+      if (document.readyState !== 'loading') arm();
+      else document.addEventListener('DOMContentLoaded', arm);
     })();
     """
   end
@@ -806,17 +850,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         enabled={(assigns[:group] && @group["scroll_timeline_enabled"]) || false}
         granularity={(assigns[:group] && @group["scroll_timeline_granularity"]) || "auto"}
       />
-      <div class="group-index-container max-w-6xl mx-auto px-6 py-8">
+      <%!-- `wrap-anywhere`: names, titles, excerpts and the echoed search are
+        user text; a single very long word must break instead of widening
+        the page (inherited by everything below). --%>
+      <div class="group-index-container max-w-6xl mx-auto px-6 py-8 wrap-anywhere">
         <%!-- Breadcrumb Navigation (gated on the group's show_breadcrumbs setting) --%>
         <%= if (assigns[:group] && @group["show_breadcrumbs"]) do %>
           <div class="breadcrumbs text-sm mb-6">
             <ul>
               <%= for breadcrumb <- @breadcrumbs do %>
-                <li>
+                <li class="min-w-0">
                   <%= if breadcrumb.url do %>
-                    <.link navigate={breadcrumb.url}>{breadcrumb.label}</.link>
+                    <.link
+                      navigate={breadcrumb.url}
+                      class="block max-w-48 truncate sm:max-w-xs"
+                      title={breadcrumb.label}
+                    >
+                      {breadcrumb.label}
+                    </.link>
                   <% else %>
-                    {breadcrumb.label}
+                    <span class="block max-w-48 truncate sm:max-w-xs" title={breadcrumb.label}>
+                      {breadcrumb.label}
+                    </span>
                   <% end %>
                 </li>
               <% end %>
@@ -826,8 +881,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         <%!-- Group Header --%>
         <header class="mb-8">
           <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 class="text-2xl sm:text-4xl font-bold mb-2">
+            <div class="min-w-0">
+              <h1 class="text-2xl sm:text-4xl font-bold mb-2 wrap-anywhere" data-group-name>
                 {Publishing.translated_group_name(@group, @current_language)}
               </h1>
               <p
@@ -882,7 +937,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         <%!-- Search-results heading — the bands are suppressed in search mode,
           matches render in the group's regular listing layout below. --%>
         <div :if={assigns[:search_query]} class="mb-6 flex flex-wrap items-center gap-3">
-          <h2 class="text-lg font-semibold">
+          <h2 class="min-w-0 text-lg font-semibold wrap-anywhere" data-search-heading>
             {ngettext(
               "%{count} result for “%{query}”",
               "%{count} results for “%{query}”",
@@ -921,7 +976,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
             :for={choice <- @filter_categories}
             href={category_filter_href(assigns, choice.category.slug)}
             class={[
-              "btn btn-xs rounded-full gap-1",
+              "btn btn-xs rounded-full gap-1 max-w-full",
               if(choice.selected?, do: "btn-primary", else: "btn-ghost"),
               choice.depth > 0 && "font-normal"
             ]}
@@ -939,13 +994,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
               style={"--pk-cat: #{PublishingCategory.color_css(choice.category)}"}
               aria-hidden="true"
             />
-            {PublishingCategory.translated_name(choice.category, @current_language)}
-            <span class="opacity-60">{choice.count}</span>
+            <span
+              class="min-w-0 truncate"
+              title={PublishingCategory.translated_name(choice.category, @current_language)}
+            >
+              {PublishingCategory.translated_name(choice.category, @current_language)}
+            </span>
+            <span class="opacity-60 shrink-0">{choice.count}</span>
           </a>
         </nav>
         <%!-- Category/tag archive heading — same shape as the search heading. --%>
         <div :if={assigns[:term_filter]} class="mb-6 flex flex-wrap items-center gap-3">
-          <h2 class="text-lg font-semibold">
+          <h2 class="min-w-0 text-lg font-semibold wrap-anywhere" data-term-heading>
             <%= if @term_filter.type == :category do %>
               {gettext("Category: %{name}", name: @term_filter.label)}
             <% else %>
@@ -1169,7 +1229,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "card bg-base-200",
+        "card min-w-0 bg-base-200",
         @animations && "transition motion-safe:hover:-translate-y-1",
         @highlight? && "shadow-lg ring-1 overflow-hidden",
         @animations && @highlight? && "hover:shadow-xl",
@@ -1207,7 +1267,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           <% end %>
         </figure>
       <% end %>
-      <div class="card-body">
+      <div class="card-body min-w-0">
         <span :if={@highlight? and not @newest?} class="badge badge-primary badge-sm w-fit gap-1">
           ★ {gettext("Featured")}
         </span>
@@ -1215,10 +1275,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           ✦ {gettext("Latest")}
         </span>
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} />
-        <h3 :if={@highlight?} class="card-title text-2xl">
+        <h3 :if={@highlight?} class="card-title text-2xl wrap-anywhere">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h3>
-        <h2 :if={!@highlight?} class="card-title text-xl">
+        <h2 :if={!@highlight?} class="card-title text-xl wrap-anywhere">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h2>
 
@@ -1228,7 +1288,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
                excerpt was stretched taller than its three lines and the text
                after the "…" showed underneath, cut off by the card. --%>
           <p class={[
-            "text-base-content/70 line-clamp-3 grow-0",
+            "text-base-content/70 line-clamp-3 grow-0 wrap-anywhere",
             (@highlight? && "text-base") || "text-sm"
           ]}>
             {@excerpt}
@@ -1309,7 +1369,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         >
           {if has_publication_date?(@post), do: format_post_date(@post, @group_slug, @date_counts)}
         </time>
-        <h2 class="min-w-0 text-base font-medium group-hover:text-primary">
+        <h2 class="min-w-0 text-base font-medium wrap-anywhere group-hover:text-primary">
           {@post.metadata.title}
         </h2>
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} link={false} />
@@ -1350,7 +1410,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "card sm:card-side bg-base-200 shadow-md",
+        "card sm:card-side min-w-0 bg-base-200 shadow-md",
         @animations && "transition hover:shadow-lg motion-safe:hover:-translate-y-0.5"
       ]}
       data-post-date={effective_post_date(@post)}
@@ -1379,12 +1439,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           <% end %>
         </figure>
       <% end %>
-      <div class="card-body p-5">
+      <div class="card-body min-w-0 p-5">
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} />
-        <h2 class="card-title text-lg">
+        <h2 class="card-title text-lg wrap-anywhere">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h2>
-        <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 grow-0 text-sm text-base-content/70">
+        <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 grow-0 text-sm text-base-content/70 wrap-anywhere">
           {@excerpt}
         </p>
         <div class="card-actions mt-auto items-center justify-between pt-2">
@@ -1532,7 +1592,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "relative flex items-end overflow-hidden rounded-2xl shadow-lg ring-1",
+        "relative flex min-w-0 items-end overflow-hidden rounded-2xl shadow-lg ring-1",
         @animations && "transition hover:shadow-xl motion-safe:hover:-translate-y-1",
         band_ring_class(@band),
         band_minh_class(@layout)
@@ -1555,12 +1615,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         clickable, while the title/Read More links still win on their own
         pixels. --%>
       <div class={[
-        "relative z-10 flex w-full flex-col gap-2 p-6 lg:p-8 text-white",
+        "relative z-10 flex w-full min-w-0 flex-col gap-2 p-6 lg:p-8 text-white",
         @image_links && "pointer-events-none"
       ]}>
         <.band_badge band={@band} />
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} class="pointer-events-auto relative z-20 mb-2" />
-        <h3 class={["font-bold", (@layout == "card" && "text-2xl") || "text-2xl lg:text-3xl"]}>
+        <h3 class={["font-bold wrap-anywhere", (@layout == "card" && "text-2xl") || "text-2xl lg:text-3xl"]}>
           <.link
             navigate={@post_url}
             class="pointer-events-auto text-white hover:text-white/80 focus-visible:outline-white"
@@ -1568,7 +1628,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
             {@post.metadata.title}
           </.link>
         </h3>
-        <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 max-w-3xl text-white/80">
+        <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 max-w-3xl text-white/80 wrap-anywhere">
           {@excerpt}
         </p>
         <div class="mt-2 flex items-center justify-between gap-4">
@@ -1597,7 +1657,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "relative flex items-end overflow-hidden rounded-2xl bg-base-200 shadow-lg ring-1",
+        "relative flex min-w-0 items-end overflow-hidden rounded-2xl bg-base-200 shadow-lg ring-1",
         @animations && "transition hover:shadow-xl motion-safe:hover:-translate-y-1",
         band_ring_class(@band),
         band_minh_class(@layout)
@@ -1608,14 +1668,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <.band_cover_media img={@img} post_url={@post_url} image_links={@image_links} scrim={false} />
       <%!-- Wrapper falls through to the stretched link; the opaque panel
         itself keeps normal pointer behavior. --%>
-      <div class={["relative z-10 w-full p-5 lg:p-8", @image_links && "pointer-events-none"]}>
-        <div class="pointer-events-auto flex max-w-xl flex-col gap-2 rounded-2xl bg-base-100/95 p-6 shadow-xl">
+      <div class={["relative z-10 w-full min-w-0 p-5 lg:p-8", @image_links && "pointer-events-none"]}>
+        <div class="pointer-events-auto flex min-w-0 max-w-xl flex-col gap-2 rounded-2xl bg-base-100/95 p-6 shadow-xl">
           <.band_badge band={@band} />
           <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} class="relative z-20 mb-2" />
-          <h3 class="text-2xl font-bold">
+          <h3 class="text-2xl font-bold wrap-anywhere">
             <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
           </h3>
-          <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 text-base-content/70">
+          <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 text-base-content/70 wrap-anywhere">
             {@excerpt}
           </p>
           <.band_card_footer post={@post} group_slug={@group_slug} date_counts={@date_counts} post_url={@post_url} />
@@ -1633,7 +1693,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "rounded-e-2xl border-s-4 bg-base-100 shadow-sm",
+        "min-w-0 rounded-e-2xl border-s-4 bg-base-100 shadow-sm",
         @animations && "transition hover:shadow-md motion-safe:hover:-translate-y-1",
         (@band == :featured && "border-primary") || "border-secondary",
         (@layout == "card" && "px-5 py-6") || "px-6 py-8 lg:px-10"
@@ -1645,10 +1705,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <div class="flex h-full flex-col gap-2">
         <.band_badge band={@band} />
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} class="relative z-20 mb-2" />
-        <h3 class="text-2xl font-bold tracking-tight lg:text-3xl">
+        <h3 class="text-2xl font-bold tracking-tight wrap-anywhere lg:text-3xl">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h3>
-        <p :if={@excerpt && @excerpt != ""} class="line-clamp-3 max-w-2xl text-base-content/70">
+        <p :if={@excerpt && @excerpt != ""} class="line-clamp-3 max-w-2xl text-base-content/70 wrap-anywhere">
           {@excerpt}
         </p>
         <.band_card_footer post={@post} group_slug={@group_slug} date_counts={@date_counts} post_url={@post_url} />
@@ -1666,7 +1726,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "card overflow-hidden bg-base-200 shadow-lg ring-1",
+        "card min-w-0 overflow-hidden bg-base-200 shadow-lg ring-1",
         @animations && "transition hover:shadow-xl motion-safe:hover:-translate-y-1",
         band_ring_class(@band)
       ]}
@@ -1697,10 +1757,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <div class="card-body">
         <.band_badge band={@band} />
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} class="relative z-20 mb-2" />
-        <h3 class="card-title text-2xl">
+        <h3 class="card-title text-2xl wrap-anywhere">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h3>
-        <p :if={@excerpt && @excerpt != ""} class="text-base line-clamp-3 grow-0 text-base-content/70">
+        <p :if={@excerpt && @excerpt != ""} class="text-base line-clamp-3 grow-0 text-base-content/70 wrap-anywhere">
           {@excerpt}
         </p>
         <.band_card_footer post={@post} group_slug={@group_slug} date_counts={@date_counts} post_url={@post_url} />
@@ -1871,13 +1931,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
 
     ~H"""
     <li id={"comment-#{@comment.uuid}"}>
-      <div class="flex items-baseline gap-2 text-sm">
-        <span class="font-semibold">{comment_author_name(@comment)}</span>
+      <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span class="min-w-0 font-semibold wrap-anywhere">{comment_author_name(@comment)}</span>
         <time class="text-xs text-base-content/50" datetime={DateTime.to_iso8601(@comment.inserted_at)}>
-          {Calendar.strftime(@comment.inserted_at, "%Y-%m-%d %H:%M")}
+          {format_date_with_time(@comment.inserted_at)}
         </time>
       </div>
-      <div class="mt-1 text-sm">
+      <div class="mt-1 text-sm wrap-anywhere">
         {Publishing.Comments.render_content(@comment.content)}
       </div>
       <details :if={@can_comment} class="mt-1">
@@ -2005,7 +2065,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
               ✕
             </a>
           </header>
-          <div class="px-4 py-3 text-sm leading-relaxed">{note.body}</div>
+          <div class="px-4 py-3 text-sm leading-relaxed wrap-anywhere">{note.body}</div>
           <div :if={@comments_enabled} class="border-t border-base-200 px-4 py-3">
             <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/50">
               {ngettext(
@@ -2127,8 +2187,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <.scrollbar_style_tag style={assigns[:scrollbar_style] || "default"} />
       <.reading_progress enabled={assigns[:scroll_progress_enabled] || false} />
       <.reading_headings enabled={assigns[:scroll_headings_enabled] || false} />
-      <.helix_scroll_fallback />
-      <article class={["post-container mx-auto px-6 py-8", post_width_class(assigns[:post_width])]}>
+      <.helix_scroll_fallback /><.spoiler_toggle :if={String.contains?(@html_content || "", "pk-spoiler")} />
+      <article class={[
+        "post-container mx-auto px-6 py-8 [overflow-wrap:anywhere]",
+        post_width_class(assigns[:post_width])
+      ]}>
         <%!-- Top back link (gated on the group's show_top_back_link setting,
           default on) — a compact muted twin of the footer link, hugging the
           title so it doesn't cost the page a band of empty space. --%>
@@ -2149,11 +2212,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           <div class="breadcrumbs text-sm mb-6">
             <ul>
               <%= for breadcrumb <- @breadcrumbs do %>
-                <li>
+                <li class="min-w-0">
                   <%= if breadcrumb.url do %>
-                    <.link navigate={breadcrumb.url}>{breadcrumb.label}</.link>
+                    <.link
+                      navigate={breadcrumb.url}
+                      class="block max-w-48 truncate sm:max-w-xs"
+                      title={breadcrumb.label}
+                    >
+                      {breadcrumb.label}
+                    </.link>
                   <% else %>
-                    {breadcrumb.label}
+                    <span class="block max-w-48 truncate sm:max-w-xs" title={breadcrumb.label}>
+                      {breadcrumb.label}
+                    </span>
                   <% end %>
                 </li>
               <% end %>
@@ -2195,7 +2266,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
             <.post_date post={@post} group_slug={@group_slug} />
             <.category_chips categories={date_chips} language={@current_language} group_slug={@group_slug} />
           </div>
-          <h1 class="text-3xl font-bold">
+          <h1 class="text-3xl font-bold wrap-anywhere" data-post-title>
             {@post.metadata.title || PhoenixKit.Modules.Publishing.Constants.default_title()}
           </h1>
           <div :if={date_position == "below"} class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -2563,7 +2634,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   """
   @spec public_origin() :: String.t() | nil
   def public_origin do
-    case Settings.get_setting("site_url", "") do
+    case Settings.get_setting_cached("site_url", "") do
       url when is_binary(url) and url != "" -> String.trim_trailing(url, "/")
       _ -> configured_endpoint_origin()
     end
@@ -2765,6 +2836,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   # language unreachable from listing links — cards on /de/... linked the
   # primary slug. When the language does NOT resolve (post has no content in
   # it), the old chain applies unchanged.
+  @doc """
+  The URL slug a post's public address uses in `language`: the stored
+  per-language slug, else `:url_slug`, else `metadata.url_slug`, else the
+  post's `:slug`. Never derived from the title. `PublicUrl` hands it to the
+  host's `:public_url` hook as the post's `:url_slug`.
+  """
+  @spec post_url_slug(map(), String.t() | nil) :: String.t() | nil
+  def post_url_slug(post, nil), do: post_url_slug_fallback(post)
+  def post_url_slug(post, language), do: get_url_slug_for_language(post, language)
+
+  defp post_url_slug_fallback(post) do
+    Enum.find_value(
+      [
+        Map.get(post, :url_slug),
+        is_map(Map.get(post, :metadata)) && Map.get(post.metadata, :url_slug),
+        Map.get(post, :slug)
+      ],
+      &(&1 not in [nil, "", false] && &1)
+    )
+  end
+
   defp get_url_slug_for_language(post, language) do
     language_slugs = Map.get(post, :language_slugs) || %{}
 
@@ -2814,53 +2906,70 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   end
 
   @doc """
-  Formats a date for display using locale-aware month names.
+  A publication date as a reader sees it: the date on the site's clock (an
+  instant — a `DateTime` or an ISO 8601 stamp — is moved into the site's
+  `time_zone`), written in the site's `date_format` (Settings → General; a
+  viewer's country format wins, as everywhere in core). The long format
+  (`F j, Y`) keeps this module's translated month names and the language's
+  own word order ("11. Dezember 2026"). Text that is no date is returned as
+  it is.
   """
   @spec format_date(term()) :: String.t()
-  def format_date(datetime) when is_struct(datetime, DateTime) do
-    datetime
-    |> DateTime.to_date()
-    |> locale_strftime(gettext("%B %-d, %Y"))
-  end
+  def format_date(%Date{} = date), do: display_date(date)
+
+  def format_date(%DateTime{} = datetime),
+    do: datetime |> Constants.to_site_wall() |> DateTime.to_date() |> display_date()
 
   def format_date(datetime_string) when is_binary(datetime_string) do
     case DateTime.from_iso8601(datetime_string) do
-      {:ok, datetime, _} ->
-        datetime
-        |> DateTime.to_date()
-        |> locale_strftime(gettext("%B %-d, %Y"))
-
-      _ ->
-        datetime_string
+      {:ok, datetime, _} -> format_date(datetime)
+      _ -> datetime_string
     end
   end
 
   def format_date(_), do: ""
 
   @doc """
-  Formats a date with time for display.
-  Used when multiple posts exist on the same date.
+  An instant's date and time on the site's clock, in the site's date and
+  time formats ("11.12.2026 at 19:00"). Used when several posts share a date.
   """
   @spec format_date_with_time(term()) :: String.t()
-  def format_date_with_time(datetime) when is_struct(datetime, DateTime) do
-    date_str = locale_strftime(datetime, gettext("%B %-d, %Y"))
-    time_str = Calendar.strftime(datetime, "%H:%M")
-    gettext("%{date} at %{time}", date: date_str, time: time_str)
+  def format_date_with_time(%DateTime{} = datetime) do
+    wall = Constants.to_site_wall(datetime)
+
+    gettext("%{date} at %{time}",
+      date: display_date(DateTime.to_date(wall)),
+      time: display_time(DateTime.to_time(wall))
+    )
   end
 
   def format_date_with_time(datetime_string) when is_binary(datetime_string) do
     case DateTime.from_iso8601(datetime_string) do
-      {:ok, datetime, _} ->
-        date_str = locale_strftime(datetime, gettext("%B %-d, %Y"))
-        time_str = Calendar.strftime(datetime, "%H:%M")
-        gettext("%{date} at %{time}", date: date_str, time: time_str)
-
-      _ ->
-        datetime_string
+      {:ok, datetime, _} -> format_date_with_time(datetime)
+      _ -> datetime_string
     end
   end
 
   def format_date_with_time(_), do: ""
+
+  # A calendar date in the site's (or the viewer's country's) date format.
+  # Cached settings: a listing formats one date per card.
+  defp display_date(%Date{} = date) do
+    settings = SiteSettings.date_time_settings()
+
+    case UtilsDate.viewer_date_format(Map.get(settings, "date_format", "Y-m-d")) do
+      "F j, Y" -> locale_strftime(date, gettext("%B %-d, %Y"))
+      format -> UtilsDate.format_date(date, format)
+    end
+  end
+
+  # A wall-clock time in the site's time format (`H:i` or `h:i A`).
+  defp display_time(%Time{} = time),
+    do:
+      UtilsDate.format_time(
+        time,
+        Map.get(SiteSettings.date_time_settings(), "time_format", "H:i")
+      )
 
   @doc """
   Checks if a post has a publication date to display.
@@ -2909,6 +3018,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   @spec format_date_for_url(term()) :: String.t()
   def format_date_for_url(datetime) when is_struct(datetime, DateTime) do
     datetime
+    |> Constants.to_site_wall()
     |> DateTime.to_date()
     |> Date.to_iso8601()
   end
@@ -2916,9 +3026,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   def format_date_for_url(datetime_string) when is_binary(datetime_string) do
     case DateTime.from_iso8601(datetime_string) do
       {:ok, datetime, _} ->
-        datetime
-        |> DateTime.to_date()
-        |> Date.to_iso8601()
+        format_date_for_url(datetime)
 
       _ ->
         "2025-01-01"
@@ -2933,6 +3041,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   @spec format_time_for_url(term()) :: String.t()
   def format_time_for_url(datetime) when is_struct(datetime, DateTime) do
     datetime
+    |> Constants.to_site_wall()
     |> DateTime.to_time()
     |> Time.truncate(:second)
     |> Time.to_string()
@@ -2942,11 +3051,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   def format_time_for_url(datetime_string) when is_binary(datetime_string) do
     case DateTime.from_iso8601(datetime_string) do
       {:ok, datetime, _} ->
-        datetime
-        |> DateTime.to_time()
-        |> Time.truncate(:second)
-        |> Time.to_string()
-        |> String.slice(0..4)
+        format_time_for_url(datetime)
 
       _ ->
         "00:00"
@@ -2969,19 +3074,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   """
   @spec extract_excerpt(term()) :: String.t()
   def extract_excerpt(content) when is_binary(content) do
-    excerpt_markdown =
-      if String.contains?(content, "<!-- more -->") do
-        # Extract content before <!-- more --> tag
-        content
-        |> String.split("<!-- more -->")
-        |> List.first()
-        |> String.trim()
-      else
-        # Get first paragraph (content before first double newline)
-        content
-        |> String.split(~r/\n\s*\n/, parts: 2)
-        |> List.first()
-        |> String.trim()
+    {excerpt_markdown, cut?} =
+      case String.split(content, "<!-- more -->", parts: 2) do
+        [before, _rest] ->
+          # A marker inside a line leaves the paragraph open, so a spoiler
+          # may run past it (the page drops the comment and joins the two
+          # halves); on a line of its own it ends the paragraph.
+          {String.trim(before), not Regex.match?(~r/(?:\A|\n) {0,3}\z/, before)}
+
+        [_] ->
+          # The first paragraph with words in it: a gap left at the top of
+          # the body (an `&nbsp;` paragraph) is not the excerpt.
+          paragraph =
+            content
+            |> String.split(~r/\n\s*\n/)
+            |> Enum.find("", &(not blank_paragraph?(&1)))
+            |> String.trim()
+
+          {paragraph, false}
       end
 
     # PHK components must not reach the preview: rendering a <Note> here
@@ -2989,12 +3099,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     # and a truncated component tag survives tag-stripping as escaped junk.
     # Publication links reduce to their visible text — an excerpt is
     # plain-text-ish, and per-row target resolution would be a read per link.
+    # Spoilers are hidden on the page, so they leave the rendered HTML here,
+    # found exactly as the page finds them (`Renderer.drop_spoilers/2`).
     html =
       excerpt_markdown
       |> close_open_fence()
       |> Shared.strip_components()
       |> Renderer.post_links_to_text()
       |> Renderer.render_markdown()
+      |> Renderer.drop_spoilers(cut: cut?)
 
     # Strip HTML tags to get plain text
     html
@@ -3006,6 +3119,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   end
 
   def extract_excerpt(_), do: ""
+
+  # Whitespace and non-breaking spaces only — what an empty line of the
+  # editor is stored as (`&nbsp;` on a line of its own).
+  defp blank_paragraph?(paragraph),
+    do:
+      paragraph |> String.replace(~r/&nbsp;|&#160;|&#xa0;|\x{00A0}/iu, "") |> String.trim() == ""
 
   # A fence holding a blank line is cut open by the paragraph split above;
   # closed again, its text stays code (as the page shows it) instead of a
@@ -3160,11 +3279,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   defp format_timestamp_date(post) do
     cond do
       is_struct(post[:date], Date) ->
-        locale_strftime(post.date, gettext("%B %-d, %Y"))
+        display_date(post.date)
 
       is_binary(post[:date]) ->
         case Date.from_iso8601(post.date) do
-          {:ok, date} -> locale_strftime(date, gettext("%B %-d, %Y"))
+          {:ok, date} -> display_date(date)
           _ -> post.date
         end
 
@@ -3176,7 +3295,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   # Formats a timestamp post's date with time for display (e.g., "December 31, 2025 at 03:42")
   defp format_timestamp_date_with_time(post) do
     date_str = format_timestamp_date(post)
-    time_str = get_timestamp_time(post)
+
+    # The post's time is the site's wall clock already (its address).
+    time_str =
+      case Time.from_iso8601(pad_clock(get_timestamp_time(post))) do
+        {:ok, time} -> display_time(time)
+        _ -> get_timestamp_time(post)
+      end
+
     gettext("%{date} at %{time}", date: date_str, time: time_str)
   end
 
@@ -3214,6 +3340,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         format_time_for_url(post.metadata.published_at)
     end
   end
+
+  defp pad_clock(<<_::binary-size(5)>> = clock), do: clock <> ":00"
+  defp pad_clock(clock), do: clock
 
   defp build_public_path(segments) do
     parts =
@@ -3295,7 +3424,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   """
   def category_chips(assigns) do
     ~H"""
-    <div :if={@categories != []} class={["flex flex-wrap items-center gap-1.5", @class]}>
+    <div :if={@categories != []} class={["flex min-w-0 max-w-full flex-wrap items-center gap-1.5", @class]}>
       <%= for category <- @categories do %>
         <a
           :if={@link}
@@ -3303,10 +3432,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           class={chip_class(category)}
           style={chip_style(category)}
           data-category={category.slug}
+          title={PublishingCategory.translated_name(category, @language)}
         >
           <.chip_body category={category} language={@language} />
         </a>
-        <span :if={!@link} class={chip_class(category)} style={chip_style(category)} data-category={category.slug}>
+        <span
+          :if={!@link}
+          class={chip_class(category)}
+          style={chip_style(category)}
+          data-category={category.slug}
+          title={PublishingCategory.translated_name(category, @language)}
+        >
           <.chip_body category={category} language={@language} />
         </span>
       <% end %>
@@ -3322,9 +3458,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     <.icon
       :if={PublishingCategory.icon(@category)}
       name={PublishingCategory.icon(@category)}
-      class="size-3"
+      class="size-3 shrink-0"
     />
-    {PublishingCategory.translated_name(@category, @language)}
+    <span class="min-w-0 truncate">{PublishingCategory.translated_name(@category, @language)}</span>
     """
   end
 
@@ -3332,7 +3468,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   # tinted classes below are literal (Tailwind sees them) whatever the colour.
   defp chip_class(category) do
     [
-      "badge badge-sm gap-1 whitespace-nowrap",
+      # max-w-full + the name's `truncate` (chip_body/1): a long name ends in
+      # "…" inside the chip (full name in its title) instead of spilling out
+      # of the card.
+      "badge badge-sm gap-1 whitespace-nowrap max-w-full min-w-0",
       if(PublishingCategory.color_css(category),
         do:
           "border-[color-mix(in_oklab,var(--pk-cat)_35%,transparent)] " <>

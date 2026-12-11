@@ -4,13 +4,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.HeaderTrailTest do
   of every admin LiveView to the core shape: the landing page carries the
   module as its title and no section; every page under it carries
   `Publishing` as the section, the levels between as crumbs, and only
-  itself as the title. A title never carries its own trail.
+  itself as the title. A title never carries its own trail. An edit page
+  stops the trail above the record: the header names it (`page_heading`,
+  linked to its page) and the browser tab reads "Edit <name>".
   """
 
   use PhoenixKitPublishing.LiveCase
 
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitPublishing.Test.MediaFixtures
@@ -35,7 +38,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.HeaderTrailTest do
     %{
       section: {assigns[:page_section], assigns[:page_section_path]},
       crumbs: Enum.map(assigns[:page_crumbs] || [], &{&1.label, &1[:path]}),
-      title: assigns[:page_title]
+      title: assigns[:page_title],
+      heading: {assigns[:page_heading], assigns[:page_heading_path]}
     }
   end
 
@@ -55,17 +59,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.HeaderTrailTest do
              trail(conn, "/admin/publishing/new-group")
   end
 
-  test "edit group: Publishing / <group> / Edit", %{conn: conn, group: group} do
+  test "edit group: Publishing / <group name>, tab Edit <group name>",
+       %{conn: conn, group: group} do
     slug = group["slug"]
     name = group["name"]
     group_path = pub("/" <> slug)
     pub_path = pub()
+    title = "Edit " <> name
 
     assert %{
              section: {"Publishing", ^pub_path},
-             crumbs: [{^name, ^group_path}],
-             title: "Edit"
+             crumbs: crumbs,
+             title: ^title,
+             heading: {^name, ^group_path}
            } = trail(conn, "/admin/publishing/edit-group/#{slug}")
+
+    # A core that draws no `page_heading` gets the group in the trail.
+    if SiteDatetimeInput.core?(),
+      do: assert(crumbs == []),
+      else: assert(crumbs == [{name, group_path}])
   end
 
   test "group listing: Publishing / <group>", %{conn: conn, group: group} do
@@ -112,7 +124,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.HeaderTrailTest do
            } = trail(conn, "/admin/publishing/#{slug}/new")
   end
 
-  test "edit post: Publishing / <group> / <post> / Edit", %{conn: conn, group: group, post: post} do
+  test "edit post: Publishing / <group> / <post title>, tab Edit <post title>",
+       %{conn: conn, group: group, post: post} do
     slug = group["slug"]
     name = group["name"]
     group_path = pub("/" <> slug)
@@ -120,15 +133,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.HeaderTrailTest do
 
     assert %{
              section: {"Publishing", _},
-             crumbs: [
-               {^name, ^group_path},
-               {"Trail Subject", ^post_path}
-             ],
-             title: "Edit"
+             crumbs: [{^name, ^group_path}],
+             title: "Edit Trail Subject",
+             heading: {"Trail Subject", ^post_path}
            } = trail(conn, "/admin/publishing/#{slug}/#{post[:uuid]}/edit")
   end
 
-  test "edit post: a rename saved on the same URL re-titles the post crumb",
+  test "new post: no heading", %{conn: conn, group: group} do
+    assert %{heading: {nil, nil}} = trail(conn, "/admin/publishing/#{group["slug"]}/new")
+  end
+
+  test "edit post: a rename saved on the same URL re-titles the header and the tab",
        %{conn: conn, group: group, post: post} do
     # A save stamps `updated_by_uuid`, a foreign key: the actor must be a real user.
     user = MediaFixtures.user!()
@@ -145,9 +160,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.HeaderTrailTest do
     _ = render_click(view, "save", %{})
 
     post_path = pub("/#{group["slug"]}/#{post[:uuid]}")
-    crumbs = :sys.get_state(view.pid).socket.assigns.page_crumbs
+    assigns = :sys.get_state(view.pid).socket.assigns
 
-    assert {"Renamed Subject", post_path} == crumbs |> List.last() |> then(&{&1.label, &1.path})
+    assert assigns.page_heading == "Renamed Subject"
+    assert assigns.page_heading_path == post_path
+    assert assigns.page_title == "Edit Renamed Subject"
+    assert [{_group, _group_path}] = Enum.map(assigns.page_crumbs, &{&1.label, &1.path})
   end
 
   test "preview: Publishing / <group> / <post> / Preview", %{conn: conn, group: group, post: post} do

@@ -29,6 +29,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.AccessBaselineTest do
     {:ok, _} = Settings.update_boolean_setting("languages_enabled", false)
     {:ok, _} = Settings.update_setting("content_language", "en")
     {:ok, _} = Settings.update_setting("site_url", "")
+    # The snapshots were recorded with the long dates public pages showed
+    # before they followed core's `date_format` setting: that format keeps
+    # them comparable (what this test is about is access rules).
+    {:ok, _} = Settings.update_setting("date_format", "F j, Y")
 
     {:ok, group} = Groups.add_group("Baseline Blog", mode: "slug")
     slug = group["slug"]

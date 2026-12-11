@@ -18,8 +18,11 @@ Or for local development:
 
 Then run `mix deps.get` and `mix phoenix_kit.install`. The module is auto-discovered by PhoenixKit at startup — no additional config needed. The installer also adds the necessary Tailwind CSS `@source` directive so all styles render correctly.
 
-The module requires `phoenix_kit` 3.11.0 or later and Leaf 0.14.0 or later
-(`>= 0.14.0 and < 1.0.0`, which core 3.11 also requires). When
+Publishing needs `phoenix_kit` 3.11.0 or later (`>= 3.11.0 and < 4.0.0`) and
+Leaf 0.14.2 on the 0.14 line (`~> 0.14.2`: 0.14 keeps stored strikethrough,
+tables and empty lines intact and fixes live editing's first edit after a page
+load, and 0.14.2 stops hybrid mode losing inline HTML and images; live editing
+relies on Leaf internals that a later minor may change). When
 upgrading, update any vendored `leaf.js` bundle or CDN version alongside the
 dependency: language/version switches, Preview, version creation, and
 translation wait for Leaf's correlated flush replies, and the component
@@ -54,7 +57,7 @@ PhoenixKit.Modules.Publishing.enable_system()
 - **Dual URL Modes** — Timestamp-based (blog/news) or slug-based (docs/FAQ), locked at group creation
 - **Multi-Language Support** — Separate content per language with language switcher and smart fallbacks
 - **Versioning** — Independent version history per post with publish/archive controls
-- **Collaborative Editing** — Real-time presence tracking with owner/spectator locking
+- **Simultaneous editing** — several people edit one post at once: the body live through Leaf's collaboration rooms (carets in each writer's colour), the other fields saved field by field, and faces beside each language, version and post row showing who is editing what
 - **AI Translation** — Background translation through `phoenix_kit_ai` (one Oban job per target language)
 - **Two-Layer Caching** — Listing cache (`:persistent_term`, ~0.1us reads) + render cache (ETS, 24h TTL)
 - **Rich Content** — Markdown + inline PHK components (Image, Hero, CTA, Video, Audio, Embed, Headline, Subheadline, EntityForm, Showcase, Gallery, Note)
@@ -284,7 +287,7 @@ Publishing's page:
 Each entry has `uuid`, `title`, `description`, `excerpt`, `url`, `published_at`,
 `featured_image_uuid` (`featured_image_url` with `images: true`), `categories`
 (`slug`, `name`, `color`, `color_css`, `icon`, `url`) and `custom` (the post's
-custom fields, edited in the post editor's sidebar). Category slugs that match no
+custom fields, edited in the post editor's settings drawer). Category slugs that match no
 category give no posts (`total: 0`, `total_pages: 0`) rather than every post.
 Building many post URLs
 yourself, pass `Web.HTML.url_context(language)` in place of the language to
@@ -295,8 +298,8 @@ settings are then read once, and no URL costs a query.
 
 A post can be closed to everyone but some readers — the typical case is a
 weekly report for one client. Open the post in the editor and use the
-**Access** panel under the form (it saves on its own; rules belong to the
-post, not to a version):
+**Access** section of its settings drawer (it saves on its own; rules belong
+to the post, not to a version):
 
 | Rule | Who gets in |
 |------|-------------|
@@ -394,6 +397,45 @@ config :phoenix_kit_publishing, public_url_prefix: "/"
 
 Old URLs under the kit prefix 301 to the new ones. Core's sitemap still lists
 the kit-prefixed URLs until its Publishing source reads this setting.
+
+## Public links in the admin when the host renders posts itself
+
+The editor (the address under the title, View Public, the access panel's links), the group's
+post list (the Public button, each row's address) and the group cards link to
+a post's public page. By default that is Publishing's own page while
+`publishing_public_enabled` is on; with it off they show no public link at
+all, rather than one that 404s.
+
+A host that turns Publishing's public pages off and shows posts at its own URLs
+points those links there with a hook module:
+
+```elixir
+config :phoenix_kit_publishing, :public_url, MyApp.PublishingUrls
+```
+
+```elixir
+defmodule MyApp.PublishingUrls do
+  @behaviour PhoenixKit.Modules.Publishing.PublicUrl
+
+  # post: the admin's post map; :url_slug is the slug its address uses in
+  # `language` (the stored per-language slug, else the post slug).
+  @impl true
+  def post_url(%{url_slug: slug}, _language, "pages"), do: "/choirmasters/#{slug}/"
+  def post_url(_post, _language, _group_slug), do: nil
+
+  @impl true
+  def group_url("pages", _language), do: "/choirmasters/"
+  def group_url(_group_slug, _language), do: nil
+end
+```
+
+Both callbacks answer a path (prefixed with the admin's own scheme and host),
+an absolute URL, or `nil` for no public page (no link shown). The hook wins over
+`publishing_public_enabled` and is read only by the admin: the public pages,
+feeds and sitemap are unaffected. `Publishing.public_post_url/4` and
+`Publishing.public_group_url/3` answer the same addresses from code. Secret
+links and "preview as anonymous" append their query parameter to the post's
+address, so answer `nil` for a protected post if your page does not honour them.
 
 ## Importing posts from code
 
@@ -551,17 +593,17 @@ Supported components: `Image`, `Hero`, `CTA`, `Headline`, `Subheadline`, `Video`
 | Key | Default | Description |
 |-----|---------|-------------|
 | `publishing_enabled` | `false` | Enable/disable module |
-| `publishing_public_enabled` | `true` | Show public routes |
+| `publishing_public_enabled` | `true` | Show public routes. Off: the admin shows no public links unless a `:public_url` hook gives them (see above) |
 | `publishing_posts_per_page` | `20` | Listing pagination (1–200) |
 | `publishing_pagination_style` | `"numbered"` | The listing pager: `numbered` (windowed page numbers), `compact` ("Page 7 of 62" with a go-to-page box) or `simple` (Previous / Next) |
 | `publishing_reading_wpm` | `200` | Words per minute for the reading time (50–1000) |
-| `publishing_editor_lock_minutes` | `30` | Editor owner-lock timeout (1–480) |
 | `publishing_slug_style` | `transliterate` | `transliterate`, `unicode` or `ascii` |
 | `publishing_show_language_switcher` | `true` | In-page language switcher on public pages |
 | `publishing_show_admin_edit_button` | `false` | In-page Edit button for admins on public pages; off by default because the Edit link is handed to the host layout (render `assigns[:admin_edit_url]`, e.g. in the account menu); turn it on if your header does not show the Edit entry |
 | `publishing_render_og_tags` | `true` | In-page OpenGraph/Twitter meta tags; turn off once your root layout renders them in `<head>` (see below) |
 | `publishing_render_jsonld` | `true` | schema.org `Article` JSON-LD on post pages; the author is the post's `author` custom field, else the site |
 | `publishing_sitemap_refresh` | `true` | Regenerate core's sitemap shortly after a public URL appears, disappears or moves (needs the Sitemap module with automatic regeneration on) |
+| `publishing_live_editing` | `true` | Simultaneous editing: several people type into one post at once. Off: a save over text somebody else saved meanwhile is refused; your text is kept as a copy you can put back, and theirs is loaded. `config :phoenix_kit_publishing, :live_editing, enabled:` overrides it |
 | `publishing_feeds_enabled` | `true` | RSS 2.0 per group at `/<group>/feed.xml` |
 | `publishing_unique_views` | `true` | One view per visitor per post per day |
 | `publishing_memory_cache_enabled` | `true` | Listing cache toggle |
@@ -602,6 +644,46 @@ assign in `root.html.heex`, not in a function-component layout such as
 A description derived from the post body is cut to about 160 characters at a
 sentence end; one the author wrote (the post's OG override or its
 description) is used whole.
+
+## Simultaneous editing
+
+Several people can have one post open in the editor at once; nobody is locked
+out. Each language of each version is a live document: the body is shared
+through a [Leaf](https://hex.pm/packages/leaf) collaboration room (everyone's
+caret and selection in their own colour), which writes the body back to the
+database on a pause in the typing. The other fields (title, slug,
+featured image, categories, …) are saved field by field, and every other
+editor of the post picks them up at once — unless they have that field changed
+or focused, in which case they keep their value and see who changed it. Faces
+show who is editing which language and version, and who has which post open on
+the group's post list.
+
+Rooms are started on demand under `Publishing.children/0` and stop a while
+after the last person leaves. With several nodes, a room is one process for the
+cluster (named through `:global`). Options:
+
+```elixir
+config :phoenix_kit_publishing, :live_editing,
+  enabled: true,           # false: no rooms; the body is saved with the fields
+  rooms: :global,          # :local on a single-node host (a Registry name)
+  idle_after: 30_000,      # ms an empty room lives on
+  flush_after: 2_000,      # ms of quiet before the body is written
+  flush_at_most_every: 15_000,
+  keep_blurred_carets: true,  # someone who switches tabs keeps a dimmed caret…
+  caret_idle_after: 120_000,  # …for this long (ms; nil: until they leave)
+  interval: nil            # ms Leaf gathers keystrokes into one operation (nil: 40)
+```
+
+Someone whose editor loses the focus (another tab, the title field) keeps a
+dimmed caret in the text for two minutes, and their face beside "also
+editing" is dimmed.
+
+HTML mode is not offered while a document is live (Leaf cannot apply a
+collaborator's edit to the HTML source); visual, hybrid and markdown are. A
+body replaced outside the editor (an AI translation, the machine API, an
+import) is handed to the open room; a body changed by anything else is never
+overwritten — the editor asks whether to load the saved text or keep its own.
+Hosts must ship Leaf's JS bundle for 0.14.1 or later.
 
 ## Media folders
 

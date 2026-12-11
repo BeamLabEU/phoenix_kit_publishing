@@ -1,10 +1,10 @@
 defmodule PhoenixKit.Modules.Publishing.Web.Editor.ReloadVersionTest do
   @moduledoc """
   Regression test for H9 — editor reload paths must stay pinned to the version
-  the editor is on, not jump to the latest. `re_read_post/3` defaults its version
-  to the socket's `current_version`; without that, reloading a post with newer
-  versions would load the wrong version's content under a URL claiming the pinned
-  one and misdirect the next save.
+  the editor is on, not jump to the latest. A colleague's field save re-reads
+  the post (`Collaborative.apply_remote_fields/2`); without the pin, reloading
+  a post with newer versions loaded the wrong version's fields under a URL
+  claiming the pinned one and misdirected the next save.
   """
 
   use PhoenixKit.DataCase, async: true
@@ -13,76 +13,98 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ReloadVersionTest do
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
-  alias PhoenixKit.Modules.Publishing.Web.Editor.Persistence
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
 
-  test "reload_post stays pinned to current_version, not the latest version (H9)" do
+  defp socket_on(post, group_slug, extra \\ %{}) do
+    %Phoenix.LiveView.Socket{
+      id: "reload-#{System.unique_integer([:positive])}",
+      assigns:
+        Map.merge(
+          %{
+            __changed__: %{},
+            flash: %{},
+            group_slug: group_slug,
+            current_language: post.language,
+            current_version: post.version,
+            post: post,
+            form: Forms.post_form(post),
+            content: post.content,
+            field_hints: %{},
+            focused_field: nil
+          },
+          extra
+        )
+    }
+  end
+
+  defp saved_elsewhere(post, fields),
+    do: %{
+      post_uuid: post.uuid,
+      version: post.version,
+      language: post.language,
+      fields: fields,
+      by: "Ann",
+      source: "another-socket"
+    }
+
+  test "a colleague's field save re-reads the version the editor is on (H9)" do
     {:ok, group} =
       Groups.add_group("Reload #{System.unique_integer([:positive])}", mode: "slug")
 
     {:ok, post} = Posts.create_post(group["slug"], %{title: "Reload Me", content: "v1 body"})
 
-    # A second (latest) version — left unpublished, so the post has no active
-    # version and a version-less read resolves to the LATEST (v2). This is the
-    # exact condition under which the un-pinned reload loaded the wrong version.
+    # A second (latest) version — left unpublished, so a version-less read
+    # resolves to the LATEST (v2): the condition under which an un-pinned
+    # reload loaded the wrong version.
     {:ok, _v2} = DBStorage.create_version_from(post[:uuid], 1)
 
-    lang = post[:language]
-    {:ok, v1_post} = Publishing.read_post_by_uuid(post[:uuid], lang, 1)
-    assert v1_post.version == 1
+    {:ok, v1_post} = Publishing.read_post_by_uuid(post[:uuid], post[:language], 1)
+    socket = socket_on(v1_post, group["slug"])
 
-    socket = %Phoenix.LiveView.Socket{
-      id: "reload-test",
-      assigns: %{
-        __changed__: %{},
-        flash: %{},
-        group_slug: group["slug"],
-        current_language: lang,
-        current_version: 1,
-        post: v1_post,
-        form: %{},
-        content: v1_post.content
-      }
-    }
+    result = Collaborative.apply_remote_fields(socket, saved_elsewhere(v1_post, ["status"]))
 
-    result = Persistence.reload_post(socket)
-
-    # Pinned to v1. Before the fix, the version-less re-read resolved to the
-    # latest (v2) and the editor silently switched versions.
     assert result.assigns.post.version == 1
   end
 
-  test "a tab with unsaved work keeps it instead of being reloaded over" do
+  test "a field changed here keeps its value and says who changed it meanwhile" do
     {:ok, group} =
       Groups.add_group("Reload #{System.unique_integer([:positive])}", mode: "slug")
 
     {:ok, post} = Posts.create_post(group["slug"], %{title: "Mine", content: "saved body"})
-    lang = post[:language]
-    {:ok, read} = Publishing.read_post_by_uuid(post[:uuid], lang, 1)
+    {:ok, read} = Publishing.read_post_by_uuid(post[:uuid], post[:language], 1)
 
-    # Two tabs of the SAME account are both owners — presence keys on the user,
-    # not the socket — so a save in one asks the other to reload. This one has
-    # typing in it that never reached the database.
-    socket = %Phoenix.LiveView.Socket{
-      id: "reload-dirty",
-      assigns: %{
-        __changed__: %{},
-        flash: %{},
-        group_slug: group["slug"],
-        current_language: lang,
-        current_version: 1,
-        post: read,
-        form: %{},
-        content: "half-written paragraph nobody has saved",
-        has_pending_changes: true
-      }
-    }
+    # Somebody else saves a new title and a version label…
+    {:ok, _} =
+      Posts.update_post(group["slug"], read, %{"title" => "Theirs", "version_label" => "Spring"},
+        publish: false
+      )
 
-    result = Persistence.reload_post(socket)
+    # …while this editor is half-way through its own title.
+    socket =
+      socket_on(read, group["slug"], %{form: Map.put(Forms.post_form(read), "title", "Half-typ")})
 
-    assert result.assigns.content == "half-written paragraph nobody has saved",
-           "the other tab's save overwrote work that was never saved anywhere"
+    result =
+      Collaborative.apply_remote_fields(socket, saved_elsewhere(read, ["title", "version_label"]))
 
-    assert result.assigns.has_pending_changes,
-           "the buffer was silently marked clean, so nothing would save it"
+    assert result.assigns.form["title"] == "Half-typ"
+    assert result.assigns.field_hints["title"] == "Ann"
+    assert result.assigns.form["version_label"] == "Spring"
+    refute Map.has_key?(result.assigns.field_hints, "version_label")
+    assert result.assigns.has_pending_changes
+    # The body is never touched by a field save.
+    assert result.assigns.content == "saved body"
+  end
+
+  test "its own broadcast is ignored" do
+    {:ok, group} =
+      Groups.add_group("Reload #{System.unique_integer([:positive])}", mode: "slug")
+
+    {:ok, post} = Posts.create_post(group["slug"], %{title: "Mine"})
+    {:ok, read} = Publishing.read_post_by_uuid(post[:uuid], post[:language], 1)
+    socket = socket_on(read, group["slug"])
+
+    payload = %{saved_elsewhere(read, ["title"]) | source: socket.id}
+    assert Collaborative.apply_remote_fields(socket, payload) == socket
   end
 end

@@ -33,9 +33,9 @@ The tools exist only while Publishing is enabled and only on a core that carries
 | `publishing.get_post` | `publishing.posts:read` | read | never | |
 | `publishing.list_categories` | `publishing.categories:read` | read | never | |
 | `publishing.create_post` | `publishing.posts:write` | write | when `content` trips the text rule | |
-| `publishing.update_post` | `publishing.posts:write` | write | text rule; or the post has a live version and the target version is the live or an archived one; or `slug` changes on a post with a live version | |
+| `publishing.update_post` | `publishing.posts:write` | write | text rule; or the post has a live version and the target version is the live or an archived one, or a draft scheduled to go live; or `slug` changes on a post with a live version | |
 | `publishing.create_version` | `publishing.posts:write` | write | never | |
-| `publishing.set_translation` | `publishing.posts:write` | write | text rule; or the live or an archived version is the target | |
+| `publishing.set_translation` | `publishing.posts:write` | write | text rule; or the live or an archived version, or a draft scheduled to go live, is the target | |
 | `publishing.translate_post` | `publishing.translations:ai` | write | always (costs money) | |
 | `publishing.publish_post` | `publishing.posts:publish` | write | always | |
 | `publishing.unpublish_post` | `publishing.posts:publish` | write | always | |

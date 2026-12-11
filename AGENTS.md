@@ -51,18 +51,31 @@ module calls `PhoenixKitWeb.CSP` directly and implements the
 settings tab carries the `metadata` core's Settings overview reads (3.11, which
 also requires Leaf 0.14). Don't lower it.
 
-The `leaf` requirement is `>= 0.14.0 and < 1.0.0`, the floor core 3.11
-requires. It is load-bearing on its own as well: the editor passes
-`style_nonce` (0.13.5) to `<.leaf_editor>`, whose declared attributes warn on
-an older Leaf; it waits for correlated `{:leaf_flushed, …}` replies and needs
+The `leaf` requirement is `>= 0.14.2 and < 1.0.0`. The floor is load-bearing:
+the editor passes `style_nonce` (0.13.5) to `<.leaf_editor>`, whose declared
+attributes warn on an older Leaf; it waits for correlated `{:leaf_flushed, …}` replies and needs
 `:set_content` to baseline dirty state (both 0.5.1), and passes `tag_previews`
 and `media_url` (0.9.0). 0.10.0 began escaping typed text and got it wrong in
 ways this editor hits: text from `insert_markdown`, which the component toolbar
 uses, could arrive backslash-escaped, and text typed after a `[[…]]` link was
-dropped on save; both are fixed in 0.10.1. Keep the ceiling open through later
-0.x minors; a three-segment `~>` previously held publishing a release behind in
-hosts resolving a newer Leaf alongside core. Hosts must update their Leaf JS
-bundle with the dependency too.
+dropped on save. Both are fixed in 0.10.1. 0.13.7 is the floor for live
+editing (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`
+and `{:leaf_conflict, …}`; see "Live editing" below). 0.14.1 stopped stored
+text being lost: `~~strike~~` was rewritten to `\~\~` and tables were read as a
+paragraph of pipes (#17); an empty line made with Enter was on the writer's
+screen only (#18); live editing's first edit after a page load became the
+baseline, so the room adopted that editor's whole document (#20). 0.14.2 is the
+floor now: hybrid mode deleted inline HTML and images from a paragraph being
+edited (#31) and stored toolbar superscript/subscript and inline components
+escaped (#32). Core 3.11 also requires Leaf 0.14. Keep the ceiling open through
+later 0.x minors (a three-segment `~>` held a release behind in hosts resolving
+a newer Leaf alongside core). Live editing leans on Leaf internals a minor may
+change — `:sys.replace_state` into the room's process, the room's call shapes,
+`Leaf.strip_denied/2`, the hook's broadcasts (`{:leaf_collab_adopted, …}`,
+`{:leaf_collab_changed, …}`) and the component's `send_update` actions — and
+`test/leaf_internals_conformance_test.exs` pins each of them, so a Leaf that
+changes one fails the suite. Hosts must update their Leaf JS bundle with the
+dependency too (current core loads it on demand from the installed version).
 
 ## What this module does NOT do
 
@@ -116,10 +129,13 @@ Deliberate non-features, so nobody adds them assuming they were missed.
   `{:error, {:ai_translation_failed, reason}}` on the first failure; the user
   retries from the UI. Oban-backed retries would need backoff plus actor
   attribution — out of scope.
-- **No editor-side conflict resolution beyond owner/spectator locking.** Two
-  admins editing the same post in different tabs see Presence-driven indicators
-  and the spectator's writes are blocked at the form level. There is no
-  merge-on-conflict UX.
+- **No editing lock and no merge UI.** Several people edit one post at once
+  (see "Live editing"): Leaf rebases concurrent body edits (not a CRDT —
+  two people changing the same characters at the same instant: one keystroke
+  loses), and the other fields are saved field by field (last saver wins per
+  field, with a "changed by" hint for whoever had it changed or focused).
+  There is no side-by-side merge of two versions of a body; a body changed
+  outside a live room is offered as "load saved / keep mine".
 - **No client-side undo stack.** Versions are the undo mechanism — every save
   leaves a row in `phoenix_kit_publishing_versions`.
 - **No frontend bundle and no LiveView JS hooks.** Tailwind/daisyUI classes are
@@ -224,6 +240,22 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `group_listing_path/3`, `build_post_url/4`, `build_public_path_with_time/4`,
   `feed_path/3`, `term_archive_path/3`. Never hand-roll prefix logic in an admin
   template; the prefix, the locale segment and the per-language slug all vary.
+- **An admin "view public" link goes through `PublicUrl`** —
+  `Publishing.public_post_url/4` / `public_group_url/3` (`PublicUrl.post_url/4`,
+  `group_url/3`), made an href with `PublicUrl.absolute/2`, and is hidden when
+  it answers `nil`. The answer is the host's hook
+  (`config :phoenix_kit_publishing, :public_url, MyApp.PublishingUrls`, a module
+  with `@behaviour PhoenixKit.Modules.Publishing.PublicUrl`:
+  `post_url(post, language, group_slug)` and `group_url(group_slug, language)`,
+  each a path, an absolute URL or `nil`; the post map carries `:url_slug`
+  resolved through `Web.HTML.post_url_slug/2`, never title-derived), else
+  `Web.HTML`'s own builders while `publishing_public_enabled` is on, else `nil`
+  (no link rather than a 404). A raising or malformed hook answer is logged
+  and read as `nil`. Lists read `PublicUrl.mode/0` once (`:public_url_mode`
+  assign) and pass it as `mode:`. Public-page rendering (canonical URLs,
+  feeds, redirects, OG) never reads the hook. Admin URL *previews* (the
+  translation slug's "Preview:" line, the new-group URL pattern) are not links
+  and stay on `Web.HTML`. `web/public_url_links_test.exs`.
 - **Routing is the route-module pattern.** `route_module/0` returns
   `PhoenixKitPublishing.Routes`; `admin_routes/0` and `admin_locale_routes/0`
   each declare every admin path (the localized variant adds the `:locale` segment
@@ -329,7 +361,10 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   save; the old slug becomes a 301 through `previous_url_slugs`.
 - **Content format** is Markdown plus inline PHK XML components (`<Image>`,
   `<Hero>`, `<CTA>`, `<Video>`, `<Headline>`, `<Subheadline>`, `<EntityForm>`,
-  `<Audio>`), parsed by Saxy.
+  `<Audio>`), parsed by Saxy. `<Video>` is publishing's
+  `PageBuilder.Components.Video`: YouTube through core's player, plus Vimeo,
+  uploaded files (`file_uuid`) and direct video-file URLs; its `classify/1`
+  is what the editor's Video form accepts.
 - **Hashtags in the body ARE the tag system** — writers type `#elixir` inline and
   tags derive from the prose on save; there is no tags field. `#` must be followed
   immediately by a letter, at line start or after whitespace/`(`, which excludes
@@ -343,7 +378,8 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `:version`; older 2- and 3-segment shapes remain for path/slug posts, and
   new-post keys also carry `socket.id` (two admins composing separate drafts have
   nothing to collaborate on). Anything comparing form keys by string must handle
-  every shape — `same_post_and_version?/2` in `web/editor.ex` is the reference.
+  every shape. Live editing keys its rooms differently (`Collab.document_id/3`,
+  `"<post uuid>:v<N>:<lang>"`, independent of the group slug).
 - **The editor's text is replaced only through
   `Web.Editor.Helpers.set_editor_content/2`, and a click that replaces the
   buffer flushes first.** Leaf's surface is `phx-update="ignore"`, so
@@ -359,13 +395,180 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   surface re-serialised, which differs from an untouched row. Every event
   pushed with `push_event/3` must have a listener on the page —
   `client_events_test.exs` pins the list; talk to Leaf through
-  `send_update` only.
+  `send_update` only. In a live document (below) Leaf's `leaf_changed` is
+  consumed by `Leaf.Collab`'s hook and the body goes to the room as
+  operations; `after_flush/2` then waits `@collab_settle_ms` for the last
+  operations and has the room write the body (`Collab.flush/1`) before the
+  action runs.
+- **PHK components are inserted and edited through a form**
+  (`Web.Editor.ComponentDialog`, one spec per component). Leaf's video
+  button and every `phk-*` toolbar button open it (audio and gallery pick
+  their files first); it inserts with `insert_markdown`. A double-click (or
+  Enter) on a component opens its form: Leaf renders with `tag_edit={:host}`
+  (0.14, alexdont/leaf#28), the editor gets `{:leaf_tag_edit, %{ref, raw,
+  …}}` and answers on the ref — `:replace_tag` on submit
+  (`{:leaf_tag_replaced, …}` reports a conflict), `:release_tag` on Cancel
+  or while a form is already open or the editor may not write, and
+  `:edit_tag_source` (Leaf's raw source editor) for a tag without a form
+  (`<Subheadline>`, `<EntityForm>`). The `phk-edit` (✎) button stays, for
+  touch screens (no double-click) and as the visible way in: a click
+  selects a block, the button's `selection.markdown` is its source and the
+  result goes back with `:apply_bookmark` (`{:leaf_bookmark, …}` reports a
+  conflict). Attributes keep the order they were written in, new ones
+  after them; attributes the form does not know are kept.
+  `leaf_internals_conformance_test.exs` pins those Leaf seams. The CTA's styles come from `cta_styles/0`, offered
+  only where core's CTA lists them (`styles/0`).
+- **The editor's template stays change-tracked.** No template variables
+  (`<% x = … %>`) and no helper handed `assigns` in `Web.Editor.render/1`:
+  either switches off LiveView's change tracking for everything after it,
+  and in a live document `@leaf_collab` changes on every keystroke, so the
+  whole page (toolbar, metadata form, Leaf's attributes) was re-rendered and
+  re-sent to every editor per keystroke. A value derived from several
+  assigns goes into `render_assigns/1` (computed in `render/1`, kept on the
+  socket by an `:after_render` hook, read as `@…`).
+  `editor_render_tracking_test.exs` pins it; `collab_perf_bench_test.exs`
+  (`mix test --only collab_bench`) measures the per-keystroke cost.
+- **Live editing** (`Publishing.Collab`, `Collab.Store`,
+  `Web.Editor.Collaborative`). A document is one language of one version
+  (a content row). While it exists and live editing is on, the editor joins
+  a `Leaf.Collab.Room` for it (`Leaf.Collab.join/2`); the room holds the
+  body, places concurrent operations and writes the body through
+  `Posts.write_live_body/5` — the `content` column (+ tags, listing,
+  `:post_updated`) and nothing else, with an optimistic check: the row must
+  hold a text the room itself has held since it last agreed with the row
+  (`Collab.Store` keeps their digests). A row changed outside answers
+  `{:error, :conflict}`, the body is not overwritten, the refused text is
+  kept on the row as a recoverable copy (`content.data["_live_stash"]`,
+  `Posts.live_stash/3`, kept by field saves, never lost when the room
+  stops; tagged with the room's run so a later room or conflict adds an
+  entry instead of replacing one; the 10 newest copies always stay, older
+  ones only while younger than an hour, at most 50 copies in all and while
+  all of them together stay within 1 MB (the newest 10 count towards it but
+  are never dropped for it); an evicted copy is logged with its document,
+  never its text; a copy that
+  cannot be written stops the replacement that needed it; never
+  copied to a new version or into the API's revision fingerprint), and the editor shows "Load saved text /
+  Keep this text"
+  (`Collab.reload_body/1` / `overwrite_body/1`) and lists the kept copies
+  to put back or discard. Rooms run under `Collab.children/0`'s
+  `DynamicSupervisor`, `restart: :temporary` (never restarted; the next
+  editor starts a fresh one), stop themselves `idle_after` ms after the
+  last person leaves or after starting with nobody joining (flushing
+  first), and are named through `:global` so a cluster has one room per
+  document (`rooms: :local` uses the module's `Registry`; netsplit caveats
+  in `Collab`'s moduledoc). **A writer that replaces a body** commits it
+  through `Collab.write_body/5` — `Posts.update_post/4` does it for every
+  save carrying `"content"` (AI translation, the machine API, imports):
+  under the document's cluster-wide lock (at most 3 s of waiting; past it
+  the write goes ahead and the room is told afterwards, off the writer's
+  path) the write commits,
+  the room writes or keeps what it held, then adopts the new text and
+  expects exactly it on the row (`Collab.Store.prepare/4`, run inside the
+  room), so no second writer lands between those steps. A writer that
+  commits on its own calls `Collab.replace_body/4` afterwards (adopts only
+  a text the row still holds). A write past the lock's wait goes ahead and
+  is handed to the room afterwards, off the writer's path (a supervised
+  task calling `replace_body/4`); a write inside the caller's own
+  transaction is not handed to the room (it may still roll back): the
+  room's next write catches it as a conflict and keeps its text. Every
+  wholesale replacement of a room's text (an outside write, Load saved,
+  Use this text, an editor's reconciliation) ends the store's run, so it
+  never replaces an earlier kept copy; a reconciliation also keeps the
+  room's text unless the row holds it. A
+  cleared translation stops its room through `Collab.document_removed/3`.
+  `Web.Editor.Collaborative.guard/2`, a `handle_info` hook attached before
+  Leaf's, keeps edits of the document just left (a switch, until the
+  hand-over ref returns) out of the new room, refuses edits under
+  `translation_locked?`/`readonly?`, and does not adopt a freshly loaded
+  page's first `ready` (an untouched body is never rewritten by merely
+  opening it). Each editor whose typing a room's write carried records
+  itself as the post's editor (`Posts.record_live_body_edit/5`; coalesced:
+  the post row at most once a minute per editor, one activity entry per
+  person and document per ten minutes). **A save
+  without `"content"`, `"title"` or `"slug"` leaves that column alone**
+  (the row's, never the caller's possibly stale post map): the editor's
+  field saves rely on it. The editor saves an existing post's changed
+  fields only (`Forms.changed_fields/2`), never the body of a live
+  document, and broadcasts `{:post_fields_saved, …}` on
+  `post_fields_topic/1`; every other editor of the post re-reads and takes
+  the stored value of each field it has not changed or focused
+  (`phx-focus`/`phx-blur` → `field_focus`/`field_blur`), and shows a hint
+  on the ones it keeps. An update_meta takes only its `_target` field from
+  the params, so a stale value still on screen is never merged back. A new
+  post or translation is not live until its first save (it has no row).
+  Live editing is the Publishing setting `publishing_live_editing` (the
+  Settings page, on by default; `Collab.enabled?/0`); the host's
+  `config :phoenix_kit_publishing, :live_editing, enabled: true | false`
+  wins over it. Off — or for an editor whose Leaf script does not edit live
+  (no `ready` and no operation within a moment of its first change, checked
+  per document: it then leaves the room for good) — the body saves with
+  the fields, and a save carries the body the editor loaded: when the
+  stored one changed since, the save is refused under the post's lock
+  (`:body_changed`), the screen's text (with Leaf's last keystrokes,
+  flushed first) is kept as this editor's copy, the stored body is loaded
+  in its place, and a notice points at the copy, whose "Use this text"
+  puts it back through a normal, checked save. No lingering state: only
+  when the copy cannot be kept does the editor keep the text on screen,
+  unsaved, with an error banner and Retry, and hold switches until then.
+  Nothing is silently overwritten. HTML mode is denied while live (Leaf cannot
+  apply a peer's edit to its HTML textarea); visual, hybrid and markdown
+  collaborate, `preserve_tags` and `wiki_links` included (the server
+  renders a peer's edit with the editor's own options). The editor joins
+  with `awareness: Collab.awareness/0` — by default a blurred person's
+  caret is kept, dimmed, for `caret_idle_after` (120 s; Leaf 0.14,
+  alexdont/leaf#27) — and `interval:` from config (nil: Leaf's 40 ms; no
+  measurement has asked for another); `Collaborative.others/1` splits the
+  document's faces into `document` and `document_away`, drawn dimmed: a
+  person every one of whose room sessions last had a blurred caret. Carets
+  are matched by the room session each presence meta carries
+  (`collab_session`), not by name and colour (two people may share both);
+  and the last focus state of each session is remembered
+  (`Collaborative.caret_focus/1`) so that a face stays dimmed after Leaf
+  drops the kept caret, as long as the person stays in the post. Presence
+  (`PresenceHelpers`) tracks each editor on its post's and its group's
+  topic: faces beside each language and version in the editor
+  (`EditorFaces`, core's `user_avatar_group/1` when the loaded core has
+  it, else a `user_avatar/1` stack), and on the group's post list
+  (`Web.PostEditors`). On the language line (editor and list) each face
+  sits right after its language through core's `language_switcher`
+  `:item_extra` slot, feature-detected by `PostEditors.language_slot?/0`
+  and passed in an attribute map (`PostEditors.switcher_with_extra/1`), so
+  a core without the slot compiles and keeps the faces after the line. Read-only now means only a version deleted under the
+  editor; `translation_locked?` still pauses editing while an AI
+  translation writes the document.
+- **Dates follow core's settings** (`time_zone`, `date_format`,
+  `time_format`; `site_time_test.exs`). A version's `published_at` is an
+  instant; a post's `post_date`/`post_time` (its address) and every date a
+  writer types are the site's wall clock (`Constants.wall_stamp/2`,
+  `parse_wall_stamp/2`, `to_site_wall/2`, `from_site_wall/3`, `site_today/1`).
+  `Posts.update_post/4` reads a `"published_at"` without an offset
+  (`"2026-12-11T19:00"`, what the editor and the API send) on the site's
+  clock and one with an offset (`Z` too) as the instant it names; the
+  editor's form holds the wall clock (`Forms.wall_stamp/1`). Admin dates
+  go through `SiteSettings` (cached), public ones through `Web.HTML`'s
+  `format_date/1` / `format_date_with_time/1` (the site's date format, the
+  long `F j, Y` with this module's translated month names). Never
+  `Date.utc_today/0` or `Calendar.strftime` with a fixed pattern for a date
+  a person reads. Date-and-time inputs go through
+  `Web.Components.SiteDatetimeInput` (core's `<.datetime_input>`, with its
+  browser-zone notice, when the loaded core has it; feature-detected, off
+  with `config :phoenix_kit_publishing, :core_datetime_input, false`), a
+  date alone through core's `<.date_input>`.
 - **Admin LiveView assigns available on every admin page:**
   `@phoenix_kit_current_scope`, `@current_locale`, `@url_path`.
+- **Confirmations follow core's rule** (core guide, "Buttons and
+  confirmations"): a reversible destructive action in a dense row is core's
+  two-step `confirm_button/1`, an irreversible one a `data-confirm` dialog
+  (core's `phoenix_kit.js` shows it in-app). The two-step button is newer than
+  the core floor, so the Publishing index's group cards feature-detect it
+  (`Web.Index.two_step_button?/0`, forced off with
+  `config :phoenix_kit_publishing, :core_confirm_button, false`) and call it
+  without naming it at compile time; an older core gets the `data-confirm`
+  button. Never put `data-confirm` on a two-step button.
 
 ### Language rules
 
-Four rules; the mechanism is in
+Five rules; the routing mechanism is in
 [dev_docs/guides/language-routing.md](dev_docs/guides/language-routing.md).
 
 - **A language's URL segment is not its identity.** Builders resolve the segment
@@ -385,6 +588,14 @@ Four rules; the mechanism is in
   `Language.prefixed_default_language_request?/2` compare the resolved FULL code,
   never the base — a base comparison also claims the primary's siblings, and
   `/en-GB/…` would 301 onto the prefixless URL that serves `en-US`.
+- **A language's name is shown through `LanguageHelpers.display_name/2`.**
+  It wraps core's `Languages.display_name/2` (feature-detected,
+  `core_display_name?/0`): no region while a language is the only enabled
+  variant of its language ("English", not "English (United States)"), the
+  region beside a sibling or with core's `languages_always_show_region`
+  setting on. A list passes its own codes as `alongside:`, so a translation in
+  a disabled sibling keeps both regions. A core without the function keeps the
+  full name. Codes, URLs, `hreflang` and stored values never go through it.
 - **Normalize on read, not before it.** `Posts.read_post/4` and the slug finders
   retry through the legacy base language on `:not_found` and repair the row in
   place via `StaleFixer`. Don't pre-check for staleness on the hot path; the
@@ -433,7 +644,7 @@ User-driven actions (`mode: "manual"`):
 |--------|---------------|
 | `publishing.post.created` / `.updated` / `.trashed` / `.restored` / `.unpublished` / `.categorized` | `publishing_post` |
 | `publishing.group.created` / `.updated` / `.trashed` / `.restored` / `.deleted` | `publishing_group` |
-| `publishing.version.created` / `.published` / `.deleted` | `publishing_version` |
+| `publishing.version.created` / `.published` / `.deleted` / `.scheduled` / `.unscheduled` | `publishing_version` (`.scheduled` / `.unscheduled`: `ScheduledRelease`, metadata `version_number`; taking the post down drops a pending release) |
 | `publishing.translation.added` / `.cleared` / `.deleted` | `publishing_content` |
 | `publishing.category.created` / `.updated` / `.deleted` | `publishing_category` |
 | `publishing.category.reordered` | `publishing_group` |
@@ -503,8 +714,8 @@ fail-closed: unprovable or raising means dangerous):
 |---|---|
 | `publish_post`, `unpublish_post`, `schedule_post`, `trash_posts`, `translate_post`, `delete_categories`, `trash_groups`, `restore_groups` | always (`danger: :always`) |
 | `create_post` | `content` trips the text rule |
-| `update_post` | the text rule on `content`; or the post is not trashed, has an active version and the target version is the active one or is `published` / `archived`; or `slug` differs on a post with an active version |
-| `set_translation` | the text rule on `content`; or the live-version clause of `update_post` |
+| `update_post` | the text rule on `content`; or the post is not trashed, has an active version and the target version is the active one or is `published` / `archived`; or the target version waits for a scheduled release (`data["scheduled_at"]`), which makes it public by itself; or `slug` differs on a post with an active version |
+| `set_translation` | the text rule on `content`; or the live-version or scheduled-release clause of `update_post` |
 | `restore_posts` | a trashed post to restore has an active version |
 | `upsert_categories`, `upsert_groups` | a row updates an existing record and effectively changes it (creating is never dangerous) |
 
@@ -540,6 +751,34 @@ takes the dangerous tools away on every host (with that one warning) until `@mar
   treat `\<Tag` as text: `mask_scanned_code/1` does it for the renderer's
   scanners, `Shared.strip_components/1` and the editor's raw-HTML guard use a
   lookbehind. `#tag` is safe, the escaper leaves `#` alone unless a space follows.
+
+- **An empty line is a newline, not a paragraph.** Leaf 0.14 (alexdont/leaf#18)
+  stores an empty line of the editor as one more newline than the blank line
+  between two blocks (`"A\n\n\n\nB"` is two). Markdown ignores the extra
+  newlines, so `EmptyLines.mark/2` gives each a marked paragraph before the
+  renderer cuts the body into component segments, and `EmptyLines.show/2`
+  draws it as `<p><br></p>` — Leaf's rules exactly (`Leaf.Markdown.to_html/2`:
+  none above the first line, none inside fenced code or between two indented
+  code lines, a component's body is its own); `empty_lines_test.exs` compares
+  the renderer with Leaf document by document, odd cases included (a CRLF
+  body or whitespace-only blank lines show no gap, a gap splits an ordered
+  list: Leaf's behaviour, kept). Two departures, both where Leaf's editor
+  would hide text in a chip: an escaped `\<Gallery>` and a tag inside a
+  `~~~` fence are text, not a component. The marker (and the preserved
+  tags' tokens) carry a nonce made per render (`EmptyLines.new_marker/0`),
+  so author text can never pass for one. A new path that renders or
+  rewrites a body keeps the newlines: one that squeezes runs of blank lines
+  (an AI model) carries them as `<br data-pk-empty-line>` lines
+  (`EmptyLines.to_placeholders/2` with the component tags as `protect:` /
+  `from_placeholders/1`, as `AITranslatable` does) — not `&nbsp;`, which a
+  body of the old editor holds itself and which must travel as it is.
+  Bodies from before 0.14 may hold `&nbsp;` paragraphs; they render as
+  before. Likewise a single `~` is a tilde, as in the editor: the renderer
+  hides lone tildes from comrak's strikethrough, which would strike
+  `~like this~` (only `~~…~~` strikes); its stand-in carries a per-render
+  nonce too, so a literal U+E000 U+E001 (or `%EE%80%80%EE%80%81` in a link)
+  is left alone, and a tilde after an escaped backslash (`\\~`) is a lone
+  one.
 
 - **A publishing setting that stopped being a publishing setting.**
   `publishing_default_language_no_prefix` is legacy — core's Languages module
@@ -632,10 +871,12 @@ lib/phoenix_kit_publishing/
 ├── {groups,posts,versions,categories}.ex + db_storage.ex (+ mapper)   # contexts + the Ecto layer
 ├── {translation_manager,ai_translatable,group_ai_translatable,group_ai_translate_binding}.ex
 ├── {language_helpers,slug_helpers,hashtags,views,metadata,constants,shared,errors}.ex
-├── {presence,presence_helpers,pubsub}.ex        # collaborative editing + broadcasts
+├── {presence,presence_helpers,pubsub}.ex        # who edits what + broadcasts
+├── collab.ex (+ collab/store)                   # live-editing rooms (Leaf.Collab) per document
 ├── {routes,router_dispatch}.ex                  # admin route tree; host-side public dispatch
 ├── migrations.ex                                # module-owned versioned migration chain (V1 = adoption)
 ├── stale_fixer.ex, activity_log.ex, group_settings.ex, comments.ex, gettext.ex
+├── scheduled_release.ex                         # a version waiting to replace the live one (+ Oban worker)
 ├── media_folders.ex, media_adoption.ex, media_reorganizer.ex   # group media folders
 ├── listing_cache.ex (+ cache_sync, lock_table_owner), group_slugs.ex, renderer.ex
 ├── post_access.ex (+ post_access/viewer, grants, rate_limit)   # per-post access control
@@ -672,6 +913,8 @@ lib/phoenix_kit_publishing/
   commit, on every node) and a set lives five minutes at most. The counter is
   created by `CacheSync`; without it (this suite) every lookup asks the
   database.
+- `Publishing.EmptyLines` — the editor's empty lines (Leaf 0.14's extra
+  newlines) as the renderer draws them and the AI translation carries them.
 - `Publishing.Renderer` — Markdown → HTML via MDEx/comrak, cached in
   `PhoenixKit.Cache` under `:publishing_posts` (24h TTL, max 2000, FIFO). The key
   folds a content hash and a `@cache_version` token, so an edit or a renderer
@@ -777,10 +1020,11 @@ raw `Phoenix.PubSub` call.
 | `publishing:<group>:posts` | `posts_topic/1` | `:post_created`, `:post_updated`, `:post_deleted`, `:post_status_changed`, `:version_created`, `:version_live_changed`, `:version_deleted` |
 | `publishing:<group>:post:<slug>:versions` | `post_versions_topic/2` | version lifecycle for one post |
 | `publishing:<group>:post:<slug>:translations` | `post_translations_topic/2` | `:translation_created` / `:translation_deleted`, version scope as a STRING |
-| `publishing:editor_forms` + per-key topics | `editor_form_topic/1` | collaborative form sync |
+| `publishing:post:<uuid>:fields` | `post_fields_topic/1` | `{:post_fields_saved, %{post_uuid, version, language, fields, by, source}}` after an editor's field save; the other editors of the post re-read |
+| `publishing_collab:<post uuid>:v<N>:<lang>` | `Collab.topic/1` | a live room's own traffic (`Leaf.Collab`), plus `{:publishing_body_saved, doc, revision}` from `Collab.Store`, `{:publishing_live_stash, doc}` when the kept copies of refused text change, and `{:publishing_collab_removed, doc}` |
+| `publishing_post_editors:<uuid>` / `publishing_group_editors:<group>` | `PresenceHelpers.post_topic/1` / `group_topic/1` | Phoenix.Presence diffs: who edits which post, version and language |
 | `publishing:<group>:cache` | `cache_topic/1` | `{:cache_changed, slug}` after a mutation's regeneration; the admin Listing erases its node's copy |
 | `publishing:cache_invalidations` | `cache_invalidation_topic/0` | `{:cache_invalidated, slug}` (erase everywhere) and `{:cache_regenerated, slug, origin_node}` (erase everywhere but the origin); `CacheSync` subscribes |
-| `publishing:<group>:editors` | `group_editors_topic/1` | `{:editor_joined, uuid, user_info}` / `{:editor_left, uuid, user_info}` from the editor; nothing in this module subscribes |
 
 ### Settings keys
 
@@ -789,11 +1033,10 @@ Site-wide keys, all read through `PhoenixKit.Settings`.
 | Key | Default | Description |
 |-----|---------|-------------|
 | `publishing_enabled` | `false` | Master on/off switch (via `enable_system/0`) |
-| `publishing_public_enabled` | `true` | Serve public routes |
+| `publishing_public_enabled` | `true` | Serve public routes. Off and no `:public_url` hook: the admin shows no public links (`PublicUrl`) |
 | `publishing_posts_per_page` | `20` | Listing pagination size (clamped 1–200) |
 | `publishing_pagination_style` | `"numbered"` | The listing pager (`Web.HTML.pager/1`): `numbered` (first, last, the current page ±2, ±1 on a phone, Previous/Next), `compact` (Previous, "Page 7 of 62", Next and a GET go-to-page box) or `simple` (Previous/Next only); anything else is `numbered`. Read per request, not part of any cache. Every style wraps rather than widening the page |
 | `publishing_reading_wpm` | `200` | Words per minute for the reading-time estimate (clamped 50–1000) |
-| `publishing_editor_lock_minutes` | `30` | Editor owner-lock timeout (clamped 1–480) |
 | `publishing_slug_style` | `"transliterate"` | `transliterate` / `unicode` / `ascii`; anything else, or any error, falls back to `:transliterate` |
 | `publishing_memory_cache_enabled` | `true` | Toggle the listing cache |
 | `publishing_render_cache_enabled` | `true` | Toggle the Markdown render cache (global) |
@@ -803,6 +1046,7 @@ Site-wide keys, all read through `PhoenixKit.Settings`.
 | `publishing_render_og_tags` | `true` | Render og/twitter/`name="description"` meta tags **in-page** (inside the public body), so previews work even when the host root layout ignores the forwarded `:og`. **Some scrapers read only `<head>`**: the recommended host setup is `<PhoenixKit.Modules.Publishing.Web.HTML.og_meta_tags og={assigns[:og]} />` in the root layout's `<head>` with this setting off (README, "OpenGraph tags belong in `<head>`"); core's own root layout already prints `@og` in `<head>`. Off avoids duplicates. The default stays on |
 | `publishing_render_jsonld` | `true` | schema.org `Article` JSON-LD in-page on post pages, from the same refined `:og` map; `author` is a `Person` from the post's `author` custom field, else the site as an `Organization`. `escape: :html_safe` on the encode so no value can close the script tag early |
 | `publishing_sitemap_refresh` | `true` | Ask core's Sitemap module for a debounced regeneration when a public URL appears, disappears or moves (`SitemapRefresh`). Also needs core's Sitemap module and its automatic regeneration on |
+| `publishing_live_editing` | `true` | Simultaneous editing (`Publishing.Collab`): editors share each document's body through a live room. Off: the body saves with the fields; a save over a body somebody else saved meanwhile is refused, the writer's text kept as a copy (to put back) and the newer body loaded. The host's `config :phoenix_kit_publishing, :live_editing, enabled:` wins over it (the switch then shows as set by config) |
 | `publishing_feeds_enabled` | `true` | RSS 2.0 per group at `/<group>/feed.xml` (localized variants too; newest 50 published posts for the language). `feed.xml` is a reserved tail segment in `Routing.parse_path/1`. Off → 404, never the smart fallback (a feed URL must not redirect to HTML). Canonical-prefix 301s ARE emitted feed-to-feed, matching `rel="self"` |
 | `publishing_unique_views` | `true` | One view per visitor per post per day: a session carrying the dedup marker is the visitor, a cookieless request is a keyed hash of its address (the LAST `x-forwarded-for` hop, the one the site's proxy appended — the first is the client's to forge — else `remote_ip`) held for the day in `Views.VisitorTable`, capped at 500k rows a day, never the raw address; readers behind one address count once until their browser keeps the marker. Off → every page open counts |
 | `publishing_access_grant_days` | `30` | How long a typed password or a redeemed secret link stays in the reader's access cookie (1–365) |
@@ -859,7 +1103,7 @@ branches (`index/1`, `show/1` in `Web.HTML`).
 
 | Assign | Shape | Notes |
 |--------|-------|-------|
-| `:phoenix_kit_publishing_translations` | list of `%{code, name, flag, url, current, enabled}` | Always set on listing + post conns, regardless of `publishing_show_language_switcher`. Exactly those six fields on both route types — the controller normalises at the boundary, stripping internal-only fields (`display_code`; on post routes also `known`) so external consumers get one uniform shape. `enabled` is `false` only for the current entry when it is a legacy/disabled language (every other disabled entry is dropped, since it is not publicly routable) — hosts use it to keep that entry out of hreflang |
+| `:phoenix_kit_publishing_translations` | list of `%{code, name, flag, url, current, enabled}` (`name` is the name to show, `LanguageHelpers.display_name/2`) | Always set on listing + post conns, regardless of `publishing_show_language_switcher`. Exactly those six fields on both route types — the controller normalises at the boundary, stripping internal-only fields (`display_code`; on post routes also `known`) so external consumers get one uniform shape. `enabled` is `false` only for the current entry when it is a legacy/disabled language (every other disabled entry is dropped, since it is not publicly routable) — hosts use it to keep that entry out of hreflang |
 | `:og` | listing: `%{title, url, locale, type: "website"}`; post: `%{title, description, image, url, locale, type: "article"}` plus up to three `og:image:*` hints (`image_width`, `image_height`, `image_type`) | 4 fields on listings, 6–9 on posts. `description` and `image` may be `nil` |
 
 **Function-component layouts only see declared attrs.** Both assigns reach
@@ -1104,7 +1348,9 @@ construction. It then starts `PhoenixKit.PubSub.Manager`,
 cache's rescue clauses swallow every cache path), a `PhoenixKit.TaskSupervisor`
 (the Listing LV spawns a stale-fixer task and would otherwise crash `:noproc`), a
 supervisor for `Publishing.Presence` (Presence-via-`use` needs a live registry
-before any test runs), and — only when the DB is available — the two test
+before any test runs), `Collab.children/0` (live-editing rooms; `config/test.exs`
+lengthens `flush_after` (rooms write only when a test asks) and shortens `idle_after`, LiveCase stops every room before the
+sandbox owner goes, and `@tag live_editing: false` runs a test with rooms off), and — only when the DB is available — the two test
 endpoints. It also pins `{PhoenixKit.Config, :url_prefix}` to `"/"` in
 `:persistent_term` so public URL builders match the test router.
 
@@ -1174,6 +1420,8 @@ repeat loop in Commands is the stability check.
 | Public dispatch (`RouterDispatch`) | The host router's `call/2` override and `restore_path/2` are a pair: without the restore, the canonical-URL redirect emits the internal prefix and loops forever. Never add a second `call/2` override. | [dev_docs/guides/router-dispatch.md](dev_docs/guides/router-dispatch.md) |
 | Smart fallback / 404 policy | A missing GROUP renders 404; only a missing child of an existing group redirects. Under `url_prefix: "/"` the alternative hijacks host paths. | [dev_docs/guides/router-dispatch.md](dev_docs/guides/router-dispatch.md) |
 | Sitemap exclusion | The sitemap knobs live where core's Sitemap source reads them: `sitemap_exclude` is a top-level key on the `list_groups/0` group map and `metadata.sitemap_exclude` on the `list_posts/2` post map (version `data`, mapped from the latest version like `allow_version_access`). Publishing never filters for the sitemap itself; `integration/sitemap_source_test.exs` runs core's real source against both. | — |
+| Scheduled release (`ScheduledRelease`) | A version scheduled while another version of the post is public stays a draft and carries `data["scheduled_at"]` (`"YYYY-MM-DDTHH:MM"`, the site's clock) and `data["scheduled_by"]`; the live version stays public until then, and the post's date (its address) does not move. It is released by an Oban job (`ScheduledRelease.Worker`, queue `:default`, unique per post, version and time), and, when no job ran, by the first public post read or editor load that finds it due (`due?/1` reads the post map's `version_schedules`, no query; `release_due/1`). Every release publishes through `Versions.publish_version/4` with `:release_of`, which checks under the publish lock that the version is still a draft carrying that time and drops the marker in the same transaction, so two paths never publish twice, an older release never lands after a newer one, and a moved, cancelled or archived schedule makes an old job a no-op; a job that runs before its time on the site's clock snoozes. A release that can never publish (no title, trashed post, not a draft) drops the marker and logs it. Publishing a version drops its marker; a new version never copies one. With no public version, scheduling dates the post ahead and publishes it, as before (`Constants.scheduled_ahead?/1` hides it on read). The machine API's `schedule_post` still uses the old path. Listings do not trigger the catch-up. `integration/scheduled_release_test.exs`, `web/controller/scheduled_release_read_test.exs`. | `@moduledoc` on `Publishing.ScheduledRelease` |
+| Editor status row and settings drawer | The version's status is a pill above the title (`Web.Editor.Status`: draft warning, scheduled info, published success, archived neutral) whose menu opens a dialog; opening it or Cancel saves nothing, Confirm saves through `Persistence.perform_save/1` (after Leaf's flush) or `Versions.unpublish_post/3` for what a save may not do. A dialog remembers the post's stored state (`Status.fingerprint/1`, two queries, only when it opens) and is disabled when a colleague changes it. Dialogs and their flashes name the post, never a version number; the publish dialog's button follows its time field live (`Status.intent/1`), and its checks lead to their place (the drawer section or the language line) without saving. Everything else is in `#editor-settings`, a non-modal drawer (`xl`+ docks beside the editor; narrower a full-screen sheet), a form of its own with the same `update_meta` event; its open state is kept in the user's `custom_fields` (`publishing_editor_settings_open`, core's `merge_user_custom_fields/3`, feature-detected). While the socket is down the save indicator gives way to an offline note (`#editor-offline-status`, CSS only, LiveView's `phx-client-error` class), and `#editor-grid` carries core's `data-pk-unsent-guard` (core's offline foundation in `phoenix_kit.js`: the browser's leave prompt for edits made while not online; inert on a core without it). `web/editor_status_row_test.exs`. | `@moduledoc` on `Web.Editor.Status` |
 | Sitemap refresh | Publishing, unpublishing, and trashing or restoring a post with a live version, a live post's slug, `url_slug` or `sitemap_exclude` change, a group's slug or `sitemap_exclude` change, a group trash, restore or delete and a mode conversion call `SitemapRefresh.request/0`, which inserts core's `Sitemap.SchedulerWorker` job (the `regenerate_module_now/1` args, `source: "publishing"`) 30 s out and unique over the waiting jobs, because core's job is not unique: a bulk import queues one regeneration, not one per post. Guarded like every optional seam (`Code.ensure_loaded?` + `function_exported?` + rescue/catch, skipped while `sitemap_enabled`, core's `sitemap_schedule_enabled` ("Automatic regeneration"; core's worker does not check it for a manual job, so Publishing does) or `publishing_sitemap_refresh` is off, or Oban is not running); it never fails a publish. `integration/sitemap_refresh_test.exs`. | `@moduledoc` on `Publishing.SitemapRefresh` |
 | Per-group display settings | A new setting must be added in all five places (`Constants` → schema accessor → `merge_group_config`/`db_group_to_map` → edit form → `GroupSettings` spec) or the spec test fails; `update_group/3` stays lenient, `validate_group_settings/1` stays strict. | [dev_docs/guides/group-display-settings.md](dev_docs/guides/group-display-settings.md) |
 | Translatable group name | Overrides live in an isolated `data["name_i18n"]` map, never in the multilang helper's `data`-owning convention, which would clobber the display settings. The slug is never translated. | [dev_docs/guides/group-display-settings.md](dev_docs/guides/group-display-settings.md) |
@@ -1236,11 +1484,11 @@ newest-created release as Latest and demotes the current one.
   `enabled_language_codes/0`) answer the same question with different tie-breaks;
   a `Languages.resolve_in/3` with a `:tie_break` opt would close it. Trigger: the
   next refactor touching either layer.
-- **Multi-tab sync flicker in the editor's collaborative module.** Same user with
-  two tabs of one post plus a concurrent spectator: both owner tabs answer the
-  spectator's initial sync, so the spectator's view flickers once and settles
-  (nothing is lost). The fix — elect one tab as primary sync responder by
-  socket_id ordering — needs a test mounting two LV processes for the same user.
+- **Drop the editor's and the post list's language-line fallback** once the
+  core floor has `language_switcher`'s `:item_extra` slot
+  (`PostEditors.language_slot?/0`): on an older core the editor draws the
+  faces of whoever edits another language as a chip after the switcher
+  (`#language-people-<code>` with the code), the list beside the title.
 - **Centralize the `"published"` status string** (~75 sites across
   `db_storage.ex`, `stale_fixer.ex`, `versions.ex`, controllers and LVs) into
   `Constants.status_published/0`. Use `ast-grep`; missing one of 75 by hand is
@@ -1250,9 +1498,10 @@ newest-created release as Latest and demotes the current one.
   large PHK XML. Trigger: a benchmark showing it matters.
 - **A metadata-only edit made inside the autosave window leaves without a
   prompt.** Leaf's `protect_navigation` compares its own buffer only; the
-  old hook's beforeunload guard covered the form too. Closing it means a
-  guard fed by `has_pending_changes`, which is this module's first JS
-  (`js_sources/0`), or a core hook.
+  old hook's beforeunload guard covered the form too. Core's
+  `data-pk-unsent-guard` (on `#editor-grid`) covers edits made while
+  offline only. Closing it means a guard fed by `has_pending_changes`,
+  which is this module's first JS (`js_sources/0`), or a core hook.
 - **Core still carries a "publishing pushes changes-status" back-compat
   listener** inside its MarkdownEditor hook (`phoenix_kit.js`); nothing
   produces that event any more. A core follow-up.
