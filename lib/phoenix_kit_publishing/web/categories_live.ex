@@ -585,7 +585,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLive do
                       has no spaces, so it would otherwise set the column's
                       width and push the table off a phone. --%>
                     <span
-                      class="block max-w-32 truncate sm:max-w-48 lg:max-w-xs"
+                      class="block max-w-24 truncate sm:max-w-48 lg:max-w-xs"
                       title={category.slug}
                       data-category-slug
                     >
