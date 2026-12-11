@@ -147,7 +147,7 @@ defmodule PhoenixKit.Modules.Publishing.Constants do
   def parse_wall_stamp(value, tz) when is_binary(value) do
     value = String.trim(value)
 
-    case DateTime.from_iso8601(value) do
+    case DateTime.from_iso8601(pad_offset_seconds(value)) do
       {:ok, instant, _offset} ->
         instant
 
@@ -166,6 +166,10 @@ defmodule PhoenixKit.Modules.Publishing.Constants do
 
   defp pad_seconds(value) when byte_size(value) == 16, do: value <> ":00"
   defp pad_seconds(value), do: value
+
+  # `DateTime.from_iso8601/1` wants seconds; "…T19:00Z" names an instant too.
+  defp pad_offset_seconds(value),
+    do: String.replace(value, ~r/(T\d{2}:\d{2})(Z|[+-]\d{2}:?\d{2})\z/, "\\1:00\\2")
 
   @doc """
   A UTC instant as the site's wall clock, tagged UTC as a carrier — the

@@ -53,6 +53,13 @@ defmodule PhoenixKit.Modules.Publishing.SiteTimeTest do
       assert Constants.parse_wall_stamp("2026-01-15T19:00:00+02:00", "-5") ==
                ~U[2026-01-15 17:00:00Z]
 
+      # To the minute, as a hand-written stamp often is.
+      assert Constants.parse_wall_stamp("2026-01-15T19:00Z", "Europe/Tallinn") ==
+               ~U[2026-01-15 19:00:00Z]
+
+      assert Constants.parse_wall_stamp("2026-01-15T19:00+02:00", "-5") ==
+               ~U[2026-01-15 17:00:00Z]
+
       assert Constants.parse_wall_stamp("nonsense", "0") == nil
       assert Constants.parse_wall_stamp(nil, "0") == nil
     end
