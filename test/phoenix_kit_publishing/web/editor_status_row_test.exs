@@ -500,6 +500,33 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       end
     end
 
+    test "the drawer's buttons show the outcome at the click, not a round trip later" do
+      slug = group!("slug")
+      view = open(slug, post!(slug, %{slug: "instant-post"}))
+      html = render(view)
+
+      # Each control carries the temporary class next to its push; the
+      # server's answer then sets the same state for good.
+      assert html =~ ~s(id="settings-toggle")
+      assert [_ | _] = Regex.scan(~r/id="settings-toggle"[^>]*phx-click="[^"]*!block/, html)
+
+      render_click(view, "toggle_settings", %{})
+      html = render(view)
+      assert html =~ ~r/id="settings-toggle"[^>]*phx-click="[^"]*!hidden/
+    end
+
+    test "the warning dot is explained inside the section it marks" do
+      slug = group!("slug")
+      view = open(slug, post!(slug, %{slug: "dot-post"}))
+      assert has_element?(view, "#settings-attention-dot")
+
+      assert has_element?(
+               view,
+               "#og-overrides #settings-share-image-missing",
+               "No image for link previews"
+             )
+    end
+
     test "on a phone the sheet sits above the site header, so Done is reachable" do
       slug = group!("slug")
       view = open(slug, post!(slug, %{slug: "sheet-post"}))
