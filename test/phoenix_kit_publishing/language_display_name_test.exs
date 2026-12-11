@@ -12,8 +12,10 @@ defmodule PhoenixKit.Modules.Publishing.LanguageDisplayNameTest do
   use PhoenixKitPublishing.DataCase, async: false
 
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
+  alias PhoenixKit.Modules.Publishing.PresenceHelpers
   alias PhoenixKit.Modules.Publishing.Web.Controller.Language
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Translation
   alias PhoenixKit.Settings
 
   defp enable(codes) do
@@ -105,6 +107,72 @@ defmodule PhoenixKit.Modules.Publishing.LanguageDisplayNameTest do
       assert LanguageHelpers.display_name("en-US") == "English (United States)"
       assert LanguageHelpers.display_name("en-GB") == "English (United Kingdom)"
       assert LanguageHelpers.display_name("de-DE") == short("German", "German (Germany)")
+    end
+  end
+
+  # Two names on one screen are named alongside each other: an en-GB post on
+  # a site with only en-US enabled must not read "English" against
+  # "English" (the post's language vs the default, or a target vs the AI
+  # translation's source). An older core keeps full names anyway.
+  describe "two names shown together, only en-US enabled" do
+    setup do: enable(["en-US"])
+
+    test "the editor's current and default language keep their regions" do
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{__changed__: %{}, all_enabled_languages: ["en-US"]}
+      }
+
+      assigns = Helpers.assign_current_language(socket, "en-GB").assigns
+
+      assert assigns.current_language_name == "English (United Kingdom)"
+      assert assigns.default_language_name == "English (United States)"
+
+      # On the default language itself it is the only English named.
+      assigns = Helpers.assign_current_language(socket, "en-US").assigns
+      assert assigns.current_language_name == short("English", "English (United States)")
+      assert assigns.default_language_name == short("English", "English (United States)")
+    end
+
+    test "the translation warnings name the source beside its target" do
+      post_uuid = Ecto.UUID.generate()
+      parent = self()
+
+      # Someone else is editing the source (en-US) of this post.
+      pid =
+        spawn(fn ->
+          PresenceHelpers.track_editor(
+            "phx-source",
+            %{uuid: "user-src", email: "src@example.com"},
+            %{group_slug: "blog", post_uuid: post_uuid, version: nil, language: "en-US"}
+          )
+
+          send(parent, :tracked)
+          Process.sleep(:infinity)
+        end)
+
+      assert_receive :tracked
+      on_exit(fn -> Process.exit(pid, :kill) end)
+
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{
+          __changed__: %{},
+          post: %{uuid: post_uuid, available_languages: ["en-US", "en-GB"]},
+          current_language: "en-GB",
+          current_version: nil
+        }
+      }
+
+      messages =
+        socket
+        |> Translation.build_translation_warnings(["en-GB"])
+        |> Enum.map(fn {:warning, text} -> text end)
+
+      assert Enum.any?(messages, &(&1 =~ "English (United States) (source) is being edited"))
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~ "overwrite existing content in: English (United Kingdom)")
+             )
     end
   end
 

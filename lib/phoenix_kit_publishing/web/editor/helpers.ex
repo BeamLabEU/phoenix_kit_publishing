@@ -34,11 +34,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     lang_info = Publishing.get_language_info(language_code)
     default_language = LanguageHelpers.get_primary_language()
 
-    # Get language names for display
-    current_language_name =
-      LanguageHelpers.display_name(lang_info) || String.upcase(language_code)
+    # The two names can show side by side ("Translate from <default> to
+    # <current>"), so each is named alongside the other: an en-GB post on a
+    # site with only en-US enabled reads "English (United Kingdom)" against
+    # "English (United States)", not "English" twice.
+    pair = [language_code, default_language]
 
-    default_language_name = get_language_name(default_language)
+    current_language_name =
+      LanguageHelpers.display_name(lang_info, alongside: pair) ||
+        String.upcase(language_code)
+
+    default_language_name = get_language_name(default_language, alongside: pair)
 
     socket
     |> Phoenix.Component.assign(:current_language, language_code)

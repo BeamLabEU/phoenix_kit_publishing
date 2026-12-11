@@ -396,6 +396,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
   def build_translation_warnings(socket, target_languages) do
     warnings = []
 
+    # Every language the modal can name (the source and each target), so
+    # sibling variants keep their regions next to each other.
+    named = [source_language_for_translation(socket) | target_languages]
+
     # Warn about a blank source, distinguishing which field is missing. The
     # source has two translatable fields (title + body content), so a blanket
     # "content is empty" misleads when only the title is filled — that title
@@ -432,7 +436,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
 
     warnings =
       if existing_languages != [] do
-        lang_names = format_language_names(existing_languages)
+        lang_names = format_language_names(existing_languages, named)
 
         [
           {:warning,
@@ -452,7 +456,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
       if active_editors != [] do
         editor_warnings =
           Enum.map(active_editors, fn {lang_code, editor_email} ->
-            lang_name = get_language_display_name(lang_code)
+            lang_name = get_language_display_name(lang_code, named)
 
             {:warning,
              gettext(
@@ -468,7 +472,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
       end
 
     # Also check source language
-    warnings = check_source_language_editor(socket, warnings)
+    warnings = check_source_language_editor(socket, warnings, named)
 
     Enum.reverse(warnings)
   end
@@ -537,7 +541,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
     end
   end
 
-  defp check_source_language_editor(socket, warnings) do
+  defp check_source_language_editor(socket, warnings, named) do
     source_language = source_language_for_translation(socket)
 
     # On the source language this editor is the one writing it — no warning.
@@ -553,7 +557,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
             {:warning,
              gettext(
                "%{language} (source) is being edited by %{user} right now. Their editing pauses while the translation runs.",
-               language: get_language_display_name(source_language),
+               language: get_language_display_name(source_language, named),
                user: entry.user_name || entry.user_email
              )}
             | warnings
@@ -562,8 +566,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
     end
   end
 
-  defp get_language_display_name(lang_code) do
-    LanguageHelpers.display_name(lang_code) || String.upcase(lang_code)
+  defp get_language_display_name(lang_code, alongside) do
+    LanguageHelpers.display_name(lang_code, alongside: alongside) || String.upcase(lang_code)
   end
 
   defp get_existing_translation_languages(socket, target_languages) do
@@ -573,9 +577,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
     Enum.filter(target_languages, fn lang -> lang in available end)
   end
 
-  defp format_language_names(language_codes) do
+  defp format_language_names(language_codes, alongside) do
     Enum.map_join(language_codes, ", ", fn code ->
-      LanguageHelpers.display_name(code, alongside: language_codes) || code
+      LanguageHelpers.display_name(code, alongside: alongside) || code
     end)
   end
 
