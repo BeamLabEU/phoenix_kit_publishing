@@ -925,9 +925,23 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
         ""
 
       dates ->
-        date = dates |> Enum.max(DateTime) |> SiteSettings.format_date()
+        date = dates |> Enum.max(DateTime) |> expiry_date() |> SiteSettings.format_date()
         " " <> gettext("(until %{date})", date: date)
     end
+  end
+
+  @doc """
+  The day a rule's `expires_at` ends on, as the writer picked it: the site's
+  date of that instant. A rule saved before end dates followed the site's
+  clock ends at 23:59:59 UTC; its day is the UTC one (on the site's clock
+  that instant is the next day east of UTC). Only a zero offset puts the
+  site's last second of a day there too, and then the two days agree.
+  """
+  @spec expiry_date(DateTime.t(), String.t()) :: Date.t()
+  def expiry_date(%DateTime{} = expires_at, tz \\ Constants.site_tz()) do
+    if Time.truncate(DateTime.to_time(expires_at), :second) == ~T[23:59:59],
+      do: DateTime.to_date(expires_at),
+      else: expires_at |> Constants.to_site_wall(tz) |> DateTime.to_date()
   end
 
   # ===========================================================================

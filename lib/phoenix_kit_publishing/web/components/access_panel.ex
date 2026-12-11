@@ -351,7 +351,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
               {rule_label(rule, @role_names)}
               <span :if={rule.note} class="text-base-content/60">— {rule.note}</span>
               <span :if={rule.expires_at} class="text-base-content/60">
-                {gettext("until %{date}", date: SiteSettings.format_date(rule.expires_at))}
+                {gettext("until %{date}",
+                  date: rule.expires_at |> PostAccess.expiry_date() |> SiteSettings.format_date()
+                )}
               </span>
               <span :if={rule.revoked_at} class="badge badge-ghost badge-xs">{gettext("revoked")}</span>
             </span>

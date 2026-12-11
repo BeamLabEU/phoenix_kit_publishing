@@ -478,6 +478,15 @@ defmodule PhoenixKit.Modules.Publishing.PostAccessTest do
     refute post.uuid in uuids
   end
 
+  test "a rule's end day is the site's, and an older rule's the UTC day it was set for" do
+    # Set on a Tallinn site (UTC+2 in winter): ends 23:59:59 there.
+    assert PostAccess.expiry_date(~U[2026-12-11 21:59:59Z], "Europe/Tallinn") == ~D[2026-12-11]
+    assert PostAccess.expiry_date(~U[2026-12-12 04:59:59Z], "-5") == ~D[2026-12-11]
+    # Saved before end days followed the site's clock: 23:59:59 UTC.
+    assert PostAccess.expiry_date(~U[2026-12-11 23:59:59Z], "Europe/Tallinn") == ~D[2026-12-11]
+    assert PostAccess.expiry_date(~U[2026-12-11 23:59:59Z], "-5") == ~D[2026-12-11]
+  end
+
   test "the summary reads as a sentence", %{owner: owner, role: role} do
     assert PostAccess.summary([]) =~ "Public"
 
