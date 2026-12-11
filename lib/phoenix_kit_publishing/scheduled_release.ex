@@ -185,32 +185,36 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
       by = version.data["scheduled_by"]
       opts = [actor_uuid: by, release_of: stamp]
 
-      case Versions.publish_version(group_slug, post_uuid, version_number, opts) do
-        :ok ->
-          :ok
-
-        {:error, reason} when reason in [:not_scheduled, :not_found, :version_not_found] ->
-          :skipped
-
-        {:error, reason} when reason in @spent ->
-          drop(post_uuid, version_number, stamp)
-
-          Logger.warning(
-            "[Publishing] scheduled release of v#{version_number} dropped: #{inspect(reason)}"
-          )
-
-          if reason == :title_required, do: {:error, reason}, else: :skipped
-
-        {:error, reason} = error ->
-          Logger.warning(
-            "[Publishing] scheduled release of v#{version_number} failed: #{inspect(reason)}"
-          )
-
-          error
-      end
+      group_slug
+      |> Versions.publish_version(post_uuid, version_number, opts)
+      |> released(post_uuid, version_number, stamp)
     else
       _ -> :skipped
     end
+  end
+
+  defp released(:ok, _post_uuid, _version_number, _stamp), do: :ok
+
+  defp released({:error, reason}, _post_uuid, _version_number, _stamp)
+       when reason in [:not_scheduled, :not_found, :version_not_found],
+       do: :skipped
+
+  defp released({:error, reason}, post_uuid, version_number, stamp) when reason in @spent do
+    drop(post_uuid, version_number, stamp)
+
+    Logger.warning(
+      "[Publishing] scheduled release of v#{version_number} dropped: #{inspect(reason)}"
+    )
+
+    if reason == :title_required, do: {:error, reason}, else: :skipped
+  end
+
+  defp released({:error, reason} = error, _post_uuid, version_number, _stamp) do
+    Logger.warning(
+      "[Publishing] scheduled release of v#{version_number} failed: #{inspect(reason)}"
+    )
+
+    error
   end
 
   @doc """
