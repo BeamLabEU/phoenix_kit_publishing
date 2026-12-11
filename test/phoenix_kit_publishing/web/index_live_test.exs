@@ -12,9 +12,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
-  alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
+  alias PhoenixKit.Modules.Publishing.Web.Index
   alias PhoenixKit.Settings
 
   setup do
@@ -370,10 +370,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
     end
   end
 
-  # The group card's "Languages used" pills name each language as core's
-  # Languages.display_name/2 does: no region while it is the only enabled
-  # variant of its language. An older core keeps the full name.
-  describe "the Languages used pills" do
+  # The group card: name, its slug as a quiet `/slug` line, when it last
+  # published, the two figures and one row of actions. No languages
+  # drawer and no URL-mode badge (the group's Settings page explains the
+  # mode).
+  describe "the group card" do
     defp enable_languages(codes) do
       languages =
         codes
@@ -385,54 +386,201 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
       {:ok, _} = Settings.update_json_setting("languages_config", %{"languages" => languages})
     end
 
-    defp pills_html(conn, translations) do
+    defp card_group(name, opts \\ []) do
       {:ok, group} =
-        Groups.add_group("Index Langs #{System.unique_integer([:positive])}", mode: "slug")
+        Groups.add_group("#{name} #{System.unique_integer([:positive])}",
+          mode: Keyword.get(opts, :mode, "slug")
+        )
 
-      {:ok, post} = Posts.create_post(group["slug"], %{title: "Languages"})
+      group
+    end
 
-      for code <- translations do
-        {:ok, _} = Publishing.add_language_to_post(group["slug"], post.uuid, code, 1)
-      end
-
+    defp index(conn) do
       {:ok, view, _html} =
         conn
         |> put_test_scope(fake_scope())
         |> live("/admin/publishing")
 
-      view |> element("#languages-#{group["slug"]}") |> render()
+      view
     end
 
-    test "one variant of a language shows without its region", %{conn: conn} do
-      enable_languages(["en-US", "de-DE"])
-      html = pills_html(conn, ["de-DE"])
+    defp card(group), do: "#group-card-#{group["slug"]}"
 
-      if LanguageHelpers.core_display_name?() do
-        assert html =~ "English"
-        refute html =~ "English (United States)"
-        assert html =~ "German"
-        refute html =~ "German (Germany)"
+    test "has no languages drawer, even with several languages and translations",
+         %{conn: conn} do
+      enable_languages(["en-US", "de-DE"])
+      group = card_group("Card Langs")
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Languages"})
+      {:ok, _} = Publishing.add_language_to_post(group["slug"], post.uuid, "de-DE", 1)
+
+      view = index(conn)
+
+      assert has_element?(view, card(group))
+      refute has_element?(view, "#languages-#{group["slug"]}")
+      refute render(view) =~ "Languages used"
+    end
+
+    test "has no URL-mode badge", %{conn: conn} do
+      slug_group = card_group("Card Slug Mode", mode: "slug")
+      stamp_group = card_group("Card Stamp Mode", mode: "timestamp")
+
+      html = conn |> index() |> render()
+
+      assert html =~ slug_group["name"]
+      assert html =~ stamp_group["name"]
+      refute html =~ "Slug-based"
+      refute html =~ "Timestamp-based"
+    end
+
+    test "shows the slug quietly under the name as /slug", %{conn: conn} do
+      group = card_group("Card Slug Line")
+      view = index(conn)
+
+      assert has_element?(
+               view,
+               card(group) <> " h3 + [data-group-slug].font-mono.truncate",
+               "/#{group["slug"]}"
+             )
+
+      refute render(view) =~ "Slug:"
+    end
+
+    test "says when nothing is published yet", %{conn: conn} do
+      group = card_group("Card Unpublished")
+      view = index(conn)
+
+      assert has_element?(
+               view,
+               card(group) <> " [data-last-published]",
+               "No published posts yet"
+             )
+
+      refute has_element?(view, card(group) <> " [data-last-published] time")
+    end
+
+    test "shows the last publication as relative time, the exact moment as its hint",
+         %{conn: conn} do
+      group = card_group("Card Published")
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Live"})
+      :ok = Versions.publish_version(group["slug"], post.uuid, 1)
+
+      view = index(conn)
+      [insight] = :sys.get_state(view.pid).socket.assigns.dashboard_insights
+      assert %DateTime{} = insight.last_published_at
+      assert is_binary(insight.last_published_at_text)
+
+      line = card(group) <> " [data-last-published]"
+      assert has_element?(view, line <> "[title='#{insight.last_published_at_text}']")
+      assert has_element?(view, line <> " time[datetime]", "ago")
+      assert has_element?(view, line, "Published")
+    end
+
+    test "Open is the one filled button; Settings and Public stay outline", %{conn: conn} do
+      group = card_group("Card Buttons")
+      view = index(conn)
+      actions = card(group) <> " [data-card-actions]"
+
+      assert has_element?(view, actions <> " a.btn.btn-primary[aria-label='Open']")
+      refute has_element?(view, actions <> " a.btn-outline[aria-label='Open']")
+      assert has_element?(view, actions <> " a.btn.btn-outline[aria-label='Settings']")
+      assert has_element?(view, actions <> " [data-public-disabled] button.btn-outline")
+      # One filled button in the row.
+      assert view |> element(actions) |> render() |> String.split("btn-primary") |> length() ==
+               2
+    end
+
+    test "the row does not wrap and trash sits last, pushed to the far right",
+         %{conn: conn} do
+      group = card_group("Card Trash Place")
+      view = index(conn)
+      actions = card(group) <> " [data-card-actions]"
+
+      assert has_element?(view, actions <> ".flex-nowrap")
+      assert has_element?(view, actions <> " > :last-child.ml-auto[phx-click=trash_group]")
+      assert has_element?(view, actions <> " [phx-click=trash_group][aria-label='Move to trash']")
+
+      assert has_element?(
+               view,
+               actions <> " [phx-click=trash_group][phx-value-slug='#{group["slug"]}']"
+             )
+    end
+
+    # Widths measured in Chromium against the host's CSS: English labels
+    # need ~292px with the trash button, German ~357px, Ukrainian ~374px;
+    # a card of the three-column grid at 1400px beside the sidebar has a
+    # 310px row.
+    test "labels show only from the row width their language needs" do
+      en = Index.action_label_class(["Open", "Settings", "Public"], true)
+      de = Index.action_label_class(["Öffnen", "Einstellungen", "Öffentlich"], true)
+      uk = Index.action_label_class(["Відкрити", "Налаштування", "На сайті"], true)
+
+      assert en == "hidden @[19rem]:inline"
+      assert container_rem(de) >= 23
+      assert container_rem(uk) >= 25
+      # Fewer buttons, a narrower row.
+      assert container_rem(Index.action_label_class(["Open", false, nil], false)) <
+               container_rem(en)
+
+      # Past the widest container step: icons only.
+      assert Index.action_label_class([String.duplicate("x", 200)], true) == "hidden"
+    end
+
+    defp container_rem(class) do
+      [_, n] = Regex.run(~r/@\[(\d+)rem\]/, class)
+      String.to_integer(n)
+    end
+
+    test "trash is core's two-step button where core has one, else a confirm dialog",
+         %{conn: conn} do
+      group = card_group("Card Trash Step")
+      view = index(conn)
+      trash = card(group) <> " [phx-click=trash_group]"
+
+      if Index.two_step_button?() do
+        assert has_element?(view, trash <> "[data-pk-two-step]")
+        # Never both: the two-step click handler would win anyway, and a
+        # data-confirm on it would read as a second, dialog confirmation.
+        refute has_element?(view, trash <> "[data-confirm]")
       else
-        assert html =~ "English (United States)"
-        assert html =~ "German (Germany)"
+        assert has_element?(view, trash <> "[data-confirm='Move this group to trash?']")
+        refute has_element?(view, trash <> "[data-pk-two-step]")
       end
     end
 
-    test "two enabled variants keep their regions", %{conn: conn} do
-      enable_languages(["en-US", "en-GB"])
-      html = pills_html(conn, ["en-GB"])
+    test "trash falls back to the confirm dialog on a core without the two-step button",
+         %{conn: conn} do
+      Application.put_env(:phoenix_kit_publishing, :core_confirm_button, false)
+      on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :core_confirm_button) end)
 
-      assert html =~ "English (United States)"
-      assert html =~ "English (United Kingdom)"
+      refute Index.two_step_button?()
+      group = card_group("Card Trash Fallback")
+      view = index(conn)
+      trash = card(group) <> " [data-card-actions] > :last-child.ml-auto[phx-click=trash_group]"
+
+      assert has_element?(view, trash <> "[data-confirm='Move this group to trash?']")
+      assert has_element?(view, trash <> "[aria-label='Move to trash']")
+      refute has_element?(view, trash <> "[data-pk-two-step]")
     end
 
-    test "the always-show-region setting keeps the region", %{conn: conn} do
-      enable_languages(["en-US", "de-DE"])
-      {:ok, _} = Settings.update_boolean_setting("languages_always_show_region", true)
-      html = pills_html(conn, ["de-DE"])
+    test "in Trash, Restore leads and Delete Forever sits far right behind a dialog",
+         %{conn: conn} do
+      group = card_group("Card Trashed Row")
+      {:ok, _} = Groups.trash_group(group["slug"])
 
-      assert html =~ "English (United States)"
-      assert html =~ "German (Germany)"
+      view = index(conn)
+      _ = render_click(view, "switch_view", %{"mode" => "trashed"})
+      _ = render(view)
+      actions = card(group) <> " [data-card-actions]"
+
+      assert has_element?(view, actions <> " > :first-child[phx-click=restore_group]")
+
+      assert has_element?(
+               view,
+               actions <>
+                 " > :last-child.ml-auto[phx-click=delete_group][data-confirm='Permanently delete this group and all its posts? This cannot be undone.']"
+             )
+
+      refute has_element?(view, actions <> " [data-pk-two-step]")
     end
   end
 end

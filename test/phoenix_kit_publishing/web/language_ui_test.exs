@@ -5,9 +5,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
 
   With one enabled language (or the Languages module off) the editor shows
   no AI Translate entry, no "all languages" / "own URL slugs" texts and no
-  Clear translation; the Publishing index shows no "Languages used" per
-  group; the post page shows no Languages card nor "Default Language" row;
-  and the settings page leaves out the prefix and switcher rows. With two
+  Clear translation; the post page shows no Languages card nor "Default
+  Language" row; and the settings page leaves out the prefix and switcher
+  rows. With two
   languages every one of them is back. Content in a language that is no
   longer enabled stays reachable either way.
 
@@ -105,13 +105,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       refute has_element?(view, "button[phx-click=toggle_ai_translation]")
     end
 
-    test "the index shows no languages per group", ctx do
-      {:ok, view, _html} =
-        ctx.conn |> put_test_scope(fake_scope()) |> live("/admin/publishing")
-
-      refute has_element?(view, "#languages-#{ctx.slug}")
-    end
-
     test "the post page shows no Languages card nor default language", ctx do
       {:ok, view, html} =
         ctx.conn
@@ -156,13 +149,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.LanguageUITest do
       view = open_editor(ctx.conn, ctx.slug, ctx.post, "?lang=de-DE")
 
       assert has_element?(view, "#editor-side-after #clear-translation-button")
-    end
-
-    test "the index shows the languages per group", ctx do
-      {:ok, view, _html} =
-        ctx.conn |> put_test_scope(fake_scope()) |> live("/admin/publishing")
-
-      assert has_element?(view, "#languages-#{ctx.slug}")
     end
 
     test "the post page shows the Languages card and default language", ctx do

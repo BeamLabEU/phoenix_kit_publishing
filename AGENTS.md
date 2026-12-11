@@ -538,6 +538,15 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   translation writes the document.
 - **Admin LiveView assigns available on every admin page:**
   `@phoenix_kit_current_scope`, `@current_locale`, `@url_path`.
+- **Confirmations follow core's rule** (core guide, "Buttons and
+  confirmations"): a reversible destructive action in a dense row is core's
+  two-step `confirm_button/1`, an irreversible one a `data-confirm` dialog
+  (core's `phoenix_kit.js` shows it in-app). The two-step button is newer than
+  the core floor, so the Publishing index's group cards feature-detect it
+  (`Web.Index.two_step_button?/0`, forced off with
+  `config :phoenix_kit_publishing, :core_confirm_button, false`) and call it
+  without naming it at compile time; an older core gets the `data-confirm`
+  button. Never put `data-confirm` on a two-step button.
 
 ### Language rules
 

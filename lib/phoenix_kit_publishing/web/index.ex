@@ -16,7 +16,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
   alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
 
   @group_statuses Constants.group_statuses()
-  alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Shared
@@ -26,7 +25,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
   alias PhoenixKit.Utils.Routes
 
   import PhoenixKitWeb.Components.Core.EmptyState
-  import PhoenixKitWeb.Components.LanguageSwitcher
 
   @impl true
   def mount(_params, _session, socket) do
@@ -92,7 +90,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
       |> assign(:groups, groups)
       |> assign(:dashboard_insights, insights)
       |> assign(:empty_state?, empty_dashboard?(groups, "active", trashed_count))
-      |> assign(:enabled_languages, Publishing.enabled_language_codes())
+      |> assign(:two_step_trash?, two_step_button?())
       |> assign(:default_url_language, Publishing.get_primary_language_base())
       |> assign(:endpoint_url, "")
       |> assign(:public_url_mode, PublicUrl.mode())
@@ -378,10 +376,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
     %{
       name: db_group["name"],
       slug: group_slug,
-      mode: db_group["mode"],
       posts_count: stats.posts,
       published_count: stats.published,
-      languages: stats.languages,
+      last_published_at: stats.last_published_at,
       last_published_at_text:
         format_datetime(stats.last_published_at, current_user, date_time_settings)
     }
@@ -427,18 +424,102 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
 
   defp origin_from_uri(_), do: ""
 
-  defp build_language_pills(language_codes) when is_list(language_codes) do
-    Enum.map(language_codes, fn lang ->
-      info = LanguageHelpers.get_language_info(lang)
+  # The width a card's action row needs to show its buttons' labels, as a
+  # container-query class (each a quoted literal, so Tailwind sees it: a
+  # `~w(...)` hid its first and last from the scanner): an
+  # extra-small button is ~34px with its icon alone, a label adds a 6px gap
+  # and its text at 11px (~6.2px a Latin letter, ~7.5px Cyrillic, ~11px
+  # CJK); the trash button adds 6 + 32px, and the row keeps 12px between
+  # the trash and the rest. Below it the buttons show their icons only (the
+  # labels stay their accessible names), so the row never wraps or spills.
+  @label_widths [
+    "@[16rem]:inline",
+    "@[17rem]:inline",
+    "@[18rem]:inline",
+    "@[19rem]:inline",
+    "@[20rem]:inline",
+    "@[21rem]:inline",
+    "@[22rem]:inline",
+    "@[23rem]:inline",
+    "@[24rem]:inline",
+    "@[25rem]:inline",
+    "@[26rem]:inline",
+    "@[27rem]:inline",
+    "@[28rem]:inline",
+    "@[29rem]:inline",
+    "@[30rem]:inline"
+  ]
 
-      %{
-        code: lang,
-        short_code: String.upcase(lang),
-        name: LanguageHelpers.display_name(info, alongside: language_codes) || lang,
-        exists: true
-      }
-    end)
+  @doc false
+  @spec action_label_class([String.t() | nil | false], boolean()) :: String.t()
+  def action_label_class(labels, trash?) do
+    labels = Enum.filter(labels, &is_binary/1)
+
+    text =
+      labels
+      |> Enum.flat_map(&String.to_charlist/1)
+      |> Enum.reduce(0, fn ch, acc -> acc + char_px(ch) end)
+
+    px =
+      length(labels) * 40 + text + 6 * max(length(labels) - 1, 0) + 12 +
+        if(trash?, do: 38, else: 0) + 4
+
+    rem = max(16, ceil(px / 16))
+
+    case Enum.at(@label_widths, rem - 16) do
+      nil -> "hidden"
+      class -> "hidden " <> class
+    end
   end
+
+  defp char_px(ch) when ch >= 0x2E80, do: 11
+  defp char_px(ch) when ch in 0x0400..0x04FF, do: 7.5
+  defp char_px(_ch), do: 6.2
+
+  @confirm_button PhoenixKitWeb.Components.Core.ConfirmButton
+
+  @doc """
+  Whether the loaded core has the two-step `confirm_button/1`
+  (`PhoenixKitWeb.Components.Core.ConfirmButton`, newer than core 3.11.0). Without
+  it a card's trash button asks in a `data-confirm` dialog instead.
+  `config :phoenix_kit_publishing, :core_confirm_button, false` forces the
+  fallback (tests).
+  """
+  @spec two_step_button?() :: boolean()
+  def two_step_button? do
+    Application.get_env(:phoenix_kit_publishing, :core_confirm_button, true) and
+      Code.ensure_loaded?(@confirm_button) and
+      function_exported?(@confirm_button, :confirm_button, 1)
+  end
+
+  # Core's two-step button, never named at compile time (an older core has
+  # no such module). Called directly, not through HEEx, so every attribute
+  # is passed here, `rest` included: the explicit `rest` map is used as is.
+  attr :label, :string, required: true
+  attr :icon, :string, required: true
+  attr :class, :any, default: nil
+  attr :rest, :global
+
+  defp core_two_step_button(assigns) do
+    ~H"""
+    {core_confirm_button(%{
+      __changed__: nil,
+      label: @label,
+      icon: @icon,
+      icon_only: true,
+      confirm_label: nil,
+      variant: "ghost",
+      size: "xs",
+      timeout: 3000,
+      type: "button",
+      class: @class,
+      rest: @rest
+    })}
+    """
+  end
+
+  # credo:disable-for-next-line Credo.Check.Refactor.Apply
+  defp core_confirm_button(assigns), do: apply(@confirm_button, :confirm_button, [assigns])
 
   @impl true
   def render(assigns) do
@@ -479,11 +560,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
             <%= for _i <- 1..3 do %>
               <div class="card bg-base-100 shadow-sm border border-base-200 h-full">
                 <div class="card-body p-3 sm:p-6 space-y-3 sm:space-y-4">
-                  <div class="flex items-center justify-between">
-                    <div class="bg-base-200 h-6 w-40 rounded"></div>
-                    <div class="bg-base-200 h-5 w-20 rounded-full"></div>
-                  </div>
-                  <div class="bg-base-200 h-3 w-32 rounded"></div>
+                  <div class="bg-base-200 h-6 w-40 rounded"></div>
+                  <div class="bg-base-200 h-3 w-24 rounded"></div>
                   <div class="grid grid-cols-2 gap-3">
                     <div class="bg-base-200 h-14 rounded-lg"></div>
                     <div class="bg-base-200 h-14 rounded-lg"></div>
@@ -501,41 +579,42 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                 "Create" card is a card's size even alone on its row. --%>
           <div class="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 md:auto-rows-fr">
             <%= for insight <- @dashboard_insights do %>
-              <div class={"card bg-base-100 shadow-sm border transition h-full #{if @view_mode == "trashed", do: "border-dashed border-base-300 bg-base-200/40", else: "border-base-200 hover:border-primary/60"}"}>
+              <div
+                id={"group-card-#{insight.slug}"}
+                class={"card min-w-0 bg-base-100 shadow-sm border transition h-full #{if @view_mode == "trashed", do: "border-dashed border-base-300 bg-base-200/40", else: "border-base-200 hover:border-primary/60"}"}
+              >
                 <div class="card-body p-3 sm:p-6 space-y-1.5 sm:space-y-4 h-full flex flex-col">
-                  <div class="flex flex-wrap items-center sm:items-start justify-between gap-1 sm:gap-3">
-                    <div class="sm:space-y-2 min-w-0 flex-1">
-                      <h3 class="text-lg sm:text-xl font-semibold text-base-content">
-                        <%= if @view_mode == "active" do %>
-                          <.link
-                            navigate={Routes.path("/admin/publishing/#{insight.slug}")}
-                            class="hover:text-primary transition-colors"
-                          >
-                            {insight.name}
-                          </.link>
-                        <% else %>
+                  <div class="min-w-0 space-y-0.5 sm:space-y-1">
+                    <h3 class="text-lg sm:text-xl font-semibold text-base-content break-words">
+                      <%= if @view_mode == "active" do %>
+                        <.link
+                          navigate={Routes.path("/admin/publishing/#{insight.slug}")}
+                          class="hover:text-primary transition-colors"
+                        >
                           {insight.name}
-                        <% end %>
-                      </h3>
-                      <p class="hidden sm:block text-xs text-base-content/60 truncate">
-                        {gettext("Slug")}: <code class="font-mono">{insight.slug}</code>
-                      </p>
-                      <p class="hidden sm:block text-xs text-base-content/60">
-                        <span class="whitespace-nowrap">{gettext("Last published")}: </span>
-                        <%= if insight.last_published_at_text do %>
-                          <span class="whitespace-nowrap">{insight.last_published_at_text}</span>
-                        <% else %>
-                          {gettext("No published posts yet")}
-                        <% end %>
-                      </p>
-                    </div>
-                    <span class="badge badge-ghost badge-sm text-[10px] px-2 py-1 whitespace-nowrap">
-                      <%= if insight.mode == "slug" do %>
-                        {gettext("Slug-based")}
+                        </.link>
                       <% else %>
-                        {gettext("Timestamp-based")}
+                        {insight.name}
                       <% end %>
-                    </span>
+                    </h3>
+                    <p class="text-xs font-mono text-base-content/50 truncate" data-group-slug>
+                      /{insight.slug}
+                    </p>
+                    <%!-- The exact moment (the viewer's zone and formats) is the
+                          line's hint; the <time> takes no pointer so its own
+                          title (site zone) never covers it. --%>
+                    <p
+                      class="hidden sm:block text-xs text-base-content/60 truncate [&_time]:pointer-events-none"
+                      title={insight.last_published_at_text}
+                      data-last-published
+                    >
+                      <%= if insight.last_published_at do %>
+                        {gettext("Published")}
+                        <.time_ago datetime={insight.last_published_at} class="" />
+                      <% else %>
+                        {gettext("No published posts yet")}
+                      <% end %>
+                    </p>
                   </div>
 
                   <div class="grid grid-cols-2 gap-1.5 sm:gap-3">
@@ -557,51 +636,53 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                     </div>
                   </div>
 
-                  <%!-- Only where there is more than one language to tell
-                        apart: a one-language site shows it for a group
-                        that still holds legacy content in another. --%>
+                  <%!-- One row at every width: extra-small buttons, Open the one
+                        filled, trash alone at the far end. The row is its own
+                        size container, so the labels give way to icons when
+                        the card is too narrow for them in the page's
+                        language (a card of the three-column grid beside the
+                        admin sidebar). --%>
+                  <% public_url =
+                    @view_mode == "active" &&
+                      PublicUrl.absolute(
+                        Publishing.public_group_url(insight.slug, @default_url_language,
+                          mode: @public_url_mode
+                        ),
+                        @endpoint_url
+                      ) %>
+                  <% label_class =
+                    if @view_mode == "active",
+                      do:
+                        action_label_class(
+                          [
+                            gettext("Open"),
+                            @can_manage_groups && gettext("Settings"),
+                            public_url && gettext("Public")
+                          ],
+                          @can_manage_groups
+                        ),
+                      else:
+                        action_label_class(
+                          if(@can_manage_groups,
+                            do: [gettext("Restore"), gettext("Delete Forever")],
+                            else: []
+                          ),
+                          false
+                        ) %>
                   <div
-                    :if={length(@enabled_languages) > 1 or length(insight.languages) > 1}
-                    class="hidden sm:block"
+                    class="@container flex flex-nowrap items-center gap-1.5 mt-auto"
+                    data-card-actions
                   >
-                    <.accordion
-                      id={"languages-#{insight.slug}"}
-                      title_class="text-xs font-medium uppercase text-base-content/60"
-                    >
-                      <:title>
-                        {gettext("Languages used")}:
-                        <span class="font-semibold text-base-content/80">
-                          {length(insight.languages)}
-                        </span>
-                      </:title>
-                      <:content>
-                        <%= if insight.languages != [] do %>
-                          <.language_switcher
-                            languages={build_language_pills(insight.languages)}
-                            show_status={false}
-                            variant={:pills}
-                            size={:xs}
-                          />
-                        <% else %>
-                          <p class="text-xs text-base-content/50">{gettext("None")}</p>
-                        <% end %>
-                      </:content>
-                    </.accordion>
-                  </div>
-
-                  <%!-- Extra-small buttons at every width: four of them fit a
-                        card of the three-column grid on one row. --%>
-                  <div class="flex flex-wrap gap-1.5 sm:gap-2 mt-auto" data-card-actions>
                     <%= if @view_mode == "active" do %>
                       <.button
                         navigate={Routes.path("/admin/publishing/#{insight.slug}")}
                         aria-label={gettext("Open")}
-                        variant="outline"
+                        variant="primary"
                         size="xs"
-                        class="flex-1 sm:flex-none min-w-0"
+                        class="shrink-0"
                       >
-                        <.icon name="hero-arrow-right" class="w-4 h-4 sm:mr-1" />
-                        <span class="hidden sm:inline">{gettext("Open")}</span>
+                        <.icon name="hero-arrow-right" class="w-4 h-4" />
+                        <span class={label_class}>{gettext("Open")}</span>
                       </.button>
                       <.button
                         :if={@can_manage_groups}
@@ -609,18 +690,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         aria-label={gettext("Settings")}
                         variant="outline"
                         size="xs"
-                        class="flex-1 sm:flex-none min-w-0"
+                        class="shrink-0"
                       >
-                        <.icon name="hero-cog-6-tooth" class="w-4 h-4 sm:mr-1" />
-                        <span class="hidden sm:inline">{gettext("Settings")}</span>
+                        <.icon name="hero-cog-6-tooth" class="w-4 h-4" />
+                        <span class={label_class}>{gettext("Settings")}</span>
                       </.button>
-                      <% public_url =
-                        PublicUrl.absolute(
-                          Publishing.public_group_url(insight.slug, @default_url_language,
-                            mode: @public_url_mode
-                          ),
-                          @endpoint_url
-                        ) %>
                       <%!-- No public page for the group (public pages off and
                             no host hook): no Public button at all, rather
                             than one that 404s. --%>
@@ -631,18 +705,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                           rel="noopener"
                           variant="outline"
                           size="xs"
-                          class="flex-1 sm:flex-none min-w-0"
+                          class="shrink-0"
                           aria-label={gettext("View public site")}
                         >
-                          <.icon name="hero-eye" class="w-4 h-4 sm:mr-1" />
-                          <span class="hidden sm:inline">{gettext("Public")}</span>
+                          <.icon name="hero-eye" class="w-4 h-4" />
+                          <span class={label_class}>{gettext("Public")}</span>
                         </.button>
                       <% end %>
                       <%= if public_url && insight.published_count == 0 do %>
                         <%!-- Same place in every card's row: disabled until a
                               post is published, with the reason as its hint --%>
                         <span
-                          class="tooltip inline-flex flex-1 sm:flex-none min-w-0"
+                          class="tooltip inline-flex shrink-0"
                           data-tip={gettext("Nothing published yet")}
                           title={gettext("Nothing published yet")}
                           tabindex="0"
@@ -656,31 +730,48 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                             type="button"
                             variant="outline"
                             size="xs"
-                            class="w-full min-w-0 opacity-40 cursor-not-allowed pointer-events-none"
+                            class="opacity-40 cursor-not-allowed pointer-events-none"
                             aria-disabled="true"
                             tabindex="-1"
                             aria-label={gettext("View public site (nothing published yet)")}
                           >
-                            <.icon name="hero-eye" class="w-4 h-4 sm:mr-1" />
-                            <span class="hidden sm:inline">{gettext("Public")}</span>
+                            <.icon name="hero-eye" class="w-4 h-4" />
+                            <span class={label_class}>{gettext("Public")}</span>
                           </.button>
                         </span>
                       <% end %>
-                      <.button
-                        :if={@can_manage_groups}
-                        type="button"
-                        phx-click="trash_group"
-                        phx-value-slug={insight.slug}
-                        phx-disable-with={gettext("Trashing…")}
-                        variant="outline"
-                        size="xs"
-                        class="min-w-0 text-error hover:bg-error hover:text-error-content"
-                        data-confirm={gettext("Move this group to trash?")}
-                        aria-label={gettext("Move to trash")}
-                        title={gettext("Move to trash")}
-                      >
-                        <.icon name="hero-trash" class="w-4 h-4" />
-                      </.button>
+                      <%!-- Reversible (the group goes to Trash): core's
+                            two-step button where core has it, a dialog
+                            otherwise. Never both on one button. --%>
+                      <%= if @can_manage_groups do %>
+                        <%= if @two_step_trash? do %>
+                          <.core_two_step_button
+                            label={gettext("Move to trash")}
+                            icon="hero-trash"
+                            class="ml-auto shrink-0 text-error hover:bg-error/10"
+                            phx-click="trash_group"
+                            phx-value-slug={insight.slug}
+                            phx-disable-with={gettext("Trashing…")}
+                            aria-label={gettext("Move to trash")}
+                            title={gettext("Move to trash")}
+                          />
+                        <% else %>
+                          <.button
+                            type="button"
+                            phx-click="trash_group"
+                            phx-value-slug={insight.slug}
+                            phx-disable-with={gettext("Trashing…")}
+                            variant="ghost"
+                            size="xs"
+                            class="ml-auto shrink-0 text-error hover:bg-error/10"
+                            data-confirm={gettext("Move this group to trash?")}
+                            aria-label={gettext("Move to trash")}
+                            title={gettext("Move to trash")}
+                          >
+                            <.icon name="hero-trash" class="w-4 h-4" />
+                          </.button>
+                        <% end %>
+                      <% end %>
                     <% else %>
                       <.button
                         :if={@can_manage_groups}
@@ -689,13 +780,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         phx-value-slug={insight.slug}
                         phx-disable-with={gettext("Restoring…")}
                         aria-label={gettext("Restore")}
-                        variant="outline"
+                        variant="primary"
                         size="xs"
-                        class="flex-1 sm:flex-none min-w-0 text-success"
+                        class="shrink-0"
                       >
-                        <.icon name="hero-arrow-uturn-left" class="w-4 h-4 sm:mr-1" />
-                        <span class="hidden sm:inline">{gettext("Restore")}</span>
+                        <.icon name="hero-arrow-uturn-left" class="w-4 h-4" />
+                        <span class={label_class}>{gettext("Restore")}</span>
                       </.button>
+                      <%!-- Irreversible: a dialog (core's own, on a core that
+                            upgrades data-confirm), set apart at the far end. --%>
                       <.button
                         :if={@can_manage_groups}
                         type="button"
@@ -703,17 +796,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                         phx-value-slug={insight.slug}
                         phx-disable-with={gettext("Deleting…")}
                         aria-label={gettext("Delete Forever")}
-                        variant="outline"
+                        variant="ghost"
                         size="xs"
-                        class="flex-1 sm:flex-none min-w-0 text-error hover:bg-error hover:text-error-content"
+                        class="ml-auto shrink-0 text-error hover:bg-error/10"
                         data-confirm={
                           gettext(
                             "Permanently delete this group and all its posts? This cannot be undone."
                           )
                         }
+                        data-pk-confirm-label={gettext("Delete Forever")}
                       >
-                        <.icon name="hero-trash" class="w-4 h-4 sm:mr-1" />
-                        <span class="hidden sm:inline">{gettext("Delete Forever")}</span>
+                        <.icon name="hero-trash" class="w-4 h-4" />
+                        <span class={label_class}>{gettext("Delete Forever")}</span>
                       </.button>
                     <% end %>
                   </div>
