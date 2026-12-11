@@ -9,6 +9,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
   alias PhoenixKit.Modules.Publishing.Web.Editor
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
+  alias PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog
   alias PhoenixKit.Modules.Publishing.Web.Editor.Persistence
   alias PhoenixKitWeb.Actor
 
@@ -359,8 +361,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
   defp translation_success_socket(socket, target_languages) do
     lang_names =
       Enum.map_join(target_languages, ", ", fn code ->
-        info = Publishing.get_language_info(code)
-        if info, do: info.name, else: code
+        LanguageHelpers.display_name(code, alongside: target_languages) || code
       end)
 
     socket
@@ -394,6 +395,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
         ]
   def build_translation_warnings(socket, target_languages) do
     warnings = []
+
+    # Every language the modal can name (the source and each target), so
+    # sibling variants keep their regions next to each other.
+    named = [source_language_for_translation(socket) | target_languages]
 
     # Warn about a blank source, distinguishing which field is missing. The
     # source has two translatable fields (title + body content), so a blanket
@@ -431,7 +436,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
 
     warnings =
       if existing_languages != [] do
-        lang_names = format_language_names(existing_languages)
+        lang_names = format_language_names(existing_languages, named)
 
         [
           {:warning,
@@ -451,11 +456,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
       if active_editors != [] do
         editor_warnings =
           Enum.map(active_editors, fn {lang_code, editor_email} ->
-            lang_name = get_language_display_name(lang_code)
+            lang_name = get_language_display_name(lang_code, named)
 
             {:warning,
              gettext(
-               "%{language} is currently being edited by %{user}. They will be locked out and unsaved changes will be discarded.",
+               "%{language} is being edited by %{user} right now. Their editing pauses while the translation runs, and the translation replaces their text.",
                language: lang_name,
                user: editor_email
              )}
@@ -467,23 +472,37 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
       end
 
     # Also check source language
-    warnings = check_source_language_editor(socket, warnings)
+    warnings = check_source_language_editor(socket, warnings, named)
 
     Enum.reverse(warnings)
   end
 
   defp get_active_editors_for_languages(socket, target_languages) do
-    post = socket.assigns.post
-    group_slug = socket.assigns.group_slug
+    editors = other_editors(socket)
 
     Enum.flat_map(target_languages, fn lang_code ->
-      form_key =
-        PublishingPubSub.generate_form_key(group_slug, %{uuid: post.uuid, language: lang_code})
-
-      form_key
-      |> PresenceHelpers.get_lock_owner()
-      |> other_editor_for_language(socket, lang_code)
+      case Enum.find(editors, &(&1.language == lang_code)) do
+        nil -> []
+        entry -> [{lang_code, entry.user_name || entry.user_email}]
+      end
     end)
+  end
+
+  # Other people in this version of the post right now (presence), never the
+  # current user's own tabs.
+  defp other_editors(socket) do
+    current_uuid = Actor.uuid(socket)
+    version = socket.assigns[:current_version]
+
+    case socket.assigns.post do
+      %{uuid: post_uuid} when is_binary(post_uuid) ->
+        post_uuid
+        |> PresenceHelpers.list_post_editors()
+        |> Enum.filter(&(&1.version == version and &1.user_uuid != current_uuid))
+
+      _ ->
+        []
+    end
   end
 
   @doc """
@@ -522,62 +541,33 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
     end
   end
 
-  defp check_source_language_editor(socket, warnings) do
-    post = socket.assigns.post
-    group_slug = socket.assigns.group_slug
+  defp check_source_language_editor(socket, warnings, named) do
     source_language = source_language_for_translation(socket)
-    current_language = socket.assigns[:current_language]
 
-    # If we're currently on the source language, we are the editor — no warning needed
-    if current_language == source_language do
+    # On the source language this editor is the one writing it — no warning.
+    if socket.assigns[:current_language] == source_language do
       warnings
     else
-      form_key =
-        PublishingPubSub.generate_form_key(group_slug, %{
-          uuid: post.uuid,
-          language: source_language
-        })
+      case Enum.find(other_editors(socket), &(&1.language == source_language)) do
+        nil ->
+          warnings
 
-      form_key
-      |> PresenceHelpers.get_lock_owner()
-      |> source_editor_warning(socket, source_language, warnings)
+        entry ->
+          [
+            {:warning,
+             gettext(
+               "%{language} (source) is being edited by %{user} right now. Their editing pauses while the translation runs.",
+               language: get_language_display_name(source_language, named),
+               user: entry.user_name || entry.user_email
+             )}
+            | warnings
+          ]
+      end
     end
   end
 
-  defp other_editor_for_language(nil, _socket, _lang_code), do: []
-
-  defp other_editor_for_language(owner_meta, socket, lang_code) do
-    current_uuid = Actor.uuid(socket)
-    if owner_meta.user_uuid != current_uuid, do: [{lang_code, owner_meta.user_email}], else: []
-  end
-
-  defp source_editor_warning(nil, _socket, _source_language, warnings), do: warnings
-
-  defp source_editor_warning(owner_meta, socket, source_language, warnings) do
-    current_uuid = Actor.uuid(socket)
-
-    if owner_meta.user_uuid != current_uuid do
-      lang_name = get_language_display_name(source_language)
-
-      [
-        {:warning,
-         gettext(
-           "%{language} (source) is currently being edited by %{user}. They will be locked out during translation.",
-           language: lang_name,
-           user: owner_meta.user_email
-         )}
-        | warnings
-      ]
-    else
-      warnings
-    end
-  end
-
-  defp get_language_display_name(lang_code) do
-    case Publishing.get_language_info(lang_code) do
-      %{name: name} -> name
-      _ -> String.upcase(lang_code)
-    end
+  defp get_language_display_name(lang_code, alongside) do
+    LanguageHelpers.display_name(lang_code, alongside: alongside) || String.upcase(lang_code)
   end
 
   defp get_existing_translation_languages(socket, target_languages) do
@@ -587,10 +577,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
     Enum.filter(target_languages, fn lang -> lang in available end)
   end
 
-  defp format_language_names(language_codes) do
+  defp format_language_names(language_codes, alongside) do
     Enum.map_join(language_codes, ", ", fn code ->
-      info = Publishing.get_language_info(code)
-      if info, do: info.name, else: code
+      LanguageHelpers.display_name(code, alongside: alongside) || code
     end)
   end
 
@@ -630,7 +619,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
     current_version = socket.assigns[:current_version]
 
     if socket.assigns[:current_language] == source_language do
-      {live_form_title(socket), socket.assigns.content || ""}
+      {live_form_title(socket), Collaborative.body(socket)}
     else
       case Publishing.read_post_by_uuid(post.uuid, source_language, current_version) do
         {:ok, source_post} ->
@@ -752,11 +741,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Translation do
           |> Phoenix.Component.assign(:ai_translation_total, length(target_languages))
           |> Phoenix.Component.assign(:ai_translation_languages, target_languages)
           |> Phoenix.Component.assign(:translation_locked?, should_lock)
+          |> close_dialog_when_locked(should_lock)
       end
     else
       socket
     end
   end
+
+  # A component form open on a document the translation now locks: closed,
+  # its tag ref (or bookmark) released.
+  defp close_dialog_when_locked(socket, true), do: ComponentDialog.close(socket)
+  defp close_dialog_when_locked(socket, _locked?), do: socket
 
   # Target languages with a non-terminal PhoenixKitAI translation job for
   # THIS post AND THIS version (`scope`). Scoping by version matters now that

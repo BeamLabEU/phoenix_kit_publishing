@@ -273,6 +273,9 @@ msgstr "Pas encore d'adresse"
 msgid "No matches"
 msgstr "Aucune correspondance"
 
+msgid "Normal text"
+msgstr "Texte normal"
+
 msgid "Numbered List"
 msgstr "Liste numérotée"
 
@@ -383,3 +386,18 @@ msgstr "résultats"
 
 msgid "stretch"
 msgstr "étirement"
+
+msgid "{count} char"
+msgstr "{count} caractère"
+
+msgid "{count} chars"
+msgstr "{count} caractères"
+
+msgid "{count} min read"
+msgstr "{count} min de lecture"
+
+msgid "{count} word"
+msgstr "{count} mot"
+
+msgid "{count} words"
+msgstr "{count} mots"

@@ -132,7 +132,7 @@ defmodule PhoenixKit.Modules.Publishing.RendererSanitizeTest do
       assert html =~ ~s(<h1 class="text-4xl)
       assert html =~ ~s(<a class="link link-primary" href="https://example.com/x")
       assert html =~ "list-disc"
-      assert html =~ ~s(<table class="table w-full my-4">)
+      assert html =~ ~s(<div class="overflow-x-auto my-4"><table class="table w-full">)
       assert html =~ "language-elixir"
       assert html =~ "&lt;b&gt;"
       assert html =~ "<strong>bold</strong>"

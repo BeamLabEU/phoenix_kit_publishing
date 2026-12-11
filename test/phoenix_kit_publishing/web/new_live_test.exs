@@ -37,6 +37,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.NewLiveTest do
 
   # Behind a TLS-terminating proxy the LiveView's connect URI is http, so the
   # sample URLs said http://. The `site_url` setting is the public origin.
+  test "the first card has a heading and the sample URLs one placeholder style", %{conn: conn} do
+    {:ok, view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/new-group")
+
+    assert has_element?(view, "[data-group-general] h2", "General")
+    assert html =~ "/&lt;post-slug&gt;"
+    refute html =~ ":post_slug"
+  end
+
   test "the site_url setting is the origin of the sample URLs", %{conn: conn} do
     {:ok, _} = Settings.update_setting("site_url", "https://example.test/")
     on_exit(fn -> {:ok, _} = Settings.update_setting("site_url", "") end)

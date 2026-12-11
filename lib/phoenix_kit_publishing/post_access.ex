@@ -39,6 +39,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   require Logger
 
   alias PhoenixKit.Modules.Publishing.ActivityLog
+  alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.PostAccess.Viewer
@@ -47,6 +48,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
   alias PhoenixKit.Modules.Publishing.PublishingPost
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SitemapRefresh
+  alias PhoenixKit.Modules.Publishing.SiteSettings
 
   @gate_kinds Rule.gate_kinds()
   @login_kinds ~w(signed_in role user)
@@ -923,9 +925,23 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
         ""
 
       dates ->
-        date = dates |> Enum.max(DateTime) |> DateTime.to_date() |> Date.to_iso8601()
+        date = dates |> Enum.max(DateTime) |> expiry_date() |> SiteSettings.format_date()
         " " <> gettext("(until %{date})", date: date)
     end
+  end
+
+  @doc """
+  The day a rule's `expires_at` ends on, as the writer picked it: the site's
+  date of that instant. A rule saved before end dates followed the site's
+  clock ends at 23:59:59 UTC; its day is the UTC one (on the site's clock
+  that instant is the next day east of UTC). Only a zero offset puts the
+  site's last second of a day there too, and then the two days agree.
+  """
+  @spec expiry_date(DateTime.t(), String.t()) :: Date.t()
+  def expiry_date(%DateTime{} = expires_at, tz \\ Constants.site_tz()) do
+    if Time.truncate(DateTime.to_time(expires_at), :second) == ~T[23:59:59],
+      do: DateTime.to_date(expires_at),
+      else: expires_at |> Constants.to_site_wall(tz) |> DateTime.to_date()
   end
 
   # ===========================================================================
@@ -1077,8 +1093,10 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess do
         DateTime.truncate(dt, :second)
 
       match?({:ok, _}, Date.from_iso8601(value)) ->
+        # The last second of that day on the site's clock: "ends on the
+        # 11th" read in UTC ended it hours early (or late) for the site.
         {:ok, date} = Date.from_iso8601(value)
-        DateTime.new!(date, ~T[23:59:59], "Etc/UTC")
+        Constants.from_site_wall(date, ~T[23:59:59])
 
       true ->
         nil

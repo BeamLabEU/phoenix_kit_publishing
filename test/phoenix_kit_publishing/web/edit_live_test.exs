@@ -16,6 +16,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditLiveTest do
 
   alias PhoenixKit.Modules.Languages
   alias PhoenixKit.Modules.Publishing.Groups
+  alias PhoenixKit.Modules.Publishing.Web.Edit
   alias PhoenixKit.Settings
 
   setup do
@@ -53,6 +54,34 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditLiveTest do
     refute has_element?(view, "[data-convert-to-slugs]")
   end
 
+  # The language tabs follow the post list's and the editor's order.
+  test "language tabs: the primary first, then the others by code" do
+    tabs = [
+      %{code: "en-US", is_primary: true},
+      %{code: "ff", is_primary: false},
+      %{code: "fr", is_primary: false},
+      %{code: "en-GB", is_primary: false},
+      %{code: "ar", is_primary: false}
+    ]
+
+    assert Enum.map(Edit.sort_language_tabs(tabs), & &1.code) ==
+             ["en-US", "ar", "en-GB", "ff", "fr"]
+  end
+
+  test "every card has a heading, the readable-URLs card is one of them", %{conn: conn} do
+    {:ok, group} =
+      Groups.add_group("Cards #{System.unique_integer([:positive])}", mode: "timestamp")
+
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/edit-group/#{group["slug"]}")
+
+    assert has_element?(view, "[data-group-general] h2", "General")
+    assert has_element?(view, "section[data-convert-to-slugs] h2", "Readable URLs")
+    assert has_element?(view, "[data-access-panel].shadow-lg .card-title")
+  end
+
   test "the listing section and the who-renders-it select are named apart", %{
     conn: conn,
     group: group
@@ -75,9 +104,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditLiveTest do
       |> put_test_scope(fake_scope())
       |> live("/admin/publishing/edit-group/#{group["slug"]}")
 
-    # The header trail owns the shape (Publishing / <group> / Edit); the
-    # page title is the last step only.
-    assert html =~ "<title>Edit</title>"
+    # The header names the group (Publishing / <group>); the browser tab
+    # reads "Edit <group>".
+    assert html =~ "<title>Edit #{group["name"]}</title>"
     assert html =~ group["name"]
     assert html =~ group["slug"]
     assert html =~ ~s|phx-disable-with="Saving…"|

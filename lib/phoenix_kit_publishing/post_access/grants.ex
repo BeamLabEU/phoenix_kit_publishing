@@ -94,7 +94,9 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess.Grants do
   @doc "How long a grant lasts, in days (`publishing_access_grant_days`, 1–365)."
   @spec grant_days() :: pos_integer()
   def grant_days do
-    case Integer.parse(to_string(Settings.get_setting("publishing_access_grant_days", "30"))) do
+    case Integer.parse(
+           to_string(Settings.get_setting_cached("publishing_access_grant_days", "30"))
+         ) do
       {days, _} when days >= 1 and days <= 365 -> days
       _ -> @default_days
     end

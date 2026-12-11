@@ -92,7 +92,19 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
       content_updated_at: content.updated_at,
       metadata: build_metadata(post, version, content, effective_status, effective_published_at)
     }
+    |> put_version_schedules(all_versions)
     |> maybe_override_title(opts)
+  end
+
+  # A version waiting to replace the live one at a set time
+  # (`ScheduledRelease`): `version_schedules`, `%{version_number =>
+  # "YYYY-MM-DDTHH:MM"}` on the site's wall clock — only when a version
+  # carries one, so a post without leaves the map as it was.
+  defp put_version_schedules(map, versions) do
+    case version_schedules(versions) do
+      schedules when map_size(schedules) == 0 -> map
+      schedules -> Map.put(map, :version_schedules, schedules)
+    end
   end
 
   @doc """
@@ -221,8 +233,17 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
 
     # Present only for published posts: the version number the admin card's
     # edit links pin (published → open the live version; drafts → newest).
-    case Keyword.get(opts, :effective_live_version) do
-      n when is_integer(n) -> Map.put(map, :live_version, n)
+    map =
+      case Keyword.get(opts, :effective_live_version) do
+        n when is_integer(n) -> Map.put(map, :live_version, n)
+        _ -> map
+      end
+
+    # Present only for published posts, beside `:live_version`: whether the
+    # LIVE version is featured (`metadata.featured` stays the mapped
+    # revision's, like the other per-version fields).
+    case Keyword.get(opts, :effective_featured) do
+      featured when is_boolean(featured) -> Map.put(map, :live_featured, featured)
       _ -> map
     end
   end
@@ -398,7 +419,37 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
     |> List.first()
     |> case do
       nil -> ""
-      text -> String.slice(text, 0, 300)
+      text -> slice_excerpt(text)
+    end
+  end
+
+  # The excerpt is Markdown, rendered later (`Web.HTML.extract_excerpt/1`,
+  # which leaves spoilers out). A cut inside a `||spoiler||` would leave its
+  # opening half as plain text there, so a cut that leaves a spoiler open
+  # (in the rendered text, as the page reads it) steps back before it,
+  # a few hundred characters at most.
+  @excerpt_chars 300
+
+  defp slice_excerpt(text) do
+    sliced = String.slice(text, 0, @excerpt_chars)
+
+    if sliced != text and String.contains?(sliced, "||"),
+      do: close_cut_spoiler(sliced),
+      else: sliced
+  end
+
+  defp close_cut_spoiler(markdown) do
+    if Renderer.dangling_spoiler?(Renderer.render_markdown(markdown)) do
+      # A pipe in the rendered text starts at a `|` or an entity's `&`.
+      case :binary.matches(markdown, ["|", "&"]) do
+        [] ->
+          ""
+
+        marks ->
+          markdown |> binary_part(0, marks |> List.last() |> elem(0)) |> close_cut_spoiler()
+      end
+    else
+      markdown
     end
   end
 
@@ -419,6 +470,13 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
   defp safe_mode_atom("timestamp"), do: :timestamp
   defp safe_mode_atom("slug"), do: :slug
   defp safe_mode_atom(_), do: :timestamp
+
+  defp version_schedules(versions) do
+    for %{data: %{"scheduled_at" => at}} = version <- versions,
+        is_binary(at),
+        into: %{},
+        do: {version.version_number, at}
+  end
 
   # Only the versions that carry one.
   defp version_labels(versions) do

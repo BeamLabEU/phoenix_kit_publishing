@@ -15,7 +15,7 @@ content-type: text/html; charset=utf-8
   
   
   <nav data-testid="host-publishing-translations" data-count="1" data-og-title="Baseline One">
-    <a href="/baseline-blog/baseline-one" data-lang="en">EN</a>
+    <a href="/baseline-blog/baseline-one" data-lang="en">English</a>
   </nav>
   
   <main data-current-user-email="">
@@ -23,7 +23,7 @@ content-type: text/html; charset=utf-8
   
   
   <nav data-testid="host-publishing-translations" data-count="1" data-og-title="Baseline One">
-    <a href="/baseline-blog/baseline-one" data-lang="en">EN</a>
+    <a href="/baseline-blog/baseline-one" data-lang="en">English</a>
   </nav>
   
   <div data-phoenix-kit class="contents">
@@ -132,7 +132,7 @@ content-type: text/html; charset=utf-8
 })();
 
 </script>
-  <article class="post-container mx-auto px-6 py-8 max-w-4xl">
+  <article class="post-container mx-auto px-6 py-8 [overflow-wrap:anywhere] max-w-4xl">
     
     <nav class="mb-1">
       
@@ -155,7 +155,7 @@ content-type: text/html; charset=utf-8
     <header class="mb-8 border-b pb-6">
       
       
-      <h1 class="text-3xl font-bold">
+      <h1 class="text-3xl font-bold wrap-anywhere" data-post-title>
         Baseline One
       </h1>
       <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">

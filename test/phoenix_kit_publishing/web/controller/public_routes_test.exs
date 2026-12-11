@@ -95,6 +95,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PublicRoutesTest do
       assert response =~ "First Post"
     end
 
+    # The spoiler script rides only a post that has a spoiler.
+    test "a post with a spoiler carries the spoiler script, one without does not", %{
+      conn: conn,
+      group_slug: group_slug,
+      post: post
+    } do
+      plain = get(conn, "/" <> group_slug <> "/" <> post.slug) |> html_response(200)
+      refute plain =~ "__pkSpoilers"
+
+      {:ok, spoiled} =
+        Posts.create_post(group_slug, %{
+          title: "Spoiled",
+          slug: "spoiled",
+          content: "The end: ||they all lived||."
+        })
+
+      :ok = Versions.publish_version(group_slug, spoiled.uuid, 1)
+      html = get(build_conn(), "/" <> group_slug <> "/spoiled") |> html_response(200)
+      assert html =~ "pk-spoiler"
+      assert html =~ "__pkSpoilers"
+    end
+
     test "missing post slug falls back without crashing", %{
       conn: conn,
       group_slug: group_slug

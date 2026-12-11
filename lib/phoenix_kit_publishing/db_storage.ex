@@ -144,14 +144,17 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
 
   Preloads `:active_version` so that downstream `get_active_version/1` calls
   read from the in-memory association instead of issuing a second query — the
-  read-then-resolve hot path becomes a single round trip.
+  read-then-resolve hot path becomes a single round trip. The group, the
+  active version and the version's `:post` (this same row) come from joins in
+  that one query; preloaded separately they were two more round trips.
   """
   @spec get_post(String.t(), String.t()) :: PublishingPost.t() | nil
   def get_post(group_slug, post_slug) do
     from(p in PublishingPost,
       join: g in assoc(p, :group),
+      left_join: av in assoc(p, :active_version),
       where: g.slug == ^group_slug and p.slug == ^post_slug and is_nil(p.trashed_at),
-      preload: [group: g, active_version: :post]
+      preload: [group: g, active_version: {av, post: p}]
     )
     |> repo().one()
   end
@@ -169,10 +172,11 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     # Preload :active_version (see get_post/2 docstring).
     from(p in PublishingPost,
       join: g in assoc(p, :group),
+      left_join: av in assoc(p, :active_version),
       where: g.slug == ^group_slug and p.post_date == ^date and is_nil(p.trashed_at),
       order_by: [asc: p.post_time],
       limit: 1,
-      preload: [group: g, active_version: :post]
+      preload: [group: g, active_version: {av, post: p}]
     )
     |> repo().one()
   end
@@ -186,10 +190,11 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     result =
       from(p in PublishingPost,
         join: g in assoc(p, :group),
+        left_join: av in assoc(p, :active_version),
         where:
           g.slug == ^group_slug and p.post_date == ^date and p.post_time == ^normalized_time and
             is_nil(p.trashed_at),
-        preload: [group: g, active_version: :post]
+        preload: [group: g, active_version: {av, post: p}]
       )
       |> repo().one()
 
@@ -202,6 +207,7 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
 
       from(p in PublishingPost,
         join: g in assoc(p, :group),
+        left_join: av in assoc(p, :active_version),
         where:
           g.slug == ^group_slug and p.post_date == ^date and is_nil(p.trashed_at) and
             fragment(
@@ -213,7 +219,7 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
             ),
         order_by: [asc: p.post_time],
         limit: 1,
-        preload: [group: g, active_version: :post]
+        preload: [group: g, active_version: {av, post: p}]
       )
       |> repo().one()
     end
@@ -274,11 +280,25 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
 
   @doc "Gets a post by UUID with preloads."
   @spec get_post_by_uuid(String.t(), list(atom() | tuple())) :: PublishingPost.t() | nil
-  def get_post_by_uuid(uuid, preloads \\ []) do
+  # The group in the same query: every read by uuid wants it (the post's
+  # group decides its URL, its cache and its topic), and a separate preload
+  # was a second round trip on each of them.
+  def get_post_by_uuid(uuid, [:group]) do
+    from(p in PublishingPost,
+      left_join: g in assoc(p, :group),
+      where: p.uuid == ^uuid,
+      preload: [group: g]
+    )
+    |> repo().one()
+  end
+
+  def get_post_by_uuid(uuid, preloads) do
     PublishingPost
     |> repo().get(uuid)
     |> maybe_preload(preloads)
   end
+
+  def get_post_by_uuid(uuid), do: get_post_by_uuid(uuid, [])
 
   @doc """
   The same fetch, but only if the post really belongs to `group_slug`.
@@ -486,8 +506,7 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
   end
 
   @doc """
-  The admin dashboard's figures for a group, from three aggregate queries
-  instead of every post, version and body of the group:
+  The admin dashboard's figures for a group:
 
     * `:posts` — non-trashed posts;
     * `:published` — those whose active version is published;
@@ -496,28 +515,57 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
 
   The same numbers `list_posts_with_metadata/1` gave the dashboard, which
   loaded every body of every group on each refresh only to count them.
+  `groups_post_stats/1` answers several groups with the same two queries.
   """
-  @spec group_post_stats(String.t()) :: %{
+  @spec group_post_stats(String.t()) :: group_post_stats()
+  def group_post_stats(group_slug) do
+    group_slug |> List.wrap() |> groups_post_stats() |> Map.fetch!(group_slug)
+  end
+
+  @typedoc "One group's dashboard figures (`group_post_stats/1`)."
+  @type group_post_stats :: %{
           posts: non_neg_integer(),
           published: non_neg_integer(),
           last_published_at: DateTime.t() | nil,
           languages: [String.t()]
         }
-  def group_post_stats(group_slug) do
-    live =
+
+  @doc """
+  `group_post_stats/1` for every slug in `group_slugs`, keyed by slug, from
+  two aggregate queries whatever the number of groups: the dashboard used to
+  run three per group, on every mount and every refresh. A slug with no
+  posts (or no group) answers zeros.
+  """
+  @spec groups_post_stats([String.t()]) :: %{String.t() => group_post_stats()}
+  def groups_post_stats([]), do: %{}
+
+  def groups_post_stats(group_slugs) when is_list(group_slugs) do
+    published = Constants.status_published()
+
+    counts =
       from(p in PublishingPost,
         join: g in assoc(p, :group),
-        join: v in PublishingVersion,
+        left_join: v in PublishingVersion,
         on: v.uuid == p.active_version_uuid,
-        where: g.slug == ^group_slug and is_nil(p.trashed_at),
-        where: v.status == ^Constants.status_published(),
-        select: {count(p.uuid), max(v.published_at)}
+        where: g.slug in ^group_slugs and is_nil(p.trashed_at),
+        group_by: g.slug,
+        select:
+          {g.slug, count(p.uuid), filter(count(p.uuid), v.status == ^published),
+           filter(max(v.published_at), v.status == ^published)}
       )
+      |> repo().all()
+      |> Map.new(fn {slug, posts, live, last} -> {slug, {posts, live, last}} end)
 
+    # Each post's newest version, among the posts of these groups only — the
+    # subquery used to group every version of the whole table.
     newest =
       from(v in PublishingVersion,
+        join: p in PublishingPost,
+        on: p.uuid == v.post_uuid,
+        join: g in assoc(p, :group),
+        where: g.slug in ^group_slugs and is_nil(p.trashed_at),
         group_by: v.post_uuid,
-        select: %{post_uuid: v.post_uuid, number: max(v.version_number)}
+        select: %{post_uuid: v.post_uuid, number: max(v.version_number), slug: max(g.slug)}
       )
 
     languages =
@@ -526,23 +574,24 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
         on: v.uuid == c.version_uuid,
         join: n in subquery(newest),
         on: n.post_uuid == v.post_uuid and n.number == v.version_number,
-        join: p in PublishingPost,
-        on: p.uuid == v.post_uuid,
-        join: g in assoc(p, :group),
-        where: g.slug == ^group_slug and is_nil(p.trashed_at),
         distinct: true,
-        order_by: c.language,
-        select: c.language
+        order_by: [n.slug, c.language],
+        select: {n.slug, c.language}
       )
+      |> repo().all()
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
-    {published, last_published_at} = repo().one(live) || {0, nil}
+    Map.new(group_slugs, fn slug ->
+      {posts, live, last} = Map.get(counts, slug, {0, 0, nil})
 
-    %{
-      posts: count_posts(group_slug),
-      published: published,
-      last_published_at: last_published_at,
-      languages: repo().all(languages)
-    }
+      {slug,
+       %{
+         posts: posts,
+         published: live,
+         last_published_at: last,
+         languages: Map.get(languages, slug, [])
+       }}
+    end)
   end
 
   @doc """
@@ -749,7 +798,9 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     # Carry forward version-level data (featured_image, tags, seo, etc.), but
     # not the label: it names the version it was given to ("Billing 0.27"),
     # and a copy is the next one.
-    source_data = Map.delete(source_version.data || %{}, "label")
+    # Nor a pending release time (`ScheduledRelease`): it schedules the
+    # version it was set on, never its copy.
+    source_data = Map.drop(source_version.data || %{}, ["label", "scheduled_at", "scheduled_by"])
 
     version_data =
       Map.merge(source_data, %{"created_from" => source_version.version_number})
@@ -780,7 +831,9 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
           content: content.content || "",
           status: "draft",
           url_slug: content.url_slug,
-          data: content.data || %{},
+          # Not the kept copies of refused live text (`Posts.live_stash/3`):
+          # they belong to the version they were typed in.
+          data: Map.delete(content.data || %{}, "_live_stash"),
           inserted_at: now,
           updated_at: now
         }
@@ -834,6 +887,23 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
       version_uuid: version_uuid,
       language: language
     )
+  end
+
+  @doc """
+  The content row of `language` in version `version_number` of a post, in one
+  query — `get_version/2` then `get_content/2` without the second round trip.
+  """
+  @spec get_content_by_version_number(String.t(), pos_integer(), String.t()) ::
+          PublishingContent.t() | nil
+  def get_content_by_version_number(post_uuid, version_number, language) do
+    from(c in PublishingContent,
+      join: v in PublishingVersion,
+      on: v.uuid == c.version_uuid,
+      where:
+        v.post_uuid == ^post_uuid and v.version_number == ^version_number and
+          c.language == ^language
+    )
+    |> repo().one()
   end
 
   @doc "Lists all content rows for a version."
@@ -1225,6 +1295,50 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
   end
 
   @doc """
+  Who touched each post last and when, for the admin post list: one query
+  over the posts and one over their language rows, whatever the count.
+
+  `:updated_at` is the latest of the post row's and its language rows'
+  (a text save touches only its language row); `:editor_uuid` is the post's
+  last editor, else its creator, else nil. Posts not found are absent.
+  """
+  @spec post_activity([String.t()]) :: %{
+          String.t() => %{updated_at: DateTime.t() | nil, editor_uuid: String.t() | nil}
+        }
+  def post_activity([]), do: %{}
+
+  def post_activity(post_uuids) when is_list(post_uuids) do
+    content_times =
+      from(c in PublishingContent,
+        join: v in assoc(c, :version),
+        where: v.post_uuid in ^post_uuids,
+        group_by: v.post_uuid,
+        select: {v.post_uuid, max(c.updated_at)}
+      )
+      |> repo().all()
+      |> Map.new()
+
+    from(p in PublishingPost,
+      where: p.uuid in ^post_uuids,
+      select: {p.uuid, p.updated_at, p.updated_by_uuid, p.created_by_uuid}
+    )
+    |> repo().all()
+    |> Map.new(fn {uuid, post_updated_at, updated_by, created_by} ->
+      {uuid,
+       %{
+         updated_at: latest_time(post_updated_at, Map.get(content_times, uuid)),
+         editor_uuid: updated_by || created_by
+       }}
+    end)
+  end
+
+  defp latest_time(nil, other), do: other
+  defp latest_time(one, nil), do: one
+
+  defp latest_time(one, other),
+    do: if(DateTime.compare(other, one) == :gt, do: other, else: one)
+
+  @doc """
   Searches posts across all active groups for the editor's `[[` mention
   popup. Matches content titles case-insensitively in ANY language (a writer
   linking a post remembers its title, not which language row carries it),
@@ -1368,6 +1482,20 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     |> repo.one()
   end
 
+  @doc """
+  Row-locks one language row of a version (`FOR UPDATE`) inside the caller's
+  transaction and returns it fresh (or nil). The live-editing store takes it
+  so its optimistic check and its write see the same row.
+  """
+  @spec lock_content_row!(module(), String.t(), String.t()) :: PublishingContent.t() | nil
+  def lock_content_row!(repo, version_uuid, language) do
+    from(c in PublishingContent,
+      where: c.version_uuid == ^version_uuid and c.language == ^language,
+      lock: "FOR UPDATE"
+    )
+    |> repo.one()
+  end
+
   @doc "Gets a version by its uuid."
   @spec get_version_by_uuid(String.t()) :: PublishingVersion.t() | nil
   def get_version_by_uuid(version_uuid) do
@@ -1478,6 +1606,38 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
   end
 
   @doc """
+  `read_post/4` for a post already in hand — the record `get_post_by_uuid/2`
+  answered (group preloaded), after the stale fixer. Looking it up again by
+  slug, or by date and time, found the same row with three more queries; the
+  versions are read once and the version picked from them. A trashed post
+  is `:not_found`, as for the slug and date lookups.
+  """
+  @spec read_loaded_post(PublishingPost.t(), String.t() | nil, pos_integer() | nil) ::
+          {:ok, map()} | {:error, :not_found}
+  def read_loaded_post(%PublishingPost{trashed_at: nil} = post, language, version_number) do
+    all_versions = list_versions(post.uuid)
+
+    with version when not is_nil(version) <- pick_version(post, all_versions, version_number),
+         contents <- list_contents(version.uuid),
+         content when not is_nil(content) <- resolve_content(contents, language) do
+      {:ok, Mapper.to_post_map(post, version, content, contents, all_versions)}
+    else
+      nil -> {:error, :not_found}
+    end
+  end
+
+  def read_loaded_post(%PublishingPost{}, _language, _version_number), do: {:error, :not_found}
+
+  # `resolve_version/2` over versions already read (ascending by number): the
+  # active version, else the newest; or exactly the version asked for.
+  defp pick_version(post, versions, nil) do
+    Enum.find(versions, &(&1.uuid == post.active_version_uuid)) || List.last(versions)
+  end
+
+  defp pick_version(_post, versions, version_number),
+    do: Enum.find(versions, &(&1.version_number == version_number))
+
+  @doc """
   Reads a timestamp-mode post by date and time instead of slug.
   """
   @spec read_post_by_datetime(
@@ -1578,11 +1738,22 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
         # from what readers see. (Maintainer call 2026-07-27: the admin card
         # must read like the public post; the per-language/per-version maps
         # stay latest-version for editing context.)
-        live_effective_opts(live, all_contents_by_version)
+        live_effective_opts(live, all_contents_by_version) ++
+          admin_featured_opts(public_urls?, live)
       )
       |> maybe_public_url_fields(public_urls? && live, post, all_contents_by_version)
     end)
   end
+
+  # The admin list's Featured star and its Feature/Unfeature act on the
+  # version readers see, and the mapped latest revision may differ: the
+  # live version's flag rides as `:live_featured`. Only on the admin shape
+  # (no `:public_urls`): the facade's language listing, which core's
+  # sitemap reads, keeps its exact shape.
+  defp admin_featured_opts(false, %PublishingVersion{} = live),
+    do: [effective_featured: PublishingVersion.get_featured(live)]
+
+  defp admin_featured_opts(_public_urls?, _live), do: []
 
   defp maybe_public_url_fields(map, falsy, _post, _contents) when falsy in [nil, false], do: map
 

@@ -30,6 +30,7 @@ defmodule PhoenixKit.Modules.Publishing.Views do
 
   require Logger
 
+  alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.PublishingGroup
   alias PhoenixKit.Modules.Publishing.PublishingPost
   alias PhoenixKit.Modules.Publishing.Views.VisitorTable
@@ -103,7 +104,7 @@ defmodule PhoenixKit.Modules.Publishing.Views do
   """
   @spec record_view(String.t(), Date.t() | nil) :: :ok | :error
   def record_view(post_uuid, date \\ nil) do
-    date = date || Date.utc_today()
+    date = date || Constants.site_today()
 
     repo().insert_all(
       "phoenix_kit_publishing_post_views",
@@ -194,7 +195,7 @@ defmodule PhoenixKit.Modules.Publishing.Views do
   # (keep counting once the marker can't be stored) would let one hot session
   # inflate every post it touches past the cap.
   defp viewed_or_capped?(conn, post_uuid) do
-    today = Date.to_iso8601(Date.utc_today())
+    today = Date.to_iso8601(Constants.site_today())
 
     case Plug.Conn.get_session(conn, @session_key) do
       %{^today => uuids} when is_list(uuids) ->
@@ -206,7 +207,7 @@ defmodule PhoenixKit.Modules.Publishing.Views do
   end
 
   defp mark_viewed(conn, post_uuid) do
-    today = Date.to_iso8601(Date.utc_today())
+    today = Date.to_iso8601(Constants.site_today())
     seen = Plug.Conn.get_session(conn, @session_key) || %{}
 
     today_list =
@@ -257,7 +258,7 @@ defmodule PhoenixKit.Modules.Publishing.Views do
   """
   @spec top_posts(String.t(), pos_integer(), pos_integer()) :: [{String.t(), non_neg_integer()}]
   def top_posts(group_slug, days, limit) when days > 0 do
-    since = Date.add(Date.utc_today(), -days + 1)
+    since = Date.add(Constants.site_today(), -days + 1)
 
     from(v in "phoenix_kit_publishing_post_views",
       join: p in PublishingPost,

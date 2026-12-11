@@ -1,6 +1,7 @@
 defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
   use PhoenixKitPublishing.DataCase, async: true
 
+  alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.Web.Controller.Translations
   alias PhoenixKit.Settings
 
@@ -152,6 +153,83 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
       refute Enum.any?(translations, &(&1.code == "en"))
       assert Enum.any?(translations, &(&1.code == "en-US"))
       assert Enum.any?(translations, &(&1.code == "en-GB"))
+    end
+  end
+
+  # The switcher names: a language without its region while it is the only
+  # enabled variant of its language (on a core with Languages.display_name/2;
+  # an older core keeps the full name), with it beside a sibling.
+  describe "switcher names" do
+    defp only_us_and_german do
+      {:ok, _} =
+        Settings.update_json_setting("languages_config", %{
+          "languages" => [
+            %{"code" => "en-US", "is_default" => true, "is_enabled" => true, "position" => 0},
+            %{"code" => "de-DE", "is_default" => false, "is_enabled" => true, "position" => 1}
+          ]
+        })
+    end
+
+    defp short(short, full),
+      do: if(LanguageHelpers.core_display_name?(), do: short, else: full)
+
+    defp published_post(langs) do
+      %{
+        available_languages: langs,
+        language_statuses: Map.new(langs, &{&1, "published"}),
+        language_titles: Map.new(langs, &{&1, "Title " <> &1})
+      }
+    end
+
+    test "the listing switcher drops the region of a language's only variant" do
+      only_us_and_german()
+
+      names =
+        "blog"
+        |> Translations.build_listing_translations("en", [published_post(["en-US", "de-DE"])])
+        |> Map.new(&{&1.code, &1.name})
+
+      assert names == %{
+               "en" => short("English", "English (United States)"),
+               "de" => short("German", "German (Germany)")
+             }
+    end
+
+    test "the listing switcher keeps the regions of two enabled variants" do
+      names =
+        "blog"
+        |> Translations.build_listing_translations("en-US", [
+          published_post(["en-US", "en-GB", "de-DE"])
+        ])
+        |> Map.new(&{&1.code, &1.name})
+
+      assert names["en-US"] == "English (United States)"
+      assert names["en-GB"] == "English (United Kingdom)"
+      assert names["de"] == short("German", "German (Germany)")
+    end
+
+    test "the post switcher names languages, not upcased codes" do
+      only_us_and_german()
+
+      post = %{
+        slug: "hello",
+        mode: "slug",
+        language: "en-US",
+        available_languages: ["en-US", "de-DE"],
+        metadata: %{title: "Hello"},
+        language_slugs: %{"en-US" => "hello", "de-DE" => "hallo"},
+        version_statuses: %{}
+      }
+
+      names =
+        "blog"
+        |> Translations.build_translation_links(post, "en-US")
+        |> Map.new(&{&1.code, &1.name})
+
+      assert names == %{
+               "en" => short("English", "English (United States)"),
+               "de" => short("German", "German (Germany)")
+             }
     end
   end
 end

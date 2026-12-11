@@ -273,6 +273,9 @@ msgstr "Aadress puudub"
 msgid "No matches"
 msgstr "Vasteid pole"
 
+msgid "Normal text"
+msgstr "Tavaline tekst"
+
 msgid "Numbered List"
 msgstr "Nummerdatud loend"
 
@@ -383,3 +386,18 @@ msgstr "tulemust"
 
 msgid "stretch"
 msgstr "venitus"
+
+msgid "{count} char"
+msgstr "{count} märk"
+
+msgid "{count} chars"
+msgstr "{count} märki"
+
+msgid "{count} min read"
+msgstr "{count} min lugemist"
+
+msgid "{count} word"
+msgstr "{count} sõna"
+
+msgid "{count} words"
+msgstr "{count} sõna"

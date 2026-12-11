@@ -36,8 +36,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.PreviewLiveTest do
       |> put_test_scope(fake_scope())
       |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/preview")
 
-    # The preview LV renders the title in the page
-    assert html =~ "Preview Subject" || html =~ post[:slug]
+    # The title heads the post, as on the public page.
+    assert html =~ ~r{<h1[^>]*>\s*Preview Subject\s*</h1>}
   end
 
   test "the preview renders a light/dark image pair with its theme stylesheet", %{
@@ -59,6 +59,66 @@ defmodule PhoenixKit.Modules.Publishing.Web.PreviewLiveTest do
     assert html =~ "pk-img-dark"
     assert html =~ ~s(src="/d.png")
     assert html =~ "prefers-color-scheme:dark"
+  end
+
+  # The public page arms spoilers with an inline script; LiveView never runs
+  # a script it inserts (the editor reaches the preview by live navigation),
+  # so the preview's spoilers carry their own focus and toggle.
+  test "a spoiler in the preview can be focused and opened by click, tap or Enter", %{
+    conn: conn,
+    group: group
+  } do
+    {:ok, post} =
+      Posts.create_post(group["slug"], %{title: "Twist", content: "The end: ||the butler||."})
+
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/preview")
+
+    spoiler = view |> element(".pk-spoiler") |> render()
+
+    assert spoiler =~ ~s(tabindex="0")
+    assert spoiler =~ ~s(aria-expanded="false")
+    assert spoiler =~ ~r/phx-click="[^"]*toggle_attr[^"]*aria-expanded/
+    assert spoiler =~ ~r/phx-keydown="[^"]*toggle_attr[^"]*aria-expanded/
+    assert spoiler =~ ~s(phx-key="Enter")
+    assert spoiler =~ "the butler"
+  end
+
+  test "a preview without spoilers carries no spoiler toggle", %{conn: conn, group: group} do
+    {:ok, post} = Posts.create_post(group["slug"], %{title: "Plain", content: "a || b"})
+
+    {:ok, _view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/preview")
+
+    refute html =~ "pk-spoiler"
+    refute html =~ "toggle_attr"
+  end
+
+  # A stretched or full-bleed component measures its bleed against the
+  # preview's canvas (a query container), not the viewport: the admin
+  # sidebar takes part of the viewport, and the canvas clips what is left.
+  test "the preview canvas is the reference width of a full-bleed component", %{
+    conn: conn,
+    group: group
+  } do
+    {:ok, post} =
+      Posts.create_post(group["slug"], %{
+        title: "Bleed",
+        content: ~s(<Headline align="full">Wide</Headline>)
+      })
+
+    {:ok, view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}/preview")
+
+    assert html =~ "var(--pk-bleed-width, 100vw)"
+    assert has_element?(view, "#preview-canvas.\\@container.overflow-x-clip")
+    assert render(view) =~ "[--pk-bleed-width:100cqw]"
   end
 
   test "back_to_editor event navigates to the editor URL", %{

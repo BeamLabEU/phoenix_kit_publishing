@@ -1,199 +1,162 @@
 defmodule PhoenixKit.Modules.Publishing.PresenceHelpersTest do
   @moduledoc """
-  Tests for PresenceHelpers — the topic-name builder and the
-  owner/spectator role-resolution logic.
-
-  Most of the module wraps Phoenix.Presence/PubSub and is exercised by
-  integration tests; the pure helpers below pin behaviour without
-  needing a Presence/PubSub server. Anything that does need one is
-  tested via Presence.list-mocked behavior.
+  Who is editing what: the editor tracks itself on its post's and its
+  group's presence topics, and the lists fold one person's tabs into one
+  entry per place.
   """
 
-  # Role-resolution tests use real Presence.track calls, so they
-  # must run sequentially (Presence is global state per topic).
+  # Real Presence.track calls: global state per topic, so sequential.
   use ExUnit.Case, async: false
 
-  alias PhoenixKit.Modules.Publishing.Presence
   alias PhoenixKit.Modules.Publishing.PresenceHelpers
 
-  defp unique_form_key, do: "test:role-#{System.unique_integer([:positive])}:en"
+  defp uniq, do: System.unique_integer([:positive])
 
-  defp track_user(form_key, socket_id, user_uuid, joined_at_ms \\ nil) do
-    topic = PresenceHelpers.editing_topic(form_key)
-    joined_at = joined_at_ms || System.system_time(:millisecond)
+  defp user(n), do: %{uuid: "user-#{n}", email: "user#{n}@example.com"}
 
-    Presence.track(self(), topic, socket_id, %{
-      user_uuid: user_uuid,
-      user_email: "#{user_uuid}@example.com",
-      joined_at: joined_at,
-      phx_ref: socket_id,
-      pid: self(),
-      transport_pid: self()
-    })
+  defp place(post, version, language, group \\ "blog") do
+    %{group_slug: group, post_uuid: post, version: version, language: language}
   end
 
-  describe "editing_topic/1" do
-    test "prefixes 'publishing_edit:' to the form key" do
-      assert PresenceHelpers.editing_topic("blog:hello:en") ==
-               "publishing_edit:blog:hello:en"
-    end
+  # Each "editor" is its own process, as each LiveView is.
+  defp editor(socket_id, user, place) do
+    parent = self()
 
-    test "handles slug-mode form keys" do
-      assert PresenceHelpers.editing_topic("docs:my-doc:fr") ==
-               "publishing_edit:docs:my-doc:fr"
-    end
+    pid =
+      spawn(fn ->
+        PresenceHelpers.track_editor(socket_id, user, place)
+        send(parent, {:tracked, socket_id})
 
-    test "handles new-mode form keys" do
-      assert PresenceHelpers.editing_topic("blog:new:en") ==
-               "publishing_edit:blog:new:en"
-    end
+        receive do
+          {:move, new_place} ->
+            PresenceHelpers.track_editor(socket_id, user, new_place, place)
+            send(parent, {:moved, socket_id})
+            Process.sleep(:infinity)
 
-    test "handles empty suffix" do
-      assert PresenceHelpers.editing_topic("") == "publishing_edit:"
-    end
+          :stop ->
+            :ok
+        end
+      end)
+
+    assert_receive {:tracked, ^socket_id}
+    pid
   end
 
-  describe "get_sorted_presences/1" do
-    test "returns empty list when no one is editing" do
-      assert PresenceHelpers.get_sorted_presences(unique_form_key()) == []
-    end
-
-    test "returns a single presence for one tracked user" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-1", "user-1")
-
-      assert [{"socket-1", meta}] = PresenceHelpers.get_sorted_presences(key)
-      assert meta.user_uuid == "user-1"
-    end
-
-    test "sorts presences by joined_at (FIFO)" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-2", "user-second", 2000)
-      {:ok, _} = track_user(key, "socket-1", "user-first", 1000)
-
-      presences = PresenceHelpers.get_sorted_presences(key)
-      assert [{first_id, _}, {second_id, _}] = presences
-      assert first_id == "socket-1"
-      assert second_id == "socket-2"
-    end
+  test "topics are keyed by post uuid and group slug" do
+    assert PresenceHelpers.post_topic("p-1") == "publishing_post_editors:p-1"
+    assert PresenceHelpers.group_topic("blog") == "publishing_group_editors:blog"
   end
 
-  describe "get_editing_role/3" do
-    test "returns {:owner, []} when topic is empty" do
-      assert {:owner, []} =
-               PresenceHelpers.get_editing_role(unique_form_key(), "any-socket", "any-user")
-    end
+  test "an editor is listed on its post with where it is" do
+    post = "post-#{uniq()}"
+    pid = editor("phx-a", user(1), place(post, 2, "et"))
 
-    test "returns :owner when calling socket is first in FIFO order" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-1", "user-1", 1000)
-      {:ok, _} = track_user(key, "socket-2", "user-2", 2000)
+    assert [entry] = PresenceHelpers.list_post_editors(post)
+    assert entry.user_uuid == "user-1"
+    assert entry.user_name == "user1"
+    assert entry.version == 2
+    assert entry.language == "et"
+    assert entry.socket_ids == ["phx-a"]
+    assert entry.color =~ ~r/^#[0-9a-f]{6}$/
 
-      assert {:owner, presences} =
-               PresenceHelpers.get_editing_role(key, "socket-1", "user-1")
-
-      assert length(presences) == 2
-    end
-
-    test "returns :spectator when a different user owns the topic" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-1", "user-first", 1000)
-      {:ok, _} = track_user(key, "socket-2", "user-spectator", 2000)
-
-      assert {:spectator, owner_meta, presences} =
-               PresenceHelpers.get_editing_role(key, "socket-2", "user-spectator")
-
-      assert owner_meta.user_uuid == "user-first"
-      assert length(presences) == 2
-    end
-
-    test "same user from a second tab is treated as :owner (multi-tab tolerance)" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-1", "user-1", 1000)
-      {:ok, _} = track_user(key, "socket-2", "user-1", 2000)
-
-      assert {:owner, _} = PresenceHelpers.get_editing_role(key, "socket-2", "user-1")
-    end
+    send(pid, :stop)
   end
 
-  describe "get_lock_owner/1" do
-    test "returns nil when no one is editing" do
-      assert PresenceHelpers.get_lock_owner(unique_form_key()) == nil
-    end
+  test "one person in two tabs of one place is one entry; another place is another" do
+    post = "post-#{uniq()}"
+    a = editor("phx-a", user(1), place(post, 1, "en"))
+    b = editor("phx-b", user(1), place(post, 1, "en"))
+    c = editor("phx-c", user(1), place(post, 1, "ru"))
+    d = editor("phx-d", user(2), place(post, 1, "ru"))
 
-    test "returns the first-tracked user's metadata" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-1", "user-first", 1000)
-      {:ok, _} = track_user(key, "socket-2", "user-second", 2000)
+    entries = PresenceHelpers.list_post_editors(post)
 
-      meta = PresenceHelpers.get_lock_owner(key)
-      assert meta.user_uuid == "user-first"
-    end
+    assert length(entries) == 3
+
+    assert Enum.find(entries, &(&1.language == "en")).socket_ids |> Enum.sort() == [
+             "phx-a",
+             "phx-b"
+           ]
+
+    assert entries
+           |> Enum.filter(&(&1.language == "ru"))
+           |> Enum.map(& &1.user_uuid)
+           |> Enum.sort() ==
+             ["user-1", "user-2"]
+
+    for pid <- [a, b, c, d], do: send(pid, :stop)
   end
 
-  describe "get_spectators/1" do
-    test "returns empty list when only the owner is present" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-1", "user-1")
-      assert PresenceHelpers.get_spectators(key) == []
-    end
+  test "the group list has every post being edited, one entry per person and language" do
+    group = "g-#{uniq()}"
+    post_a = "post-#{uniq()}"
+    post_b = "post-#{uniq()}"
+    a = editor("phx-a", user(1), place(post_a, 1, "en", group))
+    b = editor("phx-b", user(1), place(post_a, 2, "en", group))
+    c = editor("phx-c", user(2), place(post_b, 1, "de", group))
 
-    test "returns metadata for everyone except the owner" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-1", "user-owner", 1000)
-      {:ok, _} = track_user(key, "socket-2", "user-spec1", 2000)
-      {:ok, _} = track_user(key, "socket-3", "user-spec2", 3000)
+    by_post = PresenceHelpers.list_group_editors(group)
 
-      spectators = PresenceHelpers.get_spectators(key)
-      assert length(spectators) == 2
-      assert Enum.all?(spectators, &(&1.user_uuid != "user-owner"))
-    end
+    assert by_post |> Map.keys() |> Enum.sort() == Enum.sort([post_a, post_b])
+    # Two versions of one language are one face on the post row.
+    assert [%{user_uuid: "user-1"}] = by_post[post_a]
+    assert [%{user_uuid: "user-2", language: "de"}] = by_post[post_b]
 
-    test "returns empty list when no one is editing" do
-      assert PresenceHelpers.get_spectators(unique_form_key()) == []
-    end
+    for pid <- [a, b, c], do: send(pid, :stop)
   end
 
-  describe "count_editors/1" do
-    test "returns 0 when no one is editing" do
-      assert PresenceHelpers.count_editors(unique_form_key()) == 0
-    end
+  test "moving to another language updates the entry in place" do
+    post = "post-#{uniq()}"
+    pid = editor("phx-a", user(1), place(post, 1, "en"))
 
-    test "counts owner + spectators" do
-      key = unique_form_key()
-      {:ok, _} = track_user(key, "socket-1", "user-1", 1000)
-      {:ok, _} = track_user(key, "socket-2", "user-2", 2000)
-      {:ok, _} = track_user(key, "socket-3", "user-3", 3000)
+    send(pid, {:move, place(post, 1, "fr")})
+    assert_receive {:moved, "phx-a"}
 
-      assert PresenceHelpers.count_editors(key) == 3
-    end
+    assert [%{language: "fr"}] = PresenceHelpers.list_post_editors(post)
+    send(pid, :stop)
   end
 
-  describe "track_editing_session/3 + untrack_editing_session/2" do
-    test "track adds a presence; untrack removes it" do
-      key = unique_form_key()
+  test "moving to another post leaves the first one" do
+    post_a = "post-#{uniq()}"
+    post_b = "post-#{uniq()}"
+    pid = editor("phx-a", user(1), place(post_a, 1, "en"))
 
-      socket_stub = %{id: "test-socket", transport_pid: self()}
-      user_stub = %{uuid: "test-user", email: "test@example.com"}
+    send(pid, {:move, place(post_b, 1, "en")})
+    assert_receive {:moved, "phx-a"}
 
-      {:ok, _} = PresenceHelpers.track_editing_session(key, socket_stub, user_stub)
-      assert PresenceHelpers.count_editors(key) == 1
-
-      :ok = PresenceHelpers.untrack_editing_session(key, socket_stub)
-      assert PresenceHelpers.count_editors(key) == 0
-    end
+    assert PresenceHelpers.list_post_editors(post_a) == []
+    assert [_] = PresenceHelpers.list_post_editors(post_b)
+    send(pid, :stop)
   end
 
-  describe "subscribe_to_editing/1 + unsubscribe_from_editing/1" do
-    test "subscribe enables receiving presence_diff broadcasts; unsubscribe stops them" do
-      key = unique_form_key()
-      assert :ok = PresenceHelpers.subscribe_to_editing(key)
+  test "a closed editor disappears on its own" do
+    post = "post-#{uniq()}"
+    pid = editor("phx-a", user(1), place(post, 1, "en"))
+    ref = Process.monitor(pid)
+    send(pid, :stop)
+    assert_receive {:DOWN, ^ref, :process, ^pid, _}
 
-      # Joining triggers presence_diff
-      {:ok, _} = track_user(key, "diff-socket", "diff-user")
-      assert_receive %Phoenix.Socket.Broadcast{event: "presence_diff"}, 500
+    Process.sleep(50)
+    assert PresenceHelpers.list_post_editors(post) == []
+  end
 
-      assert :ok = PresenceHelpers.unsubscribe_from_editing(key)
-    end
+  test "faces fold entries into one face per person, with a user stand-in when unknown" do
+    entries = [
+      %{user_uuid: "u1", user_email: "a@x.io", user_name: "Ann"},
+      %{user_uuid: "u1", user_email: "a@x.io", user_name: "Ann"},
+      %{user_uuid: "u2", user_email: "b@x.io", user_name: "Ben"}
+    ]
+
+    users = %{"u2" => %{uuid: "u2", email: "b@x.io", custom_fields: %{}}}
+
+    assert [
+             %{name: "Ann", uuid: "u1", user: %{uuid: "u1", email: "a@x.io"}},
+             %{name: "Ben", uuid: "u2", user: %{custom_fields: %{}}}
+           ] = PresenceHelpers.faces(entries, users)
+  end
+
+  test "a user keeps one caret colour" do
+    assert PresenceHelpers.color_for("abc") == PresenceHelpers.color_for("abc")
+    assert PresenceHelpers.color_for(nil) =~ "#"
   end
 end

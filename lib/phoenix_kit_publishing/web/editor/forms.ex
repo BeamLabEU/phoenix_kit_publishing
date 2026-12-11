@@ -21,6 +21,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   Builds a form map from a post.
   """
   @spec post_form(map()) :: map()
+  def post_form(%{stored_form: _} = post), do: post |> Map.delete(:stored_form) |> post_form()
+
   def post_form(post) do
     base_form(post)
     |> add_slug_field_if_needed(post)
@@ -102,7 +104,41 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   # `dirty?/3` compared this call's minute against the last one and flipped the
   # post to "Unsaved changes" the moment the clock ticked over — with nothing
   # typed. Absent means absent; the writer picks a date or publishing stamps one.
-  defp get_published_at(post), do: post.metadata.published_at || ""
+  #
+  # The form holds the site's wall clock (`"YYYY-MM-DDTHH:MM"`), the time the
+  # field is labelled with; the stored value is an instant.
+  defp get_published_at(post), do: wall_stamp(post.metadata.published_at)
+
+  @doc """
+  A publication date as the form holds it: the `"YYYY-MM-DDTHH:MM"` wall
+  clock of the site — an instant (an ISO 8601 stamp with an offset, or a
+  `DateTime`) moved into the site's zone, a wall-clock stamp cut to the
+  minute. `""` for nothing; text that is neither is returned as it is.
+  """
+  @spec wall_stamp(term()) :: String.t()
+  def wall_stamp(nil), do: ""
+  def wall_stamp(%DateTime{} = instant), do: Constants.wall_stamp(instant)
+
+  def wall_stamp(value) when is_binary(value) do
+    trimmed = String.trim(value)
+
+    cond do
+      trimmed == "" ->
+        ""
+
+      match?({:ok, _, _}, DateTime.from_iso8601(trimmed)) ->
+        {:ok, instant, _} = DateTime.from_iso8601(trimmed)
+        Constants.wall_stamp(instant)
+
+      Regex.match?(~r/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/, trimmed) ->
+        binary_part(trimmed, 0, 16)
+
+      true ->
+        trimmed
+    end
+  end
+
+  def wall_stamp(_value), do: ""
 
   defp get_url_slug_for_form(post) do
     url_slug_from_metadata = Map.get(post.metadata, :url_slug)
@@ -226,32 +262,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
     end
   end
 
-  defp normalize_published_at(nil), do: ""
-
-  defp normalize_published_at(value) when is_binary(value) do
-    trimmed = String.trim(value)
-
-    cond do
-      trimmed == "" ->
-        ""
-
-      String.length(trimmed) == 16 and String.contains?(trimmed, "T") ->
-        trimmed <> ":00Z"
-
-      true ->
-        case DateTime.from_iso8601(trimmed) do
-          {:ok, dt, _} ->
-            dt
-            |> floor_datetime_to_minute()
-            |> DateTime.to_iso8601()
-
-          _ ->
-            trimmed
-        end
-    end
-  end
-
-  defp normalize_published_at(_), do: ""
+  defp normalize_published_at(value), do: wall_stamp(value)
 
   # ============================================================================
   # Form Tracking
@@ -311,8 +322,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
 
   @doc """
   Whether any saved version of the post has been public. Reads the persisted
-  `version_statuses`, never the form's status select, so choosing "published"
-  on an unsaved post does not count.
+  `version_statuses`, never the form's status, so a status the form holds
+  but has not saved does not count.
   """
   @spec ever_public?(map() | nil) :: boolean()
   def ever_public?(post) when is_map(post) do
@@ -562,7 +573,32 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   """
   @spec dirty?(map(), map(), String.t() | nil) :: boolean()
   def dirty?(post, form, content) do
-    comparable(normalize_form(form)) != comparable(post_form(post)) || content != post.content
+    comparable(normalize_form(form)) != comparable(stored_form(post)) || content != post.content
+  end
+
+  @doc """
+  The form of the post as it was read from the database: `post_form/1` of
+  it, or — once the editor has mirrored the form into the post map (status,
+  slugs, for the URL preview) — the copy taken before that. What a save
+  writes and what reads as unsaved are measured against this.
+  """
+  @spec stored_form(map()) :: map()
+  def stored_form(%{stored_form: form}) when is_map(form), do: form
+  def stored_form(post), do: post_form(post)
+
+  @doc """
+  The form fields that differ from the post as stored — what a save of an
+  existing post writes (`Persistence`), compared the way `dirty?/3` compares.
+  """
+  @spec changed_fields(map(), map()) :: [String.t()]
+  def changed_fields(post, form) do
+    current = comparable(normalize_form(form))
+    stored = comparable(stored_form(post))
+
+    current
+    |> Map.keys()
+    |> Enum.filter(&(Map.has_key?(stored, &1) and Map.get(current, &1) != Map.get(stored, &1)))
+    |> Enum.sort()
   end
 
   # Custom fields compare by what a save would write: rows in another order,
@@ -612,25 +648,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   @spec floor_datetime_to_minute(DateTime.t()) :: DateTime.t()
   def floor_datetime_to_minute(%DateTime{} = datetime) do
     %DateTime{datetime | second: 0, microsecond: {0, 0}}
-  end
-
-  @doc """
-  Converts a published_at value to datetime-local input format.
-  """
-  @spec datetime_local_value(String.t() | nil) :: String.t()
-  def datetime_local_value(nil), do: ""
-
-  def datetime_local_value(value) do
-    case DateTime.from_iso8601(value) do
-      {:ok, dt, _} ->
-        dt
-        |> floor_datetime_to_minute()
-        |> DateTime.to_naive()
-        |> NaiveDateTime.to_iso8601()
-
-      _ ->
-        value
-    end
   end
 
   @doc """

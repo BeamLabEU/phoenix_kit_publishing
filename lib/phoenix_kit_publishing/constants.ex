@@ -97,8 +97,10 @@ defmodule PhoenixKit.Modules.Publishing.Constants do
   The site's `time_zone` setting — an IANA id such as `Europe/Tallinn`, or a
   legacy fixed offset such as `"2"` on a site that never touched the picker.
   `"0"` when settings are unreachable (no DB yet, a sandbox without an
-  owner — `Settings.get_setting/2` answers the default itself): UTC is the
-  documented default and a scheduling check must not crash a page.
+  owner — `Settings.get_setting_cached/2` answers the default itself): UTC
+  is the documented default and a scheduling check must not crash a page.
+  Cached, as core reads the zone for its own date formatters: a public page
+  asks for it several times per request.
 
   The one place that reading lives, so post stamping, schedule release and
   feed dates cannot drift apart. It used to be parsed to whole hours with
@@ -107,7 +109,67 @@ defmodule PhoenixKit.Modules.Publishing.Constants do
   saw the site's clock.
   """
   @spec site_tz() :: String.t()
-  def site_tz, do: PhoenixKit.Settings.get_setting("time_zone", "0")
+  def site_tz, do: PhoenixKit.Settings.get_setting_cached("time_zone", "0")
+
+  @doc """
+  Today's date on the site's clock — the day a view is counted on, the day
+  a "until <date>" rule runs out at the end of. `Date.utc_today/0` is a
+  different day for part of every day east or west of UTC.
+  """
+  @spec site_today(String.t()) :: Date.t()
+  def site_today(tz \\ site_tz()),
+    do: DateTime.utc_now() |> to_site_wall(tz) |> DateTime.to_date()
+
+  @doc """
+  An instant as the `"YYYY-MM-DDTHH:MM"` stamp of the site's wall clock —
+  what a `datetime-local` input labelled with the site's zone shows, and
+  what `parse_wall_stamp/2` reads back.
+  """
+  @spec wall_stamp(DateTime.t(), String.t()) :: String.t()
+  def wall_stamp(%DateTime{} = instant, tz \\ site_tz()) do
+    instant
+    |> to_site_wall(tz)
+    |> DateTime.to_naive()
+    |> NaiveDateTime.to_iso8601()
+    |> binary_part(0, 16)
+  end
+
+  @doc """
+  A publication date as a writer or a caller gives it, as the instant it
+  names: a wall-clock stamp without an offset (`"2026-12-11T19:00"`, with or
+  without seconds — the site's clock, as the editor's inputs and the API's
+  `publish_at` are labelled) is read in the site's zone; an ISO 8601 stamp
+  with an offset (`Z` included) is that instant. `nil` for anything else.
+  """
+  @spec parse_wall_stamp(term(), String.t()) :: DateTime.t() | nil
+  def parse_wall_stamp(value, tz \\ site_tz())
+
+  def parse_wall_stamp(value, tz) when is_binary(value) do
+    value = String.trim(value)
+
+    case DateTime.from_iso8601(pad_offset_seconds(value)) do
+      {:ok, instant, _offset} ->
+        instant
+
+      _ ->
+        case NaiveDateTime.from_iso8601(pad_seconds(value)) do
+          {:ok, naive} ->
+            from_site_wall(NaiveDateTime.to_date(naive), NaiveDateTime.to_time(naive), tz)
+
+          _ ->
+            nil
+        end
+    end
+  end
+
+  def parse_wall_stamp(_value, _tz), do: nil
+
+  defp pad_seconds(value) when byte_size(value) == 16, do: value <> ":00"
+  defp pad_seconds(value), do: value
+
+  # `DateTime.from_iso8601/1` wants seconds; "…T19:00Z" names an instant too.
+  defp pad_offset_seconds(value),
+    do: String.replace(value, ~r/(T\d{2}:\d{2})(Z|[+-]\d{2}:?\d{2})\z/, "\\1:00\\2")
 
   @doc """
   A UTC instant as the site's wall clock, tagged UTC as a carrier — the

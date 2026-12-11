@@ -2,6 +2,7 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
   use ExUnit.Case, async: true
 
   alias PhoenixKit.Modules.Publishing.Renderer
+  alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
 
   # ============================================================================
   # Tailwind Class Injection
@@ -116,6 +117,21 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
       assert html =~ "table"
     end
 
+    # A wide table scrolls inside its own box instead of widening the page
+    # on a phone; the box survives the sanitizer.
+    test "a table is wrapped in a horizontally scrolling box" do
+      md = """
+      | A | B |
+      |---|---|
+      | 1 | 2 |
+      """
+
+      html = Renderer.render_markdown(md)
+
+      assert html =~
+               ~r{<div class="overflow-x-auto my-4">\s*<table class="table w-full">.*</table>\s*</div>}s
+    end
+
     test "thead gets background" do
       md = """
       | A | B |
@@ -159,17 +175,119 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
       assert html =~ "Para 2"
     end
 
-    test "double blank lines produce one spacer" do
+    # Leaf 0.14 stores an empty line as one more newline than the blank line
+    # between two blocks; each is drawn as `<p><br></p>`, as the editor does
+    # (empty_lines_test.exs checks the rules against Leaf's own rendering).
+    test "one more newline is one empty paragraph" do
       html = Renderer.render_markdown("Para 1\n\n\nPara 2")
-      # MDEx decodes the &nbsp; spacer entity to a non-breaking space (U+00A0).
-      assert html =~ "\u00A0"
+      assert length(Regex.scan(~r{<p class="[^"]*my-4[^"]*"><br></p>}, html)) == 1
+      refute html =~ "\u00A0"
     end
 
-    test "triple blank lines produce two spacers" do
+    test "two more newlines are two empty paragraphs" do
       html = Renderer.render_markdown("Para 1\n\n\n\nPara 2")
-      # Two extra blank lines = two non-breaking-space (U+00A0) spacers
-      count = length(String.split(html, "\u00A0")) - 1
-      assert count == 2
+      assert length(Regex.scan(~r{<p[^>]*><br></p>}, html)) == 2
+    end
+  end
+
+  # A body written before Leaf 0.14 can hold an empty line as `&nbsp;` on a
+  # line of its own (the stand-in some writers used); such a paragraph
+  # must still reach the page as a gap of its own, keep its height (a paragraph
+  # holding U+00A0 gets the normal paragraph classes) and survive the
+  # sanitiser.
+  describe "render_markdown/1 keeps `&nbsp;` paragraphs" do
+    test "each `&nbsp;` paragraph renders as its own styled paragraph" do
+      html = Renderer.render_markdown("One.\n\n&nbsp;\n\n&nbsp;\n\nTwo.")
+
+      assert length(Regex.scan(~r/<p class="[^"]*my-4[^"]*">\x{00A0}<\/p>/u, html)) == 2
+      assert html =~ "One."
+      assert html =~ "Two."
+    end
+
+    test "a body without them renders as before" do
+      refute Renderer.render_markdown("One.\n\nTwo.") =~ "\u00A0"
+    end
+  end
+
+  # Leaf writes and draws a single tilde as a tilde (`Leaf.Markdown`); only
+  # `~~double~~` strikes.
+  describe "render_markdown/1 and tildes" do
+    test "a single tilde stays a tilde, everywhere" do
+      html =
+        Renderer.render_markdown(
+          "About ~5 to ~10 minutes. [home](https://example.com/~me) `a~b~c`"
+        )
+
+      refute html =~ "<del>"
+      assert html =~ "~5 to ~10"
+      assert html =~ ~s(href="https://example.com/~me")
+      assert html =~ "a~b~c"
+      refute html =~ "\u{E000}"
+    end
+
+    test "a double tilde still strikes" do
+      assert Renderer.render_markdown("~~gone~~") =~ "<del>gone</del>"
+    end
+  end
+
+  describe "render_markdown/1 renders spoilers" do
+    test "`||text||` is hidden behind a spoiler span" do
+      html = Renderer.render_markdown("one ||two|| three")
+
+      assert html =~
+               ~r{<span class="pk-spoiler [^"]*" role="button" aria-expanded="false">two</span>}
+
+      refute html =~ "||"
+    end
+
+    # A grey block in both themes (a base-content block was a white bar in
+    # dark mode), revealed on hover, focus and (the page script) a click.
+    test "the spoiler reads as a button and is not a bright bar in dark mode" do
+      html = Renderer.render_markdown("one ||two|| three")
+      [classes] = Regex.run(~r{<span class="(pk-spoiler [^"]*)"}, html, capture: :all_but_first)
+
+      refute classes =~ ~r/(^| )bg-base-content( |$)/
+      assert classes =~ "text-transparent"
+      assert classes =~ "aria-expanded:text-inherit"
+      assert classes =~ "focus-visible:text-inherit"
+    end
+
+    test "the post page's script makes spoilers focusable and toggles them" do
+      js =
+        %{}
+        |> PublishingHTML.spoiler_toggle()
+        |> Phoenix.LiveViewTest.rendered_to_string()
+
+      assert js =~ "<script"
+      assert js =~ ".pk-spoiler"
+      assert js =~ "aria-expanded"
+      assert js =~ "tabindex"
+    end
+
+    test "inside code it stays code" do
+      html = Renderer.render_markdown("use `a||b||c` and\n\n```\n||x||\n```")
+
+      refute html =~ "pk-spoiler"
+      assert html =~ "a||b||c"
+      assert html =~ "||x||"
+    end
+
+    test "pipes that are not a pair, or hug whitespace, stay text" do
+      assert Renderer.render_markdown("a || b") =~ "a || b"
+      refute Renderer.render_markdown("a || b ||") =~ "pk-spoiler"
+    end
+
+    test "a table's cell pipes are not spoilers" do
+      html = Renderer.render_markdown("| a | b |\n|---|---|\n| 1 | 2 |")
+      assert html =~ "<table"
+      refute html =~ "pk-spoiler"
+    end
+
+    test "the spoiler's markup is not escaped by the sanitiser" do
+      html = Renderer.render_markdown("||<b>bold</b> secret|| and ||plain||")
+
+      assert html =~
+               ~r{<span class="pk-spoiler [^"]*" role="button" aria-expanded="false">plain</span>}
     end
   end
 
@@ -338,8 +456,8 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
   describe "blank-line preservation" do
     test "converts triple-newline runs into paragraph breaks with spacers" do
       html = Renderer.render_markdown("First\n\n\nSecond")
-      # The renderer inserts &nbsp; spacers for 2+ blank lines
-      assert is_binary(html)
+      # One empty line of the editor: an empty paragraph between the two
+      assert html =~ ~r{First</p>\s*<p[^>]*><br></p>\s*<p[^>]*>Second}
       assert html =~ "First"
       assert html =~ "Second"
     end
@@ -598,8 +716,9 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
       md = "```\n    ## indented sample\n\n\n\n    more code\n```"
       html = Renderer.render_markdown(md)
 
-      # The blank-line spacer must not fire inside the fence...
-      refute html =~ "&nbsp;"
+      # No empty paragraph inside the fence: its blank lines are the code's...
+      refute html =~ "<br>"
+      assert html =~ "sample\n\n\n\n"
       # ...and the heading-indent strip must leave the indentation intact.
       assert html =~ "    ## indented sample"
     end
@@ -821,6 +940,23 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
 
     test "it reads as the text the writer typed" do
       assert HTML.extract_excerpt(~S(see \<Image/> here)) == "see <Image/> here"
+    end
+  end
+
+  describe "the excerpt of a body with a spoiler" do
+    alias PhoenixKit.Modules.Publishing.Web.HTML
+
+    # A spoiler is hidden on the page; a card, a feed or a meta description
+    # must not give it away.
+    test "leaves the spoiler's text out" do
+      assert HTML.extract_excerpt("Intro with ||the hidden ending|| and more.") ==
+               "Intro with and more."
+
+      refute HTML.extract_excerpt("a ||secret|| b") =~ "secret"
+    end
+
+    test "keeps pipes in code" do
+      assert HTML.extract_excerpt("Use `a ||b|| c` here.") =~ "a ||b|| c"
     end
   end
 

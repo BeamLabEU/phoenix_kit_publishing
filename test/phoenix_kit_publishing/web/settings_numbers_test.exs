@@ -33,13 +33,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsNumbersTest do
     render_change(view, "change_number_setting", %{"field" => field, "value" => value})
   end
 
-  test "all three have a control on the settings page" do
+  test "each has a control on the settings page" do
     {_view, html} = open()
 
     for field <- ~w(publishing_posts_per_page publishing_reading_wpm
-                    publishing_editor_lock_minutes) do
+                    publishing_access_grant_days) do
       assert html =~ field, "#{field} has no control, so it can only be changed in the database"
     end
+
+    # Editing is simultaneous now: there is no lock to time out.
+    refute html =~ "publishing_editor_lock_minutes"
   end
 
   test "posts per page reaches the code that reads it" do

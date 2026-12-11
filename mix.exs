@@ -121,13 +121,25 @@ defmodule PhoenixKitPublishing.MixProject do
       # what it renders and writes typed text back as text, and 0.10.1 is the
       # floor because of what that first cut got wrong here: `insert_markdown`,
       # which the component toolbar uses, could arrive backslash-escaped, and
-      # text typed after a `[[…]]` link was dropped on save. 0.14.0 is the floor
-      # now: it is what core 3.11 requires, and the editor passes `style_nonce`
-      # (0.13.5) to `<.leaf_editor>`, whose declared attributes would warn on an
-      # older Leaf.
-      # Keep the ceiling open across later 0.x minors: a three-segment `~>`
-      # would strand hosts resolving a newer Leaf alongside core.
-      {:leaf, ">= 0.14.0 and < 1.0.0"},
+      # text typed after a `[[…]]` link was dropped on save. 0.13.7 is the floor
+      # for live editing: the editor joins a `Leaf.Collab.Room` per document
+      # (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`,
+      # `{:leaf_conflict, …}` and `flush_now/1` answering a store conflict).
+      # 0.14.2 is the floor now: 0.14.1 stopped stored text from being lost
+      # (`~~strike~~` rewritten to `\~\~` and tables read as pipes, #17; empty
+      # lines written by Enter that were on the writer's screen only, #18) and
+      # fixed live editing's first edit after a page load (#20), and 0.14.2
+      # stops hybrid mode deleting inline HTML and images from a paragraph being
+      # edited (#31) and storing toolbar superscript/subscript and inline
+      # components escaped (#32). It is also what core 3.11 needs (0.14).
+      # The ceiling stays open through later 0.x minors (a three-segment `~>`
+      # held a release behind in hosts resolving a newer Leaf alongside core).
+      # Live editing leans on Leaf internals a minor may change — the room's
+      # process (`:sys.replace_state`), the room's call shapes,
+      # `Leaf.strip_denied/2`, the hook's broadcasts and the component's
+      # `send_update` actions — and test/leaf_internals_conformance_test.exs
+      # pins each, so a Leaf that changes one fails the suite.
+      {:leaf, ">= 0.14.2 and < 1.0.0"},
 
       # LiveView for admin pages
       {:phoenix_live_view, "~> 1.0"},

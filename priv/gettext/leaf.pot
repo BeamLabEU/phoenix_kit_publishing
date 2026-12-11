@@ -276,6 +276,9 @@ msgstr ""
 msgid "No matches"
 msgstr ""
 
+msgid "Normal text"
+msgstr ""
+
 msgid "Numbered List"
 msgstr ""
 
@@ -385,4 +388,19 @@ msgid "results"
 msgstr ""
 
 msgid "stretch"
+msgstr ""
+
+msgid "{count} char"
+msgstr ""
+
+msgid "{count} chars"
+msgstr ""
+
+msgid "{count} min read"
+msgstr ""
+
+msgid "{count} word"
+msgstr ""
+
+msgid "{count} words"
 msgstr ""

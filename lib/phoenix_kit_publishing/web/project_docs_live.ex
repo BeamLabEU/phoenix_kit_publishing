@@ -81,7 +81,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLive do
         <div class="flex items-center gap-3">
           <span class="hero-document-text w-5 h-5 opacity-70"></span>
           <div class="min-w-0 grow">
-            <h3 class="font-semibold truncate">{@group["name"] || @group_slug}</h3>
+            <h3 class="font-semibold truncate" title={@group["name"] || @group_slug}>
+              {@group["name"] || @group_slug}
+            </h3>
             <p class="text-xs opacity-60">{published_label(@total)}</p>
           </div>
           <.link
@@ -110,6 +112,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLive do
               <.link
                 navigate={Routes.path("/admin/publishing/#{@group_slug}/#{post.uuid}/edit")}
                 class="link link-hover text-sm font-medium truncate min-w-0"
+                title={post_title(post)}
               >
                 {post_title(post)}
               </.link>
@@ -143,8 +146,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLive do
                   :for={candidate <- @candidates}
                   class="flex items-baseline gap-2 text-xs bg-base-200/60 rounded px-2 py-1"
                 >
-                  <span class="font-medium shrink-0">{candidate["name"]}</span>
-                  <code class="opacity-60">{candidate["slug"]}</code>
+                  <span class="font-medium min-w-0 truncate" title={candidate["name"]}>
+                    {candidate["name"]}
+                  </span>
+                  <code class="opacity-60 min-w-0 truncate" title={candidate["slug"]}>
+                    {candidate["slug"]}
+                  </code>
                 </div>
               </div>
             </div>
@@ -175,7 +182,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLive do
     # The listing map carries `published_at` as an ISO 8601 string; both go
     # through the public pages' locale-aware date format.
     case map_field(metadata, :published_at) || post_field(post, :date) do
-      %Date{} = date -> PublishingHTML.format_date(DateTime.new!(date, ~T[00:00:00]))
+      %Date{} = date -> PublishingHTML.format_date(date)
       formatted when is_binary(formatted) -> PublishingHTML.format_date(formatted)
       _ -> ""
     end

@@ -147,6 +147,62 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
   end
 
   @doc """
+  The name to show a person for a language, by core's rule
+  (`PhoenixKit.Modules.Languages.display_name/2`): `"English"` while `en-US`
+  is the only enabled English, `"English (United States)"` once `en-GB` is
+  enabled too, or always with core's `languages_always_show_region` setting on.
+  Every place Publishing shows a language's name goes through this; codes,
+  URLs, `hreflang` and stored values never do.
+
+  `lang_or_code` is a code (looked up with `get_language_info/1`) or a map
+  that function returns. A code nothing knows returns `nil`, so each caller
+  keeps its own fallback (the code, upcased or not).
+
+  Options are core's: `:alongside` (the other languages of the same list; a
+  language not enabled, such as a translation in a disabled language, counts
+  its own variant, so `en-GB` beside an enabled `en-US` keeps both regions),
+  `:native` and `:always_show_region`.
+
+  A core without `display_name/2` gets the full name, as before.
+  """
+  @spec display_name(String.t() | map() | nil, keyword()) :: String.t() | nil
+  def display_name(lang_or_code, opts \\ [])
+
+  def display_name(nil, _opts), do: nil
+
+  def display_name(code, opts) when is_binary(code) do
+    case get_language_info(code) do
+      nil -> nil
+      info -> display_name(info, opts)
+    end
+  end
+
+  def display_name(%{} = info, opts) do
+    full = Map.get(info, :name) || Map.get(info, :code)
+
+    if core_display_name?() do
+      core_display_name(info, opts) || full
+    else
+      full
+    end
+  end
+
+  @doc """
+  Whether the loaded core names languages itself
+  (`PhoenixKit.Modules.Languages.display_name/2`). An older core does not, and
+  `display_name/2` then keeps every language's full name.
+  """
+  @spec core_display_name?() :: boolean()
+  def core_display_name? do
+    Application.get_env(:phoenix_kit_publishing, :core_language_display_name, true) and
+      Code.ensure_loaded?(Languages) and function_exported?(Languages, :display_name, 2)
+  end
+
+  # Never named at compile time: an older core has no such function.
+  # credo:disable-for-next-line Credo.Check.Refactor.Apply
+  defp core_display_name(info, opts), do: apply(Languages, :display_name, [info, opts])
+
+  @doc """
   Checks if a language code is enabled, considering base code matching.
 
   Handles cases where:
@@ -414,7 +470,7 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
       )
 
     all_languages
-    |> Enum.map(&build_language_entry(&1, post, enabled_languages, primary_lang))
+    |> Enum.map(&build_language_entry(&1, post, enabled_languages, primary_lang, all_languages))
     |> Enum.filter(fn lang -> lang.exists || lang.enabled end)
   end
 
@@ -475,10 +531,12 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
   end
 
   @doc """
-  Builds a single language entry map for a post.
+  Builds a single language entry map for a post. `alongside` is the rest of
+  the line the entry is shown in, for its name (`display_name/2`).
   """
-  @spec build_language_entry(String.t(), map(), [String.t()], String.t() | nil) :: map()
-  def build_language_entry(lang_code, post, enabled_languages, primary_lang) do
+  @spec build_language_entry(String.t(), map(), [String.t()], String.t() | nil, [String.t()]) ::
+          map()
+  def build_language_entry(lang_code, post, enabled_languages, primary_lang, alongside \\ []) do
     lang_info = get_language_info(lang_code)
     available = post.available_languages || []
     content_exists = lang_code in available
@@ -496,7 +554,7 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
     %{
       code: lang_code,
       display_code: get_display_code(lang_code, enabled_languages),
-      name: if(lang_info, do: lang_info.name, else: lang_code),
+      name: display_name(lang_info, alongside: alongside) || lang_code,
       flag: if(lang_info, do: lang_info.flag, else: ""),
       status: if(content_exists, do: lang_status, else: nil),
       exists: content_exists,

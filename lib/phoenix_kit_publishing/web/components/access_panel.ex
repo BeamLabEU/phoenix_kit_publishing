@@ -21,11 +21,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   use Phoenix.LiveComponent
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
+  import PhoenixKitWeb.Components.Core.DateInput, only: [date_input: 1]
   import PhoenixKitWeb.Components.Core.Icon
 
   alias PhoenixKit.Modules.Publishing.PostAccess
   alias PhoenixKit.Modules.Publishing.PostAccess.Viewer
   alias PhoenixKit.Modules.Publishing.PublishingAccessRule
+  alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Users.Auth
   alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKit.Users.Roles
@@ -38,6 +40,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
       socket
       |> assign(assigns)
       |> assign_new(:public_url, fn -> nil end)
+      |> assign_new(:variant, fn -> :card end)
       |> assign_new(:new_link, fn -> nil end)
       |> assign_new(:message, fn -> nil end)
       |> assign_new(:adding, fn -> nil end)
@@ -277,14 +280,39 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   # Render
   # ===========================================================================
 
+  defp panel_class(:page), do: "card bg-base-100 shadow-lg"
+  defp panel_class(:bare), do: nil
+  defp panel_class(_card), do: "card bg-base-100 border border-base-300"
+
+  defp panel_body_class(:page), do: "card-body gap-3"
+  defp panel_body_class(:bare), do: "flex flex-col gap-3"
+  defp panel_body_class(_card), do: "card-body gap-3 p-4"
+
+  defp panel_title_class(:page), do: "card-title text-lg"
+  # Inside a section titled "Access" already (the editor's settings drawer).
+  defp panel_title_class(:bare), do: "sr-only"
+
+  defp panel_title_class(_card), do: "font-semibold"
+
   @impl true
   def render(assigns) do
     ~H"""
-    <section id={@id} class="card bg-base-100 border border-base-300" data-access-panel>
-      <div class="card-body gap-3 p-4">
+    <%!-- `variant`: `:page` (a settings page, beside core's form_section
+      cards) takes their look, `:bare` sits flat inside a section that
+      names it already (the editor's settings drawer); `:card` is a
+      bordered card. --%>
+    <section
+      id={@id}
+      class={panel_class(@variant)}
+      data-access-panel
+    >
+      <div class={panel_body_class(@variant)}>
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold flex items-center gap-2">
-            <.icon name={if @gates == [], do: "hero-lock-open", else: "hero-lock-closed"} class="w-4 h-4" />
+          <h3 class={["flex items-center gap-2", panel_title_class(@variant)]}>
+            <.icon
+              name={if @gates == [], do: "hero-lock-open", else: "hero-lock-closed"}
+              class={if @variant == :page, do: "w-5 h-5", else: "w-4 h-4"}
+            />
             {if group?(@owner), do: gettext("Default access for new posts"), else: gettext("Access")}
           </h3>
           <a
@@ -298,7 +326,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
           </a>
         </div>
 
-        <p class="text-sm" data-access-summary>{@summary}</p>
+        <p class="text-sm wrap-anywhere" data-access-summary>{@summary}</p>
 
         <div :if={@message} class={["alert text-sm py-2", message_class(@message)]}>
           {elem(@message, 1)}
@@ -314,15 +342,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
 
         <ul :if={@gates != []} class="space-y-1 text-sm">
           <li :for={rule <- @gates} class="flex items-start justify-between gap-2" data-access-rule={rule.kind}>
-            <span>
+            <%!-- Role names and the note are user text: a long word breaks
+                  here instead of pushing the buttons out of the panel. --%>
+            <span class="min-w-0 wrap-anywhere" data-access-rule-text>
               {rule_label(rule, @role_names)}
               <span :if={rule.note} class="text-base-content/60">— {rule.note}</span>
               <span :if={rule.expires_at} class="text-base-content/60">
-                {gettext("until %{date}", date: Date.to_iso8601(DateTime.to_date(rule.expires_at)))}
+                {gettext("until %{date}",
+                  date: rule.expires_at |> PostAccess.expiry_date() |> SiteSettings.format_date()
+                )}
               </span>
               <span :if={rule.revoked_at} class="badge badge-ghost badge-xs">{gettext("revoked")}</span>
             </span>
-            <span class="flex gap-1">
+            <span class="flex shrink-0 gap-1">
               <button
                 :if={rule.kind == "token" and is_nil(rule.revoked_at)}
                 type="button"
@@ -366,9 +398,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
             phx-click="start_add"
             phx-value-kind={kind}
             phx-target={@myself}
-            class="btn btn-outline btn-xs"
+            class="btn btn-outline btn-sm"
           >
-            <.icon name="hero-plus" class="w-3 h-3" /> {label}
+            <.icon name="hero-plus" class="w-4 h-4" /> {label}
           </button>
         </div>
 
@@ -382,8 +414,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
           <input type="hidden" name="rule[kind]" value={@adding} />
           <div :if={@adding == "role"} class="space-y-1">
             <label :for={role <- @roles} class="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="rule[role_uuids][]" value={role.uuid} class="checkbox checkbox-xs" />
-              {role.name}
+              <input type="checkbox" name="rule[role_uuids][]" value={role.uuid} class="checkbox checkbox-xs shrink-0" />
+              <span class="min-w-0 wrap-anywhere">{role.name}</span>
             </label>
           </div>
           <textarea
@@ -410,10 +442,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
             }
             class="input input-sm w-full"
           />
-          <label class="flex items-center gap-2 text-xs">
-            {gettext("Ends on")}
-            <input type="date" name="rule[expires_at]" class="input input-xs" />
-          </label>
+          <%!-- Core's date field: typed and shown in the site's date format,
+               its calendar starting on the site's first weekday. The date
+               is a day on the site's clock (`PostAccess` ends the rule at
+               its last second there). --%>
+          <div class="flex items-center gap-2 text-xs">
+            <span aria-hidden="true">{gettext("Ends on")}</span>
+            <.date_input
+              id={"#{@id}-rule-expires"}
+              name="rule[expires_at]"
+              label={gettext("Ends on")}
+              size="xs"
+              bare
+              wrapper_class="w-36"
+            />
+          </div>
           <%!-- A new password keeps the current end date unless one is
                typed above or this box lifts it. --%>
           <label

@@ -153,6 +153,11 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
 
   - `:source_id` - ID of the source (e.g., socket.id) to include in broadcasts,
     allowing receivers to ignore their own messages
+  - `:release_of` - a scheduled release (`ScheduledRelease`): publish only a
+    draft that still carries this `"scheduled_at"` stamp, checked under the
+    publish lock. `{:error, :not_scheduled}` when it carries another (or
+    none), `{:error, :not_a_draft}` when it is no longer a draft,
+    `{:error, :superseded}` when a newer version is already live.
 
   ## Examples
 
@@ -284,6 +289,7 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
           repo.rollback(:version_not_found)
         end
 
+        release_check!(repo, target_version, versions, Keyword.get(opts, :release_of))
         validate_primary_title!(repo, target_version)
         archive_other_published_versions!(repo, versions, version)
         publish_and_activate!(repo, locked_post, target_version)
@@ -307,6 +313,11 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
         )
 
         :ok
+
+      # A release whose version moved on in between (rescheduled, published,
+      # archived): nothing failed; `ScheduledRelease` says what it did.
+      {:error, reason} when reason in [:not_scheduled, :not_a_draft, :superseded] ->
+        {:error, reason}
 
       {:error, reason} ->
         ActivityLog.log_failed_mutation(
@@ -339,6 +350,29 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
     |> repo.one()
   end
 
+  # A scheduled release publishes only the draft that still carries the time
+  # it releases — read here, under the lock the publish holds, so a version
+  # published, archived or rescheduled since the release read it is left alone.
+  defp release_check!(_repo, _version, _versions, nil), do: :ok
+
+  defp release_check!(repo, version, versions, stamp) do
+    cond do
+      Map.get(version.data || %{}, "scheduled_at") != stamp -> repo.rollback(:not_scheduled)
+      version.status != Constants.status_draft() -> repo.rollback(:not_a_draft)
+      # A newer version already live (published by hand, or its own release
+      # ran first after a stalled queue) wins: an older one going out late
+      # would put stale text over it.
+      newer_live?(versions, version) -> repo.rollback(:superseded)
+      true -> :ok
+    end
+  end
+
+  defp newer_live?(versions, version) do
+    Enum.any?(versions, fn v ->
+      v.version_number > version.version_number and Constants.published?(v.status)
+    end)
+  end
+
   defp archive_other_published_versions!(repo, versions, target_version_number) do
     for v <- versions,
         v.version_number != target_version_number,
@@ -355,6 +389,18 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
       if target_version.published_at,
         do: %{status: Constants.status_published()},
         else: %{status: Constants.status_published(), published_at: UtilsDate.utc_now()}
+
+    # A version published by any path is no longer waiting for its release
+    # time (`ScheduledRelease`): a job or read that comes later finds no
+    # schedule and does nothing.
+    publish_attrs =
+      case target_version.data do
+        %{"scheduled_at" => _} = data ->
+          Map.put(publish_attrs, :data, Map.drop(data, ["scheduled_at", "scheduled_by"]))
+
+        _ ->
+          publish_attrs
+      end
 
     case DBStorage.update_version(target_version, publish_attrs) do
       {:ok, published_version} ->

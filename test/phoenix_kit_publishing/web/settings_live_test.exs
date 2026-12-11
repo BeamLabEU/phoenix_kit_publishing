@@ -29,6 +29,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
             "is_default" => true,
             "is_enabled" => true,
             "position" => 0
+          },
+          # Two languages: the prefix and switcher rows only show on a
+          # multilingual site (`language_ui_test.exs` pins the one-language
+          # page).
+          %{
+            "code" => "de-DE",
+            "name" => "German",
+            "is_default" => false,
+            "is_enabled" => true,
+            "position" => 1
           }
         ]
       })
@@ -52,6 +62,37 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
     assert html =~ "Listing Cache"
     assert html =~ "Render Cache"
     assert html =~ "Default Language Without Prefix"
+  end
+
+  # A long description must not squeeze a row's icon (it shrank to a dot),
+  # and on a phone a row's control goes under its text.
+  test "the page can't grow wider than a phone: its wrapper shrinks inside the admin flex layout",
+       %{conn: conn} do
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/settings/publishing?tab=listing_cache")
+
+    assert has_element?(view, "[data-settings-page].min-w-0.w-full")
+  end
+
+  test "row icons keep their size and number rows stack on small screens", %{conn: conn} do
+    {:ok, _view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/settings/publishing")
+
+    icons =
+      Regex.scan(~r/<span class="(hero-[a-z-]+ w-5 h-5[^"]*)"/, html, capture: :all_but_first)
+
+    assert icons != []
+
+    for [classes] <- icons do
+      assert classes =~ "shrink-0", "icon without shrink-0: #{classes}"
+    end
+
+    assert html =~
+             ~r/id="setting-row-publishing_access_grant_days"[^>]*class="[^"]*flex-col[^"]*sm:flex-row/
   end
 
   describe "settings tabs" do

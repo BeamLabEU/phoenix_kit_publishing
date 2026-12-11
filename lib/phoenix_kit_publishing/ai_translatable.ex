@@ -46,8 +46,10 @@ defmodule PhoenixKitPublishing.AITranslatable do
 
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Constants
+  alias PhoenixKit.Modules.Publishing.EmptyLines
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
+  alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Publishing.SlugHelpers
   alias PhoenixKit.Users.Auth
   alias PhoenixKit.Users.Auth.Scope
@@ -147,7 +149,13 @@ defmodule PhoenixKitPublishing.AITranslatable do
   defp build_source_fields(post) do
     %{}
     |> put_nonempty("title", extract_title(post))
-    |> put_nonempty("content", post.content || "")
+    # An empty line of the editor is a run of newlines a model squeezes;
+    # it travels as a placeholder line and is turned back on the way in. A
+    # component's body travels as it is, as the renderer reads it.
+    |> put_nonempty(
+      "content",
+      EmptyLines.to_placeholders(post.content || "", protect: Renderer.component_tags())
+    )
   end
 
   @impl true
@@ -209,9 +217,14 @@ defmodule PhoenixKitPublishing.AITranslatable do
 
     %{}
     |> maybe_put("title", title)
-    |> maybe_put("content", Map.get(fields, "content"))
+    |> maybe_put("content", from_placeholders(Map.get(fields, "content")))
     |> maybe_put_slug(title, resource, target_lang)
   end
+
+  defp from_placeholders(content) when is_binary(content),
+    do: EmptyLines.from_placeholders(content)
+
+  defp from_placeholders(other), do: other
 
   defp maybe_put(map, _key, nil), do: map
   defp maybe_put(map, key, value), do: Map.put(map, key, value)

@@ -151,6 +151,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorMediaFoldersTest do
 
       send(view.pid, {:leaf_toolbar_action, %{id: "phk-audio", selection: %{}}})
       choose(view, [audio.uuid])
+      # The pick opens the player's form; the file is filed on Insert.
+      view |> form("#component-dialog-form") |> render_submit()
 
       assert_filed(audio, slug)
     end
@@ -161,9 +163,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorMediaFoldersTest do
 
       send(view.pid, {:leaf_toolbar_action, %{id: "phk-gallery", selection: %{}}})
       choose(view, [first.uuid, second.uuid])
+      view |> form("#component-dialog-form") |> render_submit()
 
       assert_filed(first, slug)
       assert_filed(second, slug)
+    end
+
+    test "a video picked in the Video form lands there on Insert",
+         %{conn: conn, slug: slug, post: post} do
+      video = file!(%{mime_type: "video/mp4", file_type: "video", ext: "mp4"})
+      view = open_editor(conn, slug, post)
+
+      send(view.pid, {:leaf_insert_request, %{type: :video}})
+      render_click(view, "component_dialog_pick_media", %{"field" => "file_uuid"})
+      choose(view, [video.uuid])
+      view |> form("#component-dialog-form") |> render_submit()
+
+      assert_filed(video, slug)
     end
 
     test "a refused choice files nothing", %{conn: conn, slug: slug, post: post} do
@@ -182,13 +198,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorMediaFoldersTest do
       assert reload(image).folder_uuid == nil
     end
 
+    # Read-only means a version deleted under the editor.
     test "a read-only session files nothing", %{conn: conn, slug: slug, post: post} do
       owner = open_editor(conn, slug, post)
       _ = render(owner)
       watcher = open_editor(build_conn(), slug, post)
       _ = render(watcher)
 
-      assert :sys.get_state(watcher.pid).socket.assigns[:readonly?] == true
+      :sys.replace_state(watcher.pid, fn state ->
+        update_in(state.socket.assigns, &Map.put(&1, :readonly?, true))
+      end)
 
       picked = file!()
       choose(watcher, [picked.uuid])

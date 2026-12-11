@@ -106,7 +106,7 @@ defmodule PhoenixKit.Modules.Publishing.API.SchedulePost do
   defp move(_hit, _version, _publish_at, true, _opts), do: :ok
 
   defp move(hit, version, publish_at, false, opts),
-    do: set_date(hit, version, publish_at <> ":00Z", opts)
+    do: set_date(hit, version, publish_at, opts)
 
   defp set_date(hit, version, published_at, opts) do
     with {:ok, post} <-
@@ -145,7 +145,7 @@ defmodule PhoenixKit.Modules.Publishing.API.SchedulePost do
         with_left_behind(error)
 
       old ->
-        if set_date(hit, version, old <> ":00Z", opts) == :ok,
+        if set_date(hit, version, old, opts) == :ok,
           do: error,
           else: with_left_behind(error)
     end

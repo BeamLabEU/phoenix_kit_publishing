@@ -9,10 +9,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
 
   use PhoenixKitPublishing.LiveCase
 
+  alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
+  alias PhoenixKit.Modules.Publishing.Web.Index
   alias PhoenixKit.Settings
 
   setup do
@@ -56,8 +58,34 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
       |> put_test_scope(fake_scope())
       |> live("/admin/publishing")
 
-    assert has_element?(view, "[data-public-disabled] button[disabled]", "Public")
+    assert has_element?(
+             view,
+             "[data-public-disabled] button[aria-disabled=true][tabindex=\"-1\"]",
+             "Public"
+           )
+
+    # The reason as a native tooltip too (a disabled button gets no hover).
+    assert has_element?(
+             view,
+             "[data-public-disabled][data-tip='Nothing published yet']:not([title])"
+           )
+
     refute has_element?(view, "a[href$='/#{group["slug"]}']", "Public")
+  end
+
+  # Four buttons in a card of a three-column grid: at the small size they
+  # fit one row (at `btn-sm` the trash button wrapped onto a row alone).
+  test "a card's buttons keep the small size so they share one row", %{conn: conn} do
+    {:ok, _group} =
+      Groups.add_group("Index Row #{System.unique_integer([:positive])}", mode: "slug")
+
+    {:ok, _view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing")
+
+    refute html =~ "sm:btn-sm"
+    assert html =~ ~s(data-card-actions)
   end
 
   test "switching to the trashed view fires the right event handler",
@@ -343,6 +371,255 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
       assert html =~ "No publishing groups yet"
       assert html =~ ~s|/admin/publishing/new-group"|
       refute html =~ ~s|phx-value-tab="trashed"|
+    end
+  end
+
+  # The group card: name, its slug as a quiet `/slug` line, when it last
+  # published, the two figures and one row of actions. No languages
+  # drawer and no URL-mode badge (the group's Settings page explains the
+  # mode).
+  describe "the group card" do
+    defp enable_languages(codes) do
+      languages =
+        codes
+        |> Enum.with_index()
+        |> Enum.map(fn {code, i} ->
+          %{"code" => code, "is_default" => i == 0, "is_enabled" => true, "position" => i}
+        end)
+
+      {:ok, _} = Settings.update_json_setting("languages_config", %{"languages" => languages})
+    end
+
+    defp card_group(name, opts \\ []) do
+      {:ok, group} =
+        Groups.add_group("#{name} #{System.unique_integer([:positive])}",
+          mode: Keyword.get(opts, :mode, "slug")
+        )
+
+      group
+    end
+
+    defp index(conn) do
+      {:ok, view, _html} =
+        conn
+        |> put_test_scope(fake_scope())
+        |> live("/admin/publishing")
+
+      view
+    end
+
+    defp card(group), do: "#group-card-#{group["slug"]}"
+
+    test "has no languages drawer, even with several languages and translations",
+         %{conn: conn} do
+      enable_languages(["en-US", "de-DE"])
+      group = card_group("Card Langs")
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Languages"})
+      {:ok, _} = Publishing.add_language_to_post(group["slug"], post.uuid, "de-DE", 1)
+
+      view = index(conn)
+
+      assert has_element?(view, card(group))
+      refute has_element?(view, "#languages-#{group["slug"]}")
+      refute render(view) =~ "Languages used"
+    end
+
+    test "has no URL-mode badge", %{conn: conn} do
+      slug_group = card_group("Card Slug Mode", mode: "slug")
+      stamp_group = card_group("Card Stamp Mode", mode: "timestamp")
+
+      html = conn |> index() |> render()
+
+      assert html =~ slug_group["name"]
+      assert html =~ stamp_group["name"]
+      refute html =~ "Slug-based"
+      refute html =~ "Timestamp-based"
+    end
+
+    test "shows the slug quietly under the name as /slug", %{conn: conn} do
+      group = card_group("Card Slug Line")
+      view = index(conn)
+
+      assert has_element?(
+               view,
+               card(group) <> " h3 + [data-group-slug].font-mono.truncate",
+               "/#{group["slug"]}"
+             )
+
+      refute render(view) =~ "Slug:"
+    end
+
+    test "clamps a long name to three lines, breaks a long word, and keeps the full name as the hover title",
+         %{conn: conn} do
+      long = String.duplicate("Supercalifragilisticexpialidocious", 4)
+      group = card_group(long)
+      view = index(conn)
+
+      assert has_element?(
+               view,
+               card(group) <>
+                 " h3[data-group-name].line-clamp-3.wrap-anywhere[title='#{group["name"]}']",
+               group["name"]
+             )
+
+      assert group["name"] =~ long
+    end
+
+    test "says when nothing is published yet", %{conn: conn} do
+      group = card_group("Card Unpublished")
+      view = index(conn)
+
+      assert has_element?(
+               view,
+               card(group) <> " [data-last-published]",
+               "No published posts yet"
+             )
+
+      refute has_element?(view, card(group) <> " [data-last-published] time")
+    end
+
+    test "shows the last publication as relative time, the exact moment as its hint",
+         %{conn: conn} do
+      group = card_group("Card Published")
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Live"})
+      :ok = Versions.publish_version(group["slug"], post.uuid, 1)
+
+      view = index(conn)
+      [insight] = :sys.get_state(view.pid).socket.assigns.dashboard_insights
+      assert %DateTime{} = insight.last_published_at
+      assert is_binary(insight.last_published_at_text)
+
+      line = card(group) <> " [data-last-published]"
+      assert has_element?(view, line <> "[title='#{insight.last_published_at_text}']")
+      assert has_element?(view, line <> " time[datetime]", "ago")
+      assert has_element?(view, line, "Published")
+    end
+
+    test "Open is the one filled button; Settings and Public stay outline", %{conn: conn} do
+      group = card_group("Card Buttons")
+      view = index(conn)
+      actions = card(group) <> " [data-card-actions]"
+
+      assert has_element?(view, actions <> " a.btn.btn-primary[aria-label='Open']")
+      refute has_element?(view, actions <> " a.btn-outline[aria-label='Open']")
+      assert has_element?(view, actions <> " a.btn.btn-outline[aria-label='Settings']")
+      assert has_element?(view, actions <> " [data-public-disabled] button.btn-outline")
+      # One filled button in the row.
+      assert view |> element(actions) |> render() |> String.split("btn-primary") |> length() ==
+               2
+    end
+
+    test "the row does not wrap and trash sits last, pushed to the far right",
+         %{conn: conn} do
+      group = card_group("Card Trash Place")
+      view = index(conn)
+      actions = card(group) <> " [data-card-actions]"
+
+      assert has_element?(view, actions <> ".flex-nowrap")
+      assert has_element?(view, actions <> " > :last-child.ml-auto[phx-click=trash_group]")
+      assert has_element?(view, actions <> " [phx-click=trash_group][aria-label='Move to trash']")
+
+      assert has_element?(
+               view,
+               actions <> " [phx-click=trash_group][phx-value-slug='#{group["slug"]}']"
+             )
+    end
+
+    # Widths measured in Chromium against the host's CSS: with the trash
+    # button the labels need ~292px in English, ~357px in German and ~374px
+    # in Ukrainian, so one container step at 24rem (384px) fits them all; a
+    # card of the two- or three-column grid always has a row at least that
+    # wide (the grid's own steps, below).
+    test "labels show from one row width, icons only below it", %{conn: conn} do
+      group = card_group("Card Label Width")
+      view = index(conn)
+      actions = card(group) <> " [data-card-actions]"
+
+      assert has_element?(view, actions <> ".\\@container")
+      # Never spills out of the card: the row can shrink and clips sideways.
+      assert has_element?(view, actions <> ".min-w-0:not(.overflow-x-clip)")
+
+      for label <- ["Open", "Settings"] do
+        button = actions <> " .btn[aria-label='#{label}']"
+        # The button may shrink, so its label truncates instead of overflowing.
+        assert has_element?(view, button <> ".shrink.min-w-0")
+        assert has_element?(view, button <> " span.hidden.truncate", label)
+        assert view |> element(button <> " span.truncate") |> render() =~ "@[24rem]:inline"
+      end
+
+      html = render(view)
+      refute html =~ ~r/@\[(?!24rem\])\d+rem\]:inline/
+    end
+
+    test "the grid's columns follow its container, not the window", %{conn: conn} do
+      _group = card_group("Card Grid Container")
+      view = index(conn)
+
+      assert has_element?(view, ".\\@container > [data-group-grid]")
+
+      grid = view |> element("[data-group-grid]") |> render()
+      [classes] = Regex.run(~r/class="([^"]*)"/, grid, capture: :all_but_first)
+      classes = String.split(classes)
+
+      assert "@4xl:grid-cols-2" in classes
+      assert "@[84rem]:grid-cols-3" in classes
+      assert "@4xl:auto-rows-fr" in classes
+      refute Enum.any?(classes, &String.match?(&1, ~r/^(sm|md|lg|xl|2xl):grid-cols/))
+      # The ghost Create card still closes the grid.
+      assert has_element?(view, "[data-group-grid] > a[aria-label='Create Publishing Group']")
+    end
+
+    test "trash is core's two-step button where core has one, else a confirm dialog",
+         %{conn: conn} do
+      group = card_group("Card Trash Step")
+      view = index(conn)
+      trash = card(group) <> " [phx-click=trash_group]"
+
+      if Index.two_step_button?() do
+        assert has_element?(view, trash <> "[data-pk-two-step]")
+        # Never both: the two-step click handler would win anyway, and a
+        # data-confirm on it would read as a second, dialog confirmation.
+        refute has_element?(view, trash <> "[data-confirm]")
+      else
+        assert has_element?(view, trash <> "[data-confirm='Move this group to trash?']")
+        refute has_element?(view, trash <> "[data-pk-two-step]")
+      end
+    end
+
+    test "trash falls back to the confirm dialog on a core without the two-step button",
+         %{conn: conn} do
+      Application.put_env(:phoenix_kit_publishing, :core_confirm_button, false)
+      on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :core_confirm_button) end)
+
+      refute Index.two_step_button?()
+      group = card_group("Card Trash Fallback")
+      view = index(conn)
+      trash = card(group) <> " [data-card-actions] > :last-child.ml-auto[phx-click=trash_group]"
+
+      assert has_element?(view, trash <> "[data-confirm='Move this group to trash?']")
+      assert has_element?(view, trash <> "[aria-label='Move to trash']")
+      refute has_element?(view, trash <> "[data-pk-two-step]")
+    end
+
+    test "in Trash, Restore leads and Delete Forever sits far right behind a dialog",
+         %{conn: conn} do
+      group = card_group("Card Trashed Row")
+      {:ok, _} = Groups.trash_group(group["slug"])
+
+      view = index(conn)
+      _ = render_click(view, "switch_view", %{"mode" => "trashed"})
+      _ = render(view)
+      actions = card(group) <> " [data-card-actions]"
+
+      assert has_element?(view, actions <> " > :first-child[phx-click=restore_group]")
+
+      assert has_element?(
+               view,
+               actions <>
+                 " > :last-child.ml-auto[phx-click=delete_group][data-confirm='Permanently delete this group and all its posts? This cannot be undone.']"
+             )
+
+      refute has_element?(view, actions <> " [data-pk-two-step]")
     end
   end
 end

@@ -55,6 +55,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.CategoriesLiveTest do
     assert reloaded.name == "Renamed"
   end
 
+  test "a right-click on a category row opens its menu; delete is last and confirmed", %{
+    conn: conn,
+    slug: slug
+  } do
+    {:ok, cat} = Categories.create_category(slug, %{"name" => "Menu"})
+    {:ok, view, _} = live(conn, "/admin/publishing/categories/#{slug}")
+
+    assert has_element?(
+             view,
+             "tr[data-id='#{cat.uuid}'][data-row-menu-context] #cat-menu-#{cat.uuid}"
+           )
+
+    assert has_element?(
+             view,
+             "#cat-menu-#{cat.uuid}-content li:last-child button[phx-click=delete][data-confirm]"
+           )
+  end
+
   test "the form edits colour, icon and SEO texts", %{conn: conn, slug: slug} do
     alias PhoenixKit.Modules.Publishing.PublishingCategory
 

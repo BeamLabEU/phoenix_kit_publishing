@@ -37,12 +37,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.Translations do
 
     # For each enabled language, check if there's published content for it
     # Only show languages that are explicitly enabled (not just base code matches)
-    translations =
-      enabled_languages
-      |> Enum.filter(fn lang ->
+    shown =
+      Enum.filter(enabled_languages, fn lang ->
         # Check if this specific language has published content (using passed posts)
         has_published_content_for_language?(posts, lang)
       end)
+
+    translations =
+      shown
       |> Enum.map(fn lang ->
         # Use display_code helper to determine if we show base or full code
         display_code = Publishing.get_display_code(lang, enabled_languages)
@@ -50,7 +52,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.Translations do
         %{
           code: display_code,
           display_code: display_code,
-          name: Language.get_language_name(lang),
+          name: Language.get_language_name(lang, alongside: shown),
           flag: Language.get_language_flag(lang),
           url: PublishingHTML.group_listing_path(display_code, group_slug),
           current: display_code == current_language
@@ -178,7 +180,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.Translations do
       %{
         code: display_code,
         display_code: display_code,
-        name: Language.get_language_name(lang),
+        name: Language.get_language_name(lang, alongside: languages),
         flag: Language.get_language_flag(lang),
         url: url,
         current: lang == post.language,
