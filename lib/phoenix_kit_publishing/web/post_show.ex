@@ -192,7 +192,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
           >
             <.icon name="hero-star-solid" class="w-3 h-3" /> {gettext("Featured")}
           </span>
-          <span :if={@post.slug not in [nil, ""]} class="text-sm text-base-content/60" data-post-slug>
+          <span :if={@post.slug not in [nil, ""]} class="text-sm text-base-content/60 min-w-0 wrap-anywhere" data-post-slug>
             {gettext("Slug")}: <code class="font-mono">{@post.slug}</code>
           </span>
         </div>
@@ -216,9 +216,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <%!-- Versions card --%>
-        <div class="card bg-base-100 border border-base-200 shadow-sm">
+        <div class="card bg-base-100 border border-base-200 shadow-sm min-w-0">
           <div class="card-body p-4">
-            <h2 class="card-title text-base">{gettext("Versions")}</h2>
+            <h2 class="card-title text-base wrap-anywhere">{gettext("Versions")}</h2>
             <div class="space-y-2 mt-2">
               <%= for version <- @post.available_versions do %>
                 <% status = Map.get(@post.version_statuses || %{}, version, "draft") %>
@@ -244,11 +244,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
               (a one-language site still lists legacy content in another). --%>
         <div
           :if={multilingual?(@enabled_languages, @post)}
-          class="card bg-base-100 border border-base-200 shadow-sm"
+          class="card bg-base-100 border border-base-200 shadow-sm min-w-0"
           id="post-languages"
         >
           <div class="card-body p-4">
-            <h2 class="card-title text-base">{gettext("Languages")}</h2>
+            <h2 class="card-title text-base wrap-anywhere">{gettext("Languages")}</h2>
             <div class="flex flex-wrap gap-2 mt-2">
               <%= for lang <- @post.available_languages do %>
                 <% status = Map.get(@post.language_statuses || %{}, lang) %>
@@ -265,28 +265,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
         </div>
 
         <%!-- Metadata card --%>
-        <div class="card bg-base-100 border border-base-200 shadow-sm">
+        <div class="card bg-base-100 border border-base-200 shadow-sm min-w-0">
           <div class="card-body p-4">
-            <h2 class="card-title text-base">{gettext("Details")}</h2>
+            <h2 class="card-title text-base wrap-anywhere">{gettext("Details")}</h2>
             <dl class="space-y-2 mt-2 text-sm">
-              <div class="flex justify-between">
+              <div class="flex justify-between gap-3">
                 <dt class="text-base-content/60">{gettext("Mode")}</dt>
-                <dd class="font-medium">{mode_label(@post.mode)}</dd>
+                <dd class="font-medium min-w-0 text-end wrap-anywhere">{mode_label(@post.mode)}</dd>
               </div>
               <%= if @post[:date] do %>
-                <div class="flex justify-between">
+                <div class="flex justify-between gap-3">
                   <dt class="text-base-content/60">{gettext("Date")}</dt>
-                  <dd class="font-medium">{SiteSettings.format_date(@post.date)}</dd>
+                  <dd class="font-medium min-w-0 text-end wrap-anywhere">{SiteSettings.format_date(@post.date)}</dd>
                 </div>
               <% end %>
               <div :if={length(@enabled_languages) > 1} class="flex justify-between">
                 <dt class="text-base-content/60">{gettext("Default Language")}</dt>
-                <dd class="font-medium">{LanguageHelpers.get_primary_language()}</dd>
+                <dd class="font-medium min-w-0 text-end wrap-anywhere">{LanguageHelpers.get_primary_language()}</dd>
               </div>
               <%= if @post.metadata[:description] do %>
                 <div>
                   <dt class="text-base-content/60 mb-1">{gettext("Description")}</dt>
-                  <dd class="text-base-content/80">{@post.metadata.description}</dd>
+                  <dd class="text-base-content/80 wrap-anywhere" data-post-description>{@post.metadata.description}</dd>
                 </div>
               <% end %>
             </dl>
@@ -294,9 +294,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShow do
         </div>
 
         <%!-- Views, when the group counts them (a "coming soon" card stood here). --%>
-        <div :if={@view_total} class="card bg-base-100 border border-base-200 shadow-sm">
+        <div :if={@view_total} class="card bg-base-100 border border-base-200 shadow-sm min-w-0">
           <div class="card-body p-4">
-            <h2 class="card-title text-base">{gettext("Stats")}</h2>
+            <h2 class="card-title text-base wrap-anywhere">{gettext("Stats")}</h2>
             <p class="text-sm mt-2 flex items-center gap-2">
               <.icon name="hero-eye" class="w-4 h-4 text-base-content/60" />
               {ngettext("%{count} view", "%{count} views", @view_total)}

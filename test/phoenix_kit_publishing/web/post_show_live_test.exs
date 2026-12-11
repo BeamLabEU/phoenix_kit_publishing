@@ -58,6 +58,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.PostShowLiveTest do
     assert has_element?(view, "[data-post-slug] code", post[:slug])
   end
 
+  test "long text can't widen the page: cards shrink, headings, values, slug and description wrap anywhere",
+       %{conn: conn, group: group, post: post} do
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/#{group["slug"]}/#{post[:uuid]}")
+
+    assert has_element?(view, "[data-post-slug].min-w-0.wrap-anywhere")
+    assert has_element?(view, ".card.min-w-0 h2.card-title.wrap-anywhere")
+    assert has_element?(view, ".card.min-w-0 dd.min-w-0.wrap-anywhere")
+    refute has_element?(view, ".card:not(.min-w-0)")
+  end
+
   test "status badge renders translated 'Draft' label for draft posts", %{
     conn: conn,
     group: group,
