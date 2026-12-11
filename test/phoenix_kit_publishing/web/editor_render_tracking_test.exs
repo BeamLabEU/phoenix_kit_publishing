@@ -240,7 +240,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
       ben = open(ctx, @ben, "ben-live@example.com", "de-DE")
       page = render(ann)
       assert page =~ "clear-translation-button"
-      assert page =~ "Displays as:"
+      # The date field (core's or the browser's) carries the stored date.
+      assert page =~ ~s(value="2020-06-01T)
       assert page =~ "billing"
       type(ann, 6, "!", 1)
       _ = render(ben)

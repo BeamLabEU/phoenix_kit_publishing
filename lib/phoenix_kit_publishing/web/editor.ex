@@ -4058,6 +4058,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       leaf_protect_navigation?: not Collaborative.live?(assigns),
       ai_translate_disabled?: ai_translate_disabled?(assigns),
       status_view: Status.view(assigns),
+      # Escape on the open drawer (`escape_settings_js/1`): it reads which
+      # dialogs are open, so it is derived here, not in the template.
+      settings_escape_js: escape_settings_js(assigns),
       glance_path: glance_path(assigns),
       # Nothing to show when the post is shared: no featured image and no
       # OpenGraph image (the gear's dot).
@@ -5168,7 +5171,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             not @settings_open? && "hidden",
             @settings_open? and not @settings_sheet? && "max-xl:hidden"
           ]}
-          phx-window-keydown={@settings_open? && escape_settings_js(assigns)}
+          phx-window-keydown={@settings_open? && @settings_escape_js}
           phx-key="Escape"
         >
           <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-base-200 bg-base-100 px-5 py-2.5">
