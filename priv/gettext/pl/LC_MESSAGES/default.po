@@ -236,8 +236,8 @@ msgstr "Pamięć podręczna wyrenderowanego HTML opublikowanych wpisów. Używa 
 #: lib/phoenix_kit_publishing/web/editor.ex:6067
 #: lib/phoenix_kit_publishing/web/editor.ex:6128
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:990
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1171
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1377
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1173
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1379
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "Anuluj"
@@ -1577,8 +1577,8 @@ msgstr "Zapisywanie..."
 
 #: lib/phoenix_kit_publishing/web/edit.ex:834
 #: lib/phoenix_kit_publishing/web/editor.ex:4351
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1183
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1225
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1185
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1227
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr "Zapisywanie…"
@@ -2076,7 +2076,7 @@ msgstr "Niezapisany szkic"
 #: lib/phoenix_kit_publishing/web/editor.ex:343
 #: lib/phoenix_kit_publishing/web/editor.ex:346
 #: lib/phoenix_kit_publishing/web/editor.ex:2839
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1322
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1324
 #: lib/phoenix_kit_publishing/web/post_show.ex:51
 #: lib/phoenix_kit_publishing/web/post_show.ex:74
 #, elixir-autogen, elixir-format
@@ -4862,7 +4862,7 @@ msgstr "Nie udało się zachować ostatniej zmiany w tekście, który opuściłe
 msgid "The kept text was not put back: the text it would replace could not be kept as a copy first. Try again."
 msgstr "Zachowany tekst nie został przywrócony: tekstu, który by zastąpił, nie udało się najpierw zachować jako kopii. Spróbuj ponownie."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1409
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1411
 #: lib/phoenix_kit_publishing/web/listing.ex:1850
 #, elixir-autogen, elixir-format
 msgid "Archive"
@@ -4888,13 +4888,13 @@ msgstr "Wpis"
 msgid "Post actions"
 msgstr "Akcje wpisu"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1400
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1402
 #: lib/phoenix_kit_publishing/web/listing.ex:1833
 #, elixir-autogen, elixir-format
 msgid "Publish"
 msgstr "Opublikuj"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1408
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1410
 #: lib/phoenix_kit_publishing/web/listing.ex:1842
 #, elixir-autogen, elixir-format
 msgid "Unpublish"
@@ -5560,7 +5560,7 @@ msgstr "Archiwizuj…"
 msgid "Audio"
 msgstr "Audio"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1410
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1412
 #, elixir-autogen, elixir-format
 msgid "Cancel schedule"
 msgstr "Anuluj harmonogram"
@@ -5570,7 +5570,7 @@ msgstr "Anuluj harmonogram"
 msgid "Cancel schedule (back to draft)…"
 msgstr "Anuluj harmonogram (powrót do szkicu)…"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1336
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1338
 #, elixir-autogen, elixir-format
 msgid "Cancel the schedule?"
 msgstr "Anulować harmonogram?"
@@ -5591,18 +5591,18 @@ msgstr "Wyświetlanie"
 msgid "Displayed publication date (%{zone})"
 msgstr "Wyświetlana data publikacji (%{zone})"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1376
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1378
 #, elixir-autogen, elixir-format
 msgid "Keep the schedule"
 msgstr "Zachowaj harmonogram"
 
 #: lib/phoenix_kit_publishing/web/editor/status.ex:247
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1411
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1413
 #, elixir-autogen, elixir-format
 msgid "Move to draft"
 msgstr "Przenieś do szkiców"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1158
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1160
 #, elixir-autogen, elixir-format
 msgid "No featured image."
 msgstr "Brak obrazu wyróżniającego."
@@ -5617,7 +5617,7 @@ msgstr "Brak obrazu do udostępnień"
 msgid "Pick a time later than now."
 msgstr "Wybierz czas późniejszy niż teraz."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1404
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1406
 #, elixir-autogen, elixir-format
 msgid "Publish now"
 msgstr "Opublikuj teraz"
@@ -5644,12 +5644,12 @@ msgstr "Opublikuj…"
 msgid "Reschedule…"
 msgstr "Zmień termin…"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1385
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1387
 #, elixir-autogen, elixir-format
 msgid "Schedule"
 msgstr "Zaplanuj"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1386
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1388
 #, elixir-autogen, elixir-format
 msgid "Schedule for %{time}"
 msgstr "Zaplanuj na %{time}"
@@ -5674,7 +5674,7 @@ msgstr "Zaplanuj…"
 msgid "The address follows the post's date and time: change them with Schedule or Reschedule in the status menu."
 msgstr "Adres zależy od daty i godziny wpisu: zmień je przez Zaplanuj lub Zmień termin w menu statusu."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1163
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1165
 #, elixir-autogen, elixir-format
 msgid "The primary language has no title yet, so publishing will fail."
 msgstr "Język główny nie ma jeszcze tytułu, więc publikacja się nie powiedzie."
@@ -5704,8 +5704,8 @@ msgstr "Wycofaj do szkicu…"
 msgid "Version"
 msgstr "Wersja"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1081
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1237
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1083
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1239
 #, elixir-autogen, elixir-format
 msgid "When"
 msgstr "Kiedy"
@@ -5720,12 +5720,12 @@ msgstr "Wyświetlana data publikacji"
 msgid "No image for link previews: when this post is shared, the preview has no picture. Choose an OG image below, or a featured image under Display."
 msgstr "Brak obrazu do podglądu linków: po udostępnieniu tego wpisu podgląd nie będzie miał obrazu. Wybierz poniżej obraz OG albo obraz wyróżniający w sekcji Wyświetlanie."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1335
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1337
 #, elixir-autogen, elixir-format
 msgid "Archive “%{title}”?"
 msgstr "Zarchiwizować „%{title}”?"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1023
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1025
 #, elixir-autogen, elixir-format
 msgid "Archived."
 msgstr "Zarchiwizowano."
@@ -5735,166 +5735,166 @@ msgstr "Zarchiwizowano."
 msgid "Empty: %{meaning}"
 msgstr "Puste: %{meaning}"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1339
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1341
 #, elixir-autogen, elixir-format
 msgid "Move “%{title}” to draft?"
 msgstr "Przenieść „%{title}” do szkiców?"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1028
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1030
 #, elixir-autogen, elixir-format
 msgid "Moved to draft."
 msgstr "Przeniesiono do szkiców."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1021
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1023
 #, elixir-autogen, elixir-format
 msgid "No longer public. It is a draft now."
 msgstr "Już nie jest publiczny. Teraz to szkic."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1151
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1153
 #, elixir-autogen, elixir-format
 msgid "Not translated yet: %{languages}"
 msgstr "Jeszcze nieprzetłumaczone: %{languages}"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1082
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1095
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1084
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1097
 #, elixir-autogen, elixir-format
 msgid "Now"
 msgstr "Teraz"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1102
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1104
 #, elixir-autogen, elixir-format
 msgid "Public pages are off, so the post has no public address."
 msgstr "Strony publiczne są wyłączone, więc wpis nie ma publicznego adresu."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1094
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1242
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1096
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1244
 #, elixir-autogen, elixir-format
 msgid "Publication date"
 msgstr "Data publikacji"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1245
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1247
 #, elixir-autogen, elixir-format
 msgid "Publication date (%{zone})"
 msgstr "Data publikacji (%{zone})"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1390
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1395
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1392
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1397
 #, elixir-autogen, elixir-format
 msgid "Publish dated %{date}"
 msgstr "Opublikuj z datą %{date}"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1332
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1334
 #, elixir-autogen, elixir-format
 msgid "Publish “%{title}”"
 msgstr "Opublikuj „%{title}”"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1016
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1018
 #, elixir-autogen, elixir-format
 msgid "Published."
 msgstr "Opublikowano."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1013
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1015
 #, elixir-autogen, elixir-format
 msgid "Published. The previous version was archived."
 msgstr "Opublikowano. Poprzednia wersja została zarchiwizowana."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1329
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1331
 #, elixir-autogen, elixir-format
 msgid "Reschedule “%{title}”"
 msgstr "Zmień termin „%{title}”"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1326
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1328
 #, elixir-autogen, elixir-format
 msgid "Schedule “%{title}”"
 msgstr "Zaplanuj „%{title}”"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1010
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1012
 #, elixir-autogen, elixir-format
 msgid "Scheduled for %{time}."
 msgstr "Zaplanowano na %{time}."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1007
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1009
 #, elixir-autogen, elixir-format
 msgid "Scheduled for %{time}. The version that is live now stays live until then."
 msgstr "Zaplanowano na %{time}. Wersja opublikowana teraz pozostaje opublikowana do tego czasu."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1349
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1351
 #, elixir-autogen, elixir-format
 msgid "The post leaves the public site: readers get “not found” at its address until a version is published again."
 msgstr "Wpis znika z publicznej strony: czytelnicy zobaczą „nie znaleziono” pod jego adresem, dopóki jakaś wersja nie zostanie ponownie opublikowana."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1343
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1345
 #, elixir-autogen, elixir-format
 msgid "The post leaves the public site: readers get “not found” at its address until a version is published again. Its text stays, as a draft."
 msgstr "Wpis znika z publicznej strony: czytelnicy zobaczą „nie znaleziono” pod jego adresem, dopóki jakaś wersja nie zostanie ponownie opublikowana. Jego tekst zostaje jako szkic."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1026
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1028
 #, elixir-autogen, elixir-format
 msgid "The schedule is cancelled. This version is a draft again."
 msgstr "Harmonogram został anulowany. Ta wersja znów jest szkicem."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1121
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1123
 #, elixir-autogen, elixir-format
 msgid "The version that is live now stays live until then; at that time this one replaces it."
 msgstr "Wersja opublikowana teraz pozostaje opublikowana do tego czasu; wtedy zastąpi ją ta."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1133
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1135
 #, elixir-autogen, elixir-format
 msgid "This replaces the version that is live now, which is then archived."
 msgstr "To zastępuje wersję opublikowaną teraz, która zostanie wtedy zarchiwizowana."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1374
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1376
 #, elixir-autogen, elixir-format
 msgid "This version becomes a draft. Nothing public changes."
 msgstr "Ta wersja staje się szkicem. Nic publicznego się nie zmienia."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1361
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1363
 #, elixir-autogen, elixir-format
 msgid "This version is archived. Nothing public changes."
 msgstr "Ta wersja zostaje zarchiwizowana. Nic publicznego się nie zmienia."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1358
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1360
 #, elixir-autogen, elixir-format
 msgid "This version will not be published at its scheduled time."
 msgstr "Ta wersja nie zostanie opublikowana w zaplanowanym czasie."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1371
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1373
 #, elixir-autogen, elixir-format
 msgid "This version will not be published at its scheduled time. It is a draft again."
 msgstr "Ta wersja nie zostanie opublikowana w zaplanowanym czasie. Znów jest szkicem."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1355
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1357
 #, elixir-autogen, elixir-format
 msgid "This version will not be published at its scheduled time. Nothing public changes."
 msgstr "Ta wersja nie zostanie opublikowana w zaplanowanym czasie. Nic publicznego się nie zmienia."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1366
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1368
 #, elixir-autogen, elixir-format
 msgid "This version will not replace the one that is live, which stays live. It is a draft again."
 msgstr "Ta wersja nie zastąpi opublikowanej, która pozostaje opublikowana. Znów jest szkicem."
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1334
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1336
 #, elixir-autogen, elixir-format
 msgid "Unpublish “%{title}”?"
 msgstr "Cofnąć publikację „%{title}”?"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1140
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1142
 #, elixir-autogen, elixir-format
 msgid "View it"
 msgstr "Zobacz ją"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1240
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1242
 #, elixir-autogen, elixir-format
 msgid "When (%{zone})"
 msgstr "Kiedy (%{zone})"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1249
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1254
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1251
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1256
 #, elixir-autogen, elixir-format
 msgid "Will be live at %{path}"
 msgstr "Będzie dostępny pod %{path}"
 
-#: lib/phoenix_kit_publishing/web/editor/status.ex:1250
+#: lib/phoenix_kit_publishing/web/editor/status.ex:1252
 #, elixir-autogen, elixir-format
 msgid "Will go live at %{path} on %{time}"
 msgstr "Będzie dostępny pod %{path} od %{time}"
