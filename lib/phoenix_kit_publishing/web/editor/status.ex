@@ -384,6 +384,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     assigns = socket.assigns
     timestamp? = view.timestamp?
     live = live_version(assigns)
+    display_at = display_at(assigns)
 
     %{
       action: action,
@@ -392,7 +393,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       pending?: view.pending?,
       timestamp?: timestamp?,
       at: initial_at(action, view, timestamp?),
-      display_at: display_at(assigns),
+      display_at: display_at,
+      # What the field showed when the dialog opened (`publish_extra/1`).
+      stored_display_at: display_at,
       intent: nil,
       error: nil,
       stale: nil,
@@ -452,7 +455,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
 
   defp display_at(assigns) do
     case (assigns[:form] || %{})["published_at"] do
-      value when is_binary(value) and value != "" -> Forms.datetime_local_value(value)
+      value when is_binary(value) and value != "" -> Forms.wall_stamp(value)
       _ -> ""
     end
   end
@@ -526,8 +529,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     end
   end
 
-  def intent(%{action: action} = dialog) when action in @form_actions,
-    do: if(dialog.display_at in [nil, ""], do: :now, else: :dated)
+  def intent(%{action: action} = dialog) when action in @form_actions do
+    cond do
+      dialog.display_at in [nil, ""] -> :now
+      Constants.parse_wall_stamp(dialog.display_at) == nil -> :invalid
+      true -> :dated
+    end
+  end
 
   def intent(_dialog), do: nil
 
@@ -731,9 +739,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   """
   @spec apply_action(Phoenix.LiveView.Socket.t()) :: {:noreply, Phoenix.LiveView.Socket.t()}
   def apply_action(%{assigns: %{status_dialog: %{} = dialog}} = socket) do
-    case ensure_created(socket) do
-      {:ok, socket} -> run(socket, dialog)
-      {:error, socket} -> {:noreply, socket}
+    # The post's state is checked again: a colleague's change can land
+    # between the confirm's check and now (Leaf's flush).
+    cond do
+      dialog.stale ->
+        {:noreply, socket}
+
+      fingerprint(socket.assigns) != dialog.fingerprint ->
+        {:noreply, assign(socket, :status_dialog, %{dialog | stale: stale_message(nil)})}
+
+      true ->
+        case ensure_created(socket) do
+          {:ok, socket} -> run(socket, dialog)
+          {:error, socket} -> {:noreply, socket}
+        end
     end
   end
 
@@ -818,6 +837,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
 
   defp publish_extra(%{timestamp?: false, display_at: at}) when at not in [nil, ""],
     do: %{"published_at" => String.slice(at, 0, 16)}
+
+  # The field showed the version's stored date and was cleared: the button
+  # said Publish now, so the date is now, not the one it carried.
+  defp publish_extra(%{timestamp?: false, stored_display_at: stored})
+       when stored not in [nil, ""],
+       do: %{"published_at" => now_stamp()}
 
   defp publish_extra(_dialog), do: %{}
 

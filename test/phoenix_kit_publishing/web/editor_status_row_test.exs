@@ -547,6 +547,38 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       assert has_element?(view, "#status-dialog-confirm", "Publish now")
     end
 
+    test "a slug post whose stored date is cleared is published dated now" do
+      slug = group!("slug")
+      post = post!(slug, %{slug: "cleared"})
+      :ok = Versions.publish_version(slug, post[:uuid], 1)
+      :ok = Publishing.unpublish_post(slug, post[:uuid], target_status: "draft")
+      version = DBStorage.get_version(post[:uuid], 1)
+      {:ok, _} = DBStorage.update_version(version, %{published_at: ~U[2025-01-01 10:00:00Z]})
+
+      view = open(slug, post)
+      render_click(view, "status_action", %{"action" => "publish"})
+      assert has_element?(view, "#status-dialog-confirm[data-intent=dated]")
+
+      render_change(view, "status_dialog_change", %{"display_at" => ""})
+      assert has_element?(view, "#status-dialog-confirm", "Publish now")
+      confirm(view)
+
+      published = DBStorage.get_version(post[:uuid], 1)
+      assert published.status == "published"
+      assert DateTime.diff(DateTime.utc_now(), published.published_at) < 120
+    end
+
+    test "a slug post's unreadable date is refused, not dropped" do
+      slug = group!("slug")
+      post = post!(slug, %{slug: "unreadable"})
+      view = open(slug, post)
+
+      render_click(view, "status_action", %{"action" => "publish"})
+      render_submit(view, "status_dialog_confirm", %{"display_at" => "soon"})
+      assert has_element?(view, "#status-dialog-error")
+      assert DBStorage.get_version(post[:uuid], 1).status == "draft"
+    end
+
     test "public pages off: the dialog says so instead of an address" do
       {:ok, _} = Settings.update_boolean_setting("publishing_public_enabled", false)
 
@@ -748,6 +780,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
 
       # Confirming anyway changes nothing: the server's state wins.
       render_submit(ann, "status_dialog_confirm", %{})
+      assert DBStorage.get_version(ctx.post[:uuid], 1).status == "draft"
+    end
+
+    test "a change that lands while the editor flushes is caught too", ctx do
+      view = open(ctx.slug, ctx.post)
+      render_click(view, "status_action", %{"action" => "archive"})
+      render_submit(view, "status_dialog_confirm", %{})
+      assert {ref, _} = assigns_of(view).pending_after_flush
+
+      :ok = Publishing.unpublish_post(ctx.slug, ctx.post[:uuid], target_status: "draft")
+
+      send(
+        view.pid,
+        {:leaf_flushed,
+         %{editor_id: "content-editor", ref: ref, markdown: "Body.", html: "", dirty: false}}
+      )
+
+      wait_until(fn -> assigns_of(view).pending_after_flush == nil end)
+      assert has_element?(view, "#status-dialog-stale")
       assert DBStorage.get_version(ctx.post[:uuid], 1).status == "draft"
     end
 
