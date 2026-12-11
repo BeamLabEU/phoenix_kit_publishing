@@ -505,29 +505,48 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
              )
     end
 
-    # Widths measured in Chromium against the host's CSS: English labels
-    # need ~292px with the trash button, German ~357px, Ukrainian ~374px;
-    # a card of the three-column grid at 1400px beside the sidebar has a
-    # 310px row.
-    test "labels show only from the row width their language needs" do
-      en = Index.action_label_class(["Open", "Settings", "Public"], true)
-      de = Index.action_label_class(["Öffnen", "Einstellungen", "Öffentlich"], true)
-      uk = Index.action_label_class(["Відкрити", "Налаштування", "На сайті"], true)
+    # Widths measured in Chromium against the host's CSS: with the trash
+    # button the labels need ~292px in English, ~357px in German and ~374px
+    # in Ukrainian, so one container step at 24rem (384px) fits them all; a
+    # card of the two- or three-column grid always has a row at least that
+    # wide (the grid's own steps, below).
+    test "labels show from one row width, icons only below it", %{conn: conn} do
+      group = card_group("Card Label Width")
+      view = index(conn)
+      actions = card(group) <> " [data-card-actions]"
 
-      assert en == "hidden @[19rem]:inline"
-      assert container_rem(de) >= 23
-      assert container_rem(uk) >= 25
-      # Fewer buttons, a narrower row.
-      assert container_rem(Index.action_label_class(["Open", false, nil], false)) <
-               container_rem(en)
+      assert has_element?(view, actions <> ".\\@container")
+      # Never spills out of the card: the row can shrink and clips sideways.
+      assert has_element?(view, actions <> ".min-w-0.overflow-x-clip")
 
-      # Past the widest container step: icons only.
-      assert Index.action_label_class([String.duplicate("x", 200)], true) == "hidden"
+      for label <- ["Open", "Settings"] do
+        button = actions <> " .btn[aria-label='#{label}']"
+        # The button may shrink, so its label truncates instead of overflowing.
+        assert has_element?(view, button <> ".shrink.min-w-0")
+        assert has_element?(view, button <> " span.hidden.truncate", label)
+        assert view |> element(button <> " span.truncate") |> render() =~ "@[24rem]:inline"
+      end
+
+      html = render(view)
+      refute html =~ ~r/@\[(?!24rem\])\d+rem\]:inline/
     end
 
-    defp container_rem(class) do
-      [_, n] = Regex.run(~r/@\[(\d+)rem\]/, class)
-      String.to_integer(n)
+    test "the grid's columns follow its container, not the window", %{conn: conn} do
+      _group = card_group("Card Grid Container")
+      view = index(conn)
+
+      assert has_element?(view, ".\\@container > [data-group-grid]")
+
+      grid = view |> element("[data-group-grid]") |> render()
+      [classes] = Regex.run(~r/class="([^"]*)"/, grid, capture: :all_but_first)
+      classes = String.split(classes)
+
+      assert "@4xl:grid-cols-2" in classes
+      assert "@[84rem]:grid-cols-3" in classes
+      assert "@4xl:auto-rows-fr" in classes
+      refute Enum.any?(classes, &String.match?(&1, ~r/^(sm|md|lg|xl|2xl):grid-cols/))
+      # The ghost Create card still closes the grid.
+      assert has_element?(view, "[data-group-grid] > a[aria-label='Create Publishing Group']")
     end
 
     test "trash is core's two-step button where core has one, else a confirm dialog",

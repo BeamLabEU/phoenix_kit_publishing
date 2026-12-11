@@ -424,58 +424,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
 
   defp origin_from_uri(_), do: ""
 
-  # The width a card's action row needs to show its buttons' labels, as a
-  # container-query class (each a quoted literal, so Tailwind sees it: a
-  # `~w(...)` hid its first and last from the scanner): an
-  # extra-small button is ~34px with its icon alone, a label adds a 6px gap
-  # and its text at 11px (~6.2px a Latin letter, ~7.5px Cyrillic, ~11px
-  # CJK); the trash button adds 6 + 32px, and the row keeps 12px between
-  # the trash and the rest. Below it the buttons show their icons only (the
-  # labels stay their accessible names), so the row never wraps or spills.
-  @label_widths [
-    "@[16rem]:inline",
-    "@[17rem]:inline",
-    "@[18rem]:inline",
-    "@[19rem]:inline",
-    "@[20rem]:inline",
-    "@[21rem]:inline",
-    "@[22rem]:inline",
-    "@[23rem]:inline",
-    "@[24rem]:inline",
-    "@[25rem]:inline",
-    "@[26rem]:inline",
-    "@[27rem]:inline",
-    "@[28rem]:inline",
-    "@[29rem]:inline",
-    "@[30rem]:inline"
-  ]
-
-  @doc false
-  @spec action_label_class([String.t() | nil | false], boolean()) :: String.t()
-  def action_label_class(labels, trash?) do
-    labels = Enum.filter(labels, &is_binary/1)
-
-    text =
-      labels
-      |> Enum.flat_map(&String.to_charlist/1)
-      |> Enum.reduce(0, fn ch, acc -> acc + char_px(ch) end)
-
-    px =
-      length(labels) * 40 + text + 6 * max(length(labels) - 1, 0) + 12 +
-        if(trash?, do: 38, else: 0) + 4
-
-    rem = max(16, ceil(px / 16))
-
-    case Enum.at(@label_widths, rem - 16) do
-      nil -> "hidden"
-      class -> "hidden " <> class
-    end
-  end
-
-  defp char_px(ch) when ch >= 0x2E80, do: 11
-  defp char_px(ch) when ch in 0x0400..0x04FF, do: 7.5
-  defp char_px(_ch), do: 6.2
-
   @confirm_button PhoenixKitWeb.Components.Core.ConfirmButton
 
   @doc """
@@ -556,282 +504,282 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
         <% end %>
 
         <%= if @loading do %>
-          <div class="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 animate-pulse">
-            <%= for _i <- 1..3 do %>
-              <div class="card bg-base-100 shadow-sm border border-base-200 h-full">
-                <div class="card-body p-3 sm:p-6 space-y-3 sm:space-y-4">
-                  <div class="bg-base-200 h-6 w-40 rounded"></div>
-                  <div class="bg-base-200 h-3 w-24 rounded"></div>
-                  <div class="grid grid-cols-2 gap-3">
-                    <div class="bg-base-200 h-14 rounded-lg"></div>
-                    <div class="bg-base-200 h-14 rounded-lg"></div>
-                  </div>
-                  <div class="flex gap-2">
-                    <div class="bg-base-200 h-8 w-20 rounded-lg"></div>
-                    <div class="bg-base-200 h-8 w-20 rounded-lg"></div>
+          <div class="@container">
+            <div class="grid gap-3 sm:gap-4 @4xl:grid-cols-2 @[84rem]:grid-cols-3 animate-pulse">
+              <%= for _i <- 1..3 do %>
+                <div class="card bg-base-100 shadow-sm border border-base-200 h-full">
+                  <div class="card-body p-3 sm:p-6 space-y-3 sm:space-y-4">
+                    <div class="bg-base-200 h-6 w-40 rounded"></div>
+                    <div class="bg-base-200 h-3 w-24 rounded"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                      <div class="bg-base-200 h-14 rounded-lg"></div>
+                      <div class="bg-base-200 h-14 rounded-lg"></div>
+                    </div>
+                    <div class="flex gap-2">
+                      <div class="bg-base-200 h-8 w-20 rounded-lg"></div>
+                      <div class="bg-base-200 h-8 w-20 rounded-lg"></div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            <% end %>
+              <% end %>
+            </div>
           </div>
         <% else %>
-          <%!-- auto-rows-fr: every row as tall as the tallest, so the ghost
-                "Create" card is a card's size even alone on its row. --%>
-          <div class="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 md:auto-rows-fr">
-            <%= for insight <- @dashboard_insights do %>
-              <div
-                id={"group-card-#{insight.slug}"}
-                class={"card min-w-0 bg-base-100 shadow-sm border transition h-full #{if @view_mode == "trashed", do: "border-dashed border-base-300 bg-base-200/40", else: "border-base-200 hover:border-primary/60"}"}
-              >
-                <div class="card-body p-3 sm:p-6 space-y-1.5 sm:space-y-4 h-full flex flex-col">
-                  <div class="min-w-0 space-y-0.5 sm:space-y-1">
-                    <h3 class="text-lg sm:text-xl font-semibold text-base-content break-words">
-                      <%= if @view_mode == "active" do %>
-                        <.link
-                          navigate={Routes.path("/admin/publishing/#{insight.slug}")}
-                          class="hover:text-primary transition-colors"
-                        >
+          <%!-- Columns follow the space the grid has (a size container),
+                not the window: beside the admin sidebar a wide window is a
+                narrow page. Two columns from 56rem, three from 84rem, so a
+                card in a multi-column grid is never narrower than ~27rem
+                and its action row (~24rem) always has room for its labels.
+                Measured with the host's CSS: a 1400px window with the
+                sidebar gives two columns, 1920px three. auto-rows-fr: every
+                row as tall as the tallest, so the ghost "Create" card is a
+                card's size even alone on its row. --%>
+          <div class="@container">
+            <div
+              class="grid gap-3 sm:gap-4 @4xl:grid-cols-2 @[84rem]:grid-cols-3 @4xl:auto-rows-fr"
+              data-group-grid
+            >
+              <%= for insight <- @dashboard_insights do %>
+                <div
+                  id={"group-card-#{insight.slug}"}
+                  class={"card min-w-0 bg-base-100 shadow-sm border transition h-full #{if @view_mode == "trashed", do: "border-dashed border-base-300 bg-base-200/40", else: "border-base-200 hover:border-primary/60"}"}
+                >
+                  <div class="card-body p-3 sm:p-6 space-y-1.5 sm:space-y-4 h-full flex flex-col">
+                    <div class="min-w-0 space-y-0.5 sm:space-y-1">
+                      <h3 class="text-lg sm:text-xl font-semibold text-base-content break-words">
+                        <%= if @view_mode == "active" do %>
+                          <.link
+                            navigate={Routes.path("/admin/publishing/#{insight.slug}")}
+                            class="hover:text-primary transition-colors"
+                          >
+                            {insight.name}
+                          </.link>
+                        <% else %>
                           {insight.name}
-                        </.link>
-                      <% else %>
-                        {insight.name}
-                      <% end %>
-                    </h3>
-                    <p class="text-xs font-mono text-base-content/50 truncate" data-group-slug>
-                      /{insight.slug}
-                    </p>
-                    <%!-- The exact moment (the viewer's zone and formats) is the
-                          line's hint; the <time> takes no pointer so its own
-                          title (site zone) never covers it. --%>
-                    <p
-                      class="hidden sm:block text-xs text-base-content/60 truncate [&_time]:pointer-events-none"
-                      title={insight.last_published_at_text}
-                      data-last-published
-                    >
-                      <%= if insight.last_published_at do %>
-                        {gettext("Published")}
-                        <.time_ago datetime={insight.last_published_at} class="" />
-                      <% else %>
-                        {gettext("No published posts yet")}
-                      <% end %>
-                    </p>
-                  </div>
-
-                  <div class="grid grid-cols-2 gap-1.5 sm:gap-3">
-                    <div class="rounded-lg bg-base-200/60 px-1.5 py-1 sm:px-3 sm:py-2 text-center">
-                      <p class="text-[10px] sm:text-xs uppercase tracking-wide text-base-content/60">
-                        {gettext("Posts")}
+                        <% end %>
+                      </h3>
+                      <p class="text-xs font-mono text-base-content/50 truncate" data-group-slug>
+                        /{insight.slug}
                       </p>
-                      <p class="text-sm sm:text-base font-semibold text-base-content">
-                        {insight.posts_count}
+                      <%!-- The exact moment (the viewer's zone and formats) is the
+                            line's hint; the <time> takes no pointer so its own
+                            title (site zone) never covers it. --%>
+                      <p
+                        class="hidden sm:block text-xs text-base-content/60 truncate [&_time]:pointer-events-none"
+                        title={insight.last_published_at_text}
+                        data-last-published
+                      >
+                        <%= if insight.last_published_at do %>
+                          {gettext("Published")}
+                          <.time_ago datetime={insight.last_published_at} class="" />
+                        <% else %>
+                          {gettext("No published posts yet")}
+                        <% end %>
                       </p>
                     </div>
-                    <div class="rounded-lg bg-success/10 px-1.5 py-1 sm:px-3 sm:py-2 text-center">
-                      <p class="text-[10px] sm:text-xs uppercase tracking-wide text-success">
-                        {gettext("Published")}
-                      </p>
-                      <p class="text-sm sm:text-base font-semibold text-success">
-                        {insight.published_count}
-                      </p>
-                    </div>
-                  </div>
 
-                  <%!-- One row at every width: extra-small buttons, Open the one
-                        filled, trash alone at the far end. The row is its own
-                        size container, so the labels give way to icons when
-                        the card is too narrow for them in the page's
-                        language (a card of the three-column grid beside the
-                        admin sidebar). --%>
-                  <% public_url =
-                    @view_mode == "active" &&
-                      PublicUrl.absolute(
-                        Publishing.public_group_url(insight.slug, @default_url_language,
-                          mode: @public_url_mode
-                        ),
-                        @endpoint_url
-                      ) %>
-                  <% label_class =
-                    if @view_mode == "active",
-                      do:
-                        action_label_class(
-                          [
-                            gettext("Open"),
-                            @can_manage_groups && gettext("Settings"),
-                            public_url && gettext("Public")
-                          ],
-                          @can_manage_groups
-                        ),
-                      else:
-                        action_label_class(
-                          if(@can_manage_groups,
-                            do: [gettext("Restore"), gettext("Delete Forever")],
-                            else: []
+                    <div class="grid grid-cols-2 gap-1.5 sm:gap-3">
+                      <div class="rounded-lg bg-base-200/60 px-1.5 py-1 sm:px-3 sm:py-2 text-center">
+                        <p class="text-[10px] sm:text-xs uppercase tracking-wide text-base-content/60">
+                          {gettext("Posts")}
+                        </p>
+                        <p class="text-sm sm:text-base font-semibold text-base-content">
+                          {insight.posts_count}
+                        </p>
+                      </div>
+                      <div class="rounded-lg bg-success/10 px-1.5 py-1 sm:px-3 sm:py-2 text-center">
+                        <p class="text-[10px] sm:text-xs uppercase tracking-wide text-success">
+                          {gettext("Published")}
+                        </p>
+                        <p class="text-sm sm:text-base font-semibold text-success">
+                          {insight.published_count}
+                        </p>
+                      </div>
+                    </div>
+
+                    <%!-- One row at every width: extra-small buttons, Open the one
+                          filled, trash alone at the far end. The row is its own
+                          size container: below 24rem the buttons show their
+                          icons only (the labels stay their accessible names,
+                          aria-label). Measured in Chromium with the trash
+                          button, the labels need ~18.3rem in English, ~22.3rem
+                          in German and ~23.4rem in Ukrainian, the widest of
+                          the shipped catalogues. A longer translation truncates its labels
+                          rather than spill out of the card (the buttons shrink,
+                          the row clips sideways; its padding keeps the focus
+                          rings inside). --%>
+                    <% public_url =
+                      @view_mode == "active" &&
+                        PublicUrl.absolute(
+                          Publishing.public_group_url(insight.slug, @default_url_language,
+                            mode: @public_url_mode
                           ),
-                          false
+                          @endpoint_url
                         ) %>
-                  <div
-                    class="@container flex flex-nowrap items-center gap-1.5 mt-auto"
-                    data-card-actions
-                  >
-                    <%= if @view_mode == "active" do %>
-                      <.button
-                        navigate={Routes.path("/admin/publishing/#{insight.slug}")}
-                        aria-label={gettext("Open")}
-                        variant="primary"
-                        size="xs"
-                        class="shrink-0"
-                      >
-                        <.icon name="hero-arrow-right" class="w-4 h-4" />
-                        <span class={label_class}>{gettext("Open")}</span>
-                      </.button>
-                      <.button
-                        :if={@can_manage_groups}
-                        navigate={Routes.path("/admin/publishing/edit-group/#{insight.slug}")}
-                        aria-label={gettext("Settings")}
-                        variant="outline"
-                        size="xs"
-                        class="shrink-0"
-                      >
-                        <.icon name="hero-cog-6-tooth" class="w-4 h-4" />
-                        <span class={label_class}>{gettext("Settings")}</span>
-                      </.button>
-                      <%!-- No public page for the group (public pages off and
-                            no host hook): no Public button at all, rather
-                            than one that 404s. --%>
-                      <%= if public_url && insight.published_count > 0 do %>
+                    <div
+                      class="@container flex flex-nowrap items-center gap-1.5 mt-auto min-w-0 -mx-1 px-1 overflow-x-clip"
+                      data-card-actions
+                    >
+                      <%= if @view_mode == "active" do %>
                         <.button
-                          href={public_url}
-                          target="_blank"
-                          rel="noopener"
+                          navigate={Routes.path("/admin/publishing/#{insight.slug}")}
+                          aria-label={gettext("Open")}
+                          variant="primary"
+                          size="xs"
+                          class="shrink min-w-0"
+                        >
+                          <.icon name="hero-arrow-right" class="w-4 h-4 shrink-0" />
+                          <span class="hidden @[24rem]:inline truncate">{gettext("Open")}</span>
+                        </.button>
+                        <.button
+                          :if={@can_manage_groups}
+                          navigate={Routes.path("/admin/publishing/edit-group/#{insight.slug}")}
+                          aria-label={gettext("Settings")}
                           variant="outline"
                           size="xs"
-                          class="shrink-0"
-                          aria-label={gettext("View public site")}
+                          class="shrink min-w-0"
                         >
-                          <.icon name="hero-eye" class="w-4 h-4" />
-                          <span class={label_class}>{gettext("Public")}</span>
+                          <.icon name="hero-cog-6-tooth" class="w-4 h-4 shrink-0" />
+                          <span class="hidden @[24rem]:inline truncate">{gettext("Settings")}</span>
                         </.button>
-                      <% end %>
-                      <%= if public_url && insight.published_count == 0 do %>
-                        <%!-- Same place in every card's row: disabled until a
-                              post is published, with the reason as its hint --%>
-                        <span
-                          class="tooltip inline-flex shrink-0"
-                          data-tip={gettext("Nothing published yet")}
-                          title={gettext("Nothing published yet")}
-                          tabindex="0"
-                          data-public-disabled
-                        >
-                          <%!-- Not `disabled`: daisyUI's disabled button drops the
-                                outline border and fills it, so it read smaller
-                                than its row. Same outline button, faded and
-                                inert, the reason in the tooltip. --%>
+                        <%!-- No public page for the group (public pages off and
+                              no host hook): no Public button at all, rather
+                              than one that 404s. --%>
+                        <%= if public_url && insight.published_count > 0 do %>
                           <.button
-                            type="button"
+                            href={public_url}
+                            target="_blank"
+                            rel="noopener"
                             variant="outline"
                             size="xs"
-                            class="opacity-40 cursor-not-allowed pointer-events-none"
-                            aria-disabled="true"
-                            tabindex="-1"
-                            aria-label={gettext("View public site (nothing published yet)")}
+                            class="shrink min-w-0"
+                            aria-label={gettext("View public site")}
                           >
-                            <.icon name="hero-eye" class="w-4 h-4" />
-                            <span class={label_class}>{gettext("Public")}</span>
-                          </.button>
-                        </span>
-                      <% end %>
-                      <%!-- Reversible (the group goes to Trash): core's
-                            two-step button where core has it, a dialog
-                            otherwise. Never both on one button. --%>
-                      <%= if @can_manage_groups do %>
-                        <%= if @two_step_trash? do %>
-                          <.core_two_step_button
-                            label={gettext("Move to trash")}
-                            icon="hero-trash"
-                            class="ml-auto shrink-0 text-error hover:bg-error/10"
-                            phx-click="trash_group"
-                            phx-value-slug={insight.slug}
-                            phx-disable-with={gettext("Trashing…")}
-                            aria-label={gettext("Move to trash")}
-                            title={gettext("Move to trash")}
-                          />
-                        <% else %>
-                          <.button
-                            type="button"
-                            phx-click="trash_group"
-                            phx-value-slug={insight.slug}
-                            phx-disable-with={gettext("Trashing…")}
-                            variant="ghost"
-                            size="xs"
-                            class="ml-auto shrink-0 text-error hover:bg-error/10"
-                            data-confirm={gettext("Move this group to trash?")}
-                            aria-label={gettext("Move to trash")}
-                            title={gettext("Move to trash")}
-                          >
-                            <.icon name="hero-trash" class="w-4 h-4" />
+                            <.icon name="hero-eye" class="w-4 h-4 shrink-0" />
+                            <span class="hidden @[24rem]:inline truncate">{gettext("Public")}</span>
                           </.button>
                         <% end %>
+                        <%= if public_url && insight.published_count == 0 do %>
+                          <%!-- Same place in every card's row: disabled until a
+                                post is published, with the reason as its hint --%>
+                          <span
+                            class="tooltip inline-flex min-w-0"
+                            data-tip={gettext("Nothing published yet")}
+                            title={gettext("Nothing published yet")}
+                            tabindex="0"
+                            data-public-disabled
+                          >
+                            <%!-- Not `disabled`: daisyUI's disabled button drops the
+                                  outline border and fills it, so it read smaller
+                                  than its row. Same outline button, faded and
+                                  inert, the reason in the tooltip. --%>
+                            <.button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              class="shrink min-w-0 opacity-40 cursor-not-allowed pointer-events-none"
+                              aria-disabled="true"
+                              tabindex="-1"
+                              aria-label={gettext("View public site (nothing published yet)")}
+                            >
+                              <.icon name="hero-eye" class="w-4 h-4 shrink-0" />
+                              <span class="hidden @[24rem]:inline truncate">{gettext("Public")}</span>
+                            </.button>
+                          </span>
+                        <% end %>
+                        <%!-- Reversible (the group goes to Trash): core's
+                              two-step button where core has it, a dialog
+                              otherwise. Never both on one button. --%>
+                        <%= if @can_manage_groups do %>
+                          <%= if @two_step_trash? do %>
+                            <.core_two_step_button
+                              label={gettext("Move to trash")}
+                              icon="hero-trash"
+                              class="ml-auto shrink-0 text-error hover:bg-error/10"
+                              phx-click="trash_group"
+                              phx-value-slug={insight.slug}
+                              phx-disable-with={gettext("Trashing…")}
+                              aria-label={gettext("Move to trash")}
+                              title={gettext("Move to trash")}
+                            />
+                          <% else %>
+                            <.button
+                              type="button"
+                              phx-click="trash_group"
+                              phx-value-slug={insight.slug}
+                              phx-disable-with={gettext("Trashing…")}
+                              variant="ghost"
+                              size="xs"
+                              class="ml-auto shrink-0 text-error hover:bg-error/10"
+                              data-confirm={gettext("Move this group to trash?")}
+                              aria-label={gettext("Move to trash")}
+                              title={gettext("Move to trash")}
+                            >
+                              <.icon name="hero-trash" class="w-4 h-4" />
+                            </.button>
+                          <% end %>
+                        <% end %>
+                      <% else %>
+                        <.button
+                          :if={@can_manage_groups}
+                          type="button"
+                          phx-click="restore_group"
+                          phx-value-slug={insight.slug}
+                          phx-disable-with={gettext("Restoring…")}
+                          aria-label={gettext("Restore")}
+                          variant="primary"
+                          size="xs"
+                          class="shrink min-w-0"
+                        >
+                          <.icon name="hero-arrow-uturn-left" class="w-4 h-4 shrink-0" />
+                          <span class="hidden @[24rem]:inline truncate">{gettext("Restore")}</span>
+                        </.button>
+                        <%!-- Irreversible: a dialog (core's own, on a core that
+                              upgrades data-confirm), set apart at the far end. --%>
+                        <.button
+                          :if={@can_manage_groups}
+                          type="button"
+                          phx-click="delete_group"
+                          phx-value-slug={insight.slug}
+                          phx-disable-with={gettext("Deleting…")}
+                          aria-label={gettext("Delete Forever")}
+                          variant="ghost"
+                          size="xs"
+                          class="ml-auto shrink min-w-0 text-error hover:bg-error/10"
+                          data-confirm={
+                            gettext(
+                              "Permanently delete this group and all its posts? This cannot be undone."
+                            )
+                          }
+                          data-pk-confirm-label={gettext("Delete Forever")}
+                        >
+                          <.icon name="hero-trash" class="w-4 h-4 shrink-0" />
+                          <span class="hidden @[24rem]:inline truncate">{gettext("Delete Forever")}</span>
+                        </.button>
                       <% end %>
-                    <% else %>
-                      <.button
-                        :if={@can_manage_groups}
-                        type="button"
-                        phx-click="restore_group"
-                        phx-value-slug={insight.slug}
-                        phx-disable-with={gettext("Restoring…")}
-                        aria-label={gettext("Restore")}
-                        variant="primary"
-                        size="xs"
-                        class="shrink-0"
-                      >
-                        <.icon name="hero-arrow-uturn-left" class="w-4 h-4" />
-                        <span class={label_class}>{gettext("Restore")}</span>
-                      </.button>
-                      <%!-- Irreversible: a dialog (core's own, on a core that
-                            upgrades data-confirm), set apart at the far end. --%>
-                      <.button
-                        :if={@can_manage_groups}
-                        type="button"
-                        phx-click="delete_group"
-                        phx-value-slug={insight.slug}
-                        phx-disable-with={gettext("Deleting…")}
-                        aria-label={gettext("Delete Forever")}
-                        variant="ghost"
-                        size="xs"
-                        class="ml-auto shrink-0 text-error hover:bg-error/10"
-                        data-confirm={
-                          gettext(
-                            "Permanently delete this group and all its posts? This cannot be undone."
-                          )
-                        }
-                        data-pk-confirm-label={gettext("Delete Forever")}
-                      >
-                        <.icon name="hero-trash" class="w-4 h-4" />
-                        <span class={label_class}>{gettext("Delete Forever")}</span>
-                      </.button>
-                    <% end %>
+                    </div>
                   </div>
                 </div>
-              </div>
-            <% end %>
-            <%!-- The create action lives IN the grid, a ghost card closing
-                  the row of groups — where the eye already is — instead of
-                  a small navbar button beside the page title that nobody
-                  found. Active view only: nothing gets created in Trash. --%>
-            <%= if @view_mode == "active" and @can_manage_groups do %>
-              <.link
-                navigate={Routes.path("/admin/publishing/new-group")}
-                aria-label={gettext("Create Publishing Group")}
-                class="card h-full min-h-40 border-2 border-dashed border-base-content/25 bg-base-200/40 shadow-none transition hover:border-primary/70 hover:bg-base-100 group"
-              >
-                <div class="card-body h-full items-center justify-center gap-2 text-base-content/70 transition-colors group-hover:text-primary">
-                  <.icon name="hero-plus" class="w-10 h-10" />
-                  <span class="text-sm font-medium">
-                    {gettext("Create Publishing Group")}
-                  </span>
-                </div>
-              </.link>
-            <% end %>
+              <% end %>
+              <%!-- The create action lives IN the grid, a ghost card closing
+                    the row of groups — where the eye already is — instead of
+                    a small navbar button beside the page title that nobody
+                    found. Active view only: nothing gets created in Trash. --%>
+              <%= if @view_mode == "active" and @can_manage_groups do %>
+                <.link
+                  navigate={Routes.path("/admin/publishing/new-group")}
+                  aria-label={gettext("Create Publishing Group")}
+                  class="card h-full min-h-40 border-2 border-dashed border-base-content/25 bg-base-200/40 shadow-none transition hover:border-primary/70 hover:bg-base-100 group"
+                >
+                  <div class="card-body h-full items-center justify-center gap-2 text-base-content/70 transition-colors group-hover:text-primary">
+                    <.icon name="hero-plus" class="w-10 h-10" />
+                    <span class="text-sm font-medium">
+                      {gettext("Create Publishing Group")}
+                    </span>
+                  </div>
+                </.link>
+              <% end %>
+            </div>
           </div>
         <% end %>
 
