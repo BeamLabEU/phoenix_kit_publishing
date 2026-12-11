@@ -53,14 +53,15 @@ content-type: text/html; charset=utf-8
   <link rel="alternate" type="application/rss+xml" title="Baseline Blog" href="/baseline-blog/tag/elixir/feed.xml">
   
   
-  <div class="group-index-container max-w-6xl mx-auto px-6 py-8">
+  
+  <div class="group-index-container max-w-6xl mx-auto px-6 py-8 wrap-anywhere">
     
     
     
     <header class="mb-8">
       <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 class="text-2xl sm:text-4xl font-bold mb-2">
+        <div class="min-w-0">
+          <h1 class="text-2xl sm:text-4xl font-bold mb-2 wrap-anywhere" data-group-name>
             Baseline Blog
           </h1>
           
@@ -79,7 +80,7 @@ content-type: text/html; charset=utf-8
     
     
     <div class="mb-6 flex flex-wrap items-center gap-3">
-      <h2 class="text-lg font-semibold">
+      <h2 class="min-w-0 text-lg font-semibold wrap-anywhere" data-term-heading>
         
           Tag: elixir
         
@@ -112,20 +113,20 @@ content-type: text/html; charset=utf-8
     
       
           <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <article class="card bg-base-200 transition motion-safe:hover:-translate-y-1 shadow-md hover:shadow-lg" data-post-date="<ts>">
+            <article class="card min-w-0 bg-base-200 transition motion-safe:hover:-translate-y-1 shadow-md hover:shadow-lg" data-post-date="<ts>">
   
-  <div class="card-body">
+  <div class="card-body min-w-0">
     
     
     
     
-    <h2 class="card-title text-xl">
+    <h2 class="card-title text-xl wrap-anywhere">
       <a href="/baseline-blog/baseline-two" data-phx-link="redirect" data-phx-link-state="push" class="hover:text-primary">Baseline Two</a>
     </h2>
 
     
       
-      <p class="text-base-content/70 line-clamp-3 grow-0 text-sm">
+      <p class="text-base-content/70 line-clamp-3 grow-0 wrap-anywhere text-sm">
         Second body, also #elixir.
       </p>
     
@@ -143,20 +144,20 @@ content-type: text/html; charset=utf-8
       </a>
     </div>
   </div>
-</article><article class="card bg-base-200 transition motion-safe:hover:-translate-y-1 shadow-md hover:shadow-lg" data-post-date="<ts>">
+</article><article class="card min-w-0 bg-base-200 transition motion-safe:hover:-translate-y-1 shadow-md hover:shadow-lg" data-post-date="<ts>">
   
-  <div class="card-body">
+  <div class="card-body min-w-0">
     
     
     
     
-    <h2 class="card-title text-xl">
+    <h2 class="card-title text-xl wrap-anywhere">
       <a href="/baseline-blog/baseline-one" data-phx-link="redirect" data-phx-link-state="push" class="hover:text-primary">Baseline One</a>
     </h2>
 
     
       
-      <p class="text-base-content/70 line-clamp-3 grow-0 text-sm">
+      <p class="text-base-content/70 line-clamp-3 grow-0 wrap-anywhere text-sm">
         First body about #elixir and things.
       </p>
     

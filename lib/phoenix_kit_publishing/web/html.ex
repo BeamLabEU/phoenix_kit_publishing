@@ -849,17 +849,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         enabled={(assigns[:group] && @group["scroll_timeline_enabled"]) || false}
         granularity={(assigns[:group] && @group["scroll_timeline_granularity"]) || "auto"}
       />
-      <div class="group-index-container max-w-6xl mx-auto px-6 py-8">
+      <%!-- `wrap-anywhere`: names, titles, excerpts and the echoed search are
+        user text; a single very long word must break instead of widening
+        the page (inherited by everything below). --%>
+      <div class="group-index-container max-w-6xl mx-auto px-6 py-8 wrap-anywhere">
         <%!-- Breadcrumb Navigation (gated on the group's show_breadcrumbs setting) --%>
         <%= if (assigns[:group] && @group["show_breadcrumbs"]) do %>
           <div class="breadcrumbs text-sm mb-6">
             <ul>
               <%= for breadcrumb <- @breadcrumbs do %>
-                <li>
+                <li class="min-w-0">
                   <%= if breadcrumb.url do %>
-                    <.link navigate={breadcrumb.url}>{breadcrumb.label}</.link>
+                    <.link
+                      navigate={breadcrumb.url}
+                      class="block max-w-48 truncate sm:max-w-xs"
+                      title={breadcrumb.label}
+                    >
+                      {breadcrumb.label}
+                    </.link>
                   <% else %>
-                    {breadcrumb.label}
+                    <span class="block max-w-48 truncate sm:max-w-xs" title={breadcrumb.label}>
+                      {breadcrumb.label}
+                    </span>
                   <% end %>
                 </li>
               <% end %>
@@ -869,8 +880,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         <%!-- Group Header --%>
         <header class="mb-8">
           <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 class="text-2xl sm:text-4xl font-bold mb-2">
+            <div class="min-w-0">
+              <h1 class="text-2xl sm:text-4xl font-bold mb-2 wrap-anywhere" data-group-name>
                 {Publishing.translated_group_name(@group, @current_language)}
               </h1>
               <p
@@ -925,7 +936,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         <%!-- Search-results heading — the bands are suppressed in search mode,
           matches render in the group's regular listing layout below. --%>
         <div :if={assigns[:search_query]} class="mb-6 flex flex-wrap items-center gap-3">
-          <h2 class="text-lg font-semibold">
+          <h2 class="min-w-0 text-lg font-semibold wrap-anywhere" data-search-heading>
             {ngettext(
               "%{count} result for “%{query}”",
               "%{count} results for “%{query}”",
@@ -964,7 +975,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
             :for={choice <- @filter_categories}
             href={category_filter_href(assigns, choice.category.slug)}
             class={[
-              "btn btn-xs rounded-full gap-1",
+              "btn btn-xs rounded-full gap-1 max-w-full",
               if(choice.selected?, do: "btn-primary", else: "btn-ghost"),
               choice.depth > 0 && "font-normal"
             ]}
@@ -982,13 +993,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
               style={"--pk-cat: #{PublishingCategory.color_css(choice.category)}"}
               aria-hidden="true"
             />
-            {PublishingCategory.translated_name(choice.category, @current_language)}
-            <span class="opacity-60">{choice.count}</span>
+            <span
+              class="min-w-0 truncate"
+              title={PublishingCategory.translated_name(choice.category, @current_language)}
+            >
+              {PublishingCategory.translated_name(choice.category, @current_language)}
+            </span>
+            <span class="opacity-60 shrink-0">{choice.count}</span>
           </a>
         </nav>
         <%!-- Category/tag archive heading — same shape as the search heading. --%>
         <div :if={assigns[:term_filter]} class="mb-6 flex flex-wrap items-center gap-3">
-          <h2 class="text-lg font-semibold">
+          <h2 class="min-w-0 text-lg font-semibold wrap-anywhere" data-term-heading>
             <%= if @term_filter.type == :category do %>
               {gettext("Category: %{name}", name: @term_filter.label)}
             <% else %>
@@ -1212,7 +1228,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "card bg-base-200",
+        "card min-w-0 bg-base-200",
         @animations && "transition motion-safe:hover:-translate-y-1",
         @highlight? && "shadow-lg ring-1 overflow-hidden",
         @animations && @highlight? && "hover:shadow-xl",
@@ -1250,7 +1266,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           <% end %>
         </figure>
       <% end %>
-      <div class="card-body">
+      <div class="card-body min-w-0">
         <span :if={@highlight? and not @newest?} class="badge badge-primary badge-sm w-fit gap-1">
           ★ {gettext("Featured")}
         </span>
@@ -1258,10 +1274,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           ✦ {gettext("Latest")}
         </span>
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} />
-        <h3 :if={@highlight?} class="card-title text-2xl">
+        <h3 :if={@highlight?} class="card-title text-2xl wrap-anywhere">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h3>
-        <h2 :if={!@highlight?} class="card-title text-xl">
+        <h2 :if={!@highlight?} class="card-title text-xl wrap-anywhere">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h2>
 
@@ -1271,7 +1287,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
                excerpt was stretched taller than its three lines and the text
                after the "…" showed underneath, cut off by the card. --%>
           <p class={[
-            "text-base-content/70 line-clamp-3 grow-0",
+            "text-base-content/70 line-clamp-3 grow-0 wrap-anywhere",
             (@highlight? && "text-base") || "text-sm"
           ]}>
             {@excerpt}
@@ -1352,7 +1368,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         >
           {if has_publication_date?(@post), do: format_post_date(@post, @group_slug, @date_counts)}
         </time>
-        <h2 class="min-w-0 text-base font-medium group-hover:text-primary">
+        <h2 class="min-w-0 text-base font-medium wrap-anywhere group-hover:text-primary">
           {@post.metadata.title}
         </h2>
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} link={false} />
@@ -1393,7 +1409,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "card sm:card-side bg-base-200 shadow-md",
+        "card sm:card-side min-w-0 bg-base-200 shadow-md",
         @animations && "transition hover:shadow-lg motion-safe:hover:-translate-y-0.5"
       ]}
       data-post-date={effective_post_date(@post)}
@@ -1422,12 +1438,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           <% end %>
         </figure>
       <% end %>
-      <div class="card-body p-5">
+      <div class="card-body min-w-0 p-5">
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} />
-        <h2 class="card-title text-lg">
+        <h2 class="card-title text-lg wrap-anywhere">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h2>
-        <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 grow-0 text-sm text-base-content/70">
+        <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 grow-0 text-sm text-base-content/70 wrap-anywhere">
           {@excerpt}
         </p>
         <div class="card-actions mt-auto items-center justify-between pt-2">
@@ -1575,7 +1591,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "relative flex items-end overflow-hidden rounded-2xl shadow-lg ring-1",
+        "relative flex min-w-0 items-end overflow-hidden rounded-2xl shadow-lg ring-1",
         @animations && "transition hover:shadow-xl motion-safe:hover:-translate-y-1",
         band_ring_class(@band),
         band_minh_class(@layout)
@@ -1598,12 +1614,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         clickable, while the title/Read More links still win on their own
         pixels. --%>
       <div class={[
-        "relative z-10 flex w-full flex-col gap-2 p-6 lg:p-8 text-white",
+        "relative z-10 flex w-full min-w-0 flex-col gap-2 p-6 lg:p-8 text-white",
         @image_links && "pointer-events-none"
       ]}>
         <.band_badge band={@band} />
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} class="pointer-events-auto relative z-20 mb-2" />
-        <h3 class={["font-bold", (@layout == "card" && "text-2xl") || "text-2xl lg:text-3xl"]}>
+        <h3 class={["font-bold wrap-anywhere", (@layout == "card" && "text-2xl") || "text-2xl lg:text-3xl"]}>
           <.link
             navigate={@post_url}
             class="pointer-events-auto text-white hover:text-white/80 focus-visible:outline-white"
@@ -1611,7 +1627,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
             {@post.metadata.title}
           </.link>
         </h3>
-        <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 max-w-3xl text-white/80">
+        <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 max-w-3xl text-white/80 wrap-anywhere">
           {@excerpt}
         </p>
         <div class="mt-2 flex items-center justify-between gap-4">
@@ -1640,7 +1656,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "relative flex items-end overflow-hidden rounded-2xl bg-base-200 shadow-lg ring-1",
+        "relative flex min-w-0 items-end overflow-hidden rounded-2xl bg-base-200 shadow-lg ring-1",
         @animations && "transition hover:shadow-xl motion-safe:hover:-translate-y-1",
         band_ring_class(@band),
         band_minh_class(@layout)
@@ -1651,14 +1667,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <.band_cover_media img={@img} post_url={@post_url} image_links={@image_links} scrim={false} />
       <%!-- Wrapper falls through to the stretched link; the opaque panel
         itself keeps normal pointer behavior. --%>
-      <div class={["relative z-10 w-full p-5 lg:p-8", @image_links && "pointer-events-none"]}>
-        <div class="pointer-events-auto flex max-w-xl flex-col gap-2 rounded-2xl bg-base-100/95 p-6 shadow-xl">
+      <div class={["relative z-10 w-full min-w-0 p-5 lg:p-8", @image_links && "pointer-events-none"]}>
+        <div class="pointer-events-auto flex min-w-0 max-w-xl flex-col gap-2 rounded-2xl bg-base-100/95 p-6 shadow-xl">
           <.band_badge band={@band} />
           <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} class="relative z-20 mb-2" />
-          <h3 class="text-2xl font-bold">
+          <h3 class="text-2xl font-bold wrap-anywhere">
             <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
           </h3>
-          <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 text-base-content/70">
+          <p :if={@excerpt && @excerpt != ""} class="line-clamp-2 text-base-content/70 wrap-anywhere">
             {@excerpt}
           </p>
           <.band_card_footer post={@post} group_slug={@group_slug} date_counts={@date_counts} post_url={@post_url} />
@@ -1676,7 +1692,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "rounded-e-2xl border-s-4 bg-base-100 shadow-sm",
+        "min-w-0 rounded-e-2xl border-s-4 bg-base-100 shadow-sm",
         @animations && "transition hover:shadow-md motion-safe:hover:-translate-y-1",
         (@band == :featured && "border-primary") || "border-secondary",
         (@layout == "card" && "px-5 py-6") || "px-6 py-8 lg:px-10"
@@ -1688,10 +1704,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <div class="flex h-full flex-col gap-2">
         <.band_badge band={@band} />
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} class="relative z-20 mb-2" />
-        <h3 class="text-2xl font-bold tracking-tight lg:text-3xl">
+        <h3 class="text-2xl font-bold tracking-tight wrap-anywhere lg:text-3xl">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h3>
-        <p :if={@excerpt && @excerpt != ""} class="line-clamp-3 max-w-2xl text-base-content/70">
+        <p :if={@excerpt && @excerpt != ""} class="line-clamp-3 max-w-2xl text-base-content/70 wrap-anywhere">
           {@excerpt}
         </p>
         <.band_card_footer post={@post} group_slug={@group_slug} date_counts={@date_counts} post_url={@post_url} />
@@ -1709,7 +1725,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     ~H"""
     <article
       class={[
-        "card overflow-hidden bg-base-200 shadow-lg ring-1",
+        "card min-w-0 overflow-hidden bg-base-200 shadow-lg ring-1",
         @animations && "transition hover:shadow-xl motion-safe:hover:-translate-y-1",
         band_ring_class(@band)
       ]}
@@ -1740,10 +1756,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
       <div class="card-body">
         <.band_badge band={@band} />
         <.category_chips categories={@categories} language={@current_language} group_slug={@group_slug} class="relative z-20 mb-2" />
-        <h3 class="card-title text-2xl">
+        <h3 class="card-title text-2xl wrap-anywhere">
           <.link navigate={@post_url} class="hover:text-primary">{@post.metadata.title}</.link>
         </h3>
-        <p :if={@excerpt && @excerpt != ""} class="text-base line-clamp-3 grow-0 text-base-content/70">
+        <p :if={@excerpt && @excerpt != ""} class="text-base line-clamp-3 grow-0 text-base-content/70 wrap-anywhere">
           {@excerpt}
         </p>
         <.band_card_footer post={@post} group_slug={@group_slug} date_counts={@date_counts} post_url={@post_url} />
@@ -1914,13 +1930,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
 
     ~H"""
     <li id={"comment-#{@comment.uuid}"}>
-      <div class="flex items-baseline gap-2 text-sm">
-        <span class="font-semibold">{comment_author_name(@comment)}</span>
+      <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span class="min-w-0 font-semibold wrap-anywhere">{comment_author_name(@comment)}</span>
         <time class="text-xs text-base-content/50" datetime={DateTime.to_iso8601(@comment.inserted_at)}>
           {Calendar.strftime(@comment.inserted_at, "%Y-%m-%d %H:%M")}
         </time>
       </div>
-      <div class="mt-1 text-sm">
+      <div class="mt-1 text-sm wrap-anywhere">
         {Publishing.Comments.render_content(@comment.content)}
       </div>
       <details :if={@can_comment} class="mt-1">
@@ -2048,7 +2064,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
               ✕
             </a>
           </header>
-          <div class="px-4 py-3 text-sm leading-relaxed">{note.body}</div>
+          <div class="px-4 py-3 text-sm leading-relaxed wrap-anywhere">{note.body}</div>
           <div :if={@comments_enabled} class="border-t border-base-200 px-4 py-3">
             <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/50">
               {ngettext(
@@ -2195,11 +2211,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           <div class="breadcrumbs text-sm mb-6">
             <ul>
               <%= for breadcrumb <- @breadcrumbs do %>
-                <li>
+                <li class="min-w-0">
                   <%= if breadcrumb.url do %>
-                    <.link navigate={breadcrumb.url}>{breadcrumb.label}</.link>
+                    <.link
+                      navigate={breadcrumb.url}
+                      class="block max-w-48 truncate sm:max-w-xs"
+                      title={breadcrumb.label}
+                    >
+                      {breadcrumb.label}
+                    </.link>
                   <% else %>
-                    {breadcrumb.label}
+                    <span class="block max-w-48 truncate sm:max-w-xs" title={breadcrumb.label}>
+                      {breadcrumb.label}
+                    </span>
                   <% end %>
                 </li>
               <% end %>
@@ -2241,7 +2265,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
             <.post_date post={@post} group_slug={@group_slug} />
             <.category_chips categories={date_chips} language={@current_language} group_slug={@group_slug} />
           </div>
-          <h1 class="text-3xl font-bold">
+          <h1 class="text-3xl font-bold wrap-anywhere" data-post-title>
             {@post.metadata.title || PhoenixKit.Modules.Publishing.Constants.default_title()}
           </h1>
           <div :if={date_position == "below"} class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -3376,7 +3400,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   """
   def category_chips(assigns) do
     ~H"""
-    <div :if={@categories != []} class={["flex flex-wrap items-center gap-1.5", @class]}>
+    <div :if={@categories != []} class={["flex min-w-0 max-w-full flex-wrap items-center gap-1.5", @class]}>
       <%= for category <- @categories do %>
         <a
           :if={@link}
@@ -3384,10 +3408,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
           class={chip_class(category)}
           style={chip_style(category)}
           data-category={category.slug}
+          title={PublishingCategory.translated_name(category, @language)}
         >
           <.chip_body category={category} language={@language} />
         </a>
-        <span :if={!@link} class={chip_class(category)} style={chip_style(category)} data-category={category.slug}>
+        <span
+          :if={!@link}
+          class={chip_class(category)}
+          style={chip_style(category)}
+          data-category={category.slug}
+          title={PublishingCategory.translated_name(category, @language)}
+        >
           <.chip_body category={category} language={@language} />
         </span>
       <% end %>
@@ -3403,9 +3434,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     <.icon
       :if={PublishingCategory.icon(@category)}
       name={PublishingCategory.icon(@category)}
-      class="size-3"
+      class="size-3 shrink-0"
     />
-    {PublishingCategory.translated_name(@category, @language)}
+    <span class="min-w-0 truncate">{PublishingCategory.translated_name(@category, @language)}</span>
     """
   end
 
@@ -3413,7 +3444,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
   # tinted classes below are literal (Tailwind sees them) whatever the colour.
   defp chip_class(category) do
     [
-      "badge badge-sm gap-1 whitespace-nowrap",
+      # max-w-full + the name's `truncate` (chip_body/1): a long name ends in
+      # "…" inside the chip (full name in its title) instead of spilling out
+      # of the card.
+      "badge badge-sm gap-1 whitespace-nowrap max-w-full min-w-0",
       if(PublishingCategory.color_css(category),
         do:
           "border-[color-mix(in_oklab,var(--pk-cat)_35%,transparent)] " <>

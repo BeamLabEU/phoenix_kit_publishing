@@ -53,14 +53,15 @@ content-type: text/html; charset=utf-8
   <link rel="alternate" type="application/rss+xml" title="Baseline News" href="/baseline-news/feed.xml">
   
   
-  <div class="group-index-container max-w-6xl mx-auto px-6 py-8">
+  
+  <div class="group-index-container max-w-6xl mx-auto px-6 py-8 wrap-anywhere">
     
     
     
     <header class="mb-8">
       <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 class="text-2xl sm:text-4xl font-bold mb-2">
+        <div class="min-w-0">
+          <h1 class="text-2xl sm:text-4xl font-bold mb-2 wrap-anywhere" data-group-name>
             Baseline News
           </h1>
           
@@ -100,20 +101,20 @@ content-type: text/html; charset=utf-8
     
       
           <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <article class="card bg-base-200 transition motion-safe:hover:-translate-y-1 shadow-md hover:shadow-lg" data-post-date="<date>">
+            <article class="card min-w-0 bg-base-200 transition motion-safe:hover:-translate-y-1 shadow-md hover:shadow-lg" data-post-date="<date>">
   
-  <div class="card-body">
+  <div class="card-body min-w-0">
     
     
     
     
-    <h2 class="card-title text-xl">
+    <h2 class="card-title text-xl wrap-anywhere">
       <a href="/baseline-news/<date>" data-phx-link="redirect" data-phx-link-state="push" class="hover:text-primary">Baseline News Item</a>
     </h2>
 
     
       
-      <p class="text-base-content/70 line-clamp-3 grow-0 text-sm">
+      <p class="text-base-content/70 line-clamp-3 grow-0 wrap-anywhere text-sm">
         News body.
       </p>
     
