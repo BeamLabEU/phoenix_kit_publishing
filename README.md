@@ -287,7 +287,7 @@ Publishing's page:
 Each entry has `uuid`, `title`, `description`, `excerpt`, `url`, `published_at`,
 `featured_image_uuid` (`featured_image_url` with `images: true`), `categories`
 (`slug`, `name`, `color`, `color_css`, `icon`, `url`) and `custom` (the post's
-custom fields, edited in the post editor's sidebar). Category slugs that match no
+custom fields, edited in the post editor's settings drawer). Category slugs that match no
 category give no posts (`total: 0`, `total_pages: 0`) rather than every post.
 Building many post URLs
 yourself, pass `Web.HTML.url_context(language)` in place of the language to
@@ -298,8 +298,8 @@ settings are then read once, and no URL costs a query.
 
 A post can be closed to everyone but some readers — the typical case is a
 weekly report for one client. Open the post in the editor and use the
-**Access** panel under the form (it saves on its own; rules belong to the
-post, not to a version):
+**Access** section of its settings drawer (it saves on its own; rules belong
+to the post, not to a version):
 
 | Rule | Who gets in |
 |------|-------------|
@@ -400,7 +400,7 @@ the kit-prefixed URLs until its Publishing source reads this setting.
 
 ## Public links in the admin when the host renders posts itself
 
-The editor ("Public URL", View Public, the access panel's links), the group's
+The editor (the address under the title, View Public, the access panel's links), the group's
 post list (the Public button, each row's address) and the group cards link to
 a post's public page. By default that is Publishing's own page while
 `publishing_public_enabled` is on; with it off they show no public link at
@@ -651,7 +651,7 @@ Several people can have one post open in the editor at once; nobody is locked
 out. Each language of each version is a live document: the body is shared
 through a [Leaf](https://hex.pm/packages/leaf) collaboration room (everyone's
 caret and selection in their own colour), which writes the body back to the
-database on a pause in the typing. The other fields (title, slug, status,
+database on a pause in the typing. The other fields (title, slug,
 featured image, categories, …) are saved field by field, and every other
 editor of the post picks them up at once — unless they have that field changed
 or focused, in which case they keep their value and see who changed it. Faces
