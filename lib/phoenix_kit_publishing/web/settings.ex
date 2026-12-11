@@ -743,7 +743,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
   def render(assigns) do
     ~H"""
     <div class="container flex flex-col mx-auto px-4 py-6">
-    <div class="max-w-2xl mx-auto space-y-6">
+    <div class="max-w-2xl mx-auto space-y-6 min-w-0 w-full" data-settings-page>
       <.nav_tabs
         active_tab={@active_tab}
         variant={:border}

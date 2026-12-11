@@ -66,6 +66,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
 
   # A long description must not squeeze a row's icon (it shrank to a dot),
   # and on a phone a row's control goes under its text.
+  test "the page can't grow wider than a phone: its wrapper shrinks inside the admin flex layout",
+       %{conn: conn} do
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/settings/publishing?tab=listing_cache")
+
+    assert has_element?(view, "[data-settings-page].min-w-0.w-full")
+  end
+
   test "row icons keep their size and number rows stack on small screens", %{conn: conn} do
     {:ok, _view, html} =
       conn
