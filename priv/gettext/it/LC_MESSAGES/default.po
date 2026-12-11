@@ -27,35 +27,35 @@ msgstr "«Traduci le mancanti» creerà le traduzioni solo per le lingue che non
 msgid "\"Translate to All\" will create or overwrite translations for all enabled languages."
 msgstr "«Traduci in tutte» creerà o sovrascriverà le traduzioni per tutte le lingue abilitate."
 
-#: lib/phoenix_kit_publishing/web/html.ex:2890
-#: lib/phoenix_kit_publishing/web/html.ex:2898
-#: lib/phoenix_kit_publishing/web/html.ex:2913
-#: lib/phoenix_kit_publishing/web/html.ex:2921
-#: lib/phoenix_kit_publishing/web/html.ex:3244
-#: lib/phoenix_kit_publishing/web/html.ex:3248
+#: lib/phoenix_kit_publishing/web/html.ex:2914
+#: lib/phoenix_kit_publishing/web/html.ex:2922
+#: lib/phoenix_kit_publishing/web/html.ex:2937
+#: lib/phoenix_kit_publishing/web/html.ex:2945
+#: lib/phoenix_kit_publishing/web/html.ex:3268
+#: lib/phoenix_kit_publishing/web/html.ex:3272
 #, elixir-autogen, elixir-format
 msgid "%B %-d, %Y"
 msgstr "%-d %B %Y"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:2085
-#: lib/phoenix_kit_publishing/web/html.ex:880
-#: lib/phoenix_kit_publishing/web/html.ex:998
+#: lib/phoenix_kit_publishing/web/html.ex:891
+#: lib/phoenix_kit_publishing/web/html.ex:1014
 #, elixir-autogen, elixir-format
 msgid "%{count} post"
 msgid_plural "%{count} posts"
 msgstr[0] "%{count} articolo"
 msgstr[1] "%{count} articoli"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1635
+#: lib/phoenix_kit_publishing/web/listing.ex:1639
 #, elixir-autogen, elixir-format
 msgid "%{count} version"
 msgid_plural "%{count} versions"
 msgstr[0] "%{count} versione"
 msgstr[1] "%{count} versioni"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2915
-#: lib/phoenix_kit_publishing/web/html.ex:2923
-#: lib/phoenix_kit_publishing/web/html.ex:3261
+#: lib/phoenix_kit_publishing/web/html.ex:2939
+#: lib/phoenix_kit_publishing/web/html.ex:2947
+#: lib/phoenix_kit_publishing/web/html.ex:3285
 #: lib/phoenix_kit_publishing/web/listing.ex:916
 #: lib/phoenix_kit_publishing/web/listing.ex:941
 #, elixir-autogen, elixir-format
@@ -154,12 +154,12 @@ msgstr "Un altro articolo"
 msgid "Applies to all languages in this version."
 msgstr "Si applica a tutte le lingue di questa versione."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3844
+#: lib/phoenix_kit_publishing/web/html.ex:3878
 #, elixir-autogen, elixir-format
 msgid "Apr"
 msgstr "Apr"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3827
+#: lib/phoenix_kit_publishing/web/html.ex:3861
 #, elixir-autogen, elixir-format
 msgid "April"
 msgstr "aprile"
@@ -175,12 +175,12 @@ msgstr "aprile"
 msgid "Archived"
 msgstr "Archiviato"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3851
+#: lib/phoenix_kit_publishing/web/html.ex:3885
 #, elixir-autogen, elixir-format
 msgid "Aug"
 msgstr "Ago"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3831
+#: lib/phoenix_kit_publishing/web/html.ex:3865
 #, elixir-autogen, elixir-format
 msgid "August"
 msgstr "agosto"
@@ -195,9 +195,9 @@ msgstr "Traduce automaticamente questo articolo nelle altre lingue tramite AI. O
 msgid "Autosave failed — click Save to retry"
 msgstr "Salvataggio automatico non riuscito — fai clic su Salva per riprovare"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2188
-#: lib/phoenix_kit_publishing/web/html.ex:2509
-#: lib/phoenix_kit_publishing/web/preview.ex:372
+#: lib/phoenix_kit_publishing/web/html.ex:2204
+#: lib/phoenix_kit_publishing/web/html.ex:2533
+#: lib/phoenix_kit_publishing/web/preview.ex:376
 #, elixir-autogen, elixir-format
 msgid "Back to %{group}"
 msgstr "Torna a %{group}"
@@ -242,7 +242,7 @@ msgstr "I dati di elenco in cache velocizzano le pagine di elenco. La cache vien
 msgid "Cached rendered HTML for published posts. Uses content-hash keys so edits auto-invalidate."
 msgstr "HTML renderizzato in cache per gli articoli pubblicati. Utilizza chiavi basate su hash del contenuto, così le modifiche invalidano automaticamente la cache."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:455
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:457
 #: lib/phoenix_kit_publishing/web/editor.ex:5841
 #: lib/phoenix_kit_publishing/web/editor.ex:5902
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:990
@@ -468,8 +468,8 @@ msgid "Create Post"
 msgstr "Crea articolo"
 
 #: lib/phoenix_kit_publishing/web/index.ex:489
-#: lib/phoenix_kit_publishing/web/index.ex:771
-#: lib/phoenix_kit_publishing/web/index.ex:777
+#: lib/phoenix_kit_publishing/web/index.ex:778
+#: lib/phoenix_kit_publishing/web/index.ex:784
 #: lib/phoenix_kit_publishing/web/new.ex:577
 #, elixir-autogen, elixir-format
 msgid "Create Publishing Group"
@@ -542,12 +542,12 @@ msgstr "Aggiornamento del database non riuscito"
 msgid "Date"
 msgstr "Data"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3855
+#: lib/phoenix_kit_publishing/web/html.ex:3889
 #, elixir-autogen, elixir-format
 msgid "Dec"
 msgstr "Dic"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3835
+#: lib/phoenix_kit_publishing/web/html.ex:3869
 #, elixir-autogen, elixir-format
 msgid "December"
 msgstr "dicembre"
@@ -588,20 +588,20 @@ msgstr "Per impostazione predefinita usa il titolo dell'articolo"
 msgid "Define your own content type and item names."
 msgstr "Definisci il tuo tipo di contenuto e i nomi degli elementi."
 
-#: lib/phoenix_kit_publishing/web/index.ex:745
-#: lib/phoenix_kit_publishing/web/index.ex:754
-#: lib/phoenix_kit_publishing/web/index.ex:757
+#: lib/phoenix_kit_publishing/web/index.ex:752
+#: lib/phoenix_kit_publishing/web/index.ex:761
+#: lib/phoenix_kit_publishing/web/index.ex:764
 #, elixir-autogen, elixir-format
 msgid "Delete Forever"
 msgstr "Elimina definitivamente"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:614
-#: lib/phoenix_kit_publishing/web/index.ex:744
+#: lib/phoenix_kit_publishing/web/categories_live.ex:623
+#: lib/phoenix_kit_publishing/web/index.ex:751
 #, elixir-autogen, elixir-format
 msgid "Deleting…"
 msgstr "Eliminazione…"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:668
+#: lib/phoenix_kit_publishing/web/categories_live.ex:677
 #: lib/phoenix_kit_publishing/web/post_show.ex:288
 #, elixir-autogen, elixir-format
 msgid "Description"
@@ -642,11 +642,11 @@ msgstr "Bozza"
 msgid "Duplicate all content and translations from version %{version}"
 msgstr "Duplica tutto il contenuto e le traduzioni dalla versione %{version}"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:595
+#: lib/phoenix_kit_publishing/web/categories_live.ex:604
 #: lib/phoenix_kit_publishing/web/editor.ex:184
-#: lib/phoenix_kit_publishing/web/html.ex:887
-#: lib/phoenix_kit_publishing/web/html.ex:2287
-#: lib/phoenix_kit_publishing/web/listing.ex:1784
+#: lib/phoenix_kit_publishing/web/html.ex:898
+#: lib/phoenix_kit_publishing/web/html.ex:2311
+#: lib/phoenix_kit_publishing/web/listing.ex:1788
 #: lib/phoenix_kit_publishing/web/post_show.ex:205
 #, elixir-autogen, elixir-format
 msgid "Edit"
@@ -709,12 +709,12 @@ msgid "Featured Image"
 msgstr "Immagine in evidenza"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:5226
-#: lib/phoenix_kit_publishing/web/html.ex:1235
-#: lib/phoenix_kit_publishing/web/html.ex:1246
-#: lib/phoenix_kit_publishing/web/html.ex:1407
-#: lib/phoenix_kit_publishing/web/html.ex:1418
-#: lib/phoenix_kit_publishing/web/html.ex:1723
-#: lib/phoenix_kit_publishing/web/html.ex:1734
+#: lib/phoenix_kit_publishing/web/html.ex:1251
+#: lib/phoenix_kit_publishing/web/html.ex:1262
+#: lib/phoenix_kit_publishing/web/html.ex:1423
+#: lib/phoenix_kit_publishing/web/html.ex:1434
+#: lib/phoenix_kit_publishing/web/html.ex:1739
+#: lib/phoenix_kit_publishing/web/html.ex:1750
 #, elixir-autogen, elixir-format
 msgid "Featured image"
 msgstr "Immagine in evidenza"
@@ -729,12 +729,12 @@ msgstr "Immagine in evidenza rimossa"
 msgid "Featured image selected"
 msgstr "Immagine in evidenza selezionata"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3842
+#: lib/phoenix_kit_publishing/web/html.ex:3876
 #, elixir-autogen, elixir-format
 msgid "Feb"
 msgstr "Feb"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3825
+#: lib/phoenix_kit_publishing/web/html.ex:3859
 #, elixir-autogen, elixir-format
 msgid "February"
 msgstr "febbraio"
@@ -782,7 +782,7 @@ msgid "Group moved to trash"
 msgstr "Gruppo spostato nel cestino"
 
 #: lib/phoenix_kit_publishing/errors.ex:140
-#: lib/phoenix_kit_publishing/web/edit.ex:950
+#: lib/phoenix_kit_publishing/web/edit.ex:953
 #, elixir-autogen, elixir-format
 msgid "Group not found"
 msgstr "Gruppo non trovato"
@@ -797,7 +797,7 @@ msgstr "Gruppo eliminato definitivamente"
 msgid "Group restored"
 msgstr "Gruppo ripristinato"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:911
+#: lib/phoenix_kit_publishing/web/edit.ex:914
 #, elixir-autogen, elixir-format
 msgid "Group updated"
 msgstr "Gruppo aggiornato"
@@ -908,7 +908,7 @@ msgstr "Percorso non valido"
 msgid "Invalid slug"
 msgstr "Slug non valido"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:941
+#: lib/phoenix_kit_publishing/web/edit.ex:944
 #: lib/phoenix_kit_publishing/web/new.ex:655
 #, elixir-autogen, elixir-format
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-group-name)"
@@ -946,32 +946,32 @@ msgstr "Denominazione degli elementi"
 msgid "Items called \"%{plural}\"."
 msgstr "Gli elementi sono chiamati «%{plural}»."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3841
+#: lib/phoenix_kit_publishing/web/html.ex:3875
 #, elixir-autogen, elixir-format
 msgid "Jan"
 msgstr "Gen"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3824
+#: lib/phoenix_kit_publishing/web/html.ex:3858
 #, elixir-autogen, elixir-format
 msgid "January"
 msgstr "gennaio"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3850
+#: lib/phoenix_kit_publishing/web/html.ex:3884
 #, elixir-autogen, elixir-format
 msgid "Jul"
 msgstr "Lug"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3830
+#: lib/phoenix_kit_publishing/web/html.ex:3864
 #, elixir-autogen, elixir-format
 msgid "July"
 msgstr "luglio"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3849
+#: lib/phoenix_kit_publishing/web/html.ex:3883
 #, elixir-autogen, elixir-format
 msgid "Jun"
 msgstr "Giu"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3829
+#: lib/phoenix_kit_publishing/web/html.ex:3863
 #, elixir-autogen, elixir-format
 msgid "June"
 msgstr "giugno"
@@ -1018,17 +1018,17 @@ msgstr "Gestisci endpoint"
 msgid "Manage Prompts"
 msgstr "Gestisci prompt"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3843
+#: lib/phoenix_kit_publishing/web/html.ex:3877
 #, elixir-autogen, elixir-format
 msgid "Mar"
 msgstr "Mar"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3826
+#: lib/phoenix_kit_publishing/web/html.ex:3860
 #, elixir-autogen, elixir-format
 msgid "March"
 msgstr "marzo"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3828
+#: lib/phoenix_kit_publishing/web/html.ex:3862
 #, elixir-autogen, elixir-format
 msgid "May"
 msgstr "maggio"
@@ -1065,22 +1065,22 @@ msgstr "La cache in memoria è disabilitata. Le pagine di elenco interrogheranno
 msgid "Mode"
 msgstr "Modalità"
 
-#: lib/phoenix_kit_publishing/web/index.ex:714
+#: lib/phoenix_kit_publishing/web/index.ex:721
 #, elixir-autogen, elixir-format
 msgid "Move this group to trash?"
 msgstr "Spostare questo gruppo nel cestino?"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1853
+#: lib/phoenix_kit_publishing/web/listing.ex:1857
 #, elixir-autogen, elixir-format
 msgid "Move this post to trash?"
 msgstr "Spostare questo articolo nel cestino?"
 
-#: lib/phoenix_kit_publishing/web/index.ex:696
-#: lib/phoenix_kit_publishing/web/index.ex:702
 #: lib/phoenix_kit_publishing/web/index.ex:703
-#: lib/phoenix_kit_publishing/web/index.ex:715
-#: lib/phoenix_kit_publishing/web/index.ex:716
-#: lib/phoenix_kit_publishing/web/listing.ex:1855
+#: lib/phoenix_kit_publishing/web/index.ex:709
+#: lib/phoenix_kit_publishing/web/index.ex:710
+#: lib/phoenix_kit_publishing/web/index.ex:722
+#: lib/phoenix_kit_publishing/web/index.ex:723
+#: lib/phoenix_kit_publishing/web/listing.ex:1859
 #, elixir-autogen, elixir-format
 msgid "Move to trash"
 msgstr "Sposta nel cestino"
@@ -1130,12 +1130,12 @@ msgstr "Nessun articolo specificato"
 msgid "No posts found"
 msgstr "Nessun articolo trovato"
 
-#: lib/phoenix_kit_publishing/web/index.ex:576
+#: lib/phoenix_kit_publishing/web/index.ex:584
 #, elixir-autogen, elixir-format
 msgid "No published posts yet"
 msgstr "Ancora nessun articolo pubblicato"
 
-#: lib/phoenix_kit_publishing/web/html.ex:1144
+#: lib/phoenix_kit_publishing/web/html.ex:1160
 #, elixir-autogen, elixir-format
 msgid "No published posts yet."
 msgstr "Ancora nessun articolo pubblicato."
@@ -1165,12 +1165,12 @@ msgstr "Non trovato"
 msgid "Not published"
 msgstr "Non pubblicato"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3854
+#: lib/phoenix_kit_publishing/web/html.ex:3888
 #, elixir-autogen, elixir-format
 msgid "Nov"
 msgstr "Nov"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3834
+#: lib/phoenix_kit_publishing/web/html.ex:3868
 #, elixir-autogen, elixir-format
 msgid "November"
 msgstr "novembre"
@@ -1220,12 +1220,12 @@ msgstr "OK"
 msgid "ON — primary language URLs are prefixless (e.g. /blog/post). Managed on the Languages page."
 msgstr "ON — gli URL della lingua principale sono senza prefisso (ad es. /blog/post). Gestito nella pagina Lingue."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3853
+#: lib/phoenix_kit_publishing/web/html.ex:3887
 #, elixir-autogen, elixir-format
 msgid "Oct"
 msgstr "Ott"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3833
+#: lib/phoenix_kit_publishing/web/html.ex:3867
 #, elixir-autogen, elixir-format
 msgid "October"
 msgstr "ottobre"
@@ -1236,9 +1236,9 @@ msgstr "ottobre"
 msgid "Only lowercase letters (a-z), numbers (0-9), and hyphens (-) are allowed. Must not start or end with a hyphen."
 msgstr "Sono ammessi solo lettere minuscole (a-z), numeri (0-9) e trattini (-). Non deve iniziare né terminare con un trattino."
 
-#: lib/phoenix_kit_publishing/web/html.ex:2562
-#: lib/phoenix_kit_publishing/web/index.ex:626
-#: lib/phoenix_kit_publishing/web/index.ex:632
+#: lib/phoenix_kit_publishing/web/html.ex:2586
+#: lib/phoenix_kit_publishing/web/index.ex:634
+#: lib/phoenix_kit_publishing/web/index.ex:640
 #, elixir-autogen, elixir-format
 msgid "Open"
 msgstr "Apri"
@@ -1263,7 +1263,7 @@ msgstr "Personalizza l'aspetto di questo articolo quando viene condiviso sui soc
 msgid "Per-translation URLs are always exposed on the conn under :phoenix_kit_publishing_translations — your host layout can read them whether the in-page switcher is enabled or not."
 msgstr "Gli URL per ogni traduzione sono sempre esposti sulla conn sotto :phoenix_kit_publishing_translations — il tuo layout host può leggerli indipendentemente dal fatto che il selettore in pagina sia abilitato o meno."
 
-#: lib/phoenix_kit_publishing/web/index.ex:750
+#: lib/phoenix_kit_publishing/web/index.ex:757
 #, elixir-autogen, elixir-format
 msgid "Permanently delete this group and all its posts? This cannot be undone."
 msgstr "Eliminare definitivamente questo gruppo e tutti i suoi articoli? L'operazione non può essere annullata."
@@ -1273,7 +1273,7 @@ msgstr "Eliminare definitivamente questo gruppo e tutti i suoi articoli? L'opera
 msgid "Please enter a valid name"
 msgstr "Inserisci un nome valido"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:933
+#: lib/phoenix_kit_publishing/web/edit.ex:936
 #, elixir-autogen, elixir-format
 msgid "Please provide a valid group name."
 msgstr "Fornisci un nome di gruppo valido."
@@ -1346,7 +1346,7 @@ msgid "Post title"
 msgstr "Titolo dell'articolo"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:551
-#: lib/phoenix_kit_publishing/web/index.ex:584
+#: lib/phoenix_kit_publishing/web/index.ex:592
 #: lib/phoenix_kit_publishing/web/settings.ex:1206
 #, elixir-autogen, elixir-format
 msgid "Posts"
@@ -1358,7 +1358,7 @@ msgid "Posts, news articles, and updates. Items called \"%{plural}\"."
 msgstr "Articoli, notizie e aggiornamenti. Gli elementi sono chiamati «%{plural}»."
 
 #: lib/phoenix_kit_publishing/web/editor.ex:4280
-#: lib/phoenix_kit_publishing/web/listing.ex:1795
+#: lib/phoenix_kit_publishing/web/listing.ex:1799
 #: lib/phoenix_kit_publishing/web/post_show.ex:212
 #: lib/phoenix_kit_publishing/web/preview.ex:35
 #, elixir-autogen, elixir-format
@@ -1375,8 +1375,8 @@ msgstr "Errore di anteprima"
 msgid "Preview Mode"
 msgstr "Modalità anteprima"
 
-#: lib/phoenix_kit_publishing/web/index.ex:659
-#: lib/phoenix_kit_publishing/web/index.ex:686
+#: lib/phoenix_kit_publishing/web/index.ex:667
+#: lib/phoenix_kit_publishing/web/index.ex:693
 #: lib/phoenix_kit_publishing/web/listing.ex:1448
 #, elixir-autogen, elixir-format
 msgid "Public"
@@ -1398,8 +1398,8 @@ msgstr "Data e ora di pubblicazione (UTC)"
 #: lib/phoenix_kit_publishing/web/editor.ex:2491
 #: lib/phoenix_kit_publishing/web/editor.ex:3161
 #: lib/phoenix_kit_publishing/web/editor.ex:3166
-#: lib/phoenix_kit_publishing/web/index.ex:573
-#: lib/phoenix_kit_publishing/web/index.ex:592
+#: lib/phoenix_kit_publishing/web/index.ex:581
+#: lib/phoenix_kit_publishing/web/index.ex:600
 #: lib/phoenix_kit_publishing/web/listing.ex:1172
 #: lib/phoenix_kit_publishing/web/listing.ex:1240
 #: lib/phoenix_kit_publishing/web/post_show.ex:157
@@ -1432,10 +1432,10 @@ msgstr "Pubblicazione"
 msgid "Publishing group \"%{name}\" created"
 msgstr "Gruppo di pubblicazione «%{name}» creato"
 
-#: lib/phoenix_kit_publishing/web/html.ex:1294
-#: lib/phoenix_kit_publishing/web/html.ex:1442
-#: lib/phoenix_kit_publishing/web/html.ex:1626
-#: lib/phoenix_kit_publishing/web/html.ex:1786
+#: lib/phoenix_kit_publishing/web/html.ex:1310
+#: lib/phoenix_kit_publishing/web/html.ex:1458
+#: lib/phoenix_kit_publishing/web/html.ex:1642
+#: lib/phoenix_kit_publishing/web/html.ex:1802
 #, elixir-autogen, elixir-format
 msgid "Read More →"
 msgstr "Leggi di più →"
@@ -1484,11 +1484,11 @@ msgstr "La rigenerazione analizza tutti gli articoli e ricostruisce la cache."
 msgid "Regenerating…"
 msgstr "Rigenerazione…"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:368
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:370
 #: lib/phoenix_kit_publishing/web/editor.ex:5255
 #: lib/phoenix_kit_publishing/web/editor.ex:5284
 #: lib/phoenix_kit_publishing/web/editor.ex:5655
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1035
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1040
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr "Rimuovi"
@@ -1555,15 +1555,15 @@ msgstr "Mostra il selettore di lingua nelle pagine di elenco e degli articoli. D
 msgid "Resource not found"
 msgstr "Risorsa non trovata"
 
-#: lib/phoenix_kit_publishing/web/index.ex:729
-#: lib/phoenix_kit_publishing/web/index.ex:735
-#: lib/phoenix_kit_publishing/web/listing.ex:1780
+#: lib/phoenix_kit_publishing/web/index.ex:736
+#: lib/phoenix_kit_publishing/web/index.ex:742
+#: lib/phoenix_kit_publishing/web/listing.ex:1784
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "Ripristina"
 
-#: lib/phoenix_kit_publishing/web/index.ex:728
-#: lib/phoenix_kit_publishing/web/listing.ex:1772
+#: lib/phoenix_kit_publishing/web/index.ex:735
+#: lib/phoenix_kit_publishing/web/listing.ex:1776
 #, elixir-autogen, elixir-format
 msgid "Restoring…"
 msgstr "Ripristino…"
@@ -1590,7 +1590,7 @@ msgstr "Salvato"
 msgid "Saving..."
 msgstr "Salvataggio..."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:831
+#: lib/phoenix_kit_publishing/web/edit.ex:834
 #: lib/phoenix_kit_publishing/web/editor.ex:4249
 #, elixir-autogen, elixir-format
 msgid "Saving…"
@@ -1618,18 +1618,18 @@ msgstr "Seleziona un endpoint..."
 msgid "Semantic URLs ideal for evergreen content."
 msgstr "URL semantici, ideali per contenuti evergreen."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3852
+#: lib/phoenix_kit_publishing/web/html.ex:3886
 #, elixir-autogen, elixir-format
 msgid "Sep"
 msgstr "Set"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3832
+#: lib/phoenix_kit_publishing/web/html.ex:3866
 #, elixir-autogen, elixir-format
 msgid "September"
 msgstr "settembre"
 
-#: lib/phoenix_kit_publishing/web/index.ex:637
-#: lib/phoenix_kit_publishing/web/index.ex:643
+#: lib/phoenix_kit_publishing/web/index.ex:645
+#: lib/phoenix_kit_publishing/web/index.ex:651
 #: lib/phoenix_kit_publishing/web/listing.ex:1478
 #: lib/phoenix_kit_publishing/web/listing.ex:1479
 #: lib/phoenix_kit_publishing/web/listing.ex:1482
@@ -1649,7 +1649,7 @@ msgid "Singular"
 msgstr "Singolare"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:549
-#: lib/phoenix_kit_publishing/web/categories_live.ex:653
+#: lib/phoenix_kit_publishing/web/categories_live.ex:662
 #: lib/phoenix_kit_publishing/web/edit.ex:506
 #: lib/phoenix_kit_publishing/web/editor.ex:5104
 #: lib/phoenix_kit_publishing/web/post_show.ex:196
@@ -1711,7 +1711,7 @@ msgstr "Social / OpenGraph"
 msgid "Some fields are invalid. Please review and try again."
 msgstr "Alcuni campi non sono validi. Controllali e riprova."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:982
+#: lib/phoenix_kit_publishing/web/edit.ex:985
 #, elixir-autogen, elixir-format
 msgid "Something went wrong while saving this group."
 msgstr "Si è verificato un errore durante il salvataggio di questo gruppo."
@@ -1974,7 +1974,7 @@ msgstr "Traslitterazione — privet"
 msgid "Trash"
 msgstr "Cestino"
 
-#: lib/phoenix_kit_publishing/web/index.ex:787
+#: lib/phoenix_kit_publishing/web/index.ex:794
 #: lib/phoenix_kit_publishing/web/listing.ex:1276
 #, elixir-autogen, elixir-format
 msgid "Trash is empty"
@@ -1986,9 +1986,9 @@ msgstr "Il cestino è vuoto"
 msgid "Trashed"
 msgstr "Cestinato"
 
-#: lib/phoenix_kit_publishing/web/index.ex:701
-#: lib/phoenix_kit_publishing/web/index.ex:710
-#: lib/phoenix_kit_publishing/web/listing.ex:1852
+#: lib/phoenix_kit_publishing/web/index.ex:708
+#: lib/phoenix_kit_publishing/web/index.ex:717
+#: lib/phoenix_kit_publishing/web/listing.ex:1856
 #, elixir-autogen, elixir-format
 msgid "Trashing…"
 msgstr "Spostamento nel cestino…"
@@ -2162,7 +2162,7 @@ msgstr "Versioni"
 msgid "View Public"
 msgstr "Visualizza pubblico"
 
-#: lib/phoenix_kit_publishing/web/index.ex:656
+#: lib/phoenix_kit_publishing/web/index.ex:664
 #: lib/phoenix_kit_publishing/web/listing.ex:1443
 #: lib/phoenix_kit_publishing/web/listing.ex:1444
 #, elixir-autogen, elixir-format
@@ -2236,7 +2236,7 @@ msgstr "facoltativo"
 msgid "your-group"
 msgstr "il-tuo-gruppo"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3214
+#: lib/phoenix_kit_publishing/web/html.ex:3238
 #, elixir-autogen, elixir-format
 msgid "%{count} min read"
 msgid_plural "%{count} min read"
@@ -2253,12 +2253,12 @@ msgstr "Una barra laterale di date cliccabile per spostarsi nell'archivio."
 msgid "A large hero image above the title."
 msgstr "Una grande immagine hero sopra il titolo."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:795
+#: lib/phoenix_kit_publishing/web/edit.ex:798
 #, elixir-autogen, elixir-format
 msgid "A side rail of the post's headings; hidden on short posts."
 msgstr "Una barra laterale con i titoli delle sezioni dell'articolo; nascosta negli articoli brevi."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:788
+#: lib/phoenix_kit_publishing/web/edit.ex:791
 #, elixir-autogen, elixir-format
 msgid "A thin bar at the top that fills as the reader scrolls."
 msgstr "Una barra sottile in alto che si riempie man mano che il lettore scorre la pagina."
@@ -2269,17 +2269,17 @@ msgstr "Una barra sottile in alto che si riempie man mano che il lettore scorre 
 msgid "Above the title"
 msgstr "Sopra il titolo"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:781
+#: lib/phoenix_kit_publishing/web/edit.ex:784
 #, elixir-autogen, elixir-format
 msgid "An estimated 'N min read' under the title."
 msgstr "Una stima 'N min di lettura' sotto il titolo."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:801
+#: lib/phoenix_kit_publishing/web/edit.ex:804
 #, elixir-autogen, elixir-format
 msgid "Appearance"
 msgstr "Aspetto"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:802
+#: lib/phoenix_kit_publishing/web/edit.ex:805
 #, elixir-autogen, elixir-format
 msgid "Applies to every public page in this group."
 msgstr "Si applica a tutte le pagine pubbliche di questo gruppo."
@@ -2329,11 +2329,11 @@ msgstr "Predefinita — la barra di scorrimento nativa del browser"
 msgid "Feature this post"
 msgstr "Metti in evidenza questo articolo"
 
-#: lib/phoenix_kit_publishing/web/html.ex:1024
-#: lib/phoenix_kit_publishing/web/html.ex:1255
-#: lib/phoenix_kit_publishing/web/html.ex:1760
-#: lib/phoenix_kit_publishing/web/listing.ex:1609
-#: lib/phoenix_kit_publishing/web/listing.ex:1874
+#: lib/phoenix_kit_publishing/web/html.ex:1040
+#: lib/phoenix_kit_publishing/web/html.ex:1271
+#: lib/phoenix_kit_publishing/web/html.ex:1776
+#: lib/phoenix_kit_publishing/web/listing.ex:1613
+#: lib/phoenix_kit_publishing/web/listing.ex:1878
 #: lib/phoenix_kit_publishing/web/post_show.ex:193
 #, elixir-autogen, elixir-format
 msgid "Featured"
@@ -2409,7 +2409,7 @@ msgstr "Prima i meno recenti (per data di pubblicazione)"
 msgid "On this page"
 msgstr "In questa pagina"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:810
+#: lib/phoenix_kit_publishing/web/edit.ex:813
 #, elixir-autogen, elixir-format
 msgid "Only recolors the real scrollbar — keyboard and touch scrolling stay normal."
 msgstr "Ricolora solo la barra di scorrimento reale — lo scorrimento da tastiera e touch resta invariato."
@@ -2439,7 +2439,7 @@ msgstr "Pagina dell'articolo"
 msgid "Posts marked featured in the editor are pinned to the top and shown larger."
 msgstr "Gli articoli contrassegnati come in evidenza nell'editor vengono fissati in cima e mostrati più grandi."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:806
+#: lib/phoenix_kit_publishing/web/edit.ex:809
 #, elixir-autogen, elixir-format
 msgid "Scrollbar style"
 msgstr "Stile della barra di scorrimento"
@@ -2449,12 +2449,12 @@ msgstr "Stile della barra di scorrimento"
 msgid "Show a date-timeline rail"
 msgstr "Mostra una barra temporale delle date"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:793
+#: lib/phoenix_kit_publishing/web/edit.ex:796
 #, elixir-autogen, elixir-format
 msgid "Show a heading navigation rail"
 msgstr "Mostra una barra di navigazione dei titoli"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:786
+#: lib/phoenix_kit_publishing/web/edit.ex:789
 #, elixir-autogen, elixir-format
 msgid "Show a reading-progress bar"
 msgstr "Mostra una barra di avanzamento della lettura"
@@ -2474,7 +2474,7 @@ msgstr "Mostra l'immagine in evidenza"
 msgid "Show the post count"
 msgstr "Mostra il numero di articoli"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:779
+#: lib/phoenix_kit_publishing/web/edit.ex:782
 #, elixir-autogen, elixir-format
 msgid "Show the reading time"
 msgstr "Mostra il tempo di lettura"
@@ -2520,7 +2520,7 @@ msgstr "Ampia"
 msgid "A post card's image clicks through to the post, same as the title."
 msgstr "L'immagine di una scheda porta all'articolo, come il titolo."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:716
+#: lib/phoenix_kit_publishing/web/edit.ex:718
 #, elixir-autogen, elixir-format
 msgid "A subtle 'Back to %{group}' link above the post, mirroring the footer button."
 msgstr "Un link discreto \"Torna a %{group}\" sopra l'articolo, speculare al pulsante nel piè di pagina."
@@ -2535,9 +2535,9 @@ msgstr "Immagini delle schede cliccabili"
 msgid "Highlight the latest post"
 msgstr "Metti in risalto l'articolo più recente"
 
-#: lib/phoenix_kit_publishing/web/html.ex:1053
-#: lib/phoenix_kit_publishing/web/html.ex:1258
-#: lib/phoenix_kit_publishing/web/html.ex:1763
+#: lib/phoenix_kit_publishing/web/html.ex:1069
+#: lib/phoenix_kit_publishing/web/html.ex:1274
+#: lib/phoenix_kit_publishing/web/html.ex:1779
 #, elixir-autogen, elixir-format
 msgid "Latest"
 msgstr "Più recente"
@@ -2557,13 +2557,13 @@ msgstr "Mostra il link per tornare indietro in alto"
 msgid "The most recent post is pinned into its own 'Latest' band under any featured posts and shown larger."
 msgstr "L'articolo più recente viene fissato in una propria fascia \"Più recente\" sotto gli articoli in evidenza e mostrato più grande."
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:716
-#: lib/phoenix_kit_publishing/web/edit.ex:821
+#: lib/phoenix_kit_publishing/web/categories_live.ex:725
+#: lib/phoenix_kit_publishing/web/edit.ex:824
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Salva"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:833
+#: lib/phoenix_kit_publishing/web/edit.ex:836
 #, elixir-autogen, elixir-format
 msgid "Save and exit"
 msgstr "Salva ed esci"
@@ -2613,7 +2613,7 @@ msgstr "Animazioni delle schede al passaggio del mouse"
 msgid "Cards lift slightly on hover as a click cue."
 msgstr "Le schede si sollevano leggermente al passaggio del mouse come invito al clic."
 
-#: lib/phoenix_kit_publishing/web/html.ex:929
+#: lib/phoenix_kit_publishing/web/html.ex:940
 #, elixir-autogen, elixir-format
 msgid "%{count} result for “%{query}”"
 msgid_plural "%{count} results for “%{query}”"
@@ -2625,7 +2625,7 @@ msgstr[1] "%{count} risultati per «%{query}»"
 msgid "A category can't be moved under one of its own subcategories."
 msgstr "Una categoria non può essere spostata sotto una delle proprie sottocategorie."
 
-#: lib/phoenix_kit_publishing/web/html.ex:1005
+#: lib/phoenix_kit_publishing/web/html.ex:1021
 #, elixir-autogen, elixir-format
 msgid "All posts"
 msgstr "Tutti gli articoli"
@@ -2661,17 +2661,17 @@ msgstr "Categoria non trovata"
 msgid "Category updated"
 msgstr "Categoria aggiornata"
 
-#: lib/phoenix_kit_publishing/web/html.ex:993
+#: lib/phoenix_kit_publishing/web/html.ex:1009
 #, elixir-autogen, elixir-format
 msgid "Category: %{name}"
 msgstr "Categoria: %{name}"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:772
+#: lib/phoenix_kit_publishing/web/edit.ex:775
 #, elixir-autogen, elixir-format
 msgid "Chronological newer/older post links at the bottom of the post page."
 msgstr "Collegamenti cronologici all'articolo precedente/successivo in fondo alla pagina."
 
-#: lib/phoenix_kit_publishing/web/html.ex:940
+#: lib/phoenix_kit_publishing/web/html.ex:951
 #, elixir-autogen, elixir-format
 msgid "Clear search"
 msgstr "Cancella la ricerca"
@@ -2691,22 +2691,22 @@ msgstr "Impossibile salvare questa categoria — controlla i campi e riprova."
 msgid "Couldn't save this category."
 msgstr "Impossibile salvare questa categoria."
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:716
+#: lib/phoenix_kit_publishing/web/categories_live.ex:725
 #, elixir-autogen, elixir-format
 msgid "Create"
 msgstr "Crea"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:616
+#: lib/phoenix_kit_publishing/web/categories_live.ex:625
 #, elixir-autogen, elixir-format
 msgid "Delete"
 msgstr "Elimina"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:619
+#: lib/phoenix_kit_publishing/web/categories_live.ex:628
 #, elixir-autogen, elixir-format
 msgid "Delete “%{name}”? Its subcategories move to the top level and posts lose this category."
 msgstr "Eliminare «%{name}»? Le sue sottocategorie passano al livello principale e gli articoli perdono questa categoria."
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:638
+#: lib/phoenix_kit_publishing/web/categories_live.ex:647
 #, elixir-autogen, elixir-format
 msgid "Edit category"
 msgstr "Modifica categoria"
@@ -2758,26 +2758,26 @@ msgstr "Disposizione dell'elenco"
 msgid "Minimal — date and title only, no images"
 msgstr "Minimale — solo data e titolo, senza immagini"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2419
+#: lib/phoenix_kit_publishing/web/html.ex:2443
 #, elixir-autogen, elixir-format
 msgid "More posts"
 msgstr "Altri articoli"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:548
-#: lib/phoenix_kit_publishing/web/categories_live.ex:650
+#: lib/phoenix_kit_publishing/web/categories_live.ex:659
 #, elixir-autogen, elixir-format
 msgid "Name"
 msgstr "Nome"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:525
 #: lib/phoenix_kit_publishing/web/categories_live.ex:540
-#: lib/phoenix_kit_publishing/web/categories_live.ex:640
-#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:260
+#: lib/phoenix_kit_publishing/web/categories_live.ex:649
+#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:264
 #, elixir-autogen, elixir-format
 msgid "New category"
 msgstr "Nuova categoria"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2427
+#: lib/phoenix_kit_publishing/web/html.ex:2451
 #, elixir-autogen, elixir-format
 msgid "Newer"
 msgstr "Più recenti"
@@ -2787,7 +2787,7 @@ msgstr "Più recenti"
 msgid "No posts match your filter"
 msgstr "Nessun articolo corrisponde al filtro"
 
-#: lib/phoenix_kit_publishing/web/html.ex:1142
+#: lib/phoenix_kit_publishing/web/html.ex:1158
 #, elixir-autogen, elixir-format
 msgid "No posts match your search."
 msgstr "Nessun articolo corrisponde alla ricerca."
@@ -2797,17 +2797,17 @@ msgstr "Nessun articolo corrisponde alla ricerca."
 msgid "None (top level)"
 msgstr "Nessuna (livello principale)"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2437
+#: lib/phoenix_kit_publishing/web/html.ex:2461
 #, elixir-autogen, elixir-format
 msgid "Older"
 msgstr "Meno recenti"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:657
+#: lib/phoenix_kit_publishing/web/categories_live.ex:666
 #, elixir-autogen, elixir-format
 msgid "Parent"
 msgstr "Categoria padre"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:667
+#: lib/phoenix_kit_publishing/web/categories_live.ex:676
 #, elixir-autogen, elixir-format
 msgid "Position"
 msgstr "Posizione"
@@ -2834,12 +2834,12 @@ msgstr "Feed RSS attivati — ogni gruppo espone /<group>/feed.xml"
 msgid "Readers can search this group's published posts by title and text."
 msgstr "I lettori possono cercare gli articoli pubblicati di questo gruppo per titolo e testo."
 
-#: lib/phoenix_kit_publishing/web/html.ex:922
+#: lib/phoenix_kit_publishing/web/html.ex:933
 #, elixir-autogen, elixir-format
 msgid "Search"
 msgstr "Cerca"
 
-#: lib/phoenix_kit_publishing/web/html.ex:917
+#: lib/phoenix_kit_publishing/web/html.ex:928
 #, elixir-autogen, elixir-format
 msgid "Search posts…"
 msgstr "Cerca articoli…"
@@ -2854,17 +2854,17 @@ msgstr "Espone un feed RSS 2.0 per ogni gruppo su /<group>/feed.xml (i 50 artico
 msgid "Show a search box"
 msgstr "Mostra un campo di ricerca"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:724
+#: lib/phoenix_kit_publishing/web/edit.ex:727
 #, elixir-autogen, elixir-format
 msgid "Show category chips"
 msgstr "Mostra le etichette di categoria"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:770
+#: lib/phoenix_kit_publishing/web/edit.ex:773
 #, elixir-autogen, elixir-format
 msgid "Show previous/next navigation"
 msgstr "Mostra la navigazione precedente/successivo"
 
-#: lib/phoenix_kit_publishing/web/html.ex:995
+#: lib/phoenix_kit_publishing/web/html.ex:1011
 #, elixir-autogen, elixir-format
 msgid "Tag: %{name}"
 msgstr "Tag: %{name}"
@@ -2879,12 +2879,12 @@ msgstr "Questo slug è già usato in questo gruppo."
 msgid "The parent must belong to the same group."
 msgstr "La categoria padre deve appartenere allo stesso gruppo."
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:654
+#: lib/phoenix_kit_publishing/web/categories_live.ex:663
 #, elixir-autogen, elixir-format
 msgid "auto from the name"
 msgstr "automatico dal nome"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2262
+#: lib/phoenix_kit_publishing/web/html.ex:2286
 #: lib/phoenix_kit_publishing/web/post_show.ex:302
 #, elixir-autogen, elixir-format
 msgid "%{count} view"
@@ -2892,34 +2892,34 @@ msgid_plural "%{count} views"
 msgstr[0] "%{count} visualizzazione"
 msgstr[1] "%{count} visualizzazioni"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:764
+#: lib/phoenix_kit_publishing/web/edit.ex:767
 #, elixir-autogen, elixir-format
 msgid "A subtle 'N views' line on the post page."
 msgstr "Una discreta riga «N visualizzazioni» nella pagina dell'articolo."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:752
+#: lib/phoenix_kit_publishing/web/edit.ex:755
 #, elixir-autogen, elixir-format
 msgid "Count views"
 msgstr "Conta le visualizzazioni"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:754
+#: lib/phoenix_kit_publishing/web/edit.ex:757
 #, elixir-autogen, elixir-format
 msgid "Per-day view counts; bot-filtered and session-deduped, no reader data stored."
 msgstr "Visualizzazioni giornaliere; bot filtrati e sessioni deduplicate, nessun dato del lettore memorizzato."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:762
+#: lib/phoenix_kit_publishing/web/edit.ex:765
 #, elixir-autogen, elixir-format
 msgid "Show view counts"
 msgstr "Mostra il numero di visualizzazioni"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2460
+#: lib/phoenix_kit_publishing/web/html.ex:2484
 #, elixir-autogen, elixir-format
 msgid "%{count} comment"
 msgid_plural "%{count} comments"
 msgstr[0] "%{count} commento"
 msgstr[1] "%{count} commenti"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:745
+#: lib/phoenix_kit_publishing/web/edit.ex:748
 #, elixir-autogen, elixir-format
 msgid "A comment thread under each post. Requires the Comments module; logged-in readers can post."
 msgstr "Un thread di commenti sotto ogni articolo. Richiede il modulo Commenti; possono scrivere i lettori autenticati."
@@ -2939,23 +2939,23 @@ msgstr "Commento pubblicato."
 msgid "Couldn't post your comment — please try again."
 msgstr "Impossibile pubblicare il commento — riprova."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:743
+#: lib/phoenix_kit_publishing/web/edit.ex:746
 #, elixir-autogen, elixir-format
 msgid "Enable comments"
 msgstr "Attiva i commenti"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2340
+#: lib/phoenix_kit_publishing/web/html.ex:2364
 #, elixir-autogen, elixir-format
 msgid "Listen to this post"
 msgstr "Ascolta questo articolo"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2083
-#: lib/phoenix_kit_publishing/web/html.ex:2484
+#: lib/phoenix_kit_publishing/web/html.ex:2099
+#: lib/phoenix_kit_publishing/web/html.ex:2508
 #, elixir-autogen, elixir-format
 msgid "Log in"
 msgstr "Accedi"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2463
+#: lib/phoenix_kit_publishing/web/html.ex:2487
 #, elixir-autogen, elixir-format
 msgid "No comments yet — be the first."
 msgstr "Ancora nessun commento — scrivi il primo."
@@ -2965,13 +2965,13 @@ msgstr "Ancora nessun commento — scrivi il primo."
 msgid "Please log in to comment."
 msgstr "Accedi per commentare."
 
-#: lib/phoenix_kit_publishing/web/html.ex:1977
+#: lib/phoenix_kit_publishing/web/html.ex:1993
 #, elixir-autogen, elixir-format
 msgid "Post comment"
 msgstr "Pubblica commento"
 
-#: lib/phoenix_kit_publishing/web/html.ex:1802
-#: lib/phoenix_kit_publishing/web/html.ex:1806
+#: lib/phoenix_kit_publishing/web/html.ex:1818
+#: lib/phoenix_kit_publishing/web/html.ex:1822
 #, elixir-autogen, elixir-format
 msgid "Reader"
 msgstr "Lettore"
@@ -2996,18 +2996,18 @@ msgstr "Il commento non può essere vuoto."
 msgid "The form expired — please try again."
 msgstr "Il modulo è scaduto — riprova."
 
-#: lib/phoenix_kit_publishing/web/html.ex:1976
+#: lib/phoenix_kit_publishing/web/html.ex:1992
 #, elixir-autogen, elixir-format
 msgid "Write a comment… (Markdown supported)"
 msgstr "Scrivi un commento… (Markdown supportato)"
 
 #: lib/phoenix_kit_publishing/page_builder/components/audio.ex:39
-#: lib/phoenix_kit_publishing/web/html.ex:2337
+#: lib/phoenix_kit_publishing/web/html.ex:2361
 #, elixir-autogen, elixir-format
 msgid "Your browser does not support the audio element."
 msgstr "Il tuo browser non supporta l'elemento audio."
 
-#: lib/phoenix_kit_publishing/web/html.ex:2486
+#: lib/phoenix_kit_publishing/web/html.ex:2510
 #, elixir-autogen, elixir-format
 msgid "to join the conversation."
 msgstr "per partecipare alla conversazione."
@@ -3028,27 +3028,27 @@ msgstr "Trascina per riordinare (tra pari livello)"
 msgid "Failed to save the new order"
 msgstr "Impossibile salvare il nuovo ordine"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:742
+#: lib/phoenix_kit_publishing/web/categories_live.ex:751
 #, elixir-autogen, elixir-format
 msgid "Move"
 msgstr "Sposta"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:607
+#: lib/phoenix_kit_publishing/web/categories_live.ex:616
 #, elixir-autogen, elixir-format
 msgid "Move to…"
 msgstr "Sposta in…"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:726
+#: lib/phoenix_kit_publishing/web/categories_live.ex:735
 #, elixir-autogen, elixir-format
 msgid "Move “%{name}”"
 msgstr "Sposta «%{name}»"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:730
+#: lib/phoenix_kit_publishing/web/categories_live.ex:739
 #, elixir-autogen, elixir-format
 msgid "New parent"
 msgstr "Nuova categoria padre"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:601
+#: lib/phoenix_kit_publishing/web/categories_live.ex:610
 #, elixir-autogen, elixir-format
 msgid "New subcategory"
 msgstr "Nuova sottocategoria"
@@ -3058,14 +3058,14 @@ msgstr "Nuova sottocategoria"
 msgid "No categories yet — create the first one."
 msgstr "Nessuna categoria — creane una."
 
-#: lib/phoenix_kit_publishing/web/html.ex:2054
+#: lib/phoenix_kit_publishing/web/html.ex:2070
 #, elixir-autogen, elixir-format
 msgid "%{count} comment on this note"
 msgid_plural "%{count} comments on this note"
 msgstr[0] "%{count} commento su questa nota"
 msgstr[1] "%{count} commenti su questa nota"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2018
+#: lib/phoenix_kit_publishing/web/html.ex:2034
 #, elixir-autogen, elixir-format
 msgid "Author notes"
 msgstr "Note dell'autore"
@@ -3075,13 +3075,13 @@ msgstr "Note dell'autore"
 msgid "Author notes style"
 msgstr "Stile delle note dell'autore"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2030
 #: lib/phoenix_kit_publishing/web/html.ex:2046
+#: lib/phoenix_kit_publishing/web/html.ex:2062
 #, elixir-autogen, elixir-format
 msgid "Close note"
 msgstr "Chiudi la nota"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2078
+#: lib/phoenix_kit_publishing/web/html.ex:2094
 #, elixir-autogen, elixir-format
 msgid "Comment on this note…"
 msgstr "Commenta questa nota…"
@@ -3092,22 +3092,22 @@ msgid "Footnotes — numbered refs, notes collected at the bottom"
 msgstr "Note a piè di pagina — riferimenti numerati, note raccolte in fondo"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:400
-#: lib/phoenix_kit_publishing/web/html.ex:2041
+#: lib/phoenix_kit_publishing/web/html.ex:2057
 #, elixir-autogen, elixir-format
 msgid "Note"
 msgstr "Nota"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2034
+#: lib/phoenix_kit_publishing/web/html.ex:2050
 #, elixir-autogen, elixir-format
 msgid "Note %{number}"
 msgstr "Nota %{number}"
 
-#: lib/phoenix_kit_publishing/web/html.ex:1945
+#: lib/phoenix_kit_publishing/web/html.ex:1961
 #, elixir-autogen, elixir-format
 msgid "Post reply"
 msgstr "Pubblica risposta"
 
-#: lib/phoenix_kit_publishing/web/html.ex:1928
+#: lib/phoenix_kit_publishing/web/html.ex:1944
 #, elixir-autogen, elixir-format
 msgid "Reply"
 msgstr "Rispondi"
@@ -3127,12 +3127,12 @@ msgstr "Il commento a cui hai risposto non è più disponibile."
 msgid "This thread is too deep to reply to."
 msgstr "Questo thread è troppo profondo per rispondere."
 
-#: lib/phoenix_kit_publishing/web/html.ex:1944
+#: lib/phoenix_kit_publishing/web/html.ex:1960
 #, elixir-autogen, elixir-format
 msgid "Write a reply…"
 msgstr "Scrivi una risposta…"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2085
+#: lib/phoenix_kit_publishing/web/html.ex:2101
 #, elixir-autogen, elixir-format
 msgid "to comment on this note."
 msgstr "per commentare questa nota."
@@ -3213,27 +3213,27 @@ msgstr "Elaborazione…"
 msgid "Slug is required to save."
 msgstr "Lo slug è obbligatorio per salvare."
 
-#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:238
+#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:242
 #, elixir-autogen, elixir-format
 msgid "No matching categories"
 msgstr "Nessuna categoria corrispondente"
 
-#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:212
+#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:216
 #, elixir-autogen, elixir-format
 msgid "Remove %{name}"
 msgstr "Rimuovi %{name}"
 
-#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:264
+#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:268
 #, elixir-autogen, elixir-format
 msgid "Saved with the version, so each version keeps its own filing."
 msgstr "Salvato con la versione, così ogni versione mantiene la propria classificazione."
 
-#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:235
+#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:239
 #, elixir-autogen, elixir-format
 msgid "Search categories…"
 msgstr "Cerca categorie…"
 
-#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:237
+#: lib/phoenix_kit_publishing/web/components/categories_picker.ex:241
 #, elixir-autogen, elixir-format
 msgid "Searching…"
 msgstr "Ricerca…"
@@ -3340,8 +3340,8 @@ msgstr "Non ci sono ancora articoli in questa lingua. Viene mostrata la corrispo
 msgid "Notes"
 msgstr "Note"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2318
-#: lib/phoenix_kit_publishing/web/preview.ex:338
+#: lib/phoenix_kit_publishing/web/html.ex:2342
+#: lib/phoenix_kit_publishing/web/preview.ex:342
 #, elixir-autogen, elixir-format
 msgid "live"
 msgstr "attiva"
@@ -3361,7 +3361,7 @@ msgstr "Impossibile salvare il gruppo — controlla i valori e riprova."
 msgid "Invalid order"
 msgstr "Ordine non valido"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:743
+#: lib/phoenix_kit_publishing/web/categories_live.ex:752
 #, elixir-autogen, elixir-format
 msgid "Moving…"
 msgstr "Spostamento…"
@@ -3459,49 +3459,49 @@ msgstr "Nuovo gruppo"
 msgid "New post"
 msgstr "Nuovo articolo"
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:161
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:168
 #, elixir-autogen, elixir-format
 msgid "%{count} published entry"
 msgid_plural "%{count} published entries"
 msgstr[0] "%{count} voce pubblicata"
 msgstr[1] "%{count} voci pubblicate"
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:140
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:143
 #, elixir-autogen, elixir-format
 msgid "Available groups:"
 msgstr "Gruppi disponibili:"
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:91
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:93
 #, elixir-autogen, elixir-format
 msgid "New entry"
 msgstr "Nuova voce"
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:132
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:135
 #, elixir-autogen, elixir-format
 msgid "No publishing group linked to this project yet."
 msgstr "Nessun gruppo di pubblicazione è ancora collegato a questo progetto."
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:158
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:165
 #, elixir-autogen, elixir-format
 msgid "Nothing published"
 msgstr "Niente di pubblicato"
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:104
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:106
 #, elixir-autogen, elixir-format
 msgid "Nothing published in this group yet."
 msgstr "In questo gruppo non è ancora stato pubblicato nulla."
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:97
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:99
 #, elixir-autogen, elixir-format
 msgid "Open in Publishing"
 msgstr "Apri in Publishing"
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:135
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:138
 #, elixir-autogen, elixir-format
 msgid "Paste a group slug into this tab's settings in the project's Modules & features panel."
 msgstr "Incolla lo slug di un gruppo nelle impostazioni di questa scheda, nel pannello «Moduli e funzionalità» del progetto."
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:122
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:125
 #, elixir-autogen, elixir-format
 msgid "Showing %{shown} of %{total} — the full list lives in the Publishing admin."
 msgstr "Mostrati %{shown} di %{total} — l’elenco completo è nell’amministrazione Publishing."
@@ -3590,7 +3590,7 @@ msgstr "Non hai il permesso di gestire i gruppi di pubblicazione"
 msgid "%{field} %{message}"
 msgstr "%{field} %{message}"
 
-#: lib/phoenix_kit_publishing/web/project_docs_live.ex:169
+#: lib/phoenix_kit_publishing/web/project_docs_live.ex:176
 #, elixir-autogen, elixir-format
 msgid "(untitled)"
 msgstr "(senza titolo)"
@@ -3785,7 +3785,7 @@ msgstr "L'articolo non ha una versione pubblicata"
 msgid "The post has no version"
 msgstr "L'articolo non ha alcuna versione"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1775
+#: lib/phoenix_kit_publishing/web/listing.ex:1779
 #, elixir-autogen, elixir-format
 msgid "This post has a live version: restoring it puts it back on the public site. Restore?"
 msgstr "Questo articolo ha una versione pubblicata: ripristinarlo lo rimette sul sito pubblico. Ripristinare?"
@@ -3807,7 +3807,7 @@ msgstr "Lo slug URL è un indirizzo precedente di un altro articolo"
 msgid "View this post on the public site"
 msgstr "Visualizza questo articolo sul sito pubblico"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3848
+#: lib/phoenix_kit_publishing/web/html.ex:3882
 #, elixir-autogen, elixir-format
 msgctxt "month abbreviation"
 msgid "May"
@@ -3823,17 +3823,17 @@ msgstr "Sposta il gruppo nel cestino prima di eliminarlo."
 msgid "Couldn't create this group."
 msgstr "Impossibile creare questo gruppo."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3652
+#: lib/phoenix_kit_publishing/web/html.ex:3686
 #, elixir-autogen, elixir-format
 msgid "Next page"
 msgstr "Pagina successiva"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3559
+#: lib/phoenix_kit_publishing/web/html.ex:3593
 #, elixir-autogen, elixir-format
 msgid "Pagination"
 msgstr "Paginazione"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3651
+#: lib/phoenix_kit_publishing/web/html.ex:3685
 #, elixir-autogen, elixir-format
 msgid "Previous page"
 msgstr "Pagina precedente"
@@ -3858,12 +3858,12 @@ msgstr "Questo gruppo è stato rinominato in %{slug}. Le tue modifiche continuan
 msgid "Compact — Page 7 of 62, with a page box"
 msgstr "Compatto — Pagina 7 di 62, con un campo pagina"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3611
+#: lib/phoenix_kit_publishing/web/html.ex:3645
 #, elixir-autogen, elixir-format
 msgid "Go"
 msgstr "Vai"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3598
+#: lib/phoenix_kit_publishing/web/html.ex:3632
 #, elixir-autogen, elixir-format
 msgid "Go to page"
 msgstr "Vai alla pagina"
@@ -3873,7 +3873,7 @@ msgstr "Vai alla pagina"
 msgid "How a listing with more posts than fit on a page moves between pages."
 msgstr "Come un elenco con più articoli di quanti ne stiano in una pagina passa da una pagina all’altra."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3582
+#: lib/phoenix_kit_publishing/web/html.ex:3616
 #, elixir-autogen, elixir-format
 msgid "Page %{page} of %{total}"
 msgstr "Pagina %{page} di %{total}"
@@ -3900,32 +3900,32 @@ msgstr "Stile di paginazione aggiornato"
 msgid "Previous and next only"
 msgstr "Solo precedente e successiva"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:674
+#: lib/phoenix_kit_publishing/web/categories_live.ex:683
 #, elixir-autogen, elixir-format
 msgid "#4f46e5 or primary"
 msgstr "#4f46e5 o primary"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:673
+#: lib/phoenix_kit_publishing/web/categories_live.ex:682
 #, elixir-autogen, elixir-format
 msgid "Colour"
 msgstr "Colore"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:684
+#: lib/phoenix_kit_publishing/web/categories_live.ex:693
 #, elixir-autogen, elixir-format
 msgid "Icon"
 msgstr "Icona"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:711
+#: lib/phoenix_kit_publishing/web/categories_live.ex:720
 #, elixir-autogen, elixir-format
 msgid "SEO description"
 msgstr "Descrizione SEO"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:708
+#: lib/phoenix_kit_publishing/web/categories_live.ex:717
 #, elixir-autogen, elixir-format
 msgid "SEO title"
 msgstr "Titolo SEO"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:704
+#: lib/phoenix_kit_publishing/web/categories_live.ex:713
 #, elixir-autogen, elixir-format
 msgid "Shown on the category's chips. Colour: a hex value or a theme colour; icon: a Heroicons name."
 msgstr "Mostrato sulle etichette della categoria. Colore: un valore esadecimale o un colore del tema; icona: un nome Heroicons."
@@ -3945,7 +3945,7 @@ msgstr "6 articoli"
 msgid "After the content"
 msgstr "Dopo il contenuto"
 
-#: lib/phoenix_kit_publishing/web/html.ex:961
+#: lib/phoenix_kit_publishing/web/html.ex:972
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "Tutte"
@@ -3955,7 +3955,7 @@ msgstr "Tutte"
 msgid "Beside the date"
 msgstr "Accanto alla data"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:732
+#: lib/phoenix_kit_publishing/web/edit.ex:735
 #, elixir-autogen, elixir-format
 msgid "Category chip position"
 msgstr "Posizione delle etichette di categoria"
@@ -3965,27 +3965,27 @@ msgstr "Posizione delle etichette di categoria"
 msgid "Each post's categories on its card, in the category's colour and icon."
 msgstr "Le categorie di ogni articolo sulla sua scheda, con il colore e l’icona della categoria."
 
-#: lib/phoenix_kit_publishing/web/html.ex:950
+#: lib/phoenix_kit_publishing/web/html.ex:961
 #, elixir-autogen, elixir-format
 msgid "Filter by category"
 msgstr "Filtra per categoria"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:726
+#: lib/phoenix_kit_publishing/web/edit.ex:729
 #, elixir-autogen, elixir-format
 msgid "Linked category badges, each leading to its archive page."
 msgstr "Badge di categoria con link, ognuno porta alla sua pagina di archivio."
 
-#: lib/phoenix_kit_publishing/web/html.ex:2386
+#: lib/phoenix_kit_publishing/web/html.ex:2410
 #, elixir-autogen, elixir-format
 msgid "More from %{category}"
 msgstr "Altro da %{category}"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:738
+#: lib/phoenix_kit_publishing/web/edit.ex:741
 #, elixir-autogen, elixir-format
 msgid "More from this category"
 msgstr "Altro da questa categoria"
 
-#: lib/phoenix_kit_publishing/web/categories_live.ex:698
+#: lib/phoenix_kit_publishing/web/categories_live.ex:707
 #, elixir-autogen, elixir-format
 msgid "Not in the suggested set: shows only if the site's CSS includes it."
 msgstr "Non è nell’insieme suggerito: appare solo se il CSS del sito lo include."
@@ -3995,7 +3995,7 @@ msgstr "Non è nell’insieme suggerito: appare solo se il CSS del sito lo inclu
 msgid "Off"
 msgstr "Disattivato"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2390
+#: lib/phoenix_kit_publishing/web/html.ex:2414
 #, elixir-autogen, elixir-format
 msgid "Related posts"
 msgstr "Articoli correlati"
@@ -4015,7 +4015,7 @@ msgstr "Mostra le categorie sulle schede"
 msgid "The group's categories above the listing; readers can pick one or several."
 msgstr "Le categorie del gruppo sopra l’elenco; i lettori possono sceglierne una o più."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:457
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:459
 #: lib/phoenix_kit_publishing/web/editor.ex:5417
 #, elixir-autogen, elixir-format
 msgid "Add"
@@ -4036,14 +4036,14 @@ msgstr "Nome del campo"
 msgid "Field value"
 msgstr "Valore del campo"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3647
-#: lib/phoenix_kit_publishing/web/html.ex:3650
+#: lib/phoenix_kit_publishing/web/html.ex:3681
+#: lib/phoenix_kit_publishing/web/html.ex:3684
 #, elixir-autogen, elixir-format
 msgid "Newer posts"
 msgstr "Articoli più recenti"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3648
-#: lib/phoenix_kit_publishing/web/html.ex:3649
+#: lib/phoenix_kit_publishing/web/html.ex:3682
+#: lib/phoenix_kit_publishing/web/html.ex:3683
 #, elixir-autogen, elixir-format
 msgid "Older posts"
 msgstr "Articoli meno recenti"
@@ -4093,12 +4093,12 @@ msgstr "La genera il sito, insieme alle pagine di categorie e tag"
 msgid "Invalid publish date"
 msgstr "Data di pubblicazione non valida"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:855
+#: lib/phoenix_kit_publishing/web/edit.ex:858
 #, elixir-autogen, elixir-format
 msgid "Change every post's address in this group to one made from its title?"
 msgstr "Cambiare l’indirizzo di ogni articolo di questo gruppo con uno ricavato dal suo titolo?"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:859
+#: lib/phoenix_kit_publishing/web/edit.ex:862
 #, elixir-autogen, elixir-format
 msgid "Convert to readable URLs"
 msgstr "Converti in URL leggibili"
@@ -4110,12 +4110,12 @@ msgid_plural "Converted to readable URLs: %{count} posts have new addresses; the
 msgstr[0] "Convertito in URL leggibili: %{count} articolo ha un nuovo indirizzo; il vecchio reindirizza."
 msgstr[1] "Convertito in URL leggibili: %{count} articoli hanno nuovi indirizzi; i vecchi reindirizzano."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:847
+#: lib/phoenix_kit_publishing/web/edit.ex:850
 #, elixir-autogen, elixir-format
 msgid "Give every post an address from its title (/news/release-notes instead of /news/2026-11-06/01:13). The old addresses keep working: they redirect. This cannot be undone."
 msgstr "Assegna a ogni articolo un indirizzo ricavato dal titolo (/news/release-notes invece di /news/2026-11-06/01:13). I vecchi indirizzi continuano a funzionare: reindirizzano. L’operazione non si può annullare."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:841
+#: lib/phoenix_kit_publishing/web/edit.ex:844
 #, elixir-autogen, elixir-format
 msgid "Readable URLs"
 msgstr "URL leggibili"
@@ -4172,8 +4172,7 @@ msgstr "Usa un colore esadecimale come #4f46e5 o un colore del tema come primary
 msgid "A timestamp group can later switch to readable slug URLs (\"Readable URLs\" in its settings; old date URLs redirect). That switch is one way, and a slug group stays slug."
 msgstr "Un gruppo con data e ora può passare in seguito a URL leggibili con slug («URL leggibili» nelle sue impostazioni; i vecchi URL con data reindirizzano). Il passaggio è a senso unico, e un gruppo con slug resta tale."
 
-#: lib/phoenix_kit_publishing/web/index.ex:667
-#: lib/phoenix_kit_publishing/web/index.ex:668
+#: lib/phoenix_kit_publishing/web/index.ex:675
 #, elixir-autogen, elixir-format
 msgid "Nothing published yet"
 msgstr "Ancora nulla di pubblicato"
@@ -4193,7 +4192,7 @@ msgstr "Mostrata da"
 msgid "Version label"
 msgstr "Etichetta della versione"
 
-#: lib/phoenix_kit_publishing/web/index.ex:683
+#: lib/phoenix_kit_publishing/web/index.ex:690
 #, elixir-autogen, elixir-format
 msgid "View public site (nothing published yet)"
 msgstr "Vedi il sito pubblico (ancora nulla di pubblicato)"
@@ -4232,7 +4231,7 @@ msgid_plural "%{count} secret links"
 msgstr[0] "%{count} link segreto"
 msgstr[1] "%{count} link segreti"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:541
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:543
 #, elixir-autogen, elixir-format
 msgid "%{count} user"
 msgid_plural "%{count} users"
@@ -4254,7 +4253,7 @@ msgstr "Accesso"
 msgid "Access updated."
 msgstr "Accesso aggiornato."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:383
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:385
 #, elixir-autogen, elixir-format
 msgid "Any one rule is enough"
 msgstr "Basta una regola"
@@ -4271,17 +4270,17 @@ msgid_plural "Applied to %{count} posts."
 msgstr[0] "Applicato a %{count} post."
 msgstr[1] "Applicato a %{count} post."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:487
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:489
 #, elixir-autogen, elixir-format
 msgid "Apply to existing posts…"
 msgstr "Applica ai post esistenti…"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2593
+#: lib/phoenix_kit_publishing/web/html.ex:2617
 #, elixir-autogen, elixir-format
 msgid "Ask whoever shared it with you to give your account access."
 msgstr "Chiedi a chi te l’ha condivisa di dare accesso al tuo account."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:490
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:492
 #, elixir-autogen, elixir-format
 msgid "Change %{count} post"
 msgid_plural "Change %{count} posts"
@@ -4303,32 +4302,32 @@ msgstr "Accesso predefinito per i nuovi post"
 msgid "Done"
 msgstr "Fatto"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:419
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:421
 #, elixir-autogen, elixir-format
 msgid "E-mail addresses of the accounts, one per line"
 msgstr "Indirizzi e-mail degli account, uno per riga"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:440
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:442
 #, elixir-autogen, elixir-format
 msgid "Ends on"
 msgstr "Termina il"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:451
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:453
 #, elixir-autogen, elixir-format
 msgid "No end date (remove the current one)"
 msgstr "Nessuna data di fine (rimuovi quella attuale)"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2542
+#: lib/phoenix_kit_publishing/web/html.ex:2566
 #, elixir-autogen, elixir-format
 msgid "Enter the password you were given to open it."
 msgstr "Inserisci la password che ti è stata data per aprirla."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:384
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:386
 #, elixir-autogen, elixir-format
 msgid "Every kind of rule must pass"
 msgstr "Ogni tipo di regola deve essere soddisfatto"
 
-#: lib/phoenix_kit_publishing/web/html.ex:2566
+#: lib/phoenix_kit_publishing/web/html.ex:2590
 #, elixir-autogen, elixir-format
 msgid "Have an account? Sign in instead"
 msgstr "Hai un account? Accedi"
@@ -4338,22 +4337,22 @@ msgstr "Hai un account? Accedi"
 msgid "Hidden — every rule has expired or was revoked"
 msgstr "Nascosto: ogni regola è scaduta o è stata revocata"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:483
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:485
 #, elixir-autogen, elixir-format
 msgid "Keep posts that have rules of their own"
 msgstr "Mantieni i post che hanno regole proprie"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:469
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:471
 #, elixir-autogen, elixir-format
 msgid "List protected posts to the readers who may open them"
 msgstr "Elenca i post protetti ai lettori che possono aprirli"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:503
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:505
 #, elixir-autogen, elixir-format
 msgid "Make public"
 msgstr "Rendi pubblico"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:427
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:429
 #, elixir-autogen, elixir-format
 msgid "New password"
 msgstr "Nuova password"
@@ -4363,12 +4362,12 @@ msgstr "Nuova password"
 msgid "Not available"
 msgstr "Non disponibile"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:435
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:437
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Nota (facoltativa)"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1614
+#: lib/phoenix_kit_publishing/web/listing.ex:1618
 #, elixir-autogen, elixir-format
 msgid "Only some readers can open this post"
 msgstr "Solo alcuni lettori possono aprire questo post"
@@ -4378,9 +4377,9 @@ msgstr "Solo alcuni lettori possono aprire questo post"
 msgid "Only: %{who}"
 msgstr "Solo: %{who}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:518
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:544
-#: lib/phoenix_kit_publishing/web/html.ex:2552
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:520
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:546
+#: lib/phoenix_kit_publishing/web/html.ex:2576
 #, elixir-autogen, elixir-format
 msgid "Password"
 msgstr "Password"
@@ -4390,7 +4389,7 @@ msgstr "Password"
 msgid "Preview as anonymous"
 msgstr "Anteprima come anonimo"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1617
+#: lib/phoenix_kit_publishing/web/listing.ex:1621
 #, elixir-autogen, elixir-format
 msgid "Protected"
 msgstr "Protetto"
@@ -4405,33 +4404,33 @@ msgstr "Pagina protetta"
 msgid "Public — anyone can open this post"
 msgstr "Pubblico: chiunque può aprire questo post"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:500
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:502
 #, elixir-autogen, elixir-format
 msgid "Remove every rule and secret link? Anyone will be able to open this post."
 msgstr "Rimuovere tutte le regole e i link segreti? Chiunque potrà aprire questo post."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:360
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:362
 #, elixir-autogen, elixir-format
 msgid "Revoke"
 msgstr "Revoca"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:516
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:518
 #, elixir-autogen, elixir-format
 msgid "Roles"
 msgstr "Ruoli"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:536
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:538
 #, elixir-autogen, elixir-format
 msgid "Roles: %{roles}"
 msgstr "Ruoli: %{roles}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:534
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:536
 #, elixir-autogen, elixir-format
 msgid "a deleted role"
 msgstr "un ruolo eliminato"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:525
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:545
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:527
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:547
 #, elixir-autogen, elixir-format
 msgid "Secret link"
 msgstr "Link segreto"
@@ -4441,8 +4440,8 @@ msgstr "Link segreto"
 msgid "Secret link created. Copy it now — it is not shown again."
 msgstr "Link segreto creato. Copialo ora: non verrà mostrato di nuovo."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:515
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:528
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:517
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:530
 #, elixir-autogen, elixir-format
 msgid "Signed-in readers"
 msgstr "Lettori che hanno effettuato l’accesso"
@@ -4462,7 +4461,7 @@ msgstr "Questa password non funziona."
 msgid "The password needs at least 4 characters."
 msgstr "La password deve avere almeno 4 caratteri."
 
-#: lib/phoenix_kit_publishing/web/html.ex:2539
+#: lib/phoenix_kit_publishing/web/html.ex:2563
 #, elixir-autogen, elixir-format
 msgid "This page is protected"
 msgstr "Questa pagina è protetta"
@@ -4472,12 +4471,12 @@ msgstr "Questa pagina è protetta"
 msgid "Too many attempts. Please wait a minute and try again."
 msgstr "Troppi tentativi. Attendi un minuto e riprova."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:517
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:519
 #, elixir-autogen, elixir-format
 msgid "Users"
 msgstr "Utenti"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:435
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:437
 #, elixir-autogen, elixir-format
 msgid "Who is it for? (e.g. ACME Ltd)"
 msgstr "Per chi è? (ad es. ACME S.r.l.)"
@@ -4487,7 +4486,7 @@ msgstr "Per chi è? (ad es. ACME S.r.l.)"
 msgid "You can't change access."
 msgstr "Non puoi modificare l’accesso."
 
-#: lib/phoenix_kit_publishing/web/html.ex:2591
+#: lib/phoenix_kit_publishing/web/html.ex:2615
 #, elixir-autogen, elixir-format
 msgid "You don't have access to this page"
 msgstr "Non hai accesso a questa pagina"
@@ -4512,7 +4511,7 @@ msgstr "o"
 msgid "readers with the role %{roles}"
 msgstr "i lettori con il ruolo %{roles}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:349
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:351
 #, elixir-autogen, elixir-format
 msgid "revoked"
 msgstr "revocato"
@@ -4522,7 +4521,7 @@ msgstr "revocato"
 msgid "signed-in readers"
 msgstr "i lettori che hanno effettuato l’accesso"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:347
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:349
 #, elixir-autogen, elixir-format
 msgid "until %{date}"
 msgstr "fino al %{date}"
@@ -4685,12 +4684,12 @@ msgstr "in modifica ora"
 msgid "someone"
 msgstr "qualcuno"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1652
+#: lib/phoenix_kit_publishing/web/listing.ex:1656
 #, elixir-autogen, elixir-format
 msgid "Last edited by %{name}"
 msgstr "Ultima modifica di %{name}"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1645
+#: lib/phoenix_kit_publishing/web/listing.ex:1649
 #, elixir-autogen, elixir-format
 msgid "Updated"
 msgstr "Aggiornato"
@@ -4854,17 +4853,17 @@ msgstr "Non è stato possibile conservare un'ultima modifica al testo che hai la
 msgid "The kept text was not put back: the text it would replace could not be kept as a copy first. Try again."
 msgstr "Il testo conservato non è stato ripristinato: il testo che sostituirebbe non è stato prima conservato come copia. Riprova."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1846
+#: lib/phoenix_kit_publishing/web/listing.ex:1850
 #, elixir-autogen, elixir-format
 msgid "Archive"
 msgstr "Archivia"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1838
+#: lib/phoenix_kit_publishing/web/listing.ex:1842
 #, elixir-autogen, elixir-format
 msgid "Move to drafts"
 msgstr "Sposta nelle bozze"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1789
+#: lib/phoenix_kit_publishing/web/listing.ex:1793
 #, elixir-autogen, elixir-format
 msgid "Overview"
 msgstr "Panoramica"
@@ -4874,22 +4873,22 @@ msgstr "Panoramica"
 msgid "Post"
 msgstr "Articolo"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1767
+#: lib/phoenix_kit_publishing/web/listing.ex:1771
 #, elixir-autogen, elixir-format
 msgid "Post actions"
 msgstr "Azioni articolo"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1829
+#: lib/phoenix_kit_publishing/web/listing.ex:1833
 #, elixir-autogen, elixir-format
 msgid "Publish"
 msgstr "Pubblica"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1838
+#: lib/phoenix_kit_publishing/web/listing.ex:1842
 #, elixir-autogen, elixir-format
 msgid "Unpublish"
 msgstr "Annulla pubblicazione"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1803
+#: lib/phoenix_kit_publishing/web/listing.ex:1807
 #, elixir-autogen, elixir-format
 msgid "View on site"
 msgstr "Vedi sul sito"
@@ -4905,8 +4904,8 @@ msgstr "Solo protetti"
 msgid "Show only protected posts: posts with access rules (signed-in readers, roles, chosen users, a password or secret links)"
 msgstr "Mostra solo i post protetti: post con regole di accesso (lettori registrati, ruoli, utenti scelti, una password o link segreti)"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1752
-#: lib/phoenix_kit_publishing/web/listing.ex:1818
+#: lib/phoenix_kit_publishing/web/listing.ex:1756
+#: lib/phoenix_kit_publishing/web/listing.ex:1822
 #, elixir-autogen, elixir-format
 msgid "Change status"
 msgstr "Cambia stato"
@@ -4969,7 +4968,7 @@ msgid "Automatic"
 msgstr "Automatica"
 
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:374
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1174
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1179
 #, elixir-autogen, elixir-format
 msgid "Button text"
 msgstr "Testo del pulsante"
@@ -4986,7 +4985,7 @@ msgstr "Didascalia"
 msgid "Choose a file or paste a link."
 msgstr "Scegli un file o incolla un link."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1026
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1031
 #, elixir-autogen, elixir-format
 msgid "Choose from media library"
 msgstr "Scegli dalla libreria media"
@@ -5283,7 +5282,7 @@ msgstr "Giri"
 msgid "Update"
 msgstr "Aggiorna"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1194
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1199
 #, elixir-autogen, elixir-format
 msgid "Uploaded video file"
 msgstr "File video caricato"
@@ -5293,7 +5292,7 @@ msgstr "File video caricato"
 msgid "Use an https:// link or a path starting with /."
 msgstr "Usa un link https:// o un percorso che inizia con /."
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1197
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1202
 #, elixir-autogen, elixir-format
 msgid "Video file"
 msgstr "File video"
@@ -5308,7 +5307,7 @@ msgstr "Link del video"
 msgid "Vimeo video"
 msgstr "Video Vimeo"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1196
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1201
 #, elixir-autogen, elixir-format
 msgid "Vimeo video %{id}"
 msgstr "Video Vimeo %{id}"
@@ -5339,7 +5338,7 @@ msgstr "Il più largo (+100%)"
 msgid "Width"
 msgstr "Larghezza"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1195
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1200
 #, elixir-autogen, elixir-format
 msgid "YouTube video %{id}"
 msgstr "Video YouTube %{id}"
@@ -5445,7 +5444,7 @@ msgstr "Tenue"
 msgid "Text link"
 msgstr "Link testuale"
 
-#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1134
+#: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1139
 #, elixir-autogen, elixir-format
 msgid "An uploaded video is chosen, so this link will not be saved."
 msgstr "È scelto un video caricato, quindi questo link non verrà salvato."
@@ -5455,7 +5454,7 @@ msgstr "È scelto un video caricato, quindi questo link non verrà salvato."
 msgid "Couldn't change whether this post is featured."
 msgstr "Impossibile cambiare la messa in evidenza di questo articolo."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1813
+#: lib/phoenix_kit_publishing/web/listing.ex:1817
 #, elixir-autogen, elixir-format
 msgid "Feature"
 msgstr "Metti in evidenza"
@@ -5465,7 +5464,7 @@ msgstr "Metti in evidenza"
 msgid "Featured posts are not highlighted on this group's public listing: “Highlight featured posts” is off in the group's settings."
 msgstr "Gli articoli in evidenza non vengono messi in risalto nell’elenco pubblico di questo gruppo: «Metti in risalto gli articoli in evidenza» è disattivato nelle impostazioni del gruppo."
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1872
+#: lib/phoenix_kit_publishing/web/listing.ex:1876
 #: lib/phoenix_kit_publishing/web/post_show.ex:190
 #, elixir-autogen, elixir-format
 msgid "Featured: pinned to the top of the group's public listing and shown larger"
@@ -5482,7 +5481,7 @@ msgstr "Articolo messo in evidenza"
 msgid "Post no longer featured"
 msgstr "L’articolo non è più in evidenza"
 
-#: lib/phoenix_kit_publishing/web/listing.ex:1813
+#: lib/phoenix_kit_publishing/web/listing.ex:1817
 #, elixir-autogen, elixir-format
 msgid "Unfeature"
 msgstr "Togli dall’evidenza"
