@@ -449,6 +449,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
       refute render(view) =~ "Slug:"
     end
 
+    test "clamps a long name to three lines, breaks a long word, and keeps the full name as the hover title",
+         %{conn: conn} do
+      long = String.duplicate("Supercalifragilisticexpialidocious", 4)
+      group = card_group(long)
+      view = index(conn)
+
+      assert has_element?(
+               view,
+               card(group) <>
+                 " h3[data-group-name].line-clamp-3.wrap-anywhere[title='#{group["name"]}']",
+               group["name"]
+             )
+
+      assert group["name"] =~ long
+    end
+
     test "says when nothing is published yet", %{conn: conn} do
       group = card_group("Card Unpublished")
       view = index(conn)

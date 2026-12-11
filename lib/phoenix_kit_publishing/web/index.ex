@@ -546,7 +546,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                 >
                   <div class="card-body p-3 sm:p-6 space-y-1.5 sm:space-y-4 h-full flex flex-col">
                     <div class="min-w-0 space-y-0.5 sm:space-y-1">
-                      <h3 class="text-lg sm:text-xl font-semibold text-base-content break-words">
+                      <%!-- At most three lines: every card in a row is as tall as
+                            the tallest, so one long name would stretch its
+                            neighbours. wrap-anywhere breaks a single very long
+                            word too; the full name is the hover title. --%>
+                      <h3
+                        class="text-lg sm:text-xl font-semibold text-base-content wrap-anywhere line-clamp-3"
+                        title={insight.name}
+                        data-group-name
+                      >
                         <%= if @view_mode == "active" do %>
                           <.link
                             navigate={Routes.path("/admin/publishing/#{insight.slug}")}
