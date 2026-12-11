@@ -58,6 +58,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput do
 
   attr :class, :any, default: nil
   attr :hint, :boolean, default: true, doc: "the fallback's \"Displays as:\" line"
+
+  attr :empty_text, :string,
+    default: nil,
+    doc:
+      "what the empty field means (\"Now\"): core's field shows it with the site's " <>
+        "current time ticking beside it; the fallback says it under the input"
+
+  attr :default_time, :string, default: "09:00", doc: "the time a picked day takes"
   attr :rest, :global, include: ~w(required readonly disabled form)
 
   def site_datetime_input(assigns) do
@@ -68,29 +76,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput do
 
     ~H"""
     <%= if @core? do %>
+      <%!-- Core merges its own defaults for every attribute not given. --%>
       {core_datetime_input(%{
         __changed__: nil,
         id: @id,
         name: @name,
         label: @label,
         value: @stamp,
-        errors: [],
         class: @class,
-        wrapper_class: nil,
         size: "sm",
         bare: true,
-        min: nil,
-        max: nil,
-        default_time: "09:00",
-        zone: nil,
+        default_time: @default_time,
         notice: true,
         zone_label: false,
-        suggestions: true,
-        format: nil,
-        time_format: nil,
-        locale: nil,
-        today: nil,
-        html: %{},
+        empty_text: @empty_text,
+        live_clock: @empty_text != nil,
         rest: @rest
       })}
     <% else %>
@@ -105,6 +105,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput do
       />
       <p :if={@hint && preview(@stamp)} class="mt-1 text-xs text-base-content/60">
         {gettext("Displays as:")} {preview(@stamp)}
+      </p>
+      <p
+        :if={@empty_text && @stamp in [nil, ""]}
+        class="mt-1 text-xs text-base-content/60"
+        data-empty-text
+      >
+        {gettext("Empty: %{meaning}", meaning: @empty_text)}
       </p>
     <% end %>
     """
