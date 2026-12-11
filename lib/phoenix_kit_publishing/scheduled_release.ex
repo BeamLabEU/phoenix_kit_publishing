@@ -228,10 +228,9 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
     with %{} = version <- DBStorage.get_version(post_uuid, version_number),
          ^stamp <- scheduled_at(version),
          %DateTime{} = at <- instant(stamp) do
-      case DateTime.diff(at, now) do
-        seconds when seconds > 0 -> {:wait, seconds}
-        _ -> :due
-      end
+      if DateTime.compare(at, now) == :gt,
+        do: {:wait, max(DateTime.diff(at, now), 1)},
+        else: :due
     else
       _ -> :gone
     end

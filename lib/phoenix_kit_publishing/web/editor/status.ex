@@ -771,9 +771,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   defp run(socket, %{action: action} = dialog) when action in @form_actions do
     dialog = put_intent(dialog)
 
-    if dialog.intent == :schedule,
-      do: schedule(socket, dialog),
-      else: publish_now(socket, dialog)
+    case dialog.intent do
+      :schedule -> schedule(socket, dialog)
+      :invalid -> {:noreply, error(socket, :invalid_published_at)}
+      _ -> publish_now(socket, dialog)
+    end
   end
 
   defp run(socket, %{action: :to_draft} = dialog),

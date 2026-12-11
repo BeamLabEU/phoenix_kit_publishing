@@ -313,9 +313,10 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
 
         :ok
 
-      # A release whose version moved on in between: nothing failed.
-      {:error, :not_scheduled} ->
-        {:error, :not_scheduled}
+      # A release whose version moved on in between (rescheduled, published,
+      # archived): nothing failed; `ScheduledRelease` says what it did.
+      {:error, reason} when reason in [:not_scheduled, :not_a_draft] ->
+        {:error, reason}
 
       {:error, reason} ->
         ActivityLog.log_failed_mutation(
