@@ -509,7 +509,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       view = open(slug, post)
       render_click(view, "open_settings", %{})
 
-      if function_exported?(PhoenixKit.Users.Auth, :merge_user_custom_fields, 3) do
+      if Code.ensure_loaded?(PhoenixKit.Users.Auth) and
+           function_exported?(PhoenixKit.Users.Auth, :merge_user_custom_fields, 3) do
         %{rows: [[fields]]} =
           TestRepo.query!("SELECT custom_fields FROM phoenix_kit_users WHERE uuid = $1::uuid", [
             Ecto.UUID.dump!(@ann)

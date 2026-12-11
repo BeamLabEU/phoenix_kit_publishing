@@ -6208,6 +6208,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     auth = PhoenixKit.Users.Auth
 
     with %{uuid: uuid} = user when is_binary(uuid) <- current_user(socket),
+         # Loaded first: function_exported?/3 is false for a module the VM
+         # hasn't loaded yet, which skipped the save right after a restart.
+         true <- Code.ensure_loaded?(auth),
          true <- function_exported?(auth, :merge_user_custom_fields, 3) do
       # apply/3: newer than some cores this module runs against.
       # credo:disable-for-next-line Credo.Check.Refactor.Apply
