@@ -11,7 +11,7 @@ the `PhoenixKit.Module` behaviour, so a host app gets it by adding the dependenc
 — no config, no route wiring. Public pages are served by a plain Phoenix
 controller (dead views); the admin side is LiveView.
 
-- **Depends on:** `phoenix_kit` `>= 3.11.0 and < 4.0.0` (Hex — floor 3.11.0;
+- **Depends on:** `phoenix_kit` `>= 3.12.0 and < 4.0.0` (Hex — floor 3.12.0;
   the compound form keeps the ceiling open through core 3.x), `phoenix_kit_ai` `~> 0.27`
   (hard — it owns the `Translatable` adapter behaviour, the per-language Oban
   fan-out, the LLM call and `ai_multilang_tabs/1`; publishing contributes only
@@ -48,11 +48,16 @@ reading it as offset 0 — under an older core every timestamp post is stamped
 and syndicated on UTC while the editor shows the site clock (all 3.5). The
 module calls `PhoenixKitWeb.CSP` directly and implements the
 `file_access_guard/2` callback without a version check (both 3.10), and its
-settings tab carries the `metadata` core's Settings overview reads (3.11, which
-also allows Leaf 0.15). Don't lower it.
+settings tab carries the `metadata` core's Settings overview reads (3.11).
+3.12 is the first core that asks for Leaf `~> 0.15` itself, shows a plain
+`data-confirm` in its own dialog, and ships what the admin pages are written
+for: the two-step `confirm_button/1`, `datetime_input/1`,
+`Languages.display_name/2` and the unsent-work guard. The module's checks for
+those stay for now (see TODOs), but a core below 3.12 is no longer a supported
+combination. Don't lower it.
 
-The `leaf` requirement is `~> 0.15`, above core's own floor (core 3.11 asks
-for `~> 0.14`, which allows 0.15). 0.15 is the floor because the editor passes
+The `leaf` requirement is `~> 0.15`, the same as core 3.12's. 0.15 is the
+floor because the editor passes
 `html_mode` to `<.leaf_editor>`: from 0.15 the HTML tab is opt-in, and an
 older Leaf does not declare the attribute. Keep the HTML tab enabled only
 outside live editing. 0.15 also gave Leaf's video button a "By URL" entry
@@ -206,7 +211,7 @@ This repo's `precommit` alias also runs `deps.unlock --check-unused` and
 `precommit` that compiles and tests cleanly.
 
 The machine API (`lib/phoenix_kit_publishing/api/`) compiles only against a core
-that carries `PhoenixKit.API`, and the floor in `mix.exs` is core 3.11.0,
+that carries `PhoenixKit.API`, and the floor in `mix.exs` is core 3.12.0,
 so a host on an older core cannot resolve the package. Raise the floor, and the line
 under "Depends on", in the same change that starts using a newer core API. To run the
 suite against an unreleased core, point `PHOENIX_KIT_PATH` at a checkout, as above.
@@ -562,7 +567,7 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `Date.utc_today/0` or `Calendar.strftime` with a fixed pattern for a date
   a person reads. Date-and-time inputs go through
   `Web.Components.SiteDatetimeInput` (core's `<.datetime_input>`, with its
-  browser-zone notice, when the loaded core has it; feature-detected, off
+  browser-zone notice; core 3.12, the floor, and still feature-detected; off
   with `config :phoenix_kit_publishing, :core_datetime_input, false`), a
   date alone through core's `<.date_input>`.
 - **Admin LiveView assigns available on every admin page:**
@@ -570,12 +575,12 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
 - **Confirmations follow core's rule** (core guide, "Buttons and
   confirmations"): a reversible destructive action in a dense row is core's
   two-step `confirm_button/1`, an irreversible one a `data-confirm` dialog
-  (core's `phoenix_kit.js` shows it in-app). The two-step button is newer than
-  the core floor, so the Publishing index's group cards feature-detect it
-  (`Web.Index.two_step_button?/0`, forced off with
+  (core's `phoenix_kit.js` shows it in-app). Both arrived in core 3.12, the
+  floor. The Publishing index's group cards still feature-detect the two-step
+  button (`Web.Index.two_step_button?/0`, forced off with
   `config :phoenix_kit_publishing, :core_confirm_button, false`) and call it
-  without naming it at compile time; an older core gets the `data-confirm`
-  button. Never put `data-confirm` on a two-step button.
+  without naming it at compile time; with the switch off they get the
+  `data-confirm` button. Never put `data-confirm` on a two-step button.
 
 ### Language rules
 
@@ -600,13 +605,15 @@ Five rules; the routing mechanism is in
   never the base — a base comparison also claims the primary's siblings, and
   `/en-GB/…` would 301 onto the prefixless URL that serves `en-US`.
 - **A language's name is shown through `LanguageHelpers.display_name/2`.**
-  It wraps core's `Languages.display_name/2` (feature-detected,
-  `core_display_name?/0`): no region while a language is the only enabled
-  variant of its language ("English", not "English (United States)"), the
-  region beside a sibling or with core's `languages_always_show_region`
-  setting on. A list passes its own codes as `alongside:`, so a translation in
-  a disabled sibling keeps both regions. A core without the function keeps the
-  full name. Codes, URLs, `hreflang` and stored values never go through it.
+  It wraps core's `Languages.display_name/2` (core 3.12, the floor; still
+  feature-detected, `core_display_name?/0`): no region while a language is
+  the only enabled variant of its language ("English", not "English (United
+  States)"), the region beside a sibling or with core's
+  `languages_always_show_region` setting on. A list passes its own codes as
+  `alongside:`, so a translation in a disabled sibling keeps both regions.
+  With the check off (`config :phoenix_kit_publishing,
+  :core_language_display_name, false`) every language keeps its full name.
+  Codes, URLs, `hreflang` and stored values never go through it.
 - **Normalize on read, not before it.** `Posts.read_post/4` and the slug finders
   retry through the legacy base language on `:not_found` and repair the row in
   place via `StaleFixer`. Don't pre-check for staleness on the hot path; the
@@ -1495,11 +1502,20 @@ newest-created release as Latest and demotes the current one.
   `enabled_language_codes/0`) answer the same question with different tie-breaks;
   a `Languages.resolve_in/3` with a `:tie_break` opt would close it. Trigger: the
   next refactor touching either layer.
-- **Drop the editor's and the post list's language-line fallback** once the
-  core floor has `language_switcher`'s `:item_extra` slot
-  (`PostEditors.language_slot?/0`): on an older core the editor draws the
-  faces of whoever edits another language as a chip after the switcher
-  (`#language-people-<code>` with the code), the list beside the title.
+- **Drop the checks for core features the floor now carries**, with the
+  fallback markup and tests each one keeps alive. In core since 3.11:
+  `language_switcher`'s `:item_extra` slot (`PostEditors.language_slot?/0`;
+  its fallback draws the faces of whoever edits another language as a chip
+  after the switcher, `#language-people-<code>`, and beside the title in the
+  post list), `user_avatar_group/1` (`EditorFaces.core_group?/0`), the row
+  menu's submenu and choice (`Listing.status_menus?/0`),
+  `Config.project_title/0` (`SiteSettings`), `merge_user_custom_fields/3`
+  (the editor's settings drawer) and the CTA's `styles/0`. In core since
+  3.12: `confirm_button/1` (`Index.two_step_button?/0`), `datetime_input/1`
+  (`SiteDatetimeInput.core?/0`) and `Languages.display_name/2`
+  (`LanguageHelpers.core_display_name?/0`); each of these three also has a
+  config switch, and whether a host keeps that switch is decided with the
+  removal.
 - **Centralize the `"published"` status string** (~75 sites across
   `db_storage.ex`, `stale_fixer.ex`, `versions.ex`, controllers and LVs) into
   `Constants.status_published/0`. Use `ast-grep`; missing one of 75 by hand is

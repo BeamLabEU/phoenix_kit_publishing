@@ -95,16 +95,19 @@ defmodule PhoenixKitPublishing.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour, Settings API, and core infrastructure.
-      # Floor 3.11.0: besides everything 3.5.0 brought (the machine API
+      # Floor 3.12.0: besides everything 3.5.0 brought (the machine API
       # `PhoenixKit.API`, `Storage.ResourceFolders`, `TreePicker`,
       # `PhoenixKitWeb.Actor`, `Activity.log/3`, the `file_references/0` and
       # `expected_schema/0` callbacks) this module calls `PhoenixKitWeb.CSP`
       # directly and implements the `file_access_guard/2` callback (both 3.10)
       # unconditionally, and describes its settings page for the Settings
-      # overview (3.11). Core 3.11 allows Leaf 0.15. The compound requirement's
-      # ceiling stays open through every core 3.x (see
-      # test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.11.0 and < 4.0.0"),
+      # overview (3.11). 3.12 is the first core that asks for Leaf `~> 0.15`
+      # itself, shows a plain `data-confirm` in its own dialog, and ships the
+      # two-step `confirm_button/1`, `datetime_input/1`,
+      # `Languages.display_name/2` and the unsent-work guard the admin pages
+      # are written for. The compound requirement's ceiling stays open through
+      # every core 3.x (see test/core_pin_conformance_test.exs).
+      pk_dep(:phoenix_kit, ">= 3.12.0 and < 4.0.0"),
       # PhoenixKitAI owns the generic AI-translation pipeline that this module's
       # `AITranslatable` adapter plugs into. 0.17 ships ai_multilang_tabs/1,
       # which the group editor imports directly.
@@ -116,7 +119,7 @@ defmodule PhoenixKitPublishing.MixProject do
 
       # The post editor. 0.15 is the floor: the editor passes `html_mode`
       # (from 0.15 the HTML tab is opt-in, and an older Leaf does not declare
-      # the attribute). Core 3.11 asks for `~> 0.14`, which allows it. The
+      # the attribute). Core 3.12 asks for the same `~> 0.15`. The
       # ceiling stays open through later 0.x minors, as core's does (a
       # three-segment `~>` held a release behind in hosts resolving a newer
       # Leaf alongside core). What earlier versions brought is in AGENTS.md.

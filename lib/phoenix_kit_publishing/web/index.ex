@@ -427,11 +427,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
   @confirm_button PhoenixKitWeb.Components.Core.ConfirmButton
 
   @doc """
-  Whether the loaded core has the two-step `confirm_button/1`
-  (`PhoenixKitWeb.Components.Core.ConfirmButton`, newer than core 3.11.0). Without
-  it a card's trash button asks in a `data-confirm` dialog instead.
-  `config :phoenix_kit_publishing, :core_confirm_button, false` forces the
-  fallback (tests).
+  Whether a card's trash button is core's two-step `confirm_button/1`
+  (`PhoenixKitWeb.Components.Core.ConfirmButton`, core 3.12, this module's
+  floor). `config :phoenix_kit_publishing, :core_confirm_button, false`
+  turns it off (tests): the button then asks in a `data-confirm` dialog.
   """
   @spec two_step_button?() :: boolean()
   def two_step_button? do

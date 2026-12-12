@@ -18,7 +18,7 @@ Or for local development:
 
 Then run `mix deps.get` and `mix phoenix_kit.install`. The module is auto-discovered by PhoenixKit at startup — no additional config needed. The installer also adds the necessary Tailwind CSS `@source` directive so all styles render correctly.
 
-Publishing needs `phoenix_kit` 3.11.0 or later (`>= 3.11.0 and < 4.0.0`) and
+Publishing needs `phoenix_kit` 3.12.0 or later (`>= 3.12.0 and < 4.0.0`) and
 Leaf `~> 0.15` (0.15.0 through later 0.x releases). Update any vendored
 `leaf.js` or CDN version alongside the dependency. The editor relies on
 the matching hook for collaborative editing, component previews and saving
@@ -756,7 +756,7 @@ REST, `/mcp/admin` over MCP): an AI agent, a script or an integration can read
 and edit groups, posts, versions, translations and categories the way an admin
 does in the editor. Core owns keys, scopes, rate limits, validation and the
 confirmation flow; this module declares the tools and the data rules. It needs
-`phoenix_kit` 3.11.0 or later, the floor the module as a whole requires. The tools appear only while
+`phoenix_kit` 3.12.0 or later, the floor the module as a whole requires. The tools appear only while
 Publishing is enabled.
 
 **Enable it.** Switch on `api_admin_enabled` and create a key in

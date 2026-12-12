@@ -5,32 +5,35 @@ defmodule PhoenixKitPublishing.CorePinConformanceTest do
   Guards the `:phoenix_kit` requirement against being re-narrowed to a single
   core MINOR, and against a local path override reaching a commit.
 
-  The trap is the three-segment form: `~> 3.11.x` expands to
-  `>= 3.11.x and < 3.12.0`, so no 3.12 or later core satisfies it. The breakage
+  The trap is the three-segment form: `~> 3.12.x` expands to
+  `>= 3.12.x and < 3.13.0`, so no 3.13 or later core satisfies it. The breakage
   lands on CONSUMERS, never here — a host depending on both this module and a
   newer core minor gets an unsolvable dependency set and `mix deps.get` fails
   outright, with no degraded mode. Nothing else in this repo's own test run
   would notice, which is why the check is a test rather than a convention.
 
-  The requirement is `>= 3.11.0 and < 4.0.0`. The floor carries every core API
+  The requirement is `>= 3.12.0 and < 4.0.0`. The floor carries every core API
   this module is compiled against or relies on the behaviour of: the machine
   API (`PhoenixKit.API`), the group media folders' `Storage.ResourceFolders`
   and `ResourceSource`, `TreePicker`, `PhoenixKitWeb.Actor`, `Activity.log/3`,
   `mount_multilang(open_on:)`, the IANA-aware `Utils.Date`,
   `Utils.Slug.put_slug/3`, the `file_references/0` and `expected_schema/0`
   callbacks (3.5), `PhoenixKitWeb.CSP` and the `file_access_guard/2` callback
-  (3.10) and the settings tab `metadata` of the Settings overview (3.11). Raise it alongside `mix.exs` whenever a
-  newly-adopted core API — or a newly-relied-on core BEHAVIOUR — sets a higher
-  one, keeping the compound form: patch-precise at the bottom, open through
-  every later 3.x minor at the top.
+  (3.10), the settings tab `metadata` of the Settings overview (3.11), and
+  core 3.12's own Leaf `~> 0.15`, its in-app `data-confirm` dialog,
+  `confirm_button/1`, `datetime_input/1` and `Languages.display_name/2`.
+  Raise it alongside `mix.exs` whenever a newly-adopted core API — or a
+  newly-relied-on core BEHAVIOUR — sets a higher one, keeping the compound
+  form: patch-precise at the bottom, open through every later 3.x minor at
+  the top.
   """
 
   # Everything from the floor up to the next major must stay admitted — the
   # open-ceiling invariant this test exists for. Move both lists together.
-  @must_admit ["3.11.0", "3.11.1", "3.12.0", "3.99.9"]
-  @must_reject ["2.99.4", "3.0.0", "3.5.0", "3.9.9", "3.10.0", "3.10.9", "4.0.0"]
+  @must_admit ["3.12.0", "3.12.1", "3.13.0", "3.99.9"]
+  @must_reject ["2.99.4", "3.0.0", "3.5.0", "3.10.9", "3.11.0", "3.11.9", "4.0.0"]
 
-  test "the :phoenix_kit requirement admits every core >= 3.11.0 minor and nothing else" do
+  test "the :phoenix_kit requirement admits every core >= 3.12.0 minor and nothing else" do
     requirement = core_requirement()
 
     assert match?({:ok, _parsed}, Version.parse_requirement(requirement)),
@@ -41,7 +44,7 @@ defmodule PhoenixKitPublishing.CorePinConformanceTest do
              "`:phoenix_kit` requirement #{inspect(requirement)} rejects core #{version}. " <>
                "A pin that excludes a core minor at or above the floor breaks `mix deps.get` " <>
                "for every host running this module alongside that core. Keep the floor " <>
-               "patch-precise and the ceiling open (`>= 3.11.0 and < 4.0.0`)."
+               "patch-precise and the ceiling open (`>= 3.12.0 and < 4.0.0`)."
     end
 
     for version <- @must_reject do

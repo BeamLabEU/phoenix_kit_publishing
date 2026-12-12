@@ -6,14 +6,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput do
   release are.
 
   Core's `<.datetime_input>` (`PhoenixKitWeb.Components.Core.DatetimeInput`)
-  is used when the loaded core has it: typed and shown in the site's date and
-  time formats, with a notice under the field when the browser's time zone is
-  not the site's ("Site time (Europe/Tallinn). Your time: …"). It is newer
-  than this module's core floor, so it is feature-detected (`core?/0`, forced
-  off with `config :phoenix_kit_publishing, :core_datetime_input, false`) and
-  called without naming it at compile time. An older core gets the browser's
-  `datetime-local` input under the same label, with a "Displays as:" line in
-  the site's formats.
+  is used: typed and shown in the site's date and time formats, with a notice
+  under the field when the browser's time zone is not the site's ("Site time
+  (Europe/Tallinn). Your time: …"). It arrived in core 3.12, this module's
+  floor, and is still feature-detected (`core?/0`, forced off with
+  `config :phoenix_kit_publishing, :core_datetime_input, false`) and called
+  without naming it at compile time. With the switch off the field is the
+  browser's `datetime-local` input under the same label, with a "Displays
+  as:" line in the site's formats.
 
   Both submit the same value under `name`: `"YYYY-MM-DDTHH:MM"` on the site's
   clock, `""` for none, which `Constants.parse_wall_stamp/2` reads back. The
@@ -33,9 +33,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput do
   @core PhoenixKitWeb.Components.Core.DatetimeInput
 
   @doc """
-  Whether the loaded core has `datetime_input/1`, and the host has not
-  turned it off (`config :phoenix_kit_publishing, :core_datetime_input,
-  false`).
+  Whether core's `datetime_input/1` is used: the host has not turned it off
+  (`config :phoenix_kit_publishing, :core_datetime_input, false`). Every core
+  from the floor up has the component.
   """
   @spec core?() :: boolean()
   def core? do

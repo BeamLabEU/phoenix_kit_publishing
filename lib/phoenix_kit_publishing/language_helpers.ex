@@ -163,7 +163,8 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
   its own variant, so `en-GB` beside an enabled `en-US` keeps both regions),
   `:native` and `:always_show_region`.
 
-  A core without `display_name/2` gets the full name, as before.
+  With core's naming switched off (`core_display_name?/0`) every language
+  keeps its full name.
   """
   @spec display_name(String.t() | map() | nil, keyword()) :: String.t() | nil
   def display_name(lang_or_code, opts \\ [])
@@ -188,9 +189,10 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
   end
 
   @doc """
-  Whether the loaded core names languages itself
-  (`PhoenixKit.Modules.Languages.display_name/2`). An older core does not, and
-  `display_name/2` then keeps every language's full name.
+  Whether core names the languages
+  (`PhoenixKit.Modules.Languages.display_name/2`, core 3.12, this module's
+  floor). `config :phoenix_kit_publishing, :core_language_display_name, false`
+  turns it off, and `display_name/2` then keeps every language's full name.
   """
   @spec core_display_name?() :: boolean()
   def core_display_name? do
