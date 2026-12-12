@@ -163,15 +163,16 @@ defmodule PhoenixKit.Modules.Publishing.API.MappingTest do
         # write goes through `Collab.write_body/5`, which answers what the
         # write itself answers.
         # `ScheduledRelease` (the editor's schedule): no API tool calls it;
-        # the API's `schedule_post` still moves the post date. Its release
-        # check (`publish_version/4`'s `:release_of`, `not_scheduled`,
+        # the API's `schedule_post` still moves the post date. Only the
+        # editor's schedule rejects an older draft with `:version_moved`.
+        # The release check (`publish_version/4`'s `:release_of`, `not_scheduled`,
         # `not_a_draft`, `superseded`) is an option no API tool passes.
         @error_atoms ++
           ~w(group_not_active wrong_group no_translated_name not_configured other_library miss comments_unavailable)a ++
           ~w(password login forbidden invalid_kind empty_rule password_too_short rate_limited)a ++
           ~w(password_too_long no_defaults)a ++
           ~w(conflict unavailable busy stash_failed store late)a ++
-          ~w(already_live schedule_in_past not_scheduled not_a_draft superseded)a
+          ~w(already_live schedule_in_past version_moved not_scheduled not_a_draft superseded)a
       )
 
     atoms =

@@ -63,15 +63,15 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
 
   @worker PhoenixKit.Modules.Publishing.ScheduledRelease.Worker
   # Reasons a release can never succeed: retrying them on every read is noise.
-  @spent [:title_required, :post_trashed, :not_a_draft, :superseded]
+  @spent [:title_required, :post_trashed, :no_active_version, :not_a_draft, :superseded]
   @stamp ~r/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\z/
 
   @doc """
   Sets `version` of the post to replace the live version at `stamp`
   (`"YYYY-MM-DDTHH:MM"` on the site's clock) and queues the release job.
   Refuses a stamp that is not ahead of now (`:schedule_in_past`) or not of
-  that shape (`:invalid_published_at`), and a version that is live
-  (`:already_live`).
+  that shape (`:invalid_published_at`). Only a newer draft of a post
+  with a live version can be scheduled this way.
   """
   @spec schedule(String.t(), String.t(), pos_integer(), String.t(), keyword()) ::
           :ok | {:error, atom()}
@@ -80,7 +80,11 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
          :ok <- ahead(stamp) do
       repo = PhoenixKit.RepoHelper.repo()
 
-      result = repo.transaction(fn -> mark(repo, post_uuid, version_number, stamp, opts) end)
+      result =
+        repo.transaction(fn ->
+          post = lock_post!(repo, group_slug, post_uuid)
+          mark(repo, post, version_number, stamp, opts)
+        end)
 
       case result do
         {:ok, :ok} ->
@@ -94,12 +98,30 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
     end
   end
 
-  # Under the post lock: refuses the live version, writes the marker.
-  defp mark(repo, post_uuid, version_number, stamp, opts) do
+  defp lock_post!(repo, group_slug, post_uuid) do
     post = DBStorage.lock_post_row!(repo, post_uuid) || repo.rollback(:not_found)
-    version = DBStorage.get_version(post_uuid, version_number) || repo.rollback(:not_found)
 
-    if post.active_version_uuid == version.uuid, do: repo.rollback(:already_live)
+    unless match?(%{slug: ^group_slug}, DBStorage.get_group(post.group_uuid)),
+      do: repo.rollback(:not_found)
+
+    post
+  end
+
+  # A take-down or publish can win the lock after the dialog checked
+  # the post. Never re-arm a release it just cancelled.
+  defp draft_to_schedule!(repo, post, version_number) do
+    if post.trashed_at, do: repo.rollback(:post_trashed)
+    live = DBStorage.get_active_version(post) || repo.rollback(:no_active_version)
+    version = DBStorage.get_version(post.uuid, version_number) || repo.rollback(:not_found)
+
+    if live.uuid == version.uuid, do: repo.rollback(:already_live)
+    if version.status != Constants.status_draft(), do: repo.rollback(:invalid_status)
+    if live.version_number > version.version_number, do: repo.rollback(:version_moved)
+    version
+  end
+
+  defp mark(repo, post, version_number, stamp, opts) do
+    version = draft_to_schedule!(repo, post, version_number)
 
     data =
       (version.data || %{})
@@ -121,7 +143,7 @@ defmodule PhoenixKit.Modules.Publishing.ScheduledRelease do
 
     result =
       repo.transaction(fn ->
-        DBStorage.lock_post_row!(repo, post_uuid) || repo.rollback(:not_found)
+        lock_post!(repo, group_slug, post_uuid)
         claim(DBStorage.get_version(post_uuid, version_number), nil)
       end)
 

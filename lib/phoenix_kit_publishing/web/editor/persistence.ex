@@ -30,10 +30,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
 
   @doc """
   Performs save operation with validation and routing.
+  With `:sync_timestamp`, apply the confirmed publication time to the post's
+  address even when the version already carries that minute.
   Returns {:noreply, socket}.
   """
-  @spec perform_save(Phoenix.LiveView.Socket.t()) :: {:noreply, Phoenix.LiveView.Socket.t()}
-  def perform_save(socket) do
+  @spec perform_save(Phoenix.LiveView.Socket.t(), keyword()) ::
+          {:noreply, Phoenix.LiveView.Socket.t()}
+  def perform_save(socket, opts \\ []) do
     is_autosaving = Map.get(socket.assigns, :is_autosaving, false)
     title = (socket.assigns.form["title"] || "") |> String.trim()
     slug = (socket.assigns.form["slug"] || "") |> String.trim()
@@ -58,7 +61,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
       true ->
         socket
         |> Phoenix.Component.assign(:autosave_blocked, nil)
-        |> do_perform_save_with_params()
+        |> do_perform_save_with_params(opts)
     end
   end
 
@@ -78,8 +81,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
                    audio_uuid allow_version_access sitemap_exclude version_label url_slug
                    title og_title og_description og_image_uuid custom_fields)
 
-  defp do_perform_save_with_params(socket) do
+  defp do_perform_save_with_params(socket, opts) do
     fields = fields_to_save(socket)
+    fields = if opts[:sync_timestamp], do: ["published_at" | fields], else: fields
 
     params =
       socket.assigns.form

@@ -979,8 +979,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
       true ->
         case Status.precheck(socket) do
-          {:ok, socket} -> after_flush(socket, &status_after_flush/1)
-          {:error, socket} -> {:noreply, socket}
+          {:ok, socket} ->
+            ref = socket.assigns.status_dialog.confirmation_ref
+            after_flush(socket, &status_after_flush(&1, ref))
+
+          {:error, socket} ->
+            {:noreply, socket}
         end
     end
   end
@@ -6190,14 +6194,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     """
   end
 
-  defp status_after_flush(socket) do
+  defp status_after_flush(%{assigns: %{status_dialog: %{confirmation_ref: ref}}} = socket, ref) do
     if locked_with_pending_changes?(socket) do
       {:noreply, refuse_locked_save(socket)}
     else
-      _ = Collaborative.flush_body(socket)
       Status.apply_action(socket)
     end
   end
+
+  # Cancelled, edited or replaced while waiting for Leaf.
+  defp status_after_flush(socket, _ref), do: {:noreply, socket}
 
   # The drawer opens and closes at the click, not a round trip later: a
   # temporary class shows the outcome until the server's answer, which sets

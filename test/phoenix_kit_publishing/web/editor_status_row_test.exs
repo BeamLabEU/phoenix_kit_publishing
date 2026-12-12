@@ -497,21 +497,45 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       assert DBStorage.get_version(post[:uuid], 1).status == "draft"
     end
 
-    test "a time that passes while the editor flushes is refused, not a crash" do
+    for action <- ~w(schedule publish) do
+      test "a time that passes during the flush in #{action} is refused" do
+        slug = group!("timestamp")
+        post = post!(slug)
+        view = open(slug, post)
+
+        render_click(view, "status_action", %{"action" => unquote(action)})
+        render_submit(view, "status_dialog_confirm", %{"at" => wall(60)})
+        assert {_ref, _} = assigns_of(view).pending_after_flush
+
+        # The check passed; the time runs out before Leaf answers the flush.
+        :sys.replace_state(view.pid, fn state ->
+          update_in(state.socket.assigns.status_dialog, &%{&1 | at: wall(-1)})
+        end)
+
+        {ref, _} = assigns_of(view).pending_after_flush
+
+        send(
+          view.pid,
+          {:leaf_flushed,
+           %{editor_id: "content-editor", ref: ref, markdown: "Body.", html: "", dirty: false}}
+        )
+
+        wait_until(fn -> assigns_of(view).pending_after_flush == nil end)
+        assert has_element?(view, "#status-dialog-error", "Pick a time later than now.")
+        assert DBStorage.get_version(post[:uuid], 1).status == "draft"
+      end
+    end
+
+    test "a flush reply cannot confirm a different dialog opened in the meantime" do
       slug = group!("timestamp")
       post = post!(slug)
       view = open(slug, post)
-
       render_click(view, "status_action", %{"action" => "schedule"})
       render_submit(view, "status_dialog_confirm", %{"at" => wall(60)})
-      assert {_ref, _} = assigns_of(view).pending_after_flush
-
-      # The check passed; the time runs out before Leaf answers the flush.
-      :sys.replace_state(view.pid, fn state ->
-        update_in(state.socket.assigns.status_dialog, &%{&1 | at: wall(-1)})
-      end)
-
       {ref, _} = assigns_of(view).pending_after_flush
+
+      render_click(view, "status_dialog_cancel")
+      render_click(view, "status_action", %{"action" => "publish"})
 
       send(
         view.pid,
@@ -520,8 +544,59 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       )
 
       wait_until(fn -> assigns_of(view).pending_after_flush == nil end)
-      assert has_element?(view, "#status-dialog-error", "Pick a time later than now.")
-      assert DBStorage.get_version(post[:uuid], 1).status == "draft"
+
+      assert active_number(post.uuid) == nil
+      assert has_element?(view, "#status-dialog-confirm", "Publish now")
+    end
+
+    test "a failed publish does not leave a publish request for the next save" do
+      slug = group!("timestamp")
+      post = post!(slug)
+      view = open(slug, post)
+      render_change(view, "update_meta", %{"title" => "", "_target" => ["title"]})
+      render_click(view, "status_action", %{"action" => "publish"})
+      confirm(view, %{"at" => "2025-01-01T10:00"})
+      assert active_number(post.uuid) == nil
+
+      render_change(view, "update_meta", %{"title" => "Still editing", "_target" => ["title"]})
+      render_click(view, "save", %{})
+      assert active_number(post.uuid) == nil
+      refute DBStorage.get_post_by_uuid(post.uuid).post_date == ~D[2025-01-01]
+      assert has_element?(view, "#editor-status-row[data-status=draft]")
+    end
+
+    test "a blocked save does not schedule the old stored draft" do
+      slug = group!("timestamp")
+      post = date_post!(slug, ~D[2026-03-03], ~T[10:00:00])
+      :ok = Versions.publish_version(slug, post.uuid, 1)
+      {:ok, _} = Versions.create_version_from(slug, post.uuid, 1)
+      view = open(slug, post, 2)
+      render_change(view, "update_meta", %{"title" => "", "_target" => ["title"]})
+      render_click(view, "status_action", %{"action" => "schedule"})
+      html = confirm(view, %{"at" => wall(180)})
+
+      refute flash_text(html) =~ "Scheduled for"
+      assert ScheduledRelease.scheduled_at(DBStorage.get_version(post.uuid, 2)) == nil
+      refute_enqueued(worker: ScheduledRelease.Worker)
+      assert assigns_of(view).has_pending_changes
+    end
+
+    test "Publish now after cancelling a first publication moves the post out of the future" do
+      slug = group!("timestamp")
+      post = date_post!(slug, Date.add(Date.utc_today(), 10), ~T[10:00:00])
+      :ok = Versions.publish_version(slug, post.uuid, 1)
+      view = open(slug, post)
+      render_click(view, "status_action", %{"action" => "cancel_schedule"})
+      confirm(view)
+      assert active_number(post.uuid) == nil
+
+      render_click(view, "status_action", %{"action" => "publish"})
+      confirm(view)
+
+      assert active_number(post.uuid) == 1
+      {:ok, read} = Posts.read_post_by_uuid(post.uuid)
+      refute Constants.scheduled_ahead?(read)
+      assert has_element?(view, "#editor-status-row[data-status=published]")
     end
 
     test "a slug post: a date gives Publish dated …, empty Publish now" do
@@ -716,6 +791,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
       # The line is above the title, not in the drawer.
       assert has_element?(view, "#editor-settings.hidden")
       assert has_element?(view, "[id^=settings-goto-][phx-mounted*='#editor-language-line']")
+    end
+
+    test "Publish on a new translation saves its text and publishes the version" do
+      slug = group!("slug")
+      post = post!(slug, %{slug: "first-translation"})
+
+      {:ok, view, _} =
+        build_conn()
+        |> put_test_scope(fake_scope(user_uuid: @ann, email: "ann-status@example.com"))
+        |> live("/admin/publishing/#{slug}/#{post.uuid}/edit?lang=fr-FR&v=1")
+
+      assert assigns_of(view).is_new_translation
+      render_change(view, "update_meta", %{"title" => "Bonjour", "_target" => ["title"]})
+      render_click(view, "status_action", %{"action" => "publish"})
+      confirm(view)
+
+      {:ok, stored} = Posts.read_post_by_uuid(post.uuid, "fr-FR", 1)
+      assert stored.metadata.title == "Bonjour"
+      assert active_number(post.uuid) == 1
+      assert has_element?(view, "#editor-status-row[data-status=published]")
     end
 
     test "nothing is said when every enabled language is translated" do

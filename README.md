@@ -7,7 +7,7 @@ A standalone PhoenixKit plugin module that provides a database-backed content ma
 Add to your parent app's `mix.exs`:
 
 ```elixir
-{:phoenix_kit_publishing, "~> 0.16"}
+{:phoenix_kit_publishing, "~> 0.23"}
 ```
 
 Or for local development:
@@ -19,10 +19,17 @@ Or for local development:
 Then run `mix deps.get` and `mix phoenix_kit.install`. The module is auto-discovered by PhoenixKit at startup — no additional config needed. The installer also adds the necessary Tailwind CSS `@source` directive so all styles render correctly.
 
 Publishing needs `phoenix_kit` 3.12.0 or later (`>= 3.12.0 and < 4.0.0`) and
-Leaf `~> 0.15` (0.15.0 through later 0.x releases). Update any vendored
-`leaf.js` or CDN version alongside the dependency. The editor relies on
-the matching hook for collaborative editing, component previews and saving
+Leaf `~> 0.15` (0.15.0 through later 0.x releases). PhoenixKit 3.12 loads the
+installed Leaf bundle on demand. Remove any hard-coded
+`/assets/vendor/leaf.js` script tag from the host layout so a stale bundle
+cannot interfere with collaborative editing, component previews or saving
 pending edits before a language or version switch.
+
+When upgrading an existing host, run `mix phoenix_kit.update`. Check that
+`:phoenix_kit_js_sources` runs before `:phoenix_live_view` in the host's
+`mix.exs` and that the root layout loads `phoenix_kit.js` and
+`phoenix_kit_modules.js` before `app.js`. The admin interface and modules
+such as PhoenixKit AI rely on those hooks.
 
 ### Database Setup
 
@@ -35,7 +42,8 @@ through its own versioned chain, `PhoenixKitPublishing.Migrations`
 (`migration_module/0`), which `mix phoenix_kit.update` discovers and drives
 alongside core's own chain — no separate command to run. V1 adopts the shape
 core already creates, stamping a version marker. V2 adds two expression
-indexes for media-folder pointers without changing tables, columns, or content.
+indexes for media-folder pointers. V3 adds the categories' `data` column, and
+V4 creates the eighth table, `phoenix_kit_publishing_access_rules`.
 Run `mix phoenix_kit.update` in existing hosts to apply the current chain.
 
 ### Enable the Module
@@ -50,7 +58,7 @@ PhoenixKit.Modules.Publishing.enable_system()
 
 ## Features
 
-- **Dual URL Modes** — Timestamp-based (blog/news) or slug-based (docs/FAQ), locked at group creation
+- **Dual URL Modes** — Timestamp-based (blog/news) or slug-based (docs/FAQ). A timestamp group can switch to readable URLs once
 - **Multi-Language Support** — Separate content per language with language switcher and smart fallbacks
 - **Versioning** — Independent version history per post with publish/archive controls
 - **Simultaneous editing** — several people edit one post at once: the body live through Leaf's collaboration rooms (carets in each writer's colour), the other fields saved field by field, and faces beside each language, version and post row showing who is editing what
@@ -100,7 +108,7 @@ Post  (1) ──→ (many) PostView (one row per day)
 | uuid | UUIDv7 | PK |
 | name | string | Display name |
 | slug | string | URL identifier (unique) |
-| mode | string | `"timestamp"` or `"slug"` — locked at creation |
+| mode | string | `"timestamp"` or `"slug"` — timestamp groups can convert to slug mode |
 | status | string | `"active"` or `"trashed"` |
 | position | integer | Display ordering |
 | data | JSONB | type, item_singular/plural, icon, comments/likes/views_enabled, `media_folder_uuid` (see [Media folders](#media-folders)) |
@@ -227,7 +235,7 @@ lib/phoenix_kit_publishing/
 | `Publishing.Renderer` | MDEx markdown + PHK component rendering with ETS cache |
 | `Publishing.PageBuilder` | XML parser (Saxy) for `<Image>`, `<Hero>`, etc. components |
 | `Publishing.StaleFixer` | Reconciles DB/cache state, auto-cleans empty posts |
-| `Publishing.Presence` | Phoenix.Presence for collaborative editor locking |
+| `Publishing.Presence` | Phoenix.Presence tracks who is editing each post |
 | `Publishing.MediaFolders` | One media folder per group; files picked in the editor go there |
 | `Publishing.MediaAdoption` | Files the media posts already use into their group's folder |
 | `Publishing.MediaReorganizer` | Group folders for `mix phoenix_kit.media.reorganize` |
@@ -641,6 +649,26 @@ A description derived from the post body is cut to about 160 characters at a
 sentence end; one the author wrote (the post's OG override or its
 description) is used whole.
 
+## Scheduling a publication
+
+In a timestamp group, choose **Schedule** in the editor or pick a future
+time in **Publish**. Times use the site's time zone.
+
+- For a first publication, the chosen date and time become the post's address.
+  Readers can open the post once that time arrives.
+- If a version is already public, scheduling a newer draft keeps the current
+  version and its address live until the replacement goes out. Unpublishing
+  or trashing the post cancels pending replacements. Archiving a draft
+  cancels its own release. Restoring it does not restart the job.
+
+Enable Oban's `:default` queue for timely replacements. If the job hasn't
+run, opening the public post or its editor catches up on due releases.
+Listing pages alone do not trigger them.
+
+The machine API's `publishing.schedule_post` always moves the post's date
+and time. Calling it on a live post takes that post off the site until the
+chosen time.
+
 ## Simultaneous editing
 
 Several people can have one post open in the editor at once; nobody is locked
@@ -780,15 +808,16 @@ permission `publishing`, checked on every request; `upsert_groups`,
 
 **The confirmation rule.** Anything that changes what a visitor sees needs a
 confirmation: publishing, unpublishing, scheduling, trashing, restoring a post
-that has a live version, editing a live or archived version, a slug change on a
-live post, changing an existing category or group, a body that holds HTML or a
+that has a live version, editing a live or archived version or a draft awaiting
+a scheduled release, a slug change on a live post, changing an existing
+category or group, a body that holds HTML or a
 component, text the renderer turns into a link of another scheme (`ftp://`, `xmpp:`), every AI translation (it costs money) and the permanent
 `delete_categories`. The call answers `confirmation_required` with a preview
 and a `confirm_token`; the agent repeats the same call with the token (and
 should ask its user first), or, when the key requires approval, a person
 approves it in `/admin/settings/api/approvals`. Everything else (reading,
-drafting, creating a version, editing a draft in plain Markdown, creating a
-category or a group) runs at once. `dry_run: true` shows the preview of any
+drafting, creating a version, editing an unscheduled draft in plain Markdown,
+creating a category or a group) runs at once. `dry_run: true` shows the preview of any
 write without writing.
 
 **The tools.**
@@ -890,7 +919,7 @@ Controller tests run through a minimal `Phoenix.Endpoint` + `Router` + `Layouts`
 | `phoenix_live_view` | Admin LiveView pages |
 | `mdex` | Markdown rendering (comrak) and the HTML sanitiser (ammonia) |
 | `saxy` | XML parsing for PHK components |
-| `oban` | Background jobs (AI translation) |
+| `oban` | Background jobs for AI translation and scheduled releases |
 | `gettext` | This module's own translations (de, en, es, et, fr, it, pl, ru, uk, zh) |
 
 ## License

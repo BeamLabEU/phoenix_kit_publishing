@@ -383,6 +383,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     timestamp? = view.timestamp?
     live = live_version(assigns)
     display_at = display_at(assigns)
+    ahead? = timestamp? and post_ahead?(assigns[:post] || %{})
 
     %{
       action: action,
@@ -401,7 +402,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       live_version: live,
       # The live version is public now (not a post dated ahead): a schedule
       # then leaves the address where it is (`ScheduledRelease`).
-      other_public?: live != nil and not post_ahead?(assigns[:post] || %{}),
+      other_public?: live != nil and not ahead?,
+      post_ahead?: ahead?,
       live_url: live_url(assigns),
       untranslated: untranslated(assigns),
       featured_image?: (assigns[:form] || %{})["featured_image_uuid"] not in [nil, ""],
@@ -545,7 +547,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       else: :backdate
   end
 
-  defp put_intent(dialog), do: Map.put(dialog, :intent, intent(dialog))
+  # A changed field or a newly opened dialog needs its own confirmation,
+  # even if Leaf still owes the previous confirm a flush reply.
+  defp put_intent(dialog),
+    do: Map.merge(dialog, %{intent: intent(dialog), confirmation_ref: make_ref()})
 
   @doc """
   Where the post will be once the dialog's action is done: its public path
@@ -573,7 +578,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     case dialog.intent do
       :schedule -> if dialog.other_public?, do: nil, else: dialog.at
       :backdate -> dialog.at
-      :now -> if dialog.state == :scheduled and not dialog.pending?, do: now_stamp()
+      :now -> if dialog.post_ahead?, do: now_stamp()
       _ -> nil
     end
   end
@@ -747,7 +752,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
         {:noreply, assign(socket, :status_dialog, %{dialog | stale: stale_message(nil)})}
 
       true ->
-        case ensure_created(socket) do
+        case ensure_created(socket, dialog.action) do
           {:ok, socket} -> run(socket, dialog)
           {:error, socket} -> {:noreply, socket}
         end
@@ -756,21 +761,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
 
   def apply_action(socket), do: {:noreply, socket}
 
-  # A post not saved yet is created first (its first save), then the
-  # status follows as a second step.
-  defp ensure_created(%{assigns: %{is_new_post: true}} = socket) do
-    {:noreply, socket} = Persistence.perform_save(socket)
+  # Creation saves the content without publishing. Finish that step
+  # first, including on a translation's first save, so the confirmed
+  # publish runs through the normal version update.
+  defp ensure_created(socket, action) do
+    if socket.assigns.is_new_post or
+         (socket.assigns.is_new_translation and action in @form_actions) do
+      {:noreply, saved} = Persistence.perform_save(socket)
 
-    if socket.assigns[:is_new_post],
-      do: {:error, close(socket)},
-      else: {:ok, socket}
+      if saved.assigns.is_new_post or saved.assigns.is_new_translation or
+           saved.assigns.has_pending_changes,
+         do: {:error, close(saved)},
+         else: {:ok, saved}
+    else
+      {:ok, socket}
+    end
   end
 
-  defp ensure_created(socket), do: {:ok, socket}
-
   defp run(socket, %{action: action} = dialog) when action in @form_actions do
-    dialog = put_intent(dialog)
-
+    # Keep what was confirmed. A time that passed during the flush must
+    # fail schedule_stamp/1, never become a request to publish immediately.
     case dialog.intent do
       :schedule -> schedule(socket, dialog)
       :invalid -> {:noreply, error(socket, :invalid_published_at)}
@@ -801,7 +811,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     if live?(socket, dialog) do
       take_down(socket, dialog, Constants.status_archived())
     else
-      _ = ScheduledRelease.cancel(group(socket), post_uuid(socket), dialog.version, opts(socket))
+      # Archiving clears the release in the same write, only if the save succeeds.
       save_status(socket, dialog, Constants.status_archived(), %{})
     end
   end
@@ -832,7 +842,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
   defp publish_extra(%{timestamp?: true, intent: :backdate} = dialog),
     do: %{"published_at" => String.slice(dialog.at, 0, 16)}
 
-  defp publish_extra(%{timestamp?: true, state: :scheduled, pending?: false}),
+  defp publish_extra(%{timestamp?: true, post_ahead?: true}),
     do: %{"published_at" => now_stamp()}
 
   defp publish_extra(%{timestamp?: false, display_at: at}) when at not in [nil, ""],
@@ -860,16 +870,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       # v3 stays live until v4's time: the version waits in its own data.
       socket = save_pending(socket)
 
-      result =
-        ScheduledRelease.schedule(
-          group(socket),
-          post_uuid(socket),
-          dialog.version,
-          stamp,
-          opts(socket)
-        )
+      if socket.assigns.has_pending_changes do
+        # The job would release a different draft from the one on screen.
+        finish(socket, dialog, {:error, :not_saved})
+      else
+        result =
+          ScheduledRelease.schedule(
+            group(socket),
+            post_uuid(socket),
+            dialog.version,
+            stamp,
+            opts(socket)
+          )
 
-      finish(socket, Map.put(dialog, :stamp, stamp), result)
+        finish(socket, Map.put(dialog, :stamp, stamp), result)
+      end
     else
       published_at = stamp
 
@@ -939,15 +954,32 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     {:noreply, saved} =
       socket
       |> Forms.assign_form_with_tracking(form)
-      |> Phoenix.Component.assign(:is_autosaving, false)
-      |> Persistence.perform_save()
+      |> assign(:has_pending_changes, true)
+      |> assign(:is_autosaving, false)
+      |> Persistence.perform_save(
+        sync_timestamp: dialog.timestamp? and Map.has_key?(extra, "published_at")
+      )
 
-    finish(saved, dialog, saved_result(saved, status))
+    # Status and date belong to this confirmation only. A blocked save
+    # leaves the submitted form on the socket, where an ordinary autosave
+    # would otherwise publish it as soon as the writer fixes the error.
+    if saved.assigns.has_pending_changes do
+      original = Map.take(socket.assigns.form, ["status", "published_at"])
+
+      saved =
+        saved
+        |> update(:form, &Map.merge(&1, original))
+        |> assign(:has_pending_changes, socket.assigns.has_pending_changes)
+
+      finish(saved, dialog, {:error, :not_saved})
+    else
+      finish(saved, dialog, saved_result(saved, status))
+    end
   end
 
   defp saved_result(socket, status) do
     if socket.assigns.form["status"] == status and
-         socket.assigns[:saved_status] == status and not socket.assigns.has_pending_changes,
+         socket.assigns[:saved_status] == status,
        do: :ok,
        else: {:error, :not_saved}
   end

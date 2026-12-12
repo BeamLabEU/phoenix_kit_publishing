@@ -181,8 +181,9 @@ defmodule PhoenixKit.Integration.Publishing.ScheduledReleaseTest do
   end
 
   test "an archived version that still carries a schedule is never released", ctx do
-    put_stamp(ctx.uuid, 2, ahead(-1))
     {:ok, _} = DBStorage.update_version(DBStorage.get_version(ctx.uuid, 2), %{status: "archived"})
+    # Simulate a marker left by an earlier release of the library.
+    put_stamp(ctx.uuid, 2, ahead(-1))
 
     assert ScheduledRelease.release_due(ctx.uuid) == []
     assert active_number(ctx.uuid) == 1
@@ -224,6 +225,62 @@ defmodule PhoenixKit.Integration.Publishing.ScheduledReleaseTest do
     assert ScheduledRelease.scheduled_at(DBStorage.get_version(ctx.uuid, 2)) == nil
     assert ScheduledRelease.release_due(ctx.uuid, ~U[2999-01-01 00:00:00Z]) == []
     assert active_number(ctx.uuid) == nil
+  end
+
+  test "trashing and restoring leaves no job that can replace the restored text", ctx do
+    stamp = ahead(120)
+    :ok = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, stamp)
+    assert {:ok, _} = Posts.trash_post(ctx.slug, ctx.uuid)
+    assert {:error, :post_trashed} = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, stamp)
+    assert {:ok, _} = Posts.restore_post(ctx.slug, ctx.uuid)
+
+    assert ScheduledRelease.job_step(ctx.uuid, 2, stamp) == :gone
+    assert ScheduledRelease.release_due(ctx.uuid, ~U[2999-01-01 00:00:00Z]) == []
+    assert active_number(ctx.uuid) == 1
+  end
+
+  test "a stale schedule request after unpublishing cannot bring the post back", ctx do
+    :ok = Versions.unpublish_post(ctx.slug, ctx.uuid)
+
+    assert {:error, :no_active_version} =
+             ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, ahead(60))
+
+    refute_enqueued(worker: Worker)
+    assert active_number(ctx.uuid) == nil
+  end
+
+  test "a pending job left on an unpublished post is spent", ctx do
+    :ok = Versions.unpublish_post(ctx.slug, ctx.uuid)
+    put_stamp(ctx.uuid, 2, ahead(-1))
+    assert ScheduledRelease.release_due(ctx.uuid) == []
+    assert ScheduledRelease.scheduled_at(DBStorage.get_version(ctx.uuid, 2)) == nil
+    assert active_number(ctx.uuid) == nil
+  end
+
+  test "refuses to queue an older draft over a newer live version", ctx do
+    {:ok, _} = Versions.create_version_from(ctx.slug, ctx.uuid, 1)
+    :ok = Versions.publish_version(ctx.slug, ctx.uuid, 3)
+    assert {:error, :version_moved} = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, ahead(60))
+    refute_enqueued(worker: Worker)
+  end
+
+  test "an archived draft loses its schedule even if later moved back to draft", ctx do
+    stamp = ahead(120)
+    :ok = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, stamp)
+    :ok = Versions.delete_version(ctx.slug, ctx.uuid, 2)
+    assert ScheduledRelease.job_step(ctx.uuid, 2, stamp) == :gone
+    assert {:error, :invalid_status} = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, stamp)
+    {:ok, read} = Posts.read_post_by_uuid(ctx.uuid, nil, 2)
+    {:ok, _} = Posts.update_post(ctx.slug, read, %{"status" => "draft"}, publish: false)
+    assert ScheduledRelease.release_due(ctx.uuid, ~U[2999-01-01 00:00:00Z]) == []
+  end
+
+  test "schedule and cancel respect the post's group", ctx do
+    stamp = ahead(60)
+    assert {:error, :not_found} = ScheduledRelease.schedule("other", ctx.uuid, 2, stamp)
+    :ok = ScheduledRelease.schedule(ctx.slug, ctx.uuid, 2, stamp)
+    assert {:error, :not_found} = ScheduledRelease.cancel("other", ctx.uuid, 2)
+    assert ScheduledRelease.scheduled_at(DBStorage.get_version(ctx.uuid, 2)) == stamp
   end
 
   test "a save that says nothing of the description leaves the stored one", ctx do

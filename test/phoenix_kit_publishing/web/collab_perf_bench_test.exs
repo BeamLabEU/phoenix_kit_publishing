@@ -104,13 +104,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.CollabPerfBenchTest do
   test "per-keystroke cost, two editors", ctx do
     ann = open(ctx, @ann, "ann-live@example.com")
     ben = open(ctx, @ben, "ben-live@example.com")
-    room_pid = Collab.whereis(Collab.document_id(ctx.uuid, 1, "en-US"))
+    # The editor may resolve the requested dialect to a base language.
+    # Measure the room the two editors actually joined.
+    doc = assigns_of(ann).collab_doc
+    assert is_binary(doc) and assigns_of(ben).collab_doc == doc
+    room_pid = Collab.whereis(doc)
+    assert is_pid(room_pid)
     _ = drain([])
 
     n = String.to_integer(System.get_env("BENCH_OPS", "200"))
     %{revision: r0} = assigns_of(ann).leaf_collab
 
-    pids = Enum.reject([ann.pid, ben.pid, room_pid], &is_nil/1)
+    pids = [ann.pid, ben.pid, room_pid]
     profile? = System.get_env("BENCH_PROFILE") in ["1", "peer", "typist"]
 
     pids =
@@ -152,7 +157,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CollabPerfBenchTest do
     typist LV drained:  #{div(t_ann, 1000)} ms  (#{Float.round(t_ann / n / 1000, 2)} ms/op)
     peer LV drained:    #{div(t_ben, 1000)} ms  (#{Float.round(t_ben / n / 1000, 2)} ms/op)
     reductions/op typist #{div(reductions(ann.pid) - red_ann0, n)}, peer #{div(reductions(ben.pid) - red_ben0, n)}
-    room alive: #{inspect(is_pid(room_pid))}
+    room alive: #{Process.alive?(room_pid)}
     push_events seen by test clients (count, bytes): #{inspect(pushes)}
     test-proc msgs: #{length(msgs)}
     bytes sent by LV processes to the client, per op: typist #{div(Map.get(sent, ann.pid, 0), n)}, peer #{div(Map.get(sent, ben.pid, 0), n)}

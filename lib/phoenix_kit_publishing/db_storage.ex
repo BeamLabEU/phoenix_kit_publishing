@@ -666,12 +666,44 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage do
     get_post_by_datetime(group_slug, date, time)
   end
 
-  @doc "Trashes a post by setting trashed_at timestamp."
+  @doc "Trashes a post and cancels pending releases in the same transaction."
   @spec trash_post(PublishingPost.t()) :: changeset_or_struct(PublishingPost.t())
   def trash_post(%PublishingPost{} = post) do
-    post
-    |> Ecto.Changeset.change(trashed_at: DateTime.utc_now() |> DateTime.truncate(:second))
-    |> repo().update()
+    repo = repo()
+
+    repo.transaction(fn ->
+      # The update takes the same row lock as schedule and publish. A
+      # restore must never revive a job for a discarded draft.
+      changeset =
+        Ecto.Changeset.change(post, trashed_at: DateTime.truncate(DateTime.utc_now(), :second))
+
+      case repo.update(changeset) do
+        {:ok, trashed} ->
+          clear_pending_releases!(repo, post.uuid)
+          trashed
+
+        {:error, reason} ->
+          repo.rollback(reason)
+      end
+    end)
+  end
+
+  # A post taken down stays down: a version scheduled to replace the live one
+  # (`ScheduledRelease`) would bring it back at its time. Runs under the post
+  # lock, like every other write of the marker.
+  @doc false
+  @spec clear_pending_releases!(module(), String.t()) :: :ok
+  def clear_pending_releases!(repo, post_uuid) do
+    for %{data: %{"scheduled_at" => _} = data} = version <- list_versions(post_uuid) do
+      case update_version(version, %{
+             data: Map.drop(data, ["scheduled_at", "scheduled_by"])
+           }) do
+        {:ok, _} -> :ok
+        {:error, reason} -> repo.rollback(reason)
+      end
+    end
+
+    :ok
   end
 
   @doc "Restores a trashed post by clearing trashed_at."

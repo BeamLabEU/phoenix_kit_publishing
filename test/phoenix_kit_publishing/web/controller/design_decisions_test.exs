@@ -18,6 +18,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.DesignDecisionsTest do
 
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
+  alias PhoenixKit.Modules.Publishing.GroupSlugs
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.ListingCache.CacheSync
   alias PhoenixKit.Modules.Publishing.Posts
@@ -194,6 +195,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.DesignDecisionsTest do
   end
 
   describe "CacheSync" do
+    setup do
+      # CacheSync initializes node-wide state that outlives its supervisor.
+      on_exit(fn ->
+        :persistent_term.erase({GroupSlugs, :generation})
+        :persistent_term.erase({GroupSlugs, :set})
+      end)
+
+      :ok
+    end
+
     test "erases the local listing cache on a cache_invalidated message" do
       base_settings()
       {:ok, group} = Groups.add_group(unique_name("sync"), mode: "slug")

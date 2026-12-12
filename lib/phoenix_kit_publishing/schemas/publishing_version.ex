@@ -103,6 +103,7 @@ defmodule PhoenixKit.Modules.Publishing.PublishingVersion do
       :created_by_uuid,
       :data
     ])
+    |> clear_release_on_status_change()
     |> validate_required([:post_uuid, :version_number, :status])
     |> validate_inclusion(:status, Publishing.Constants.content_statuses())
     |> validate_number(:version_number, greater_than: 0)
@@ -111,6 +112,18 @@ defmodule PhoenixKit.Modules.Publishing.PublishingVersion do
     )
     |> foreign_key_constraint(:post_uuid, name: :fk_publishing_versions_post)
     |> foreign_key_constraint(:created_by_uuid, name: :fk_publishing_versions_created_by)
+  end
+
+  # A release belongs only to the uninterrupted draft. Publishing,
+  # archiving (including version deletion) or returning to draft must
+  # retire it atomically, while an ordinary edit keeps it.
+  defp clear_release_on_status_change(changeset) do
+    with true <- changed?(changeset, :status),
+         %{"scheduled_at" => _} = data <- get_field(changeset, :data) do
+      put_change(changeset, :data, Map.drop(data, ["scheduled_at", "scheduled_by"]))
+    else
+      _ -> changeset
+    end
   end
 
   @doc """

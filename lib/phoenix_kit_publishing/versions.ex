@@ -281,6 +281,10 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
         # names the target, which a publish that committed in between makes stale
         # (v2 archived below, the pointer left on it, v2 still served).
         locked_post = lock_post!(repo, db_post.uuid) || repo.rollback(:not_found)
+        if locked_post.trashed_at, do: repo.rollback(:post_trashed)
+
+        if opts[:release_of] && is_nil(locked_post.active_version_uuid),
+          do: repo.rollback(:no_active_version)
 
         versions = DBStorage.list_versions(db_post.uuid)
         target_version = Enum.find(versions, &(&1.version_number == version))
@@ -390,18 +394,6 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
         do: %{status: Constants.status_published()},
         else: %{status: Constants.status_published(), published_at: UtilsDate.utc_now()}
 
-    # A version published by any path is no longer waiting for its release
-    # time (`ScheduledRelease`): a job or read that comes later finds no
-    # schedule and does nothing.
-    publish_attrs =
-      case target_version.data do
-        %{"scheduled_at" => _} = data ->
-          Map.put(publish_attrs, :data, Map.drop(data, ["scheduled_at", "scheduled_by"]))
-
-        _ ->
-          publish_attrs
-      end
-
     case DBStorage.update_version(target_version, publish_attrs) do
       {:ok, published_version} ->
         case DBStorage.update_post(db_post, %{active_version_uuid: published_version.uuid}) do
@@ -487,7 +479,7 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
         end
 
         set_active_version_status(repo, active_version, target_status)
-        clear_pending_releases!(repo, db_post.uuid)
+        DBStorage.clear_pending_releases!(repo, db_post.uuid)
       end)
 
     case tx_result do
@@ -528,22 +520,6 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
 
         {:error, reason}
     end
-  end
-
-  # A post taken down stays down: a version scheduled to replace the live one
-  # (`ScheduledRelease`) would bring it back at its time. Runs under the post
-  # lock, like every other write of the marker.
-  defp clear_pending_releases!(repo, post_uuid) do
-    for %{data: %{"scheduled_at" => _} = data} = version <- DBStorage.list_versions(post_uuid) do
-      case DBStorage.update_version(version, %{
-             data: Map.drop(data, ["scheduled_at", "scheduled_by"])
-           }) do
-        {:ok, _} -> :ok
-        {:error, reason} -> repo.rollback(reason)
-      end
-    end
-
-    :ok
   end
 
   @doc """
