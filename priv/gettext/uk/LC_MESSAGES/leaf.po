@@ -18,6 +18,24 @@ msgstr "Додати стовпець праворуч"
 msgid "Add Row Below"
 msgstr "Додати рядок нижче"
 
+msgid "Add column left"
+msgstr "Додати стовпець ліворуч"
+
+msgid "Add column on right"
+msgstr "Додати стовпець праворуч"
+
+msgid "Add column right"
+msgstr "Додати стовпець праворуч"
+
+msgid "Add row above"
+msgstr "Додати рядок вище"
+
+msgid "Add row at bottom"
+msgstr "Додати рядок нижче"
+
+msgid "Add row below"
+msgstr "Додати рядок нижче"
+
 msgid "Align Center"
 msgstr "Вирівняти по центру"
 
@@ -48,10 +66,16 @@ msgstr "Аудіо"
 msgid "Blockquote"
 msgstr "Блок цитати"
 
+msgid "Blocks"
+msgstr "Блоки"
+
 msgid "Bold"
 msgstr "Жирний"
 
 msgid "Bullet List"
+msgstr "Маркований список"
+
+msgid "Bullet list"
 msgstr "Маркований список"
 
 msgid "Button"
@@ -69,8 +93,14 @@ msgstr "Скасувати"
 msgid "Caption..."
 msgstr "Підпис..."
 
+msgid "Choose table size"
+msgstr "Вибрати розмір таблиці"
+
 msgid "Clean up"
 msgstr "Очищення"
+
+msgid "Click or Enter"
+msgstr "Клацніть або натисніть Enter"
 
 msgid "Code Block"
 msgstr "Блок коду"
@@ -111,11 +141,23 @@ msgstr "Зменшити відступ"
 msgid "Delete"
 msgstr "Видалити"
 
+msgid "Delete column"
+msgstr "Видалити стовпець"
+
+msgid "Delete row"
+msgstr "Видалити рядок"
+
+msgid "Delete table"
+msgstr "Видалити таблицю"
+
 msgid "Describe the image"
 msgstr "Опишіть зображення"
 
 msgid "Details / Accordion"
 msgstr "Деталі / Акордеон"
+
+msgid "Divider"
+msgstr "Роздільник"
 
 msgid "Double-click to edit"
 msgstr "Двічі клацніть, щоб редагувати"
@@ -128,6 +170,15 @@ msgstr "Перетягніть, щоб змінити розмір · Двічі
 
 msgid "Duplicate"
 msgstr "Дублювати"
+
+msgid "Duplicate column"
+msgstr "Дублювати стовпець"
+
+msgid "Duplicate row"
+msgstr "Дублювати рядок"
+
+msgid "Edit"
+msgstr "Редагувати"
 
 msgid "Edit <{tag}> source"
 msgstr "Редагувати вихідний код <{tag}>"
@@ -147,14 +198,26 @@ msgstr "Вбудована сторінка"
 msgid "Emoji"
 msgstr "Емодзі"
 
+msgid "Exit focus mode"
+msgstr "Вийти з режиму зосередження"
+
 msgid "Exit fullscreen"
 msgstr "Вийти з повноекранного режиму"
+
+msgid "Exit reading mode"
+msgstr "Вийти з режиму читання"
 
 msgid "Export"
 msgstr "Експорт"
 
+msgid "Focus paragraph"
+msgstr "Виділити поточний абзац"
+
 msgid "Format"
 msgstr "Формат"
+
+msgid "Full"
+msgstr "На всю ширину"
 
 msgid "Fullscreen"
 msgstr "Повноекранний режим"
@@ -162,8 +225,8 @@ msgstr "Повноекранний режим"
 msgid "HTML"
 msgstr "HTML"
 
-msgid "HTML mode"
-msgstr "Режим HTML"
+msgid "Header row"
+msgstr "Рядок заголовків"
 
 msgid "Heading"
 msgstr "Заголовок"
@@ -177,6 +240,15 @@ msgstr "Заголовок 2"
 msgid "Heading 3"
 msgstr "Заголовок 3"
 
+msgid "Heading 4"
+msgstr "Заголовок 4"
+
+msgid "Heading 5"
+msgstr "Заголовок 5"
+
+msgid "Heading 6"
+msgstr "Заголовок 6"
+
 msgid "Headings"
 msgstr "Заголовки"
 
@@ -188,9 +260,6 @@ msgstr "Горизонтальна лінія"
 
 msgid "Hybrid"
 msgstr "Гібридний"
-
-msgid "Hybrid mode"
-msgstr "Гібридний режим"
 
 msgid "Image"
 msgstr "Зображення"
@@ -204,13 +273,16 @@ msgstr "Альтернативний текст зображення"
 msgid "Image caption"
 msgstr "Підпис до зображення"
 
-msgid "Image options"
-msgstr "Параметри зображення"
+msgid "Image from URL"
+msgstr "Зображення за посиланням"
 
 msgid "Increase Indent"
 msgstr "Збільшити відступ"
 
 msgid "Inline Code"
+msgstr "Код у рядку"
+
+msgid "Inline code"
 msgstr "Код у рядку"
 
 msgid "Insert"
@@ -231,8 +303,26 @@ msgstr "Вставити таблицю"
 msgid "Insert Video"
 msgstr "Вставити відео"
 
+msgid "Insert column here"
+msgstr "Вставити стовпець тут"
+
+msgid "Insert column left"
+msgstr "Додати стовпець ліворуч"
+
+msgid "Insert column right"
+msgstr "Додати стовпець праворуч"
+
 msgid "Insert date"
 msgstr "Вставити дату"
+
+msgid "Insert row above"
+msgstr "Додати рядок вище"
+
+msgid "Insert row below"
+msgstr "Додати рядок нижче"
+
+msgid "Insert row here"
+msgstr "Вставити рядок тут"
 
 msgid "Insert time"
 msgstr "Вставити час"
@@ -246,14 +336,17 @@ msgstr "Посилання"
 msgid "Link URL"
 msgstr "URL посилання"
 
+msgid "List number"
+msgstr "Номер пункту списку"
+
 msgid "Lists"
 msgstr "Списки"
 
 msgid "Markdown"
 msgstr "Markdown"
 
-msgid "Markdown mode"
-msgstr "Режим Markdown"
+msgid "Medium"
+msgstr "Середня"
 
 msgid "Mode"
 msgstr "Режим"
@@ -267,8 +360,29 @@ msgstr "Інше форматування"
 msgid "More inserts"
 msgstr "Інші вставки"
 
+msgid "More tools"
+msgstr "Інші інструменти"
+
+msgid "Move column left"
+msgstr "Перемістити стовпець ліворуч"
+
+msgid "Move column right"
+msgstr "Перемістити стовпець праворуч"
+
+msgid "Move row down"
+msgstr "Перемістити рядок униз"
+
+msgid "Move row up"
+msgstr "Перемістити рядок угору"
+
+msgid "Narrow"
+msgstr "Вузька"
+
 msgid "No address yet"
 msgstr "Адресу ще не вказано"
+
+msgid "No commands matching \"{query}\""
+msgstr "За запитом «{query}» команд не знайдено"
 
 msgid "No matches"
 msgstr "Збігів немає"
@@ -279,14 +393,26 @@ msgstr "Звичайний текст"
 msgid "Numbered List"
 msgstr "Нумерований список"
 
+msgid "Numbered list"
+msgstr "Нумерований список"
+
 msgid "Open image"
 msgstr "Відкрити зображення"
+
+msgid "Paragraph focus"
+msgstr "Фокус на абзаці"
 
 msgid "Picture"
 msgstr "Зображення"
 
+msgid "Poster URL (optional)"
+msgstr "URL обкладинки (необов’язково)"
+
 msgid "Quote"
 msgstr "Цитата"
+
+msgid "Reading mode"
+msgstr "Режим читання"
 
 msgid "Redo"
 msgstr "Повторити"
@@ -306,6 +432,9 @@ msgstr "Видалити зображення"
 msgid "Remove link"
 msgstr "Видалити посилання"
 
+msgid "Row and column options"
+msgstr "Параметри рядка та стовпця"
+
 msgid "Rows"
 msgstr "Рядки"
 
@@ -320,6 +449,12 @@ msgstr "Пошук емодзі..."
 
 msgid "Searching…"
 msgstr "Пошук…"
+
+msgid "Select all cells"
+msgstr "Вибрати всі клітинки"
+
+msgid "Set"
+msgstr "Задати"
 
 msgid "Set language"
 msgstr "Вибрати мову"
@@ -339,23 +474,44 @@ msgstr "Короткий зміст"
 msgid "Superscript"
 msgstr "Верхній індекс"
 
+msgid "Symbol"
+msgstr "Символ"
+
 msgid "Symbols / Date"
 msgstr "Символи / Дата"
 
 msgid "Table"
 msgstr "Таблиця"
 
+msgid "Table controls"
+msgstr "Інструменти таблиці"
+
 msgid "Task List"
+msgstr "Список завдань"
+
+msgid "Task list"
 msgstr "Список завдань"
 
 msgid "Text"
 msgstr "Текст"
+
+msgid "Text width"
+msgstr "Ширина тексту"
+
+msgid "Toggle / Details"
+msgstr "Розгортний блок / Подробиці"
 
 msgid "Toggle Header Row"
 msgstr "Увімкнути/вимкнути рядок заголовка"
 
 msgid "Toggle fullscreen"
 msgstr "Увімкнути/вимкнути повноекранний режим"
+
+msgid "Type to filter…"
+msgstr "Введіть текст, щоб відфільтрувати…"
+
+msgid "Typewriter mode"
+msgstr "Режим друкарської машинки"
 
 msgid "Undo"
 msgstr "Скасувати"
@@ -369,14 +525,20 @@ msgstr "Завантажити"
 msgid "Video"
 msgstr "Відео"
 
+msgid "Video URL"
+msgstr "URL відео"
+
+msgid "Video from URL"
+msgstr "Відео за посиланням"
+
 msgid "View"
 msgstr "Вигляд"
 
 msgid "Visual"
 msgstr "Візуальний"
 
-msgid "Visual mode"
-msgstr "Візуальний режим"
+msgid "Wide"
+msgstr "Широка"
 
 msgid "height"
 msgstr "висота"
@@ -386,6 +548,12 @@ msgstr "результатів"
 
 msgid "stretch"
 msgstr "розтягування"
+
+msgid "{columns} by {rows} table"
+msgstr "Таблиця {columns} × {rows}"
+
+msgid "{columns} × {rows} table"
+msgstr "Таблиця {columns} × {rows}"
 
 msgid "{count} char"
 msgstr "{count} симв."

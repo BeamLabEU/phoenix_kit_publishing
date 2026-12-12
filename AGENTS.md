@@ -49,10 +49,11 @@ and syndicated on UTC while the editor shows the site clock (all 3.5). The
 module calls `PhoenixKitWeb.CSP` directly and implements the
 `file_access_guard/2` callback without a version check (both 3.10), and its
 settings tab carries the `metadata` core's Settings overview reads (3.11, which
-also requires Leaf 0.14). Don't lower it.
+also allows Leaf 0.15). Don't lower it.
 
-The `leaf` requirement is `>= 0.14.2 and < 1.0.0`. The floor is load-bearing:
-the editor passes `style_nonce` (0.13.5) to `<.leaf_editor>`, whose declared
+The `leaf` requirement is `~> 0.15` to match core. Keep the HTML tab enabled
+only outside live editing. The editor relies on features from earlier versions too.
+It passes `style_nonce` (0.13.5) to `<.leaf_editor>`, whose declared
 attributes warn on an older Leaf; it waits for correlated `{:leaf_flushed, …}` replies and needs
 `:set_content` to baseline dirty state (both 0.5.1), and passes `tag_previews`
 and `media_url` (0.9.0). 0.10.0 began escaping typed text and got it wrong in
@@ -64,10 +65,9 @@ and `{:leaf_conflict, …}`; see "Live editing" below). 0.14.1 stopped stored
 text being lost: `~~strike~~` was rewritten to `\~\~` and tables were read as a
 paragraph of pipes (#17); an empty line made with Enter was on the writer's
 screen only (#18); live editing's first edit after a page load became the
-baseline, so the room adopted that editor's whole document (#20). 0.14.2 is the
-floor now: hybrid mode deleted inline HTML and images from a paragraph being
-edited (#31) and stored toolbar superscript/subscript and inline components
-escaped (#32). Core 3.11 also requires Leaf 0.14. Keep the ceiling open through
+baseline, so the room adopted that editor's whole document (#20). 0.14.2 fixed
+lost inline HTML and images (#31) and escaped inline components (#32).
+Keep the ceiling open through
 later 0.x minors (a three-segment `~>` held a release behind in hosts resolving
 a newer Leaf alongside core). Live editing leans on Leaf internals a minor may
 change — `:sys.replace_state` into the room's process, the room's call shapes,
@@ -841,7 +841,7 @@ core's `guides/content-security-policy.md`). Templates read the nonce through
   `style_nonce={CSP.nonce(:style)}`.
 - **Render Leaf through `<.leaf_editor>`**, whose declared attributes catch a
   misspelt assign at compile time. `style_nonce` is Leaf 0.13.5, below the
-  0.14 floor.
+  0.15 floor.
 - With a style nonce Leaf moves its inline `style="…"` attributes to
   `data-leaf-style`, which its hook applies, so the Leaf JS the host serves
   must be as new as the package.

@@ -19,14 +19,10 @@ Or for local development:
 Then run `mix deps.get` and `mix phoenix_kit.install`. The module is auto-discovered by PhoenixKit at startup — no additional config needed. The installer also adds the necessary Tailwind CSS `@source` directive so all styles render correctly.
 
 Publishing needs `phoenix_kit` 3.11.0 or later (`>= 3.11.0 and < 4.0.0`) and
-Leaf 0.14.2 on the 0.14 line (`~> 0.14.2`: 0.14 keeps stored strikethrough,
-tables and empty lines intact and fixes live editing's first edit after a page
-load, and 0.14.2 stops hybrid mode losing inline HTML and images; live editing
-relies on Leaf internals that a later minor may change). When
-upgrading, update any vendored `leaf.js` bundle or CDN version alongside the
-dependency: language/version switches, Preview, version creation, and
-translation wait for Leaf's correlated flush replies, and the component
-previews need the 0.9 `tag_previews`, which older bundles do not have.
+Leaf `~> 0.15` (0.15.0 through later 0.x releases). Update any vendored
+`leaf.js` or CDN version alongside the dependency. The editor relies on
+the matching hook for collaborative editing, component previews and saving
+pending edits before a language or version switch.
 
 ### Database Setup
 
@@ -683,7 +679,7 @@ collaborator's edit to the HTML source); visual, hybrid and markdown are. A
 body replaced outside the editor (an AI translation, the machine API, an
 import) is handed to the open room; a body changed by anything else is never
 overwritten — the editor asks whether to load the saved text or keep its own.
-Hosts must ship Leaf's JS bundle for 0.14.1 or later.
+Hosts must ship the JavaScript bundle matching the installed Leaf package.
 
 ## Media folders
 

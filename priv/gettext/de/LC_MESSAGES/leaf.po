@@ -18,6 +18,24 @@ msgstr "Spalte rechts einfügen"
 msgid "Add Row Below"
 msgstr "Zeile unten einfügen"
 
+msgid "Add column left"
+msgstr "Spalte links hinzufügen"
+
+msgid "Add column on right"
+msgstr "Spalte rechts einfügen"
+
+msgid "Add column right"
+msgstr "Spalte rechts einfügen"
+
+msgid "Add row above"
+msgstr "Zeile darüber hinzufügen"
+
+msgid "Add row at bottom"
+msgstr "Zeile unten einfügen"
+
+msgid "Add row below"
+msgstr "Zeile unten einfügen"
+
 msgid "Align Center"
 msgstr "Zentriert"
 
@@ -48,10 +66,16 @@ msgstr "Audio"
 msgid "Blockquote"
 msgstr "Blockzitat"
 
+msgid "Blocks"
+msgstr "Blöcke"
+
 msgid "Bold"
 msgstr "Fett"
 
 msgid "Bullet List"
+msgstr "Aufzählungsliste"
+
+msgid "Bullet list"
 msgstr "Aufzählungsliste"
 
 msgid "Button"
@@ -69,8 +93,14 @@ msgstr "Abbrechen"
 msgid "Caption..."
 msgstr "Bildunterschrift..."
 
+msgid "Choose table size"
+msgstr "Tabellengröße wählen"
+
 msgid "Clean up"
 msgstr "Bereinigen"
+
+msgid "Click or Enter"
+msgstr "Klicken oder Eingabetaste drücken"
 
 msgid "Code Block"
 msgstr "Codeblock"
@@ -111,11 +141,23 @@ msgstr "Einzug verkleinern"
 msgid "Delete"
 msgstr "Löschen"
 
+msgid "Delete column"
+msgstr "Spalte entfernen"
+
+msgid "Delete row"
+msgstr "Zeile entfernen"
+
+msgid "Delete table"
+msgstr "Tabelle löschen"
+
 msgid "Describe the image"
 msgstr "Bildbeschreibung"
 
 msgid "Details / Accordion"
 msgstr "Details / Akkordeon"
+
+msgid "Divider"
+msgstr "Trennlinie"
 
 msgid "Double-click to edit"
 msgstr "Zum Bearbeiten doppelklicken"
@@ -128,6 +170,15 @@ msgstr "Ziehen, um die Größe zu ändern · Doppelklicken, um an den Inhalt anz
 
 msgid "Duplicate"
 msgstr "Duplizieren"
+
+msgid "Duplicate column"
+msgstr "Spalte duplizieren"
+
+msgid "Duplicate row"
+msgstr "Zeile duplizieren"
+
+msgid "Edit"
+msgstr "Bearbeiten"
 
 msgid "Edit <{tag}> source"
 msgstr "<{tag}>-Quelltext bearbeiten"
@@ -147,14 +198,26 @@ msgstr "Eingebettete Seite"
 msgid "Emoji"
 msgstr "Emoji"
 
+msgid "Exit focus mode"
+msgstr "Fokusmodus beenden"
+
 msgid "Exit fullscreen"
 msgstr "Vollbild beenden"
+
+msgid "Exit reading mode"
+msgstr "Lesemodus beenden"
 
 msgid "Export"
 msgstr "Export"
 
+msgid "Focus paragraph"
+msgstr "Absatz hervorheben"
+
 msgid "Format"
 msgstr "Format"
+
+msgid "Full"
+msgstr "Volle Breite"
 
 msgid "Fullscreen"
 msgstr "Vollbild"
@@ -162,8 +225,8 @@ msgstr "Vollbild"
 msgid "HTML"
 msgstr "HTML"
 
-msgid "HTML mode"
-msgstr "HTML-Modus"
+msgid "Header row"
+msgstr "Kopfzeile"
 
 msgid "Heading"
 msgstr "Überschrift"
@@ -177,6 +240,15 @@ msgstr "Überschrift 2"
 msgid "Heading 3"
 msgstr "Überschrift 3"
 
+msgid "Heading 4"
+msgstr "Überschrift 4"
+
+msgid "Heading 5"
+msgstr "Überschrift 5"
+
+msgid "Heading 6"
+msgstr "Überschrift 6"
+
 msgid "Headings"
 msgstr "Überschriften"
 
@@ -188,9 +260,6 @@ msgstr "Horizontale Linie"
 
 msgid "Hybrid"
 msgstr "Hybrid"
-
-msgid "Hybrid mode"
-msgstr "Hybridmodus"
 
 msgid "Image"
 msgstr "Bild"
@@ -204,13 +273,16 @@ msgstr "Alternativtext des Bildes"
 msgid "Image caption"
 msgstr "Bildunterschrift"
 
-msgid "Image options"
-msgstr "Bildoptionen"
+msgid "Image from URL"
+msgstr "Bild über URL"
 
 msgid "Increase Indent"
 msgstr "Einzug vergrößern"
 
 msgid "Inline Code"
+msgstr "Inline-Code"
+
+msgid "Inline code"
 msgstr "Inline-Code"
 
 msgid "Insert"
@@ -231,8 +303,26 @@ msgstr "Tabelle einfügen"
 msgid "Insert Video"
 msgstr "Video einfügen"
 
+msgid "Insert column here"
+msgstr "Spalte hier einfügen"
+
+msgid "Insert column left"
+msgstr "Spalte links hinzufügen"
+
+msgid "Insert column right"
+msgstr "Spalte rechts einfügen"
+
 msgid "Insert date"
 msgstr "Datum einfügen"
+
+msgid "Insert row above"
+msgstr "Zeile darüber hinzufügen"
+
+msgid "Insert row below"
+msgstr "Zeile unten einfügen"
+
+msgid "Insert row here"
+msgstr "Zeile hier einfügen"
 
 msgid "Insert time"
 msgstr "Uhrzeit einfügen"
@@ -246,14 +336,17 @@ msgstr "Link"
 msgid "Link URL"
 msgstr "Link-URL"
 
+msgid "List number"
+msgstr "Listennummer"
+
 msgid "Lists"
 msgstr "Listen"
 
 msgid "Markdown"
 msgstr "Markdown"
 
-msgid "Markdown mode"
-msgstr "Markdown-Modus"
+msgid "Medium"
+msgstr "Mittel"
 
 msgid "Mode"
 msgstr "Modus"
@@ -267,8 +360,29 @@ msgstr "Weitere Formatierungen"
 msgid "More inserts"
 msgstr "Weitere Einfügeoptionen"
 
+msgid "More tools"
+msgstr "Weitere Werkzeuge"
+
+msgid "Move column left"
+msgstr "Spalte nach links verschieben"
+
+msgid "Move column right"
+msgstr "Spalte nach rechts verschieben"
+
+msgid "Move row down"
+msgstr "Zeile nach unten verschieben"
+
+msgid "Move row up"
+msgstr "Zeile nach oben verschieben"
+
+msgid "Narrow"
+msgstr "Schmal"
+
 msgid "No address yet"
 msgstr "Noch keine Adresse"
+
+msgid "No commands matching \"{query}\""
+msgstr "Keine Befehle für „{query}“ gefunden"
 
 msgid "No matches"
 msgstr "Keine Treffer"
@@ -279,14 +393,26 @@ msgstr "Normaler Text"
 msgid "Numbered List"
 msgstr "Nummerierte Liste"
 
+msgid "Numbered list"
+msgstr "Nummerierte Liste"
+
 msgid "Open image"
 msgstr "Bild öffnen"
+
+msgid "Paragraph focus"
+msgstr "Absatzfokus"
 
 msgid "Picture"
 msgstr "Bild"
 
+msgid "Poster URL (optional)"
+msgstr "Vorschaubild-URL (optional)"
+
 msgid "Quote"
 msgstr "Zitat"
+
+msgid "Reading mode"
+msgstr "Lesemodus"
 
 msgid "Redo"
 msgstr "Wiederholen"
@@ -306,6 +432,9 @@ msgstr "Bild entfernen"
 msgid "Remove link"
 msgstr "Link entfernen"
 
+msgid "Row and column options"
+msgstr "Zeilen- und Spaltenoptionen"
+
 msgid "Rows"
 msgstr "Zeilen"
 
@@ -320,6 +449,12 @@ msgstr "Emoji suchen..."
 
 msgid "Searching…"
 msgstr "Suche läuft…"
+
+msgid "Select all cells"
+msgstr "Alle Zellen auswählen"
+
+msgid "Set"
+msgstr "Festlegen"
 
 msgid "Set language"
 msgstr "Sprache festlegen"
@@ -339,23 +474,44 @@ msgstr "Zusammenfassung"
 msgid "Superscript"
 msgstr "Hochgestellt"
 
+msgid "Symbol"
+msgstr "Symbol"
+
 msgid "Symbols / Date"
 msgstr "Symbole / Datum"
 
 msgid "Table"
 msgstr "Tabelle"
 
+msgid "Table controls"
+msgstr "Tabellenwerkzeuge"
+
 msgid "Task List"
+msgstr "Aufgabenliste"
+
+msgid "Task list"
 msgstr "Aufgabenliste"
 
 msgid "Text"
 msgstr "Text"
+
+msgid "Text width"
+msgstr "Textbreite"
+
+msgid "Toggle / Details"
+msgstr "Aufklappbarer Abschnitt / Details"
 
 msgid "Toggle Header Row"
 msgstr "Kopfzeile ein-/ausblenden"
 
 msgid "Toggle fullscreen"
 msgstr "Vollbild umschalten"
+
+msgid "Type to filter…"
+msgstr "Zum Filtern tippen…"
+
+msgid "Typewriter mode"
+msgstr "Schreibmaschinenmodus"
 
 msgid "Undo"
 msgstr "Rückgängig"
@@ -369,14 +525,20 @@ msgstr "Hochladen"
 msgid "Video"
 msgstr "Video"
 
+msgid "Video URL"
+msgstr "Video-URL"
+
+msgid "Video from URL"
+msgstr "Video über URL"
+
 msgid "View"
 msgstr "Ansicht"
 
 msgid "Visual"
 msgstr "Visuell"
 
-msgid "Visual mode"
-msgstr "Visueller Modus"
+msgid "Wide"
+msgstr "Breit"
 
 msgid "height"
 msgstr "Höhe"
@@ -386,6 +548,12 @@ msgstr "Ergebnisse"
 
 msgid "stretch"
 msgstr "Streckung"
+
+msgid "{columns} by {rows} table"
+msgstr "Tabelle mit {columns} × {rows} Zellen"
+
+msgid "{columns} × {rows} table"
+msgstr "Tabelle mit {columns} × {rows} Zellen"
 
 msgid "{count} char"
 msgstr "{count} Zeichen"

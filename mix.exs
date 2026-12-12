@@ -101,7 +101,7 @@ defmodule PhoenixKitPublishing.MixProject do
       # `expected_schema/0` callbacks) this module calls `PhoenixKitWeb.CSP`
       # directly and implements the `file_access_guard/2` callback (both 3.10)
       # unconditionally, and describes its settings page for the Settings
-      # overview (3.11), whose core also needs Leaf 0.14. Compound form, so the
+      # overview (3.11). Core 3.11 allows Leaf 0.15. The compound requirement's
       # ceiling stays open through every core 3.x (see
       # test/core_pin_conformance_test.exs).
       pk_dep(:phoenix_kit, ">= 3.11.0 and < 4.0.0"),
@@ -114,32 +114,13 @@ defmodule PhoenixKitPublishing.MixProject do
       # publishing runs fine without it.
       {:phoenix_kit_comments, "~> 0.5", only: :test},
 
-      # The post editor. Leaf is a standalone package (phoenix_kit depends on it
-      # too, for the comment composer). The editor needs correlated `:flush`
-      # replies (`{:leaf_flushed, …}`) and the dirty baseline on `:set_content`
-      # (0.5.1) and passes `tag_previews` and `media_url` (0.9.0). 0.10.0 sanitizes
-      # what it renders and writes typed text back as text, and 0.10.1 is the
-      # floor because of what that first cut got wrong here: `insert_markdown`,
-      # which the component toolbar uses, could arrive backslash-escaped, and
-      # text typed after a `[[…]]` link was dropped on save. 0.13.7 is the floor
-      # for live editing: the editor joins a `Leaf.Collab.Room` per document
-      # (`Leaf.Collab.join/2` with `deny:`, `leave/1`, the room's `:idle_after`,
-      # `{:leaf_conflict, …}` and `flush_now/1` answering a store conflict).
-      # 0.14.2 is the floor now: 0.14.1 stopped stored text from being lost
-      # (`~~strike~~` rewritten to `\~\~` and tables read as pipes, #17; empty
-      # lines written by Enter that were on the writer's screen only, #18) and
-      # fixed live editing's first edit after a page load (#20), and 0.14.2
-      # stops hybrid mode deleting inline HTML and images from a paragraph being
-      # edited (#31) and storing toolbar superscript/subscript and inline
-      # components escaped (#32). It is also what core 3.11 needs (0.14).
-      # The ceiling stays open through later 0.x minors (a three-segment `~>`
-      # held a release behind in hosts resolving a newer Leaf alongside core).
+      # Keep the Leaf requirement aligned with core across later 0.x minors.
       # Live editing leans on Leaf internals a minor may change — the room's
       # process (`:sys.replace_state`), the room's call shapes,
       # `Leaf.strip_denied/2`, the hook's broadcasts and the component's
       # `send_update` actions — and test/leaf_internals_conformance_test.exs
       # pins each, so a Leaf that changes one fails the suite.
-      {:leaf, ">= 0.14.2 and < 1.0.0"},
+      {:leaf, "~> 0.15"},
 
       # LiveView for admin pages
       {:phoenix_live_view, "~> 1.0"},

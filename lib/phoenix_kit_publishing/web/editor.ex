@@ -5123,6 +5123,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 content={@leaf_content}
                 collaboration={@leaf_collaboration}
                 deny={@leaf_deny}
+                html_mode={:html_mode not in @leaf_deny}
                 placeholder={gettext("Write your content here...")}
                 height="auto"
                 min_height="max(24rem, calc(100dvh - 24rem))"
