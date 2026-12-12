@@ -313,10 +313,9 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   header renders the page as logged-out even when the controller knows better.
 - **Gettext:** this module owns `PhoenixKitPublishing.Gettext` and
   `priv/gettext` (de, en, es, et, fr, it, pl, ru, uk, zh — core's locales).
-  Two domains: `default` and `leaf`, Leaf's own UI strings, which Leaf looks up
-  through this backend (`"leaf"` first); `leaf.pot` is a copy of
-  `deps/leaf/priv/gettext/leaf.pot`, refreshed by hand when Leaf adds strings,
-  and `gettext.extract --merge` merges it like the default one.
+  One domain, `default`. Leaf's own UI strings are Leaf's to translate: this
+  module ships no `leaf` catalogue and the editor passes Leaf no
+  `gettext_backend` (don't copy `deps/leaf/priv/gettext/leaf.pot` here again).
   `gettext_catalogue_test.exs` fails on a fuzzy entry, an empty msgstr, a stray
   backslash or a placeholder the msgid lacks. Modules opt in with
   `use Gettext, backend: PhoenixKitPublishing.Gettext`; tabs pass

@@ -5149,7 +5149,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 mode={@leaf_mode}
                 preserve_tags={Renderer.component_tags()}
                 tag_edit={:host}
-                gettext_backend={PhoenixKitPublishing.Gettext}
                 protect_navigation={@leaf_protect_navigation?}
                 toolbar_extra={component_toolbar_buttons()}
                 media_url={&Helpers.component_media_url/2}

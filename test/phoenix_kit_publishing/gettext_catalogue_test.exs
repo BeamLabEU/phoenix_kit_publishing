@@ -44,8 +44,8 @@ defmodule PhoenixKitPublishing.GettextCatalogueTest do
     # the option were dropped, lookups would still pass, so pin the layout:
     # one split module per shipped catalogue.
     test "has one compiled module per shipped locale catalogue" do
-      for locale <- ~w(de en es et fr it pl ru uk zh), domain <- ~w(default leaf) do
-        module = Module.concat(PhoenixKitPublishing.Gettext, "T_#{locale}_#{domain}")
+      for locale <- ~w(de en es et fr it pl ru uk zh) do
+        module = Module.concat(PhoenixKitPublishing.Gettext, "T_#{locale}_default")
 
         assert Code.ensure_loaded?(module),
                "#{inspect(module)} is missing — is split_module_by still set?"
@@ -97,12 +97,11 @@ defmodule PhoenixKitPublishing.GettextCatalogueTest do
   # `\\"` in et/it/ru showed a backslash before every quote, and gettext
   # serves `fuzzy` entries (a merge's guess) as if they were reviewed.
   describe "shipped catalogues" do
-    for locale <- ~w(de es et fr it pl ru uk zh), domain <- ~w(default leaf) do
+    for locale <- ~w(de es et fr it pl ru uk zh) do
       @locale locale
-      @domain domain
 
-      test "#{locale}/#{domain}: no fuzzy entry, no empty msgstr, no stray backslash" do
-        {:ok, po} = Expo.PO.parse_file("priv/gettext/#{@locale}/LC_MESSAGES/#{@domain}.po")
+      test "#{locale}: no fuzzy entry, no empty msgstr, no stray backslash" do
+        {:ok, po} = Expo.PO.parse_file("priv/gettext/#{@locale}/LC_MESSAGES/default.po")
 
         for message <- po.messages do
           id = Expo.Message.key(message) |> inspect()
@@ -115,8 +114,8 @@ defmodule PhoenixKitPublishing.GettextCatalogueTest do
         end
       end
 
-      test "#{locale}/#{domain}: every placeholder in a msgstr exists in its msgid" do
-        {:ok, po} = Expo.PO.parse_file("priv/gettext/#{@locale}/LC_MESSAGES/#{@domain}.po")
+      test "#{locale}: every placeholder in a msgstr exists in its msgid" do
+        {:ok, po} = Expo.PO.parse_file("priv/gettext/#{@locale}/LC_MESSAGES/default.po")
 
         for message <- po.messages do
           allowed = placeholders(msgids(message))
@@ -132,28 +131,20 @@ defmodule PhoenixKitPublishing.GettextCatalogueTest do
     end
   end
 
-  # Leaf translates its own UI through this backend, "leaf" domain first. A
-  # catalogue that lags `leaf.pot` leaves those strings in English.
-  describe "the leaf domain" do
-    test "every locale's leaf.po holds every msgid of leaf.pot" do
-      {:ok, pot} = Expo.PO.parse_file("priv/gettext/leaf.pot")
-      ids = MapSet.new(pot.messages, &Expo.Message.key/1)
-      assert MapSet.size(ids) > 100
-
-      for locale <- ~w(de en es et fr it pl ru uk zh) do
-        {:ok, po} = Expo.PO.parse_file("priv/gettext/#{locale}/LC_MESSAGES/leaf.po")
-        missing = MapSet.difference(ids, MapSet.new(po.messages, &Expo.Message.key/1))
-        assert MapSet.size(missing) == 0, "#{locale}: #{inspect(MapSet.to_list(missing))}"
-      end
+  # Leaf's own UI strings are Leaf's to translate. This module ships no
+  # catalogue for them and hands Leaf no backend: with one, Leaf would look
+  # its strings up here and find only those that happen to match a msgid of
+  # this module, so the editor's own controls came out half translated.
+  describe "Leaf's strings" do
+    test "no leaf catalogue is shipped" do
+      assert Path.wildcard("priv/gettext/**/leaf.po*") == []
     end
 
-    test "Leaf's strings resolve through the backend" do
-      translated =
-        Gettext.with_locale(PhoenixKitPublishing.Gettext, "de", fn ->
-          Gettext.dgettext(PhoenixKitPublishing.Gettext, "leaf", "Bold")
-        end)
+    test "the editor hands Leaf no gettext backend" do
+      source = File.read!("lib/phoenix_kit_publishing/web/editor.ex")
+      [leaf_call] = Regex.run(~r/<\.leaf_editor\b.*?\/>/s, source)
 
-      refute translated == "Bold"
+      refute leaf_call =~ "gettext_backend"
     end
   end
 
