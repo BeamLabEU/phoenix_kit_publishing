@@ -172,9 +172,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
     end
   end
 
-  @doc "The editor's Leaf `deny` list: no HTML mode while the document is live."
+  # Leaf's own video entries, in every document. From Leaf 0.15 the video
+  # button is a menu with "By URL", and the slash menu has "Video from URL":
+  # both write a raw `<video src="…">` tag, which the public renderer removes
+  # with every other author `<video>` (`Renderer.Sanitizer`), so the writer
+  # saw a player and the reader nothing. Leaf has no switch for that entry
+  # alone; denying `:video` takes its video button and slash entries away
+  # and strips nothing from a stored body (`Leaf.strip_denied/2` strips
+  # links and images only). The editor's own "phk-video" button opens the
+  # `<Video>` form instead.
+  @always_denied [:video]
+
+  @doc """
+  The editor's Leaf `deny` list: Leaf's own video entries always (the
+  editor's Video button opens the `<Video>` form instead), and no HTML
+  mode while the document is live.
+  """
   @spec deny(map()) :: [atom()]
-  def deny(assigns), do: if(live?(assigns), do: [:html_mode], else: [])
+  def deny(assigns),
+    do: if(live?(assigns), do: [:html_mode | @always_denied], else: @always_denied)
 
   @doc "The mode the editor opens in: HTML is not available in a live document."
   @spec editor_mode(atom(), map()) :: atom()
@@ -1075,7 +1091,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
         room: room,
         editor_id: @editor_id,
         identity: identity,
-        deny: [:html_mode],
+        deny: [:html_mode | @always_denied],
         awareness: Collab.awareness(),
         interval: Collab.option(:interval)
       )

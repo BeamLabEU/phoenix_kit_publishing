@@ -132,6 +132,25 @@ defmodule PhoenixKit.Modules.Publishing.RendererTest do
                ~r{<div class="overflow-x-auto my-4">\s*<table class="table w-full">.*</table>\s*</div>}s
     end
 
+    # `| :---: |`, which Leaf 0.15's table menu sets. comrak writes it as an
+    # `align` attribute; the heading's default `text-left` would beat it.
+    test "a heading cell follows its column's alignment" do
+      md = """
+      | L | C | R | N |
+      | :--- | :---: | ---: | --- |
+      | 1 | 2 | 3 | 4 |
+      """
+
+      html = Renderer.render_markdown(md)
+
+      assert html =~ ~s(<th class="font-semibold text-left p-2" align="left">L</th>)
+      assert html =~ ~s(<th class="font-semibold text-center p-2" align="center">C</th>)
+      assert html =~ ~s(<th class="font-semibold text-right p-2" align="right">R</th>)
+      assert html =~ ~s(<th class="font-semibold text-left p-2">N</th>)
+      assert html =~ ~s(align="center">2</td>)
+      assert html =~ ~s(align="right">3</td>)
+    end
+
     test "thead gets background" do
       md = """
       | A | B |

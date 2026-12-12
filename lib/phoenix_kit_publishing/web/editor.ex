@@ -2080,9 +2080,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       do: {:noreply, socket}
 
   def handle_info({:leaf_insert_request, %{type: :video}}, socket) do
-    # Leaf's video button. It used to drop an empty `<Video url="">` template,
-    # whose only editor was Leaf's raw source box; the dialog asks for the
-    # link (or an uploaded file) first and inserts a finished component.
+    # Leaf's own video button, which the editor no longer shows: its entries
+    # are denied (`Collaborative.deny/1`) and the "phk-video" button opens
+    # this form. Kept for a Leaf that still sends the request: the form asks
+    # for the link (or an uploaded file) and inserts a finished component.
     if socket.assigns.translation_locked?,
       do: {:noreply, socket},
       else:
@@ -3218,12 +3219,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # The PHK block components, as toolbar buttons.
   #
-  # Leaf's built-in image and video buttons already exist and route through
-  # the media picker (`{:leaf_insert_request, …}`), so they are not repeated
-  # here. These are the ones that had no affordance at all: the only way to
-  # reach a Showcase band or an author note was to know the tag and type it,
-  # which means the features may as well not exist for anyone who hasn't read
-  # the format doc.
+  # Leaf's built-in image button already exists and routes through the media
+  # picker (`{:leaf_insert_request, …}`), so it is not repeated here. Video
+  # is: Leaf's own video entries are denied (`Collaborative.deny/1`, they
+  # write a `<video>` tag the public page drops), so "phk-video" is the way
+  # to the `<Video>` form. The others had no affordance at all: the only way
+  # to reach a Showcase band or an author note was to know the tag and type
+  # it, which means the features may as well not exist for anyone who hasn't
+  # read the format doc.
   #
   # `icon` is raw SVG rather than a heroicon class because Leaf renders these
   # in its own toolbar, outside this app's CSS: a `hero-*` class only works
@@ -3271,6 +3274,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         glyph: "image",
         title: gettext("Gallery (helix)"),
         icon: toolbar_glyph("◍")
+      },
+      %{
+        id: "phk-video",
+        glyph: "video",
+        title: gettext("Video (link or uploaded file)"),
+        icon: toolbar_glyph("▶")
       },
       %{
         id: "phk-audio",
@@ -3328,6 +3337,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp component_snippet("phk-note", selected) do
     {:dialog, "Note", %{"body" => String.trim(selected)}}
   end
+
+  # The form asks for a link or an uploaded file; it takes nothing from the
+  # selection.
+  defp component_snippet("phk-video", _selected), do: {:dialog, "Video", %{}}
 
   defp component_snippet("phk-gallery", _selected), do: :pick_images
   defp component_snippet("phk-audio", _selected), do: :pick_audio
@@ -5106,9 +5119,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                     each other.
 
                     `toolbar_extra` adds the PHK components to the toolbar.
-                    Leaf's own image and video buttons already route into
-                    the media picker; these are the block components that
-                    previously had to be typed out by hand.
+                    Leaf's own image button already routes into the media
+                    picker; these are the block components that previously
+                    had to be typed out by hand, and Video, whose own Leaf
+                    entries are denied (`Collaborative.deny/1`: from 0.15
+                    they offer a raw `<video>` tag the public page drops).
 
                     `script_nonce` / `style_nonce` put the page's CSP nonces
                     on Leaf's own inline <script> and <style> (Web.CSP). --%>
@@ -5128,7 +5143,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 height="auto"
                 min_height="max(24rem, calc(100dvh - 24rem))"
                 debounce={400}
-                toolbar={[:image, :video]}
+                toolbar={[:image]}
                 upload_handler={:media_library}
                 readonly={@edit_disabled? or @viewing_older_version}
                 mode={@leaf_mode}

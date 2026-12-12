@@ -2,10 +2,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorToolbarTest do
   @moduledoc """
   The editor's own toolbar buttons for PHK components.
 
-  Leaf ships image and video buttons and routes them into the media picker.
-  The block components — Showcase, Note, CTA, Headline — had no affordance at
-  all: the only way to reach them was to know the tag and type it, which
-  means they may as well not exist for anyone who hasn't read the format doc.
+  Leaf ships an image button and routes it into the media picker. The block
+  components — Showcase, Note, CTA, Headline — had no affordance at all: the
+  only way to reach them was to know the tag and type it, which means they
+  may as well not exist for anyone who hasn't read the format doc. Video is
+  one of the editor's buttons too: Leaf's own video entries are denied.
   Leaf's `toolbar_extra` is the seam; this pins the wiring on our side.
   """
 
@@ -13,6 +14,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorToolbarTest do
 
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.Renderer
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Collaborative
 
   setup do
     slug = "toolbar-#{System.unique_integer([:positive])}"
@@ -43,9 +46,48 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorToolbarTest do
 
   test "the component buttons reach the toolbar", %{html: html} do
     for id <-
-          ~w(phk-edit phk-headline phk-showcase phk-gallery phk-audio phk-note phk-cta phk-embed) do
+          ~w(phk-edit phk-headline phk-showcase phk-gallery phk-video phk-audio phk-note phk-cta phk-embed) do
       assert html =~ id, "#{id} must be offered in the toolbar"
     end
+  end
+
+  # From Leaf 0.15 its video button is a menu with "By URL", and the slash
+  # menu has "Video from URL": both write a raw `<video>` tag, which the
+  # public renderer drops (the next test), so the writer saw a player and the
+  # reader nothing. Leaf's own video entries are denied; the editor's button
+  # opens the `<Video>` form.
+  test "Leaf's own video entries are denied, and the Video button opens the form",
+       %{view: view, html: html} do
+    assert html =~ ~s(data-deny-video="true")
+    refute html =~ ~s(data-toolbar-action="insert-video-url")
+    refute html =~ ~s(data-toolbar-action="insert-video-upload")
+    # Images keep Leaf's button: its "By URL" writes Markdown the page renders.
+    assert html =~ ~s(data-deny-images="false")
+
+    toolbar_action(view, "phk-video")
+
+    assert %{tag: "Video", mode: :insert} = assigns_of(view)[:component_dialog]
+    refute_push_event(view, "leaf-command:content-editor", %{action: "insert_markdown"})
+  end
+
+  test "the tag Leaf's own video entry writes never reaches the public page" do
+    leaf_video = ~s(<video src="https://example.com/a.mp4" controls playsinline></video>)
+
+    html = Renderer.render_markdown("Before\n\n#{leaf_video}\n\nAfter")
+
+    refute html =~ "<video"
+    refute html =~ "a.mp4"
+  end
+
+  test "denying video strips nothing from a stored body" do
+    body =
+      ~s|<Video url="https://youtu.be/abc" />\n\n<video src="/a.mp4" controls></video>\n\n[link](/b) ![image](/c.png)|
+
+    deny = Collaborative.deny(%{collab_doc: nil})
+
+    assert :video in deny
+    assert Leaf.strip_denied(body, deny) == body
+    assert Leaf.strip_denied(body, [:html_mode | deny]) == body
   end
 
   test "gallery and audio open the picker instead of inserting a skeleton", %{view: view} do

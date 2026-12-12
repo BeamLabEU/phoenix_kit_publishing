@@ -51,8 +51,15 @@ module calls `PhoenixKitWeb.CSP` directly and implements the
 settings tab carries the `metadata` core's Settings overview reads (3.11, which
 also allows Leaf 0.15). Don't lower it.
 
-The `leaf` requirement is `~> 0.15` to match core. Keep the HTML tab enabled
-only outside live editing. The editor relies on features from earlier versions too.
+The `leaf` requirement is `~> 0.15`, above core's own floor (core 3.11 asks
+for `~> 0.14`, which allows 0.15). 0.15 is the floor because the editor passes
+`html_mode` to `<.leaf_editor>`: from 0.15 the HTML tab is opt-in, and an
+older Leaf does not declare the attribute. Keep the HTML tab enabled only
+outside live editing. 0.15 also gave Leaf's video button a "By URL" entry
+and the slash menu a "Video from URL" one, which write a raw `<video>` tag
+the public renderer drops; the editor denies Leaf's own video entries
+(`Collaborative.deny/1`) and offers its own Video button instead. The editor
+relies on features from earlier versions too.
 It passes `style_nonce` (0.13.5) to `<.leaf_editor>`, whose declared
 attributes warn on an older Leaf; it waits for correlated `{:leaf_flushed, …}` replies and needs
 `:set_content` to baseline dirty state (both 0.5.1), and passes `tag_previews`
@@ -401,9 +408,13 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   operations and has the room write the body (`Collab.flush/1`) before the
   action runs.
 - **PHK components are inserted and edited through a form**
-  (`Web.Editor.ComponentDialog`, one spec per component). Leaf's video
-  button and every `phk-*` toolbar button open it (audio and gallery pick
-  their files first); it inserts with `insert_markdown`. A double-click (or
+  (`Web.Editor.ComponentDialog`, one spec per component). Every `phk-*`
+  toolbar button opens it (audio and gallery pick their files first),
+  `phk-video` included: Leaf's own video entries are denied
+  (`Collaborative.deny/1` always carries `:video`), because from Leaf 0.15
+  they offer "By URL" / "Video from URL", which write a raw `<video>` tag
+  the public page drops. Denying `:video` strips nothing from a stored
+  body. The form inserts with `insert_markdown`. A double-click (or
   Enter) on a component opens its form: Leaf renders with `tag_edit={:host}`
   (0.14, alexdont/leaf#28), the editor gets `{:leaf_tag_edit, %{ref, raw,
   …}}` and answers on the ref — `:replace_tag` on submit

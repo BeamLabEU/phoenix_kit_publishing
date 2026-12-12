@@ -311,7 +311,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
     refute derived.edit_disabled?
     assert derived.leaf_content == "Body"
     assert derived.leaf_mode == :html
-    assert derived.leaf_deny == []
+    # Leaf's own video entries are denied in every document (`Collaborative.deny/1`).
+    assert derived.leaf_deny == [:video]
     assert derived.leaf_protect_navigation?
 
     assert Editor.render_assigns(%{base | translation_locked?: true}).save_disabled?
@@ -339,7 +340,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorRenderTrackingTest do
     derived = Editor.render_assigns(live)
     assert derived.leaf_conflict?
     assert derived.leaf_mode == :markdown
-    assert derived.leaf_deny == [:html_mode]
+    assert derived.leaf_deny == [:html_mode, :video]
     refute derived.leaf_protect_navigation?
     assert derived.leaf_content_pin == {"s1", "Room text"}
 

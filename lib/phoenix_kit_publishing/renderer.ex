@@ -74,7 +74,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   #      lines after it.
   # v19: a table sits in an `overflow-x-auto` box (it widened the page on a
   #      phone); a cached v18 entry would keep the bare table.
-  @cache_version "v19"
+  # v20: a table heading follows its column's alignment (`| :---: |`, which
+  #      Leaf 0.15's table menu sets); a cached v19 entry would keep the
+  #      heading on the left of a centred or right-aligned column.
+  @cache_version "v20"
 
   @generated_styles_key :pk_publishing_generated_styles
 
@@ -415,6 +418,16 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     {"li", "my-1"},
     {"hr", "my-8 border-0 border-t-2 border-base-content/10"}
   ]
+
+  # A heading cell of an aligned column (`| :---: |`). comrak writes the
+  # alignment as an `align` attribute, which works on a `td` by itself; the
+  # `text-left` a `th` gets above would beat it, and the heading stayed on
+  # the left of a centred or right-aligned column. Written out in full:
+  # Tailwind finds class names only as literals.
+  @th_aligned_classes %{
+    "center" => "font-semibold text-center p-2",
+    "right" => "font-semibold text-right p-2"
+  }
 
   # Build {regex_source, tag, classes} tuples at compile time.
   # Regex structs can't be stored in module attributes, so we store the source
@@ -1509,10 +1522,19 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
 
     Enum.reduce(compiled, html, fn {regex, tag, classes}, acc ->
       Regex.replace(regex, acc, fn _, attrs ->
-        merge_class(tag, attrs, classes)
+        merge_class(tag, attrs, tag_classes(tag, attrs, classes))
       end)
     end)
   end
+
+  defp tag_classes("th", attrs, classes) do
+    case Regex.run(~r/\balign="(center|right)"/, attrs) do
+      [_, side] -> Map.fetch!(@th_aligned_classes, side)
+      nil -> classes
+    end
+  end
+
+  defp tag_classes(_tag, _attrs, classes), do: classes
 
   # Compiles and caches tag regex patterns. Compiled once per process via
   # the process dictionary to avoid recompiling on every render call.

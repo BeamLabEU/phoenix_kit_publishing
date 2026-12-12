@@ -114,7 +114,12 @@ defmodule PhoenixKitPublishing.MixProject do
       # publishing runs fine without it.
       {:phoenix_kit_comments, "~> 0.5", only: :test},
 
-      # Keep the Leaf requirement aligned with core across later 0.x minors.
+      # The post editor. 0.15 is the floor: the editor passes `html_mode`
+      # (from 0.15 the HTML tab is opt-in, and an older Leaf does not declare
+      # the attribute). Core 3.11 asks for `~> 0.14`, which allows it. The
+      # ceiling stays open through later 0.x minors, as core's does (a
+      # three-segment `~>` held a release behind in hosts resolving a newer
+      # Leaf alongside core). What earlier versions brought is in AGENTS.md.
       # Live editing leans on Leaf internals a minor may change — the room's
       # process (`:sys.replace_state`), the room's call shapes,
       # `Leaf.strip_denied/2`, the hook's broadcasts and the component's
