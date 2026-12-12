@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.23.0 - 2026-12-12
+
+PR #72. **Requires phoenix_kit 3.12.0 or later** (`>= 3.12.0 and < 4.0.0`) and Leaf 0.15.0 or later (`~> 0.15`, which core 3.12 requires as well). Update them together: `mix deps.update phoenix_kit leaf`, run `mix phoenix_kit.update` (core's V239; this module adds no migration), and update the Leaf JS bundle the host serves along with the package. A layout that still hard-codes `/assets/vendor/leaf.js` keeps a stale Leaf and must drop that tag: current core loads Leaf's JS from the installed version.
+
+Upgrade notes:
+
+- **Public dates follow the site's date and time format.** With core's default `Y-m-d` a public date reads "2026-12-11" where it read "December 11, 2026". A site that wants the old look sets the long format (`F j, Y`) in core's settings.
+- **Scheduled releases run on Oban's `:default` queue.** A host without that queue still releases a due version on the next visit to the post or its editor.
+- **Leaf's own controls are no longer translated by this module** (see Removed).
+- The `publishing_editor_lock_minutes` setting is gone with the editing lock; a stored value is ignored.
+
+### Added
+
+- **Live editing.** Several people edit one post at the same time; nobody is locked out. The body is shared through a Leaf collaboration room per document (one language of one version), with each writer's caret in their colour. The other fields save field by field: a save writes only the fields that editor changed, and the other editors take each field they have not changed or focused, with a hint on the ones they keep. A body changed outside the room is never overwritten: the refused text is kept as a copy, the editor offers "Load saved text / Keep this text", and kept copies are listed with "Use this text" and "Discard". Writers that replace a body (AI translation, the machine API, imports) hand the new text to the open room. The setting is `publishing_live_editing` on the Settings page, on by default; `config :phoenix_kit_publishing, :live_editing, enabled:` wins over it. With it off, a save over a body somebody else saved meanwhile is refused, the writer's text is kept as a copy and the newer body is loaded. The HTML tab is available only outside a live document.
+- **Who is editing.** Each editor's face sits beside the language they are editing, on the group's post list and on the editor's language line. A co-editor who leaves the text keeps a dimmed caret for two minutes and shows as away.
+- **A status control and a publish dialog.** The version's status is a coloured pill above the title, with a menu of what that status allows. The dialog offers **Publish now** or **Schedule for…** on the site's clock, says where the post will be live and which enabled languages are not translated yet, and warns about a missing featured image. Unpublish and Archive ask first; Cancel saves nothing.
+- **Scheduled releases.** A version scheduled while another one is public stays a draft until its time: the live version stays on the site, then the new one goes live and the old one is archived. The release is checked under the post's lock, so a rescheduled, published or trashed version is never released and an older version never replaces a newer live one. Taking a post down drops its pending release.
+- **A settings drawer.** Everything from the editor's old side column sits behind a ⚙ button, in sections (URL, Display, Version, Custom fields, Audio, Social, Access). On wide screens it docks beside the text; on phones it is a full-screen sheet. A dot on ⚙ and on a section marks something missing, such as a featured or link-preview image.
+- **Component forms.** Every component button in the toolbar (Headline, Showcase, Gallery, Video, Audio, Note, Call to action, Embed) opens a form with labelled fields instead of inserting an empty tag. A double-click or Enter on a component, or the ✎ button, opens the same form and writes the result back as one undo step, keeping the attribute order and attributes the form does not know. Call to action offers core's styles and sizes.
+- **`<Video>` plays more than YouTube:** Vimeo (unlisted links included), uploaded files and direct `.mp4`, `.webm`, `.ogv`, `.ogg`, `.mov` and `.m4v` links, with `start` on all of them. The Video form accepts exactly what the page can play.
+- **Featured posts on the post list:** a star after the title, and Feature / Unfeature in the row's ⋮ menu.
+- **A `:public_url` host hook** (`PhoenixKit.Modules.Publishing.PublicUrl`: `post_url/3`, `group_url/2`) for sites that render posts themselves. Every admin "View public" link goes through it. With public pages off and no hook the admin shows no public links, where they used to lead to a 404.
+- **Spoilers:** `||text||` renders as a spoiler that opens on click, tap, Enter or Space, and its text is kept out of excerpts and meta descriptions.
+- **Offline note.** While the connection is down the editor says "Offline – your changes will be sent when you reconnect" in place of "Saved", and closing the tab after typing offline asks first.
+- From Leaf 0.15, the editor has Leaf's slash menu and table controls.
+
+### Changed
+
+- The `phoenix_kit` floor moves from 3.11.0 to 3.12.0 and Leaf's from 0.14 to 0.15. Core 3.12 ships the date-and-time field, the two-step confirm button, the shorter language names and the unsent-work guard the admin pages use.
+- **The site's time zone and formats are followed everywhere:** publish dates, schedules, archives, RSS, the sitemap and link previews. A version's `published_at` is stored as an instant; a date typed without an offset is read on the site's clock. Date-and-time fields are core's, with a notice when the browser's time zone is not the site's.
+- **The admin pages use core's patterns.** The group's post list is core's list with a toolbar filter, status badges and a ⋮ menu per row (also on right-click), and keeps its tab in the URL (`?view=trashed`). Group cards put the slug under the title, show "5 days ago" for the last publication and trash through core's two-step button. Group create and edit pages are one card per section.
+- **The editor fills the window** and grows with the text, with the toolbar pinned and a larger title. Its main image button opens the media library.
+- A language that is the only enabled variant of its language is named "English", not "English (United States)".
+- The hand-typed media ID boxes are gone from the featured image and audio fields; the pickers are locked to the right kind of file and the audio field shows a player.
+- **Fewer queries:** admin index 10 → 1 on first paint, editor 29 → 12, public post page 16 → 6, public listing 5 → 1, feed 6 → 1. `query_budget_test.exs` pins them.
+- Empty lines made in the editor show as gaps on public pages, and AI translation keeps them. A single `~` no longer strikes text; only `~~text~~` does.
+- Render cache version v20: every post is rendered again once after the upgrade.
+
+### Removed
+
+- **The editing lock:** the owner/spectator lock-out, its timer and the `publishing_editor_lock_minutes` setting.
+- **This module's translations of Leaf's controls** (`priv/gettext/leaf.pot` and the `leaf.po` catalogues), and the `gettext_backend` the editor passed to Leaf. Leaf's toolbar, menus and dialogs show in English until Leaf ships its own translations, unless the host sets `config :leaf, :gettext_backend`.
+- Leaf's own video entries in the editor (its toolbar video menu and the slash menu's "Video" and "Video from URL"). Leaf 0.15's "By URL" writes a raw `<video>` tag, which public pages remove; the editor's Video button opens the `<Video>` form instead.
+
+### Fixed
+
+- **A tab waking from sleep, or reconnecting after a short drop, could overwrite a colleague's saved text** with its old copy. The page's text is now adopted only when the room has not moved on.
+- Live editing compared clocks from two nodes, so after a rolling deploy "Use this text" failed and API or AI writes were not handed to the open room.
+- **Machine API:** a write to a version waiting for a scheduled release needs a confirmation, as a write to a live version does.
+- A post taken down came back by itself when another of its versions had a pending release.
+- A reconnect lost every settings field of the editor except one.
+- The component form wrote headlines and calls to action that did not render when their text held `&` or `<`.
+- A blank new-translation page no longer erases a translation somebody else added meanwhile, and a save no longer writes back an old description.
+- View counting and the repeat-visitor check use the same day (the site's), so readers around midnight are counted once.
+- A group card no longer says "Published 0s ago" for a post dated ahead.
+- A table's heading cell follows its column's alignment on public pages.
+- Long unbroken text (a 150-letter word, long titles, categories, custom fields and URLs) no longer widens any admin or public page. Public tables scroll inside their own box on phones.
+- A `:public_url` hook that raises, exits or throws no longer crashes the page; it is logged and read as no link.
+
 ## 0.22.0 - 2026-12-06
 
 PR #71. **Requires phoenix_kit 3.11.0 or later** (`>= 3.11.0 and < 4.0.0`) and Leaf 0.14.0 or later (`>= 0.14.0 and < 1.0.0`, which core 3.11 requires as well). Update them together: `mix deps.update phoenix_kit leaf`, and update the Leaf JS bundle the host serves along with the package. No migration.
