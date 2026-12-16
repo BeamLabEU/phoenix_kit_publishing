@@ -18,8 +18,10 @@ Or for local development:
 
 Then run `mix deps.get` and `mix phoenix_kit.install`. The module is auto-discovered by PhoenixKit at startup — no additional config needed. The installer also adds the necessary Tailwind CSS `@source` directive so all styles render correctly.
 
-Publishing needs `phoenix_kit` 3.12.0 or later (`>= 3.12.0 and < 4.0.0`) and
-Leaf `~> 0.15` (0.15.0 through later 0.x releases). PhoenixKit 3.12 loads the
+Publishing needs `phoenix_kit` 3.12.0 or later (`>= 3.12.0 and < 4.0.0`),
+Leaf `~> 0.15` (0.15.0 through later 0.x releases; from 0.16 Leaf's own
+toolbar, menus and dialogs are translated) and `mdex` 0.15.2 or later
+(`>= 0.15.2 and < 1.0.0`). PhoenixKit 3.12 loads the
 installed Leaf bundle on demand. Remove any hard-coded
 `/assets/vendor/leaf.js` script tag from the host layout so a stale bundle
 cannot interfere with collaborative editing, component previews or saving

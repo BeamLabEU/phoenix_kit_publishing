@@ -18,7 +18,9 @@ controller (dead views); the admin side is LiveView.
   the adapters and the editor wiring), `phoenix_kit_comments` `~> 0.5`
   (`only: :test`; the production seam is optional and guarded with
   `Code.ensure_loaded?/1`), `phoenix_kit_og` (optional, no dep at all — guarded
-  seam), plus `leaf`, `phoenix_live_view`, `mdex`, `saxy`, `oban`, `gettext`.
+  seam), plus `leaf`, `phoenix_live_view`, `mdex` `>= 0.15.2 and < 1.0.0`
+  (floor 0.15.2: the cleaner's `filter_style_properties` option, see the first
+  point under "What this module does NOT do"), `saxy`, `oban`, `gettext`.
 - **Consumed by:** core's Sitemap module, which calls
   `PhoenixKit.Modules.Publishing.{enabled?/0, list_groups/0, list_posts/2}`
   behind `Code.ensure_loaded?/1` (with a language, `list_posts/2` answers a live
@@ -118,7 +120,13 @@ Deliberate non-features, so nobody adds them assuming they were missed.
   to `@constant_style_blocks` (or fit one of the generated shapes), or it silently
   disappears on pages with post links.
   A new tag or attribute a component emits must be added to the allow-list in
-  `renderer/sanitizer.ex`. The machine API's text rule is the
+  `renderer/sanitizer.ex`. A `style` attribute is kept or dropped as a whole
+  (`Sanitizer.style_value_safe?/1`). MDEx's own list of allowed CSS properties
+  (`filter_style_properties`, on by default from MDEx 0.15.2) is switched off
+  with `nil`: it drops `margin` and every custom property, which is how the
+  gallery, the showcase and the stretch wrapper carry their geometry, and it
+  rewrites the value before this module's rule sees it. An MDEx before 0.15.2
+  refuses the option, so 0.15.2 is the floor (`test/mdex_pin_conformance_test.exs`). The machine API's text rule is the
   confirmation gate on top: a write whose body text holds HTML, components, post
   links, link destinations outside http, https, mailto, tel and relative (`//host`
   is not relative) or text the renderer autolinks to another scheme is a confirmed
@@ -316,6 +324,10 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   One domain, `default`. Leaf's own UI strings are Leaf's to translate: this
   module ships no `leaf` catalogue and the editor passes Leaf no
   `gettext_backend` (don't copy `deps/leaf/priv/gettext/leaf.pot` here again).
+  From Leaf 0.16 Leaf ships them itself, in every language this module has,
+  and reads them in Gettext's global locale, which core sets on every admin
+  page (the editor passes no `locale` either); on Leaf 0.15 its controls are
+  in English.
   `gettext_catalogue_test.exs` fails on a fuzzy entry, an empty msgstr, a stray
   backslash or a placeholder the msgid lacks. Modules opt in with
   `use Gettext, backend: PhoenixKitPublishing.Gettext`; tabs pass

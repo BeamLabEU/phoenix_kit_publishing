@@ -15,6 +15,8 @@ defmodule PhoenixKitPublishing.GettextCatalogueTest do
 
   use ExUnit.Case, async: true
 
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+
   @call ~r/\b(?:d|dn|n|dp|p|dpn|pn)?gettext(?:_noop)?\(\s*(?:"[^"]+"\s*,\s*)?"((?:[^"\\]|\\.)*)"/
 
   test "every literal msgid in lib/ is in the .pot" do
@@ -145,6 +147,32 @@ defmodule PhoenixKitPublishing.GettextCatalogueTest do
       [leaf_call] = Regex.run(~r/<\.leaf_editor\b.*?\/>/s, source)
 
       refute leaf_call =~ "gettext_backend"
+    end
+
+    # What dropping the catalogue rests on (Leaf 0.16): given neither a
+    # backend nor a `locale`, Leaf reads its own catalogue in Gettext's
+    # global locale, which core sets for every admin page, and it has one
+    # for each language this module ships.
+    test "Leaf translates its own controls in every language of this module" do
+      locales =
+        "priv/gettext/*/LC_MESSAGES/default.po"
+        |> Path.wildcard()
+        |> Enum.map(&(&1 |> Path.split() |> Enum.at(2)))
+        |> Enum.reject(&(&1 == "en"))
+
+      assert length(locales) >= 9
+
+      english = render_component(Leaf, id: "leaf-en", content: "")
+      assert english =~ ~s(title="Bold)
+
+      for locale <- locales do
+        html =
+          Gettext.with_locale(locale, fn ->
+            render_component(Leaf, id: "leaf-#{locale}", content: "")
+          end)
+
+        refute html =~ ~s(title="Bold), "Leaf's toolbar is in English under #{locale}"
+      end
     end
   end
 

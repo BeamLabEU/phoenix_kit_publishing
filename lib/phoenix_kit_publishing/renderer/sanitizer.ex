@@ -27,7 +27,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer.Sanitizer do
   Common to both: only `http`, `https`, `mailto` and `tel` URLs plus relative
   ones; no `on*` attributes; a `style` attribute is kept or dropped as a
   whole (`style_value_safe?/1`): it is dropped when any declaration could
-  execute or fetch something.
+  execute or fetch something. MDEx's own list of allowed CSS properties
+  (`filter_style_properties`, on by default from MDEx 0.15.2) is turned off:
+  it drops custom properties and `margin`, which the renderer's components
+  write.
   """
 
   @tags ~w(a abbr acronym area article aside b bdi bdo blockquote br caption center cite
@@ -175,7 +178,17 @@ defmodule PhoenixKit.Modules.Publishing.Renderer.Sanitizer do
       url_schemes: @url_schemes,
       url_relative: :passthrough,
       link_rel: nil,
-      strip_comments: true
+      strip_comments: true,
+      # MDEx 0.15.2 gave the cleaner a default list of CSS properties and
+      # drops every other declaration: `margin`, `position`, `aspect-ratio`
+      # and every custom property, which is how the gallery, the showcase
+      # and the stretch wrapper carry their geometry (`--pk-hx-*`,
+      # `--pk-sc-*`, `margin-inline`). It also rewrites the value, so a
+      # dangerous declaration was cut out and the rest of the attribute
+      # kept. `nil` turns the list off: `style_value_safe?/1` below stays
+      # the one rule, and the attribute is kept or dropped as a whole. An
+      # MDEx before 0.15.2 refuses the option, hence the floor in mix.exs.
+      filter_style_properties: nil
     ]
   end
 

@@ -134,7 +134,13 @@ defmodule PhoenixKitPublishing.MixProject do
       {:phoenix_live_view, "~> 1.0"},
 
       # Markdown rendering (MDEx/comrak; also pulled in by phoenix_kit core)
-      {:mdex, "~> 0.13"},
+      # and the HTML cleaner. 0.15.2 is the floor: from it the cleaner drops
+      # every CSS property outside a default list unless it is given
+      # `filter_style_properties: nil`, and `Renderer.Sanitizer` passes that
+      # option, which an older MDEx refuses (the public page would raise).
+      # The ceiling stays open through later 0.x minors, as before.
+      # test/mdex_pin_conformance_test.exs.
+      {:mdex, ">= 0.15.2 and < 1.0.0"},
 
       # XML parsing for PHK page builder components
       {:saxy, "~> 1.5"},
