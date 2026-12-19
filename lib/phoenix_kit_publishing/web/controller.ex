@@ -323,9 +323,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
     # view of the thread; success re-derives from the created comment.)
     back_path = comment_anchor(back_path, note_id, parent_uuid)
 
+    # In an organization's session the author is the organization's account;
+    # the person writing comes from the scope, never from the form.
     case PublishingComments.create(post[:uuid], Actor.uuid(conn), content,
            parent_uuid: parent_uuid,
-           note_id: note_id
+           note_id: note_id,
+           acting_user_uuid: Actor.acting_user_uuid(conn),
+           impersonated_by_uuid: Actor.impersonated_by_uuid(conn)
          ) do
       {:ok, comment} ->
         # Anchor from the stored truth: a reply INHERITS its parent's

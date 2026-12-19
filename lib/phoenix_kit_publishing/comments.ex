@@ -166,18 +166,30 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
     note panel.
   - `:note_id` — anchors the comment to an author note (posted from the
     note's slide-out panel). Stored in `metadata["note_id"]`.
+  - `:acting_user_uuid` — the person behind the session when `user_uuid` is
+    an organization's account (core's `Actor.acting_user_uuid/1`). The
+    comment stays the organization's; the comments module (0.10+) records the
+    person on the row (`acting_user_uuid`, with the name frozen beside it),
+    an older one ignores the key. Server-side only: never from a request
+    parameter.
+  - `:impersonated_by_uuid` — who signed in as this session's user (core's
+    `Actor.impersonated_by_uuid/1`). It goes to the activity entries only.
   """
   @spec create(String.t(), String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def create(post_uuid, user_uuid, content, opts \\ []) when is_binary(content) do
     if available?() do
+      people = session_people(user_uuid, opts)
+
       case resolve_threading(post_uuid, opts) do
         {:ok, attrs} ->
+          comment_attrs = attrs |> Map.put(:content, content) |> put_session_people(people)
+
           @resource_type
-          |> @comments_mod.create_comment(post_uuid, user_uuid, Map.put(attrs, :content, content))
-          |> log_created(post_uuid, user_uuid, attrs)
+          |> @comments_mod.create_comment(post_uuid, user_uuid, comment_attrs)
+          |> log_created(post_uuid, user_uuid, attrs, people)
 
         {:error, _reason} = err ->
-          log_created(err, post_uuid, user_uuid, %{})
+          log_created(err, post_uuid, user_uuid, %{}, people)
       end
     else
       {:error, :comments_unavailable}
@@ -194,8 +206,8 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
   # recipient is whoever is being replied to: the parent commenter for a
   # reply, the post's author otherwise. Never the actor, or core would skip
   # it anyway (you don't need telling that you commented).
-  defp log_created({:ok, comment} = result, post_uuid, user_uuid, attrs) do
-    do_log_created(comment, post_uuid, user_uuid, attrs)
+  defp log_created({:ok, comment} = result, post_uuid, user_uuid, attrs, people) do
+    do_log_created(comment, post_uuid, user_uuid, attrs, people)
     result
   rescue
     error ->
@@ -211,7 +223,7 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
   # comment vanishing without trace is exactly the mutation an admin will
   # be asked about. Content never goes in the metadata (free text); the
   # action/resource shape mirrors the success row in do_log_created/4.
-  defp log_created({:error, reason} = err, post_uuid, user_uuid, attrs) do
+  defp log_created({:error, reason} = err, post_uuid, user_uuid, attrs, people) do
     reply? = is_binary(Map.get(attrs, :parent_uuid))
 
     ActivityLog.log_failed_mutation(
@@ -219,7 +231,7 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
       user_uuid,
       "publishing_post",
       post_uuid,
-      %{"reason" => ActivityLog.reason_string(reason)}
+      Map.put(people, "reason", ActivityLog.reason_string(reason))
     )
 
     err
@@ -229,9 +241,9 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
       err
   end
 
-  defp log_created(other, _post_uuid, _user_uuid, _attrs), do: other
+  defp log_created(other, _post_uuid, _user_uuid, _attrs, _people), do: other
 
-  defp do_log_created(comment, post_uuid, user_uuid, attrs) do
+  defp do_log_created(comment, post_uuid, user_uuid, attrs, people) do
     post = safe_get_post(post_uuid)
     reply? = is_binary(Map.get(attrs, :parent_uuid))
     recipient = recipient_for(reply?, Map.get(attrs, :parent_uuid), post)
@@ -243,16 +255,54 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
       target_uuid: if(recipient && recipient != user_uuid, do: recipient),
       resource_type: "publishing_post",
       resource_uuid: post_uuid,
-      metadata: %{
-        "comment_uuid" => Map.get(comment, :uuid),
-        # The post row carries the slug; the title lives on the per-language
-        # content row, so it isn't reachable from here without another read.
-        "post_slug" => post && post.slug,
-        "notification_text" => notification_text(reply?, recipient),
-        "notification_icon" => "hero-chat-bubble-left-right"
-      }
+      metadata:
+        Map.merge(people, %{
+          "comment_uuid" => Map.get(comment, :uuid),
+          # The post row carries the slug; the title lives on the per-language
+          # content row, so it isn't reachable from here without another read.
+          "post_slug" => post && post.slug,
+          "notification_text" => notification_text(reply?, recipient),
+          "notification_icon" => "hero-chat-bubble-left-right"
+        })
     })
   end
+
+  # Who is behind the session, under the metadata keys core's own activity
+  # entries use. In an organization's session `user_uuid` is the
+  # organization's account, so without these neither the comment nor its
+  # audit row says which person wrote it. A person who is the author is
+  # nobody extra; a value that is not a uuid is dropped rather than failing
+  # the comment.
+  defp session_people(user_uuid, opts) do
+    acting = uuid_option(opts, :acting_user_uuid)
+
+    %{
+      "acting_user_uuid" => if(acting != user_uuid, do: acting),
+      "impersonated_by_uuid" => uuid_option(opts, :impersonated_by_uuid)
+    }
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+  end
+
+  defp uuid_option(opts, key) do
+    with value when is_binary(value) <- Keyword.get(opts, key),
+         {:ok, uuid} <- Ecto.UUID.cast(value) do
+      uuid
+    else
+      _ -> nil
+    end
+  end
+
+  # The comments module's own names for the two (`create_comment/4`, 0.10+).
+  # Atom keys only: it reads neither from a string key, and an older version
+  # leaves both out of its cast.
+  defp put_session_people(attrs, people) do
+    attrs
+    |> put_present(:acting_user, people["acting_user_uuid"])
+    |> put_present(:impersonated_by_uuid, people["impersonated_by_uuid"])
+  end
+
+  defp put_present(attrs, _key, nil), do: attrs
+  defp put_present(attrs, key, value), do: Map.put(attrs, key, value)
 
   # Stored once and shown as stored (core renders `notification_text` verbatim,
   # the email digest included), so it is written in the RECIPIENT's language:

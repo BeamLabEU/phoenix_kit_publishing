@@ -133,6 +133,86 @@ defmodule PhoenixKit.Modules.Publishing.CommentsActivityTest do
     end
   end
 
+  # phoenix_kit_comments 0.10 records the person behind an organization's
+  # comment. The seam passed the author alone, so a comment posted on a public
+  # post from an organization's session named the organization and nobody else,
+  # on the row and in both audit entries.
+  describe "the person behind the session" do
+    @person "019cce93-0000-7000-8000-0000000000a3"
+    @admin "019cce93-0000-7000-8000-0000000000a4"
+
+    setup do
+      insert_user(@person, "cmt-person@example.com")
+      insert_user(@admin, "cmt-admin@example.com")
+      :ok
+    end
+
+    test "is recorded on the comment and in both activity entries", ctx do
+      assert Comments.available?()
+
+      assert {:ok, comment} =
+               Comments.create(ctx.post[:uuid], @reader, "For the organization.",
+                 acting_user_uuid: @person,
+                 impersonated_by_uuid: @admin
+               )
+
+      # The comment is still the organization's.
+      assert comment.user_uuid == @reader
+      assert comment.acting_user_uuid == @person
+      assert comment.acting_display_name == "cmt-person"
+
+      own = last_activity("publishing.comment.created")
+      assert own.actor_uuid == @reader
+      assert own.metadata["acting_user_uuid"] == @person
+      assert own.metadata["impersonated_by_uuid"] == @admin
+      assert own.metadata["comment_uuid"] == comment.uuid
+
+      theirs = last_activity("comments.comment_created")
+      assert theirs.metadata["acting_user_uuid"] == @person
+      assert theirs.metadata["impersonated_by_uuid"] == @admin
+    end
+
+    test "is nobody when the author writes for themselves", ctx do
+      assert {:ok, comment} =
+               Comments.create(ctx.post[:uuid], @reader, "Mine.", acting_user_uuid: @reader)
+
+      assert is_nil(comment.acting_user_uuid)
+
+      entry = last_activity("publishing.comment.created")
+      refute Map.has_key?(entry.metadata, "acting_user_uuid")
+      refute Map.has_key?(entry.metadata, "impersonated_by_uuid")
+    end
+
+    test "a value that is not a uuid is dropped, and the comment is posted", ctx do
+      assert {:ok, comment} =
+               Comments.create(ctx.post[:uuid], @reader, "Still posted.",
+                 acting_user_uuid: "not-a-uuid",
+                 impersonated_by_uuid: %{"uuid" => @admin}
+               )
+
+      assert is_nil(comment.acting_user_uuid)
+
+      entry = last_activity("publishing.comment.created")
+      refute Map.has_key?(entry.metadata, "acting_user_uuid")
+      refute Map.has_key?(entry.metadata, "impersonated_by_uuid")
+    end
+
+    test "is kept on the entry of a comment that failed", ctx do
+      missing_parent = "019cce93-0000-7000-8000-0000000000ff"
+
+      assert {:error, :parent_not_found} =
+               Comments.create(ctx.post[:uuid], @reader, "Reply to nothing.",
+                 parent_uuid: missing_parent,
+                 acting_user_uuid: @person
+               )
+
+      entry = last_activity("publishing.comment.created")
+      assert entry.metadata["db_pending"] == true
+      assert entry.metadata["reason"] == "parent_not_found"
+      assert entry.metadata["acting_user_uuid"] == @person
+    end
+  end
+
   defp last_activity(action) do
     import Ecto.Query
 

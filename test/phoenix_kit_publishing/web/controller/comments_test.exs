@@ -136,6 +136,72 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.CommentsTest do
     assert html =~ "Great read"
   end
 
+  # In an organization's session the scope's user is the organization's
+  # account and carries the person acting for it. The comment stays the
+  # organization's and the person is recorded beside it (comments 0.10).
+  test "a comment from an organization's session records the person behind it", %{
+    conn: conn,
+    slug: slug,
+    post: post,
+    user: organization
+  } do
+    {:ok, _} = Groups.update_group(slug, %{"comments_enabled" => "true"})
+
+    person =
+      TestRepo.insert!(%PhoenixKit.Users.Auth.User{
+        email: "person-#{System.unique_integer([:positive])}@example.com",
+        hashed_password: "x",
+        first_name: "Robin",
+        last_name: "Member"
+      })
+
+    :ok = login(%{organization | acting_user_uuid: person.uuid})
+
+    conn = post_comment(conn, slug, base_params(post, "On behalf of us all."))
+    assert redirected_to(conn) =~ "#comments"
+
+    assert [comment] = PublishingComments.list(post.uuid)
+    assert comment.user_uuid == organization.uuid
+    assert comment.acting_user_uuid == person.uuid
+    assert comment.acting_display_name == "Robin Member"
+  end
+
+  # The person comes from the scope alone: a form field naming somebody must
+  # not put that name under a comment.
+  test "a form field cannot name the person behind a comment", %{
+    conn: conn,
+    slug: slug,
+    post: post,
+    user: user
+  } do
+    {:ok, _} = Groups.update_group(slug, %{"comments_enabled" => "true"})
+
+    other =
+      TestRepo.insert!(%PhoenixKit.Users.Auth.User{
+        email: "other-#{System.unique_integer([:positive])}@example.com",
+        hashed_password: "x"
+      })
+
+    :ok = login(user)
+
+    params =
+      post
+      |> base_params("Just me.")
+      |> Map.merge(%{
+        "acting_user" => other.uuid,
+        "acting_user_uuid" => other.uuid,
+        "impersonated_by_uuid" => other.uuid
+      })
+
+    conn = post_comment(conn, slug, params)
+    assert redirected_to(conn) =~ "#comments"
+
+    assert [comment] = PublishingComments.list(post.uuid)
+    assert comment.user_uuid == user.uuid
+    assert is_nil(comment.acting_user_uuid)
+    assert is_nil(comment.acting_display_name)
+  end
+
   # The GET hides the form while the group flag is off; a crafted POST must be
   # refused all the same.
   test "a POST is refused while the group's comments are off", %{
