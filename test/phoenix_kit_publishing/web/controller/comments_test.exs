@@ -349,6 +349,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.CommentsTest do
       assert PublishingComments.for_post_page(post.uuid).count == 0
     end
 
+    test "a 16-byte string is not a reply target", %{conn: conn, slug: slug, post: post} do
+      params = Map.put(base_params(post, "hello"), "parent_uuid", "warehouse worker")
+      assert redirected_to(post_comment(conn, slug, params)) == "/#{slug}/discussed#comments"
+      assert [%{parent_uuid: nil}] = PublishingComments.list(post.uuid)
+    end
+
     test "a garbage parent_uuid posts as a plain top-level comment", %{
       conn: conn,
       slug: slug,
@@ -594,6 +600,34 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.CommentsTest do
       assert %{"ok" => false, "message" => message} = json_response(conn, 422)
       assert message =~ "expired"
       assert PublishingComments.for_post_page(post.uuid).count == 0
+    end
+
+    test "a structured content field is rejected as empty", %{conn: conn, slug: slug, post: post} do
+      for content <- [%{"body" => "hi"}, ["hi"]] do
+        response = post_fetch(conn, slug, base_params(post, content))
+
+        assert %{"ok" => false, "message" => "The comment can't be empty."} =
+                 json_response(response, 422)
+      end
+
+      assert PublishingComments.list(post.uuid) == []
+    end
+
+    test "the client can distinguish a held comment from a visible one", %{
+      conn: conn,
+      slug: slug,
+      post: post
+    } do
+      {:ok, _} = Settings.update_boolean_setting("comments_moderation", true)
+      on_exit(fn -> Settings.update_boolean_setting("comments_moderation", false) end)
+
+      response = post_fetch(conn, slug, base_params(post, "Review me"))
+
+      assert %{"ok" => true, "pending" => true, "message" => message} =
+               json_response(response, 200)
+
+      assert message =~ "awaiting review"
+      assert PublishingComments.list(post.uuid) == []
     end
 
     test "the honeypot still pretends success over fetch", %{

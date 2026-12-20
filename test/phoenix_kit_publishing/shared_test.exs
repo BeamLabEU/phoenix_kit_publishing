@@ -25,6 +25,8 @@ defmodule PhoenixKit.Modules.Publishing.SharedTest do
     test "returns false for non-UUID string" do
       refute Shared.uuid_format?("not-a-uuid")
       refute Shared.uuid_format?("hello")
+      refute Shared.uuid_format?("warehouse worker")
+      refute Shared.uuid_format?("019cce93-ed2e-7e1b-9e62-af160709fd94\n")
       refute Shared.uuid_format?("")
     end
 

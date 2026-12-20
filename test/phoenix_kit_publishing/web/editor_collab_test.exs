@@ -152,6 +152,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
     assert Enum.any?(assigns_of(ann).post_editors, &(&1.user_uuid == @ben))
   end
 
+  # Leaf batches caret reports. Wait for the peer to receive this change
+  # before sending another one, or a busy run can coalesce focus and blur.
+  defp report_caret(sender, peer, info) do
+    send(
+      sender.pid,
+      {:leaf_awareness, Map.merge(%{editor_id: "content-editor", revision: 0, seq: 0}, info)}
+    )
+
+    wait_for_focus(peer, info.focused, 100)
+  end
+
+  defp wait_for_focus(peer, focused, attempts) do
+    case assigns_of(peer).leaf_collab.people do
+      [%{focused: ^focused}] ->
+        :ok
+
+      people when attempts == 0 ->
+        flunk("Expected focused=#{focused}, got #{inspect(people)}")
+
+      _ ->
+        Process.sleep(10)
+        wait_for_focus(peer, focused, attempts - 1)
+    end
+  end
+
   # Leaf 0.14 (alexdont/leaf#27): the editor joins with blurred carets kept,
   # so a person who switches to another tab keeps a dimmed caret, and their
   # face beside "also editing" is dimmed too.
@@ -161,27 +186,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
 
     assert assigns_of(ben).leaf_collab.awareness == [keep_on_blur: true, idle_after: 120_000]
 
-    awareness = fn info ->
-      send(
-        ben.pid,
-        {:leaf_awareness, Map.merge(%{editor_id: "content-editor", revision: 0, seq: 0}, info)}
-      )
-
-      _ = render(ben)
-      # The caret reports of a room are gathered for a moment before peers
-      # read them.
-      Process.sleep(80)
-      render(ann)
-    end
-
-    awareness.(%{offset: 3, anchor: 3, focused: true})
+    report_caret(ben, ann, %{offset: 3, anchor: 3, focused: true})
     refute has_element?(ann, "#editor-document-people-away")
 
-    awareness.(%{offset: nil, anchor: nil, focused: false, last_offset: 3, last_anchor: 3})
+    report_caret(ben, ann, %{
+      offset: nil,
+      anchor: nil,
+      focused: false,
+      last_offset: 3,
+      last_anchor: 3
+    })
+
     assert has_element?(ann, "#editor-document-people-away")
     assert [%{focused: false}] = assigns_of(ann).leaf_collab.people
 
-    awareness.(%{offset: 4, anchor: 4, focused: true})
+    report_caret(ben, ann, %{offset: 4, anchor: 4, focused: true})
     refute has_element?(ann, "#editor-document-people-away")
   end
 
@@ -196,14 +215,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorCollabTest do
           %{offset: 3, anchor: 3, focused: true},
           %{offset: nil, anchor: nil, focused: false, last_offset: 3, last_anchor: 3}
         ] do
-      send(
-        ben.pid,
-        {:leaf_awareness, Map.merge(%{editor_id: "content-editor", revision: 0, seq: 0}, info)}
-      )
-
-      _ = render(ben)
-      Process.sleep(80)
-      _ = render(ann)
+      report_caret(ben, ann, info)
     end
 
     assert has_element?(ann, "#editor-document-people-away")

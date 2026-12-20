@@ -36,6 +36,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PostAccess.Viewer
   alias PhoenixKit.Modules.Publishing.Renderer
+  alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.Views
   alias PhoenixKit.Modules.Publishing.Web.Controller.AccessGate
   alias PhoenixKit.Modules.Publishing.Web.Controller.Fallback
@@ -229,7 +230,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
     end
   end
 
-  # The form's hidden language field, from the request body: anything but a
+  # The language can also come from the request body. Anything but a
   # language-code-shaped string (a map, `//host`) took the POST to a 500 in the
   # path builders or Phoenix's redirect guard.
   defp comment_language(language) when is_binary(language) do
@@ -303,20 +304,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
     if get_req_header(conn, "x-pk-comment-fetch") != [] do
       case kind do
         :error -> conn |> put_status(422) |> json(%{ok: false, message: message})
+        :pending -> json(conn, %{ok: true, pending: true, message: message})
         _ -> json(conn, %{ok: true, message: message})
       end
     else
       case kind do
         :silent -> redirect(conn, to: path)
+        :pending -> conn |> put_flash(:info, message) |> redirect(to: path)
         kind -> conn |> put_flash(kind, message) |> redirect(to: path)
       end
     end
   end
 
   defp submit_comment(conn, post, params, back_path) do
-    content = params["content"] |> to_string() |> String.trim()
+    content = if is_binary(params["content"]), do: String.trim(params["content"]), else: ""
     note_id = comment_note_id(params)
-    parent_uuid = comment_parent_uuid(params)
+    parent_uuid = Shared.uuid_string(params["parent_uuid"])
 
     # A note-panel comment redirects back with that panel's :target open;
     # a reply lands on its parent comment. (Error paths use the request's
@@ -338,7 +341,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
         success_path =
           comment_anchor(back_path, comment.metadata["note_id"], comment.parent_uuid)
 
-        comment_outcome(conn, :info, comment_posted_message(comment), success_path)
+        {kind, message} = comment_posted_message(comment)
+        comment_outcome(conn, kind, message, success_path)
 
       {:error, reason} ->
         comment_outcome(conn, :error, comment_error_message(reason), back_path)
@@ -361,10 +365,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
   # A literal, not `Constants.published?/1`: that is the PUBLISHING
   # vocabulary, and its own docs say so — this is the comments module's
   # status on a different table.
-  defp comment_posted_message(%{status: "published"}), do: gettext("Comment posted.")
+  defp comment_posted_message(%{status: "published"}), do: {:info, gettext("Comment posted.")}
 
   defp comment_posted_message(_comment),
-    do: gettext("Thanks — your comment is awaiting review.")
+    do: {:pending, gettext("Thanks — your comment is awaiting review.")}
 
   defp comment_error_message(:empty_comment), do: gettext("The comment can't be empty.")
   defp comment_error_message(:content_too_long), do: gettext("That comment is too long.")
@@ -383,21 +387,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller do
   defp comment_note_id(params) do
     case params["note_id"] do
       note_id when is_binary(note_id) ->
-        if Regex.match?(~r/^[A-Za-z0-9_-]{4,32}$/, note_id), do: note_id, else: nil
+        if Regex.match?(~r/\A[A-Za-z0-9_-]{4,32}\z/, note_id), do: note_id, else: nil
 
       _ ->
         nil
-    end
-  end
-
-  # UUID-cast up front: the value is echoed into the redirect anchor
-  # (#comment-<uuid>), so junk must never travel that far.
-  defp comment_parent_uuid(params) do
-    with parent_uuid when is_binary(parent_uuid) <- params["parent_uuid"],
-         {:ok, _} <- Ecto.UUID.cast(parent_uuid) do
-      parent_uuid
-    else
-      _ -> nil
     end
   end
 

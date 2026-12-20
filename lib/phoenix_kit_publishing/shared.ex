@@ -93,12 +93,22 @@ defmodule PhoenixKit.Modules.Publishing.Shared do
   # UUID Validation
   # ============================================================================
 
-  @uuid_regex ~r/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  # Ecto.UUID.cast/1 also accepts any 16 bytes as a raw database UUID.
+  # Request fields and session identifiers carry the textual form only.
+  @doc false
+  @spec uuid_string(term()) :: String.t() | nil
+  def uuid_string(<<_::binary-size(36)>> = value) do
+    case Ecto.UUID.cast(value) do
+      {:ok, uuid} -> uuid
+      :error -> nil
+    end
+  end
+
+  def uuid_string(_), do: nil
 
   @doc false
   @spec uuid_format?(term()) :: boolean()
-  def uuid_format?(str) when is_binary(str), do: Regex.match?(@uuid_regex, str)
-  def uuid_format?(_), do: false
+  def uuid_format?(str), do: not is_nil(uuid_string(str))
 
   # ============================================================================
   # Option / Audit Helpers

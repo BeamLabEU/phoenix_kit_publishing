@@ -1837,14 +1837,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     (function () {
       if (window.__pkCommentFetch) return;
       window.__pkCommentFetch = true;
-      function showError(form, message) {
-        var note = form.querySelector('[data-pk-comment-error]');
+      function showMessage(form, message, pending) {
+        var note = form.querySelector('[data-pk-comment-message]');
         if (!note) {
           note = document.createElement('p');
-          note.setAttribute('data-pk-comment-error', '');
-          note.className = 'text-error text-xs';
+          note.setAttribute('data-pk-comment-message', '');
           form.insertBefore(note, form.querySelector('textarea'));
         }
+        note.setAttribute('role', pending ? 'status' : 'alert');
+        note.className = pending ? 'text-sm' : 'text-error text-xs';
         note.textContent = message || 'Something went wrong — please try again.';
       }
       // Success path AFTER the server stored the comment: re-fetch the page
@@ -1892,6 +1893,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         if (!window.fetch || !window.DOMParser || form.dataset.pkNative) return;
         e.preventDefault();
         var btn = form.querySelector('button[type=submit], input[type=submit]');
+        var field = form.querySelector('textarea');
+        var submitted = field.value;
         if (btn) btn.disabled = true;
         fetch(form.action, {
           method: 'POST',
@@ -1911,8 +1914,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
               window.location.reload();
               return;
             }
-            if (!data.ok) {
-              showError(form, data.message);
+            // A held comment won't appear in the thread yet. Keep the form
+            // open and tell the writer, including inside replies and notes.
+            if (!data.ok || data.pending) {
+              if (data.pending && field.value === submitted) field.value = '';
+              showMessage(form, data.message, data.pending);
               if (btn) btn.disabled = false;
               return;
             }

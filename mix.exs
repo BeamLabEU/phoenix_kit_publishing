@@ -114,8 +114,9 @@ defmodule PhoenixKitPublishing.MixProject do
       pk_dep(:phoenix_kit_ai, "~> 0.27"),
       # Test-only: exercises the OPTIONAL comments seam (public thread + POST
       # form). Production installs opt in by adding the package themselves —
-      # publishing runs fine without it.
-      {:phoenix_kit_comments, "~> 0.5", only: :test},
+      # publishing runs fine without it. The attribution tests read the
+      # acting_user_uuid and acting_display_name columns added in 0.10.
+      {:phoenix_kit_comments, "~> 0.10", only: :test},
 
       # The post editor. 0.15 is the floor: the editor passes `html_mode`
       # (from 0.15 the HTML tab is opt-in, and an older Leaf does not declare

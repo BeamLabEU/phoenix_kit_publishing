@@ -762,16 +762,17 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
     new_len = context + length(new_mid)
 
     {"@@ -#{hunk_start(first_line, old_len)},#{old_len} +#{hunk_start(first_line, new_len)},#{new_len} @@",
-     Enum.map(entries, fn {tag, line} -> prefix(tag) <> clip(line) end)}
+     entries}
   end
 
   # An empty range is positioned at the line before it (unified diff convention).
   defp hunk_start(first_line, 0), do: first_line - 1
   defp hunk_start(first_line, _len), do: first_line
 
-  # Both middles are too big for a diff: the edges of each, with the omitted count between.
+  # Either middle can trigger coarse mode. Keep the other side whole
+  # when its first and last ten lines overlap or meet.
   defp coarse_result(old_mid, new_mid) do
-    lines = ["@@ coarse @@"] ++ coarse_edge(old_mid, "-") ++ coarse_edge(new_mid, "+")
+    lines = ["@@ coarse @@"] ++ coarse_edge(old_mid, :del) ++ coarse_edge(new_mid, :ins)
     {text, _cut} = cap(lines)
 
     %{
@@ -784,26 +785,33 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
     }
   end
 
-  defp coarse_edge(lines, sign) do
-    omitted = max(length(lines) - 2 * @coarse_edge, 0)
-    head = lines |> Enum.take(@coarse_edge) |> Enum.map(&(sign <> clip(&1)))
+  defp coarse_edge(lines, tag) do
+    omitted = length(lines) - 2 * @coarse_edge
 
-    tail =
-      if omitted > 0,
-        do: lines |> Enum.take(-@coarse_edge) |> Enum.map(&(sign <> clip(&1))),
-        else: []
+    shown =
+      if omitted > 0 do
+        Enum.take(lines, @coarse_edge) ++
+          ["... #{omitted} lines omitted"] ++ Enum.take(lines, -@coarse_edge)
+      else
+        lines
+      end
 
-    marker = if omitted > 0, do: [sign <> "... #{omitted} lines omitted"], else: []
-    head ++ marker ++ tail
+    Enum.map(shown, &{tag, &1})
   end
 
   defp common_prefix([h | a], [h | b], n), do: common_prefix(a, b, n + 1)
   defp common_prefix(a, b, n), do: {n, a, b}
 
   defp middle_ops(old, new) do
-    old
-    |> List.myers_difference(new)
-    |> Enum.flat_map(fn {tag, lines} -> Enum.map(lines, &{tag, &1}) end)
+    # A complete rewrite is the worst case for Myers. With no common
+    # line the only hunk is the deletions followed by the insertions.
+    if MapSet.disjoint?(MapSet.new(old), MapSet.new(new)) do
+      Enum.map(old, &{:del, &1}) ++ Enum.map(new, &{:ins, &1})
+    else
+      old
+      |> List.myers_difference(new)
+      |> Enum.flat_map(fn {tag, lines} -> Enum.map(lines, &{tag, &1}) end)
+    end
   end
 
   # Hunks of changed ops with @context lines around them: a list of `{header, lines}`.
@@ -852,18 +860,24 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
     old_len = Enum.count(entries, fn {tag, _} -> tag in [:eq, :del] end)
     new_len = Enum.count(entries, fn {tag, _} -> tag in [:eq, :ins] end)
 
-    {"@@ -#{o},#{old_len} +#{n},#{new_len} @@",
-     Enum.map(entries, fn {tag, line} -> prefix(tag) <> clip(line) end)}
+    {"@@ -#{o},#{old_len} +#{n},#{new_len} @@", entries}
   end
 
   defp prefix(:eq), do: " "
   defp prefix(:del), do: "-"
   defp prefix(:ins), do: "+"
 
-  defp clip(line) do
-    if String.length(line) > @line_clip,
-      do: String.slice(line, 0, @line_clip) <> "... (+#{String.length(line) - @line_clip} chars)",
-      else: line
+  defp format_line(header) when is_binary(header), do: {header, false}
+
+  defp format_line({tag, line}) do
+    size = String.length(line)
+
+    if size > @line_clip do
+      clipped = String.slice(line, 0, @line_clip)
+      {prefix(tag) <> clipped <> "... (+#{size - @line_clip} chars)", true}
+    else
+      {prefix(tag) <> line, false}
+    end
   end
 
   defp line_result(hunks) do
@@ -872,16 +886,17 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
     %{"mode" => "line", "text" => text, "hunks" => length(hunks), "truncated" => cut?}
   end
 
-  # Joins lines up to @diff_bytes, cut at a line boundary; a line longer than the cap on its own
-  # is already clipped by clip/1.
+  # Count only the separators we emit. A clipped line also means the
+  # preview is incomplete, even if the whole result fits the byte budget.
   defp cap(lines) do
     {kept, _size, cut?} =
-      Enum.reduce_while(lines, {[], 0, false}, fn line, {acc, size, _} ->
-        next = size + byte_size(line) + 1
+      Enum.reduce_while(lines, {[], 0, false}, fn entry, {acc, size, cut?} ->
+        {line, clipped?} = format_line(entry)
+        next = size + byte_size(line) + if(acc == [], do: 0, else: 1)
 
         if next > @diff_bytes,
           do: {:halt, {acc, size, true}},
-          else: {:cont, {[line | acc], next, false}}
+          else: {:cont, {[line | acc], next, cut? or clipped?}}
       end)
 
     {kept |> Enum.reverse() |> Enum.join("\n"), cut?}

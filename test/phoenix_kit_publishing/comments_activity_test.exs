@@ -197,7 +197,36 @@ defmodule PhoenixKit.Modules.Publishing.CommentsActivityTest do
       refute Map.has_key?(entry.metadata, "impersonated_by_uuid")
     end
 
-    test "is kept on the entry of a comment that failed", ctx do
+    test "16 bytes of text are not a session UUID", ctx do
+      assert {:ok, comment} =
+               Comments.create(ctx.post.uuid, @reader, "Still posted.",
+                 acting_user_uuid: "warehouse worker",
+                 impersonated_by_uuid: "warehouse worker"
+               )
+
+      assert is_nil(comment.acting_user_uuid)
+      entry = last_activity("publishing.comment.created")
+      refute Map.has_key?(entry.metadata, "acting_user_uuid")
+      refute Map.has_key?(entry.metadata, "impersonated_by_uuid")
+    end
+
+    test "a reply records the person and notifies the parent commenter", ctx do
+      {:ok, parent} = Comments.create(ctx.post.uuid, @admin, "A question.")
+
+      assert {:ok, reply} =
+               Comments.create(ctx.post.uuid, @reader, "An answer.",
+                 parent_uuid: parent.uuid,
+                 acting_user_uuid: @person
+               )
+
+      entry = last_activity("publishing.comment.replied")
+      assert entry.actor_uuid == @reader
+      assert entry.target_uuid == @admin
+      assert entry.metadata["acting_user_uuid"] == @person
+      assert entry.metadata["comment_uuid"] == reply.uuid
+    end
+
+    test "is kept on the entry of a failed reply", ctx do
       missing_parent = "019cce93-0000-7000-8000-0000000000ff"
 
       assert {:error, :parent_not_found} =
@@ -206,7 +235,8 @@ defmodule PhoenixKit.Modules.Publishing.CommentsActivityTest do
                  acting_user_uuid: @person
                )
 
-      entry = last_activity("publishing.comment.created")
+      entry = last_activity("publishing.comment.replied")
+      assert is_nil(entry.target_uuid)
       assert entry.metadata["db_pending"] == true
       assert entry.metadata["reason"] == "parent_not_found"
       assert entry.metadata["acting_user_uuid"] == @person

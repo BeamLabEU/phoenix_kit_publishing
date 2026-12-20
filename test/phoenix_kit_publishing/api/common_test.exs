@@ -628,6 +628,8 @@ defmodule PhoenixKit.Modules.Publishing.API.CommonTest do
       assert_received {:d, diff}
       assert us < 150_000
       assert diff["mode"] == "line"
+      assert diff["text"] =~ "@@ -1,400 +1,400 @@\n-a1\n"
+      assert diff["text"] =~ "-a400\n+b1\n"
     end
 
     test "the Myers cap is 400 lines: 400 is a line diff, 401 is coarse" do
@@ -664,6 +666,23 @@ defmodule PhoenixKit.Modules.Publishing.API.CommonTest do
       assert String.starts_with?(diff["text"], "@@ coarse @@\n")
     end
 
+    test "a coarse diff includes a short side in full when the two edges overlap or meet" do
+      long = lines(401, "a")
+
+      for n <- [10, 11, 19, 20] do
+        short = lines(n, "b")
+
+        for {old, new, sign} <- [{long, short, "+"}, {short, long, "-"}] do
+          diff = Common.line_diff(old, new)
+
+          shown =
+            diff["text"] |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, sign))
+
+          assert shown == Enum.map(1..n, &"#{sign}b#{&1}")
+        end
+      end
+    end
+
     test "a 500-line pure append is a line diff (one middle empty)" do
       old = lines(10, "keep ")
       assert %{"mode" => "line"} = Common.line_diff(old, old <> "\n" <> lines(500, "new "))
@@ -673,6 +692,7 @@ defmodule PhoenixKit.Modules.Publishing.API.CommonTest do
       diff = Common.line_diff("a\nb\nc", "a\n" <> String.duplicate("x", 10_000) <> "\nc")
       assert diff["text"] != ""
       assert diff["text"] =~ "... (+"
+      assert diff["truncated"]
     end
 
     test "a changed line is clipped to exactly 300 characters plus the omitted count" do
@@ -687,6 +707,18 @@ defmodule PhoenixKit.Modules.Publishing.API.CommonTest do
       assert diff["mode"] == "coarse"
       assert diff["text"] =~ "-" <> String.duplicate("a", 300) <> "... (+"
       assert byte_size(diff["text"]) <= 4096
+    end
+
+    test "a diff exactly at the byte cap fits without a trailing newline" do
+      header = "@@ -0,0 +1,14 @@"
+      full = String.duplicate("x", 300)
+      last = String.duplicate("y", 4096 - byte_size(header) - 13 * 302 - 2)
+      body = Enum.join(List.duplicate(full, 13) ++ [last], "\n")
+
+      assert %{"truncated" => false, "text" => text} = Common.line_diff("", body)
+      assert byte_size(text) == 4096
+      assert String.ends_with?(text, "+" <> last)
+      assert %{"truncated" => true} = Common.line_diff("", body <> "z")
     end
 
     test "text is capped at 4,096 bytes at a line boundary and says so, in line mode" do

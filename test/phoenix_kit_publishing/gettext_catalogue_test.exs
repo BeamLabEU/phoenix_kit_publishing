@@ -153,17 +153,16 @@ defmodule PhoenixKitPublishing.GettextCatalogueTest do
     # backend nor a `locale`, Leaf reads its own catalogue in Gettext's
     # global locale, which core sets for every admin page, and it has one
     # for each language this module ships.
-    test "Leaf translates its own controls in every language of this module" do
+    test "Leaf's controls use English on 0.15 and the page locale from 0.16" do
+      translated? = Version.match?(to_string(Application.spec(:leaf, :vsn)), ">= 0.16.0")
+
       locales =
         "priv/gettext/*/LC_MESSAGES/default.po"
         |> Path.wildcard()
         |> Enum.map(&(&1 |> Path.split() |> Enum.at(2)))
-        |> Enum.reject(&(&1 == "en"))
 
-      assert length(locales) >= 9
-
-      english = render_component(Leaf, id: "leaf-en", content: "")
-      assert english =~ ~s(title="Bold)
+      assert "en" in locales
+      assert length(locales) >= 10
 
       for locale <- locales do
         html =
@@ -171,7 +170,19 @@ defmodule PhoenixKitPublishing.GettextCatalogueTest do
             render_component(Leaf, id: "leaf-#{locale}", content: "")
           end)
 
-        refute html =~ ~s(title="Bold), "Leaf's toolbar is in English under #{locale}"
+        buttons =
+          html
+          |> LazyHTML.from_fragment()
+          |> LazyHTML.query(~s(button[data-toolbar-action="bold"]))
+
+        assert [title] = buttons |> LazyHTML.attribute("title") |> Enum.uniq()
+        assert title != ""
+
+        if translated? and locale != "en" do
+          refute title == "Bold", "Leaf's toolbar is in English under #{locale}"
+        else
+          assert title == "Bold"
+        end
       end
     end
   end

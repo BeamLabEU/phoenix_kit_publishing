@@ -33,6 +33,12 @@ When upgrading an existing host, run `mix phoenix_kit.update`. Check that
 `phoenix_kit_modules.js` before `app.js`. The admin interface and modules
 such as PhoenixKit AI rely on those hooks.
 
+Public comments are optional. Install and enable `phoenix_kit_comments` in the
+host and turn on comments for the group. Readers must sign in to post. When
+upgrading to Comments 0.10, apply its V2 migration through `mix phoenix_kit.update`.
+The new columns record who wrote a comment for an organization. Until the
+migration runs, existing threads can appear empty.
+
 ### Database Setup
 
 The 7 publishing tables — `phoenix_kit_publishing_groups`, `_posts`,

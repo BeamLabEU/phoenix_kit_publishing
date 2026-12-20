@@ -21,6 +21,7 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
 
   alias PhoenixKit.Modules.Publishing.ActivityLog
   alias PhoenixKit.Modules.Publishing.DBStorage
+  alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Users.Auth
   alias PhoenixKit.Utils.RecipientLocale
 
@@ -181,15 +182,15 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
       people = session_people(user_uuid, opts)
 
       case resolve_threading(post_uuid, opts) do
-        {:ok, attrs} ->
+        {:ok, attrs, parent} ->
           comment_attrs = attrs |> Map.put(:content, content) |> put_session_people(people)
 
           @resource_type
           |> @comments_mod.create_comment(post_uuid, user_uuid, comment_attrs)
-          |> log_created(post_uuid, user_uuid, attrs, people)
+          |> log_created(post_uuid, user_uuid, parent, people)
 
         {:error, _reason} = err ->
-          log_created(err, post_uuid, user_uuid, %{}, people)
+          log_created(err, post_uuid, user_uuid, :missing_parent, people)
       end
     else
       {:error, :comments_unavailable}
@@ -206,8 +207,8 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
   # recipient is whoever is being replied to: the parent commenter for a
   # reply, the post's author otherwise. Never the actor, or core would skip
   # it anyway (you don't need telling that you commented).
-  defp log_created({:ok, comment} = result, post_uuid, user_uuid, attrs, people) do
-    do_log_created(comment, post_uuid, user_uuid, attrs, people)
+  defp log_created({:ok, comment} = result, post_uuid, user_uuid, parent, people) do
+    do_log_created(comment, post_uuid, user_uuid, parent, people)
     result
   rescue
     error ->
@@ -222,12 +223,10 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
   # The failed branch still leaves an audit row (db_pending) — a visitor's
   # comment vanishing without trace is exactly the mutation an admin will
   # be asked about. Content never goes in the metadata (free text); the
-  # action/resource shape mirrors the success row in do_log_created/4.
-  defp log_created({:error, reason} = err, post_uuid, user_uuid, attrs, people) do
-    reply? = is_binary(Map.get(attrs, :parent_uuid))
-
+  # action/resource shape mirrors the success row in do_log_created/5.
+  defp log_created({:error, reason} = err, post_uuid, user_uuid, parent, people) do
     ActivityLog.log_failed_mutation(
-      if(reply?, do: "publishing.comment.replied", else: "publishing.comment.created"),
+      comment_action(parent),
       user_uuid,
       "publishing_post",
       post_uuid,
@@ -241,15 +240,17 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
       err
   end
 
-  defp log_created(other, _post_uuid, _user_uuid, _attrs, _people), do: other
+  defp log_created(other, _post_uuid, _user_uuid, _parent, _people), do: other
 
-  defp do_log_created(comment, post_uuid, user_uuid, attrs, people) do
+  defp comment_action(nil), do: "publishing.comment.created"
+  defp comment_action(_parent), do: "publishing.comment.replied"
+
+  defp do_log_created(comment, post_uuid, user_uuid, parent, people) do
     post = safe_get_post(post_uuid)
-    reply? = is_binary(Map.get(attrs, :parent_uuid))
-    recipient = recipient_for(reply?, Map.get(attrs, :parent_uuid), post)
+    recipient = (parent && parent.user_uuid) || (post && post.created_by_uuid)
 
     ActivityLog.log(%{
-      action: if(reply?, do: "publishing.comment.replied", else: "publishing.comment.created"),
+      action: comment_action(parent),
       mode: "manual",
       actor_uuid: user_uuid,
       target_uuid: if(recipient && recipient != user_uuid, do: recipient),
@@ -261,7 +262,7 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
           # The post row carries the slug; the title lives on the per-language
           # content row, so it isn't reachable from here without another read.
           "post_slug" => post && post.slug,
-          "notification_text" => notification_text(reply?, recipient),
+          "notification_text" => notification_text(not is_nil(parent), recipient),
           "notification_icon" => "hero-chat-bubble-left-right"
         })
     })
@@ -274,22 +275,13 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
   # nobody extra; a value that is not a uuid is dropped rather than failing
   # the comment.
   defp session_people(user_uuid, opts) do
-    acting = uuid_option(opts, :acting_user_uuid)
+    acting = Shared.uuid_string(opts[:acting_user_uuid])
 
     %{
-      "acting_user_uuid" => if(acting != user_uuid, do: acting),
-      "impersonated_by_uuid" => uuid_option(opts, :impersonated_by_uuid)
+      "acting_user_uuid" => if(acting != Shared.uuid_string(user_uuid), do: acting),
+      "impersonated_by_uuid" => Shared.uuid_string(opts[:impersonated_by_uuid])
     }
     |> Map.reject(fn {_key, value} -> is_nil(value) end)
-  end
-
-  defp uuid_option(opts, key) do
-    with value when is_binary(value) <- Keyword.get(opts, key),
-         {:ok, uuid} <- Ecto.UUID.cast(value) do
-      uuid
-    else
-      _ -> nil
-    end
   end
 
   # The comments module's own names for the two (`create_comment/4`, 0.10+).
@@ -333,17 +325,6 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
 
   defp in_recipient_locale(_recipient_uuid, fun), do: fun.()
 
-  defp recipient_for(true, parent_uuid, post) do
-    case @comments_mod.get_comment(parent_uuid) do
-      %{user_uuid: uuid} when is_binary(uuid) -> uuid
-      _ -> post && post.created_by_uuid
-    end
-  rescue
-    _ -> post && post.created_by_uuid
-  end
-
-  defp recipient_for(false, _parent_uuid, post), do: post && post.created_by_uuid
-
   defp safe_get_post(post_uuid) do
     DBStorage.get_post_by_uuid(post_uuid)
   rescue
@@ -353,30 +334,28 @@ defmodule PhoenixKit.Modules.Publishing.Comments do
   defp resolve_threading(post_uuid, opts) do
     case Keyword.get(opts, :parent_uuid) do
       nil ->
-        {:ok, note_attrs(%{}, Keyword.get(opts, :note_id))}
+        {:ok, note_attrs(%{}, Keyword.get(opts, :note_id)), nil}
 
       parent_uuid ->
-        resolve_parent(post_uuid, parent_uuid, Keyword.get(opts, :note_id))
+        resolve_parent(post_uuid, parent_uuid)
     end
   end
 
   # Cast first: repo().get raises on a non-uuid string, and the outer
   # rescue would mislabel that as :comments_unavailable.
-  defp resolve_parent(post_uuid, parent_uuid, _note_id) when is_binary(parent_uuid) do
+  defp resolve_parent(post_uuid, parent_uuid) do
     # A reply's note anchor comes from the PARENT alone — honoring a
     # client-sent note_id here would let a crafted request split a thread
     # across the main list and a panel.
-    with {:ok, _} <- Ecto.UUID.cast(parent_uuid),
+    with uuid when is_binary(uuid) <- Shared.uuid_string(parent_uuid),
          %{resource_type: @resource_type, resource_uuid: ^post_uuid, status: "published"} =
            parent <-
-           @comments_mod.get_comment(parent_uuid) do
-      {:ok, note_attrs(%{parent_uuid: parent.uuid}, parent.metadata["note_id"])}
+           @comments_mod.get_comment(uuid) do
+      {:ok, note_attrs(%{parent_uuid: parent.uuid}, parent.metadata["note_id"]), parent}
     else
       _ -> {:error, :parent_not_found}
     end
   end
-
-  defp resolve_parent(_post_uuid, _parent_uuid, _note_id), do: {:error, :parent_not_found}
 
   defp note_attrs(attrs, note_id) when is_binary(note_id) and note_id != "",
     do: Map.put(attrs, :metadata, %{"note_id" => note_id})
