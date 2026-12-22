@@ -230,7 +230,7 @@ msgstr "Los datos de listado en caché aceleran las páginas de listado. La cach
 msgid "Cached rendered HTML for published posts. Uses content-hash keys so edits auto-invalidate."
 msgstr "HTML renderizado en caché de las publicaciones publicadas. Usa claves basadas en el hash del contenido, por lo que las ediciones la invalidan automáticamente."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:501
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:503
 #: lib/phoenix_kit_publishing/web/editor.ex:5689
 #: lib/phoenix_kit_publishing/web/editor.ex:6672
 #: lib/phoenix_kit_publishing/web/editor.ex:6733
@@ -4004,7 +4004,7 @@ msgstr "Mostrar las categorías en las tarjetas"
 msgid "The group's categories above the listing; readers can pick one or several."
 msgstr "Las categorías del grupo encima del listado; los lectores pueden elegir una o varias."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:503
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:505
 #: lib/phoenix_kit_publishing/web/editor.ex:6227
 #, elixir-autogen, elixir-format
 msgid "Add"
@@ -4221,7 +4221,7 @@ msgid_plural "%{count} secret links"
 msgstr[0] "%{count} enlace secreto"
 msgstr[1] "%{count} enlaces secretos"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:590
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:592
 #, elixir-autogen, elixir-format
 msgid "%{count} user"
 msgid_plural "%{count} users"
@@ -4261,7 +4261,7 @@ msgid_plural "Applied to %{count} posts."
 msgstr[0] "Aplicado a %{count} entrada."
 msgstr[1] "Aplicado a %{count} entradas."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:533
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:535
 #, elixir-autogen, elixir-format
 msgid "Apply to existing posts…"
 msgstr "Aplicar a las entradas existentes…"
@@ -4271,7 +4271,7 @@ msgstr "Aplicar a las entradas existentes…"
 msgid "Ask whoever shared it with you to give your account access."
 msgstr "Pida a quien se la compartió que dé acceso a su cuenta."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:536
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:538
 #, elixir-autogen, elixir-format
 msgid "Change %{count} post"
 msgid_plural "Change %{count} posts"
@@ -4289,18 +4289,18 @@ msgstr "Acceso predeterminado para entradas nuevas"
 msgid "Done"
 msgstr "Listo"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:454
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:456
 #, elixir-autogen, elixir-format
 msgid "E-mail addresses of the accounts, one per line"
 msgstr "Direcciones de correo de las cuentas, una por línea"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:479
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:483
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:481
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:485
 #, elixir-autogen, elixir-format
 msgid "Ends on"
 msgstr "Termina el"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:497
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:499
 #, elixir-autogen, elixir-format
 msgid "No end date (remove the current one)"
 msgstr "Sin fecha de fin (quitar la actual)"
@@ -4325,22 +4325,22 @@ msgstr "¿Tiene una cuenta? Inicie sesión"
 msgid "Hidden — every rule has expired or was revoked"
 msgstr "Oculta: todas las reglas han caducado o se han revocado"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:529
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:531
 #, elixir-autogen, elixir-format
 msgid "Keep posts that have rules of their own"
 msgstr "Conservar las entradas que tienen reglas propias"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:515
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:517
 #, elixir-autogen, elixir-format
 msgid "List protected posts to the readers who may open them"
 msgstr "Mostrar las entradas protegidas a los lectores que pueden abrirlas"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:552
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:554
 #, elixir-autogen, elixir-format
 msgid "Make public"
 msgstr "Hacer pública"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:462
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:464
 #, elixir-autogen, elixir-format
 msgid "New password"
 msgstr "Contraseña nueva"
@@ -4350,7 +4350,7 @@ msgstr "Contraseña nueva"
 msgid "Not available"
 msgstr "No disponible"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:470
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:472
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Nota (opcional)"
@@ -4365,8 +4365,8 @@ msgstr "Solo algunos lectores pueden abrir esta entrada"
 msgid "Only: %{who}"
 msgstr "Solo: %{who}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:567
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:593
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:569
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:595
 #: lib/phoenix_kit_publishing/web/html.ex:2585
 #, elixir-autogen, elixir-format
 msgid "Password"
@@ -4392,7 +4392,7 @@ msgstr "Página protegida"
 msgid "Public — anyone can open this post"
 msgstr "Pública: cualquiera puede abrir esta entrada"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:549
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:551
 #, elixir-autogen, elixir-format
 msgid "Remove every rule and secret link? Anyone will be able to open this post."
 msgstr "¿Quitar todas las reglas y enlaces secretos? Cualquiera podrá abrir esta entrada."
@@ -4402,23 +4402,23 @@ msgstr "¿Quitar todas las reglas y enlaces secretos? Cualquiera podrá abrir es
 msgid "Revoke"
 msgstr "Revocar"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:565
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:567
 #, elixir-autogen, elixir-format
 msgid "Roles"
 msgstr "Roles"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:585
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:587
 #, elixir-autogen, elixir-format
 msgid "Roles: %{roles}"
 msgstr "Roles: %{roles}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:583
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:585
 #, elixir-autogen, elixir-format
 msgid "a deleted role"
 msgstr "un rol eliminado"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:574
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:594
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:576
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:596
 #, elixir-autogen, elixir-format
 msgid "Secret link"
 msgstr "Enlace secreto"
@@ -4428,8 +4428,8 @@ msgstr "Enlace secreto"
 msgid "Secret link created. Copy it now — it is not shown again."
 msgstr "Enlace secreto creado. Cópielo ahora: no se volverá a mostrar."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:564
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:577
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:566
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:579
 #, elixir-autogen, elixir-format
 msgid "Signed-in readers"
 msgstr "Lectores con sesión iniciada"
@@ -4459,12 +4459,12 @@ msgstr "Esta página está protegida"
 msgid "Too many attempts. Please wait a minute and try again."
 msgstr "Demasiados intentos. Espere un minuto e inténtelo de nuevo."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:566
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:568
 #, elixir-autogen, elixir-format
 msgid "Users"
 msgstr "Usuarios"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:470
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:472
 #, elixir-autogen, elixir-format
 msgid "Who is it for? (e.g. ACME Ltd)"
 msgstr "¿Para quién es? (p. ej., ACME S.L.)"
@@ -6129,11 +6129,6 @@ msgstr "El texto se recargó mientras esperabas, por lo que esa acción no se ej
 msgid "Choose at least one role."
 msgstr "Elija al menos un rol."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:539
-#, elixir-autogen, elixir-format
-msgid "Every post already matches."
-msgstr "Todas las entradas ya coinciden."
-
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:295
 #, elixir-autogen, elixir-format
 msgid "Name at least one account by its e-mail address."
@@ -6153,3 +6148,13 @@ msgstr "Sin reglas predeterminadas: las entradas nuevas son públicas."
 #, elixir-autogen, elixir-format
 msgid "“The same answer as a missing post” does not even tell them the post exists."
 msgstr "«La misma respuesta que una entrada inexistente» ni siquiera revela que la entrada existe."
+
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:541
+#, elixir-autogen, elixir-format
+msgid "No posts would be changed."
+msgstr "No se cambiaría ninguna entrada."
+
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:433
+#, elixir-autogen, elixir-format
+msgid "Secret links need the post's public address, and it has none here: the post is not published, this is not its live version, or public pages are off."
+msgstr "Los enlaces secretos necesitan la dirección pública de la entrada, y aquí no tiene ninguna: la entrada no está publicada, esta no es su versión publicada o las páginas públicas están desactivadas."

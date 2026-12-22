@@ -430,7 +430,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
           class="text-xs text-base-content/60"
           data-no-secret-link
         >
-          {error_message(:no_public_url)}
+          {gettext(
+            "Secret links need the post's public address, and it has none here: the post is not published, this is not its live version, or public pages are off."
+          )}
         </p>
 
         <form
@@ -536,7 +538,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
               {ngettext("Change %{count} post", "Change %{count} posts", @apply_preview)}
             </button>
             <span :if={@apply_preview == 0} class="text-xs text-base-content/60" data-apply-nothing>
-              {gettext("Every post already matches.")}
+              {gettext("No posts would be changed.")}
             </span>
           </div>
         </form>

@@ -230,7 +230,7 @@ msgstr "Vahemällu salvestatud loendiandmed kiirendavad loendilehti. Vahemälu u
 msgid "Cached rendered HTML for published posts. Uses content-hash keys so edits auto-invalidate."
 msgstr "Avaldatud postituste renderdatud HTML on vahemälus. Kasutab sisu räsil põhinevaid võtmeid, mistõttu muudatuste korral aegub vahemälu automaatselt."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:501
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:503
 #: lib/phoenix_kit_publishing/web/editor.ex:5689
 #: lib/phoenix_kit_publishing/web/editor.ex:6672
 #: lib/phoenix_kit_publishing/web/editor.ex:6733
@@ -4004,7 +4004,7 @@ msgstr "Näita kaartidel kategooriaid"
 msgid "The group's categories above the listing; readers can pick one or several."
 msgstr "Grupi kategooriad loendi kohal; lugejad saavad valida ühe või mitu."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:503
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:505
 #: lib/phoenix_kit_publishing/web/editor.ex:6227
 #, elixir-autogen, elixir-format
 msgid "Add"
@@ -4221,7 +4221,7 @@ msgid_plural "%{count} secret links"
 msgstr[0] "%{count} salajane link"
 msgstr[1] "%{count} salajast linki"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:590
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:592
 #, elixir-autogen, elixir-format
 msgid "%{count} user"
 msgid_plural "%{count} users"
@@ -4261,7 +4261,7 @@ msgid_plural "Applied to %{count} posts."
 msgstr[0] "Rakendatud %{count} postitusele."
 msgstr[1] "Rakendatud %{count} postitusele."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:533
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:535
 #, elixir-autogen, elixir-format
 msgid "Apply to existing posts…"
 msgstr "Rakenda olemasolevatele postitustele…"
@@ -4271,7 +4271,7 @@ msgstr "Rakenda olemasolevatele postitustele…"
 msgid "Ask whoever shared it with you to give your account access."
 msgstr "Palu sellel, kes selle sinuga jagas, anda sinu kontole ligipääs."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:536
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:538
 #, elixir-autogen, elixir-format
 msgid "Change %{count} post"
 msgid_plural "Change %{count} posts"
@@ -4289,18 +4289,18 @@ msgstr "Uute postituste vaikimisi ligipääs"
 msgid "Done"
 msgstr "Valmis"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:454
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:456
 #, elixir-autogen, elixir-format
 msgid "E-mail addresses of the accounts, one per line"
 msgstr "Kontode e-posti aadressid, üks rea kohta"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:479
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:483
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:481
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:485
 #, elixir-autogen, elixir-format
 msgid "Ends on"
 msgstr "Lõpeb"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:497
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:499
 #, elixir-autogen, elixir-format
 msgid "No end date (remove the current one)"
 msgstr "Lõppkuupäev puudub (eemalda praegune)"
@@ -4325,22 +4325,22 @@ msgstr "On konto? Logi hoopis sisse"
 msgid "Hidden — every rule has expired or was revoked"
 msgstr "Peidetud — iga reegel on aegunud või tühistatud"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:529
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:531
 #, elixir-autogen, elixir-format
 msgid "Keep posts that have rules of their own"
 msgstr "Jäta alles postitused, millel on oma reeglid"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:515
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:517
 #, elixir-autogen, elixir-format
 msgid "List protected posts to the readers who may open them"
 msgstr "Näita kaitstud postitusi loendis lugejatele, kes tohivad neid avada"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:552
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:554
 #, elixir-autogen, elixir-format
 msgid "Make public"
 msgstr "Tee avalikuks"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:462
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:464
 #, elixir-autogen, elixir-format
 msgid "New password"
 msgstr "Uus parool"
@@ -4350,7 +4350,7 @@ msgstr "Uus parool"
 msgid "Not available"
 msgstr "Pole saadaval"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:470
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:472
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Märkus (valikuline)"
@@ -4365,8 +4365,8 @@ msgstr "Seda postitust saavad avada ainult mõned lugejad"
 msgid "Only: %{who}"
 msgstr "Ainult: %{who}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:567
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:593
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:569
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:595
 #: lib/phoenix_kit_publishing/web/html.ex:2585
 #, elixir-autogen, elixir-format
 msgid "Password"
@@ -4392,7 +4392,7 @@ msgstr "Kaitstud leht"
 msgid "Public — anyone can open this post"
 msgstr "Avalik — seda postitust saab avada igaüks"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:549
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:551
 #, elixir-autogen, elixir-format
 msgid "Remove every rule and secret link? Anyone will be able to open this post."
 msgstr "Kas eemaldada kõik reeglid ja salajased lingid? Siis saab seda postitust avada igaüks."
@@ -4402,23 +4402,23 @@ msgstr "Kas eemaldada kõik reeglid ja salajased lingid? Siis saab seda postitus
 msgid "Revoke"
 msgstr "Tühista"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:565
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:567
 #, elixir-autogen, elixir-format
 msgid "Roles"
 msgstr "Rollid"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:585
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:587
 #, elixir-autogen, elixir-format
 msgid "Roles: %{roles}"
 msgstr "Rollid: %{roles}"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:583
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:585
 #, elixir-autogen, elixir-format
 msgid "a deleted role"
 msgstr "kustutatud roll"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:574
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:594
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:576
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:596
 #, elixir-autogen, elixir-format
 msgid "Secret link"
 msgstr "Salajane link"
@@ -4428,8 +4428,8 @@ msgstr "Salajane link"
 msgid "Secret link created. Copy it now — it is not shown again."
 msgstr "Salajane link loodud. Kopeeri see kohe — seda ei näidata uuesti."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:564
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:577
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:566
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:579
 #, elixir-autogen, elixir-format
 msgid "Signed-in readers"
 msgstr "Sisseloginud lugejad"
@@ -4459,12 +4459,12 @@ msgstr "See leht on kaitstud"
 msgid "Too many attempts. Please wait a minute and try again."
 msgstr "Liiga palju katseid. Oota minut ja proovi uuesti."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:566
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:568
 #, elixir-autogen, elixir-format
 msgid "Users"
 msgstr "Kasutajad"
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:470
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:472
 #, elixir-autogen, elixir-format
 msgid "Who is it for? (e.g. ACME Ltd)"
 msgstr "Kellele see on? (nt ACME OÜ)"
@@ -6129,11 +6129,6 @@ msgstr "Tekst laaditi ootamise ajal uuesti, seega seda toimingut ei tehtud. Proo
 msgid "Choose at least one role."
 msgstr "Vali vähemalt üks roll."
 
-#: lib/phoenix_kit_publishing/web/components/access_panel.ex:539
-#, elixir-autogen, elixir-format
-msgid "Every post already matches."
-msgstr "Kõik postitused juba vastavad."
-
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:295
 #, elixir-autogen, elixir-format
 msgid "Name at least one account by its e-mail address."
@@ -6153,3 +6148,13 @@ msgstr "Vaikereegleid pole: uued postitused on avalikud."
 #, elixir-autogen, elixir-format
 msgid "“The same answer as a missing post” does not even tell them the post exists."
 msgstr "„Sama vastus nagu puuduva postituse puhul“ ei ütle isegi seda, et postitus on olemas."
+
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:541
+#, elixir-autogen, elixir-format
+msgid "No posts would be changed."
+msgstr "Ühtegi postitust ei muudetaks."
+
+#: lib/phoenix_kit_publishing/web/components/access_panel.ex:433
+#, elixir-autogen, elixir-format
+msgid "Secret links need the post's public address, and it has none here: the post is not published, this is not its live version, or public pages are off."
+msgstr "Salalingid vajavad postituse avalikku aadressi, aga siin seda pole: postitus pole avaldatud, see pole selle avaldatud versioon või avalikud lehed on välja lülitatud."

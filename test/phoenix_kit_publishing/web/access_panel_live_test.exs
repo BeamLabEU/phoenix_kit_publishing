@@ -154,8 +154,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
 
     assert html =~ "Name at least one account"
 
+    # A repeated address, after a no-break space as pasted from a mail client.
     view
-    |> form("#post-access-panel-add", %{"rule" => %{"emails" => "#{user.email}, #{user.email}"}})
+    |> form("#post-access-panel-add", %{
+      "rule" => %{"emails" => "#{user.email},\u00A0#{user.email}"}
+    })
     |> render_submit()
 
     [rule] = PostAccess.list_rules({:post, post.uuid})
@@ -307,7 +310,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
     assert has_element?(
              view,
              "#group-access-panel [data-apply-nothing]",
-             "Every post already matches."
+             "No posts would be changed."
            )
 
     {:ok, new_post} = Posts.create_post(group["slug"], %{title: "Next week", slug: "next-week"})
