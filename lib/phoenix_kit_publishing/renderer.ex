@@ -77,7 +77,9 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   # v20: a table heading follows its column's alignment (`| :---: |`, which
   #      Leaf 0.15's table menu sets); a cached v19 entry would keep the
   #      heading on the left of a centred or right-aligned column.
-  @cache_version "v20"
+  # v21: <Grid> renders as a row of images instead of falling through to the
+  #      unknown-component path; a cached v20 entry would keep the fallback.
+  @cache_version "v21"
 
   @generated_styles_key :pk_publishing_generated_styles
 
@@ -95,7 +97,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   @per_group_cache_prefix "publishing_render_cache_enabled_"
 
   @component_regex ~r/<(Image|CTA|Headline|Subheadline|Video|Audio|EntityForm|Embed)\s+([^>]*?)\/>/s
-  @component_block_regex ~r/<(CTA|Headline|Subheadline|Video|Audio|EntityForm|Showcase|Gallery)\s*([^>]*)>(.*?)<\/\1>/s
+  @component_block_regex ~r/<(CTA|Headline|Subheadline|Video|Audio|EntityForm|Showcase|Gallery|Grid)\s*([^>]*)>(.*?)<\/\1>/s
 
   # Every tag this module knows how to render. The editor hands this list to
   # Leaf as `preserve_tags` so the visual mode treats each one as a single
@@ -106,7 +108,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   # containing `<Showcase>`, touch anything, and the autosave writes back a
   # body with the bands flattened to loose paragraphs. It is silent, it looks
   # like nothing happened, and the only copy of the original is gone.
-  @component_tags ~w(Image CTA Headline Subheadline Video Audio EntityForm Showcase Gallery Note Embed)
+  @component_tags ~w(Image CTA Headline Subheadline Video Audio EntityForm Showcase Gallery Grid Note Embed)
 
   @doc """
   The PHK component tags the renderer understands, for editors that must keep
@@ -117,10 +119,29 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
 
   @showcase_regex ~r/^<Showcase\s*([^>]*)>(.*)<\/Showcase>$/s
   @gallery_regex ~r/^<Gallery\s*([^>]*)>(.*)<\/Gallery>$/s
+  @grid_regex ~r/^<Grid\s*([^>]*)>(.*)<\/Grid>$/s
   @showcase_default_overlap 15
   @showcase_max_overlap 40
   @showcase_min_height 120
   @showcase_max_height 1200
+
+  # <Grid> — several images side by side in one row (or rows). Pure CSS: the
+  # column count, gap and shape travel as custom properties on the element,
+  # so one constant sheet serves every grid. Below 640px the row falls back
+  # to `--pk-grid-cols-sm` columns. Cells hold the <Image> component's own
+  # <img> (signed URLs, dark variants, sizes), so a host lightbox that
+  # binds to post images sees ordinary images.
+  @grid_css """
+  <style>
+  .pk-grid{display:grid;grid-template-columns:repeat(var(--pk-grid-cols,3),minmax(0,1fr));gap:var(--pk-grid-gap,1rem);margin:1.5rem 0}
+  .pk-grid__cell{min-width:0;margin:0}
+  .pk-grid__cell img{display:block;width:100%;height:auto;margin:0}
+  .pk-grid--ratio .pk-grid__cell img{aspect-ratio:var(--pk-grid-ratio);height:auto;object-fit:cover}
+  .pk-grid--contain.pk-grid--ratio .pk-grid__cell img{object-fit:contain}
+  .pk-grid__cell figcaption{font-size:.875rem;opacity:.75;margin-top:.375rem}
+  @media (max-width:640px){.pk-grid{grid-template-columns:repeat(var(--pk-grid-cols-sm,2),minmax(0,1fr))}}
+  </style>
+  """
 
   # <Gallery> — images on a slowly turning double helix.
   #
@@ -830,7 +851,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     cleaned <>
       notes_css <>
       take_generated_styles() <>
-      showcase_styles(cleaned) <> helix_styles(cleaned) <> dark_image_styles(cleaned)
+      showcase_styles(cleaned) <>
+      helix_styles(cleaned) <>
+      grid_styles(cleaned) <>
+      dark_image_styles(cleaned)
   end
 
   # Stylesheets generated while rendering (a scrolling gallery's keyframes),
@@ -872,6 +896,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
 
   defp helix_styles(html) do
     if String.contains?(html, ~s(class="pk-helix)), do: @helix_css, else: ""
+  end
+
+  defp grid_styles(html) do
+    if String.contains?(html, ~s(class="pk-grid)), do: @grid_css, else: ""
   end
 
   # A light/dark `<Image>` pair needs the sheet that hides one of the two. It
@@ -1041,7 +1069,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   # The stylesheets render_markdown/2 appends after the sanitiser, as they are
   # emitted: the four constant sheets, and one keyframes-only sheet per
   # scrolling gallery (numbers and names the renderer generates).
-  @constant_style_blocks [@note_ref_css, @notes_section_css, @showcase_css, @helix_css]
+  @constant_style_blocks [@note_ref_css, @notes_section_css, @showcase_css, @helix_css, @grid_css]
 
   # Splits `html` into `{body, styles}`, where `styles` is the longest tail made
   # only of generated stylesheet blocks (each runs from its `<style>` to the
@@ -1139,7 +1167,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   # the top of this file) — reusing that attribute here silently shadowed it
   # for every subsequent use. A new component is one entry; `<Image>` is the
   # exception below, not the pattern.
-  @embedded_component_prefixes ~w(<CTA <Headline <Subheadline <Video <Audio <Showcase <Gallery <EntityForm <Embed)
+  @embedded_component_prefixes ~w(<CTA <Headline <Subheadline <Video <Audio <Showcase <Gallery <Grid <EntityForm <Embed)
 
   # Detect if markdown content has embedded XML components
   defp has_embedded_components?(content) do
@@ -1820,6 +1848,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
         [_full, attrs, body] = match
         render_gallery(parse_xml_attributes(attrs), body)
 
+      match = Regex.run(@grid_regex, fragment) ->
+        [_full, attrs, body] = match
+        render_grid(parse_xml_attributes(attrs), body)
+
       true ->
         render_page_builder_block(fragment)
     end
@@ -2102,6 +2134,143 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     case value |> to_string() |> String.trim() |> Integer.parse() do
       {n, _} -> n |> max(min) |> min(max)
       :error -> default
+    end
+  end
+
+  # Images side by side. The body is one `<Image …/>` tag (or Markdown image)
+  # per picture, in order, so a grid reads as a list of pictures in the
+  # source and in Leaf's raw view:
+  #
+  #     <Grid columns="4" gap="1rem" ratio="4/3" fit="cover">
+  #     <Image file_uuid="…" alt="…"/>
+  #     <Image file_uuid="…" alt="…"/>
+  #     </Grid>
+  #
+  # Attributes: `columns` 1–6 (3), `columns_sm` 1–columns (at most 2) for
+  # screens under 640px, `gap` a length up to 4rem / 64px (1rem), `ratio`
+  # `W/H` or `auto` (the pictures' own shapes), `fit` `cover` or `contain`
+  # (with a ratio). A picture that does not resolve is left out; a grid with
+  # none renders nothing.
+  defp render_grid(attrs, body) do
+    case grid_cells(to_string(body)) do
+      [] ->
+        ""
+
+      cells ->
+        columns = gallery_int(Map.get(attrs, "columns"), 3, 1, 6)
+        columns_sm = gallery_int(Map.get(attrs, "columns_sm"), min(2, columns), 1, columns)
+        ratio = grid_ratio(Map.get(attrs, "ratio"))
+        fit = if Map.get(attrs, "fit") == "contain", do: "contain", else: "cover"
+
+        vars =
+          [
+            "--pk-grid-cols:#{columns}",
+            "--pk-grid-cols-sm:#{columns_sm}",
+            "--pk-grid-gap:#{grid_gap(Map.get(attrs, "gap"))}"
+          ] ++ if(ratio, do: ["--pk-grid-ratio:#{ratio}"], else: [])
+
+        classes =
+          ["pk-grid", "pk-grid--#{fit}"] ++ if(ratio, do: ["pk-grid--ratio"], else: [])
+
+        """
+        <div class="#{Enum.join(classes, " ")}" style="#{Enum.join(vars, ";")}">
+        #{Enum.join(cells, "\n")}
+        </div>
+        """
+        |> Phoenix.HTML.raw()
+        |> PageBuilder.Renderer.wrap_stretch(attrs)
+        |> Safe.to_iodata()
+        |> IO.iodata_to_binary()
+    end
+  rescue
+    error ->
+      Logger.warning("Error rendering Grid component: #{inspect(error)}")
+      component_error(gettext("Error rendering grid"))
+  end
+
+  # One cell per picture, in source order: `<Image …/>` tags through the
+  # <Image> component, Markdown images as a plain <img> (same scheme check
+  # as the gallery's).
+  defp grid_cells(body) do
+    image_tags =
+      ~r/<Image\s([^>]*?)\/?>/
+      |> Regex.scan(body, return: :index)
+      |> Enum.map(fn [{at, _}, {attr_start, attr_len}] ->
+        attrs = body |> binary_part(attr_start, attr_len) |> parse_xml_attributes()
+        {at, {:image, attrs}}
+      end)
+
+    markdown =
+      body
+      |> gallery_markdown_images()
+      |> Enum.filter(&showcase_safe_src?(&1.src))
+      |> Enum.map(fn %{at: at, src: src, alt: alt} -> {at, {:markdown, src, alt}} end)
+
+    (image_tags ++ markdown)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(fn {_at, item} -> grid_cell(item) end)
+    |> Enum.reject(&is_nil/1)
+  end
+
+  defp grid_cell({:image, attrs}) do
+    caption = attrs |> Map.get("caption", "") |> String.trim()
+
+    html =
+      %{
+        __changed__: nil,
+        # A cell is a fraction of the page: the "large" rendition unless the
+        # writer chose one, never the camera original by default.
+        attributes:
+          attrs |> Map.drop(~w(caption align stretch)) |> Map.put_new("file_variant", "large"),
+        variant: "default",
+        content: nil,
+        children: []
+      }
+      |> Image.render()
+      |> Safe.to_iodata()
+      |> IO.iodata_to_binary()
+
+    cond do
+      not String.contains?(html, "<img") ->
+        nil
+
+      caption == "" ->
+        ~s(<figure class="pk-grid__cell">#{html}</figure>)
+
+      true ->
+        ~s(<figure class="pk-grid__cell">#{html}<figcaption>#{escape_html(caption)}</figcaption></figure>)
+    end
+  end
+
+  defp grid_cell({:markdown, src, alt}),
+    do:
+      ~s(<figure class="pk-grid__cell"><img src="#{src}" alt="#{alt}" loading="lazy" decoding="async"></figure>)
+
+  @grid_max_gap %{"rem" => 4.0, "em" => 4.0, "px" => 64.0}
+
+  defp grid_gap(value) do
+    case Regex.run(~r/\A\s*(\d+(?:\.\d+)?)(rem|em|px)\s*\z/, to_string(value || "")) do
+      [_, number, unit] ->
+        {n, _} = Float.parse(number)
+        "#{format_number(min(n, @grid_max_gap[unit]))}#{unit}"
+
+      _ ->
+        "1rem"
+    end
+  end
+
+  defp format_number(n) when n == trunc(n), do: Integer.to_string(trunc(n))
+  defp format_number(n), do: :erlang.float_to_binary(n, decimals: 3) |> String.trim_trailing("0")
+
+  # `W/H` with whole numbers 1–32, else no fixed shape (`auto`, blank, junk).
+  defp grid_ratio(value) do
+    case Regex.run(~r/\A\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*\z/, to_string(value || "")) do
+      [_, w, h] ->
+        {w, h} = {String.to_integer(w), String.to_integer(h)}
+        if w in 1..32 and h in 1..32, do: "#{w}/#{h}", else: nil
+
+      _ ->
+        nil
     end
   end
 

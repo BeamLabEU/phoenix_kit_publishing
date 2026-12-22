@@ -30,12 +30,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
   alias Phoenix.Component
   alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Access
+  alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Errors
+  alias PhoenixKit.Modules.Publishing.MediaFolders
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput
+  alias PhoenixKit.Modules.Storage
+  alias PhoenixKit.Modules.Storage.Libraries
   alias PhoenixKit.Utils.Routes
+  alias PhoenixKit.Utils.Tree
   alias PhoenixKitAI.Components.AITranslate.FormGlue
+  alias PhoenixKitWeb.Components.TreePicker
 
   @ai_translate_events ~w(ai_translate_lang ai_toggle_modal ai_select_endpoint
                           ai_select_prompt ai_select_scope ai_generate_prompt)
@@ -88,6 +94,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
            Routes.path("/admin/publishing/edit-group/#{group_slug}")
          )
          |> assign(:group, group)
+         |> assign_media_folder(group_slug)
          |> assign(:form, form)
          # Always an edit: open on the language the admin is viewing.
          |> mount_multilang(open_on: :viewing_language)
@@ -175,10 +182,75 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
     {:noreply, push_navigate(socket, to: Routes.path("/admin/publishing"))}
   end
 
+  # The group's default media folder (issue #73): saved on pick, re-checked
+  # against the right and against live folders (the tree may be old).
   @impl true
+  def handle_info({TreePicker, "media-folder-picker", pick}, socket) do
+    slug = socket.assigns.group["slug"]
+
+    with true <- Access.can_manage_groups?(Access.scope(socket)),
+         %{} = group <- DBStorage.get_group_by_slug(slug),
+         folder = if(pick in [nil, Tree.root_id()], do: nil, else: pick),
+         {:ok, _} <- MediaFolders.set_default_folder(group, folder) do
+      {:noreply,
+       socket
+       |> assign_media_folder(slug)
+       |> put_flash(
+         :info,
+         if(folder,
+           do: gettext("New pictures of this group go to the folder you picked."),
+           else: gettext("New pictures of this group stay where they are uploaded.")
+         )
+       )}
+    else
+      false ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("You don't have permission to manage publishing groups")
+         )}
+
+      _ ->
+        {:noreply,
+         socket
+         |> assign_media_folder(slug)
+         |> put_flash(:error, gettext("That folder is no longer in the media library."))}
+    end
+  end
+
   def handle_info(msg, socket) do
     Logger.debug("[Publishing.Web.Edit] unhandled message: #{inspect(msg)}")
     {:noreply, socket}
+  end
+
+  # With the host's hooks configured the group's folder is theirs, made and
+  # moved by them: no picker then (`MediaFolders`).
+  defp assign_media_folder(socket, slug) do
+    hooks? = MediaFolders.enabled?()
+    group = if hooks?, do: nil, else: DBStorage.get_group_by_slug(slug)
+
+    socket
+    |> Component.assign(:media_hooks?, hooks?)
+    |> Component.assign(
+      :media_default_folder,
+      case MediaFolders.default_folder(group) do
+        %{uuid: uuid} -> uuid
+        nil -> nil
+      end
+    )
+    |> Component.assign(:media_folder_tree, if(hooks?, do: [], else: media_folder_tree()))
+  end
+
+  defp media_folder_tree do
+    nodes =
+      Storage.list_all_folders()
+      |> Enum.filter(&Libraries.media?(&1.library_uuid))
+      |> Tree.from_flat(node: &%{name: &1.name, icon: "hero-folder"})
+
+    [Tree.root(gettext("None: leave pictures where they are uploaded"), nodes)]
+  rescue
+    _ -> [Tree.root(gettext("None: leave pictures where they are uploaded"), [])]
   end
 
   defp find_group(slug) do
@@ -870,6 +942,35 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
           >
             {gettext("Convert to readable URLs")}
           </.button>
+        </.form_section>
+        <%!-- Where the group's pictures are filed (issue #73). Outside the
+          group form: it saves on pick. --%>
+        <.form_section
+          title={gettext("Media folder")}
+          icon="hero-folder"
+          body_class="space-y-3"
+          data-group-media-folder
+        >
+          <p :if={@media_hooks?} class="text-sm text-base-content/70">
+            {gettext(
+              "This site files each group's pictures in a folder of its own, set up in its configuration."
+            )}
+          </p>
+          <div :if={not @media_hooks?} class="space-y-2">
+            <p class="text-sm text-base-content/70">
+              {gettext(
+                "Pictures added in this group's posts (picked, pasted or dropped) are filed in this folder of the media library."
+              )}
+            </p>
+            <.live_component
+              module={TreePicker}
+              id="media-folder-picker"
+              tree={@media_folder_tree}
+              value={@media_default_folder || Tree.root_id()}
+              field
+              placeholder={gettext("None")}
+            />
+          </div>
         </.form_section>
         <%!-- Default access for the group's new posts (PostAccess). Outside
           the group form: the panel saves on its own. --%>

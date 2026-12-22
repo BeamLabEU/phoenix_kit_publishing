@@ -15,15 +15,16 @@ defmodule PhoenixKit.Modules.Publishing.API.UpdatePost do
   }
 
   @tool "publishing.update_post"
-  @fields ~w(title content description seo_title excerpt featured_image_id featured sitemap_exclude og_title og_description og_image_id category_ids custom_fields slug)
+  @fields ~w(title content description seo_title excerpt featured_image_id featured_image_override_id featured sitemap_exclude og_title og_description og_image_id category_ids custom_fields slug)
   @text_fields ~w(title content description seo_title excerpt og_title og_description)
-  @image_fields ~w(featured_image_id og_image_id)
+  @image_fields ~w(featured_image_id featured_image_override_id og_image_id)
   @scope %{
     "title" => "language",
     "content" => "language",
     "og_title" => "language",
     "og_description" => "language",
     "og_image_id" => "language",
+    "featured_image_override_id" => "language",
     "description" => "version",
     "seo_title" => "version",
     "excerpt" => "version",
@@ -34,8 +35,12 @@ defmodule PhoenixKit.Modules.Publishing.API.UpdatePost do
     "custom_fields" => "version",
     "slug" => "post"
   }
-  @param %{"featured_image_id" => "featured_image_uuid", "category_ids" => "category_uuids"}
-  @direct ~w(title content description seo_title excerpt featured_image_id featured sitemap_exclude custom_fields)
+  @param %{
+    "featured_image_id" => "featured_image_uuid",
+    "featured_image_override_id" => "featured_image_override_uuid",
+    "category_ids" => "category_uuids"
+  }
+  @direct ~w(title content description seo_title excerpt featured_image_id featured_image_override_id featured sitemap_exclude custom_fields)
 
   @spec call(map(), map()) ::
           {:ok, map()} | {:preview, map(), String.t()} | {:error, atom(), String.t(), map()}
@@ -232,6 +237,10 @@ defmodule PhoenixKit.Modules.Publishing.API.UpdatePost do
   defp current("title", t), do: t.row && t.row.title
   defp current("content", t), do: t.row && t.row.content
   defp current("slug", t), do: t.hit.db_post.slug
+
+  defp current("featured_image_override_id", t),
+    do: t.row && PublishingContent.get_featured_image_override(t.row)
+
   defp current("category_ids", t), do: version_data(t)["category_uuids"] || []
 
   defp current("custom_fields", t),

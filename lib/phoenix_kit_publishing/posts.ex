@@ -2034,6 +2034,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       |> preserve_content_data(params, post)
       |> record_previous_url_slug(existing_url_slug, resolved_url_slug)
       |> put_og_overrides(params)
+      |> put_featured_image_override(params)
 
     case DBStorage.upsert_content(%{
            version_uuid: version.uuid,
@@ -2061,7 +2062,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # `_stale_fixer` is the merge-conflict recovery stash (StaleFixer's
   # discarded-body snapshots) — without it in the whitelist, the first edit
   # after a heal wiped the only copy of the discarded text.
-  @content_only_data_keys ~w(previous_url_slugs updated_by_uuid custom_css og _stale_fixer _live_stash)
+  @content_only_data_keys ~w(previous_url_slugs updated_by_uuid custom_css og featured_image_override_uuid _stale_fixer _live_stash)
   @og_override_form_keys ~w(og_title og_description og_image_uuid)
   @legacy_promotable_keys ~w(description featured_image_uuid seo_title excerpt)
 
@@ -2123,6 +2124,25 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
       if map_size(og) == 0, do: Map.delete(data, "og"), else: Map.put(data, "og", og)
     else
       data
+    end
+  end
+
+  # Issue #74: a language's own featured image. Written only when the save
+  # carries the key (the editor's language fields, the API's set_translation);
+  # blank removes it, and the language shows the version's shared image again.
+  defp put_featured_image_override(data, params) do
+    case Map.fetch(params, "featured_image_override_uuid") do
+      {:ok, value} when is_binary(value) ->
+        case String.trim(value) do
+          "" -> Map.delete(data, "featured_image_override_uuid")
+          uuid -> Map.put(data, "featured_image_override_uuid", uuid)
+        end
+
+      {:ok, nil} ->
+        Map.delete(data, "featured_image_override_uuid")
+
+      _ ->
+        data
     end
   end
 

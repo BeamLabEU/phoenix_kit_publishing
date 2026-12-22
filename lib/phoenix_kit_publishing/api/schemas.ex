@@ -168,6 +168,7 @@ defmodule PhoenixKit.Modules.Publishing.API.Schemas do
         "og_title" => nullable_text(5000),
         "og_description" => nullable_text(5000),
         "og_image_id" => nullable_text(200),
+        "featured_image_override_id" => nullable_text(200),
         "category_ids" => %{
           "type" => "array",
           "maxItems" => 50,
@@ -218,6 +219,7 @@ defmodule PhoenixKit.Modules.Publishing.API.Schemas do
         "og_title" => nullable_text(5000),
         "og_description" => nullable_text(5000),
         "og_image_id" => nullable_text(200),
+        "featured_image_override_id" => nullable_text(200),
         "if_revision" => row_text(@revision_chars)
       },
       ["post", "language", "title", "content"]

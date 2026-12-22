@@ -168,7 +168,7 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
         Map.new(all_versions, &{&1.version_number, format_datetime(&1.published_at)}),
       version_labels: version_labels(all_versions),
       version_dates: version_dates,
-      content: primary_content && extract_excerpt(primary_content),
+      content: primary_content && extract_excerpt(primary_content, version),
       metadata:
         build_listing_metadata(
           post,
@@ -179,7 +179,11 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
         ),
       # Per-language data for listing pages (so language switching shows correct titles)
       language_titles: Map.new(all_contents, fn c -> {c.language, c.title} end),
-      language_excerpts: Map.new(all_contents, fn c -> {c.language, extract_excerpt(c)} end)
+      language_excerpts:
+        Map.new(all_contents, fn c -> {c.language, extract_excerpt(c, version)} end),
+      # Languages with a featured image of their own (issue #74); the others
+      # show `metadata.featured_image_uuid`, the version's shared one.
+      language_featured_images: language_featured_images(all_contents)
     }
     |> maybe_override_title(opts)
   end
@@ -282,9 +286,13 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
       url_slug: content.url_slug,
       previous_url_slugs: PublishingContent.get_previous_url_slugs(content),
       published_at: format_datetime(published_at),
+      # This language's own image first (issue #74), else the version's
+      # shared one, else the V1 per-language value.
       featured_image_uuid:
-        PublishingVersion.get_featured_image_uuid(version) ||
-          legacy_content_fallback(content, "featured_image_uuid"),
+        PublishingContent.get_featured_image_override(content) ||
+          shared_featured_image(version, content),
+      featured_image_shared_uuid: shared_featured_image(version, content),
+      featured_image_override_uuid: PublishingContent.get_featured_image_override(content),
       featured: PublishingVersion.get_featured(version),
       tags: PublishingVersion.get_tags(version),
       category_uuids: PublishingVersion.get_category_uuids(version),
@@ -343,14 +351,21 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
       sitemap_exclude: PublishingVersion.get_sitemap_exclude(version),
       custom_fields: PublishingVersion.get_custom_fields(version),
       published_at: format_datetime(published_at),
-      featured_image_uuid:
-        PublishingVersion.get_featured_image_uuid(version) ||
-          legacy_content_fallback(content, "featured_image_uuid"),
+      # The shared image: a language's own one is in the listing map's
+      # `language_featured_images`, resolved per request language.
+      featured_image_uuid: shared_featured_image(version, content),
       featured: PublishingVersion.get_featured(version),
       tags: PublishingVersion.get_tags(version),
       category_uuids: PublishingVersion.get_category_uuids(version),
       audio_uuid: PublishingVersion.get_audio_uuid(version)
     }
+  end
+
+  defp language_featured_images(all_contents) do
+    for c <- all_contents,
+        uuid = PublishingContent.get_featured_image_override(c),
+        into: %{},
+        do: {c.language, uuid}
   end
 
   defp build_language_slugs(all_contents, default_slug) do
@@ -374,6 +389,11 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
   # goes dead for a row the moment promotion runs (the version key then
   # exists, and a stored "" is an explicit cleared value that wins). Same
   # pattern extract_excerpt/1 below has always used for card excerpts.
+  defp shared_featured_image(version, content) do
+    PublishingVersion.get_featured_image_uuid(version) ||
+      legacy_content_fallback(content, "featured_image_uuid")
+  end
+
   defp legacy_content_fallback(%PublishingContent{data: data}, key) when is_map(data) do
     case Map.get(data, key) do
       value when is_binary(value) and value != "" -> value
@@ -383,21 +403,37 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
 
   defp legacy_content_fallback(_content, _key), do: nil
 
-  defp extract_excerpt(%PublishingContent{} = content) do
-    case PublishingContent.get_excerpt(content) do
-      excerpt when is_binary(excerpt) and excerpt != "" ->
-        excerpt
-
-      _ ->
-        case PublishingContent.get_description(content) do
-          desc when is_binary(desc) and desc != "" ->
-            desc
-
-          _ ->
-            extract_first_paragraph(content.content)
-        end
+  # A card's text: the language's own excerpt (a legacy row still carrying
+  # one), else the version's stored excerpt for the site's primary language
+  # only (the machine API's `update_post` writes it on the version, and it
+  # carries no language: under another language's title it would be the
+  # wrong language, as the version's `description` was, which cards skip),
+  # else a legacy description, else the first paragraph.
+  defp extract_excerpt(%PublishingContent{} = content, version) do
+    [
+      fn -> PublishingContent.get_excerpt(content) end,
+      fn -> primary_version_excerpt(content, version) end,
+      fn -> PublishingContent.get_description(content) end
+    ]
+    |> Enum.find_value(fn read ->
+      case read.() do
+        text when is_binary(text) and text != "" -> text
+        _ -> nil
+      end
+    end)
+    |> case do
+      nil -> extract_first_paragraph(content.content)
+      text -> text
     end
   end
+
+  defp primary_version_excerpt(%PublishingContent{language: language}, %PublishingVersion{
+         data: %{"excerpt" => excerpt}
+       }) do
+    if language == LanguageHelpers.get_primary_language(), do: excerpt
+  end
+
+  defp primary_version_excerpt(_content, _version), do: nil
 
   defp extract_first_paragraph(nil), do: nil
 

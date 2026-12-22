@@ -9,7 +9,10 @@ defmodule PhoenixKit.Modules.Publishing.PublishingContent do
 
   - `description` - SEO meta description
   - `previous_url_slugs` - List of previous URL slugs for 301 redirects
-  - `featured_image_uuid` - Per-language featured image override
+  - `featured_image_uuid` - Legacy (V1) per-language featured image: read as a
+    fallback and promoted to the version on the next save
+  - `featured_image_override_uuid` - This language's own featured image, in
+    place of the version's shared one (blank or absent: the shared one)
   - `seo_title` - Custom SEO title (if different from title)
   - `excerpt` - Custom excerpt (if different from auto-generated)
   - `custom_css` - Per-language custom CSS
@@ -140,6 +143,20 @@ defmodule PhoenixKit.Modules.Publishing.PublishingContent do
   @doc "Returns the UUID of the last editor for this language."
   @spec get_updated_by_uuid(t()) :: String.t() | nil
   def get_updated_by_uuid(%__MODULE__{data: data}), do: Map.get(data, "updated_by_uuid")
+
+  @doc """
+  This language's own featured image, which replaces the version's shared
+  one on every surface; nil when the language uses the shared image.
+  """
+  @spec get_featured_image_override(t() | nil) :: String.t() | nil
+  def get_featured_image_override(%__MODULE__{data: data}) when is_map(data) do
+    case Map.get(data, "featured_image_override_uuid") do
+      uuid when is_binary(uuid) -> if String.trim(uuid) == "", do: nil, else: String.trim(uuid)
+      _ -> nil
+    end
+  end
+
+  def get_featured_image_override(_content), do: nil
 
   @doc """
   Returns the per-language OpenGraph override map, or `nil` when none is set.

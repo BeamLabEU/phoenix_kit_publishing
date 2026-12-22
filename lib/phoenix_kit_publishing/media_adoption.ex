@@ -19,7 +19,8 @@ defmodule PhoenixKit.Modules.Publishing.MediaAdoption do
 
   Every post of an active group, and each of its versions: version `data`
   `featured_image_uuid` and `audio_uuid`; content `data`
-  `featured_image_uuid`, `featured_image_id` and `og.image_uuid`; and in
+  `featured_image_uuid`, `featured_image_id`, `featured_image_override_uuid`
+  and `og.image_uuid`; and in
   the body, `file_uuid="…"` attributes and baked `/file/<uuid>/…` URLs. A
   uuid that names no stored file is counted as missing and otherwise
   ignored.
@@ -314,6 +315,7 @@ defmodule PhoenixKit.Modules.Publishing.MediaAdoption do
            [
              fragment("?->>'featured_image_uuid'", c.data),
              fragment("?->>'featured_image_id'", c.data),
+             fragment("?->>'featured_image_override_uuid'", c.data),
              fragment("?->'og'->>'image_uuid'", c.data)
            ],
            fragment(

@@ -142,6 +142,9 @@ defmodule PhoenixKit.Modules.Publishing.API.GetPost do
       "seo_title" => data["seo_title"],
       "excerpt" => data["excerpt"],
       "featured_image_id" => PublishingVersion.get_featured_image_uuid(version),
+      # This language's own image in place of the shared one (issue #74), or nil.
+      "featured_image_override_id" =>
+        content && PublishingContent.get_featured_image_override(content),
       "featured" => PublishingVersion.get_featured(version),
       "sitemap_exclude" => PublishingVersion.get_sitemap_exclude(version),
       "og" => %{

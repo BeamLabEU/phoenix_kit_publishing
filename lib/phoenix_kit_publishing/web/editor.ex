@@ -33,6 +33,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   alias Phoenix.LiveView.JS
   alias PhoenixKit.Modules.Languages.DialectMapper
   alias PhoenixKit.Modules.Publishing
+  alias PhoenixKit.Modules.Publishing.BodyImages
   alias PhoenixKit.Modules.Publishing.Collab
   alias PhoenixKit.Modules.Publishing.Constants
   alias PhoenixKit.Modules.Publishing.Errors
@@ -195,6 +196,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:group_name, group_slug)
       |> assign_page_trail(nil)
       |> assign(:show_media_selector, false)
+      |> assign(:body_upload_doc, nil)
+      |> allow_upload(:body_images,
+        accept: BodyImages.accept(),
+        max_entries: 20,
+        max_file_size: BodyImages.max_upload_bytes(),
+        auto_upload: true,
+        progress: &handle_body_image_progress/3
+      )
       # Read by the media picker as `@…`; core's admin hook may not set it.
       |> assign_new(:phoenix_kit_current_user, fn -> nil end)
       |> assign(:autosave_blocked, nil)
@@ -827,7 +836,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> Map.put(:content, "")
       # The source language's url_slug is not this translation's: it gets one
       # from its own title (issue #54).
-      |> Map.put(:metadata, Map.merge(post.metadata, %{title: "", url_slug: nil}))
+      |> Map.put(
+        :metadata,
+        Map.merge(post.metadata, Helpers.blank_translation_metadata(post.metadata))
+      )
       |> Map.put(:url_slug, nil)
       |> Map.put(:mode, post.mode)
       |> Map.put(:slug, post.slug)
@@ -1317,6 +1329,77 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
+  def handle_event("component_dialog_picture", %{"action" => action, "index" => i}, socket) do
+    case socket.assigns.component_dialog do
+      nil ->
+        {:noreply, socket}
+
+      dialog ->
+        {:noreply,
+         assign(socket, :component_dialog, ComponentDialog.picture_action(dialog, action, i))}
+    end
+  end
+
+  # More pictures for a Grid's or a Gallery's form: the picker over the form,
+  # several at once, appended in the order picked.
+  def handle_event("component_dialog_add_pictures", _params, socket) do
+    case socket.assigns.component_dialog do
+      %{} = dialog ->
+        {:noreply,
+         socket
+         |> assign(:component_dialog, %{dialog | picking: "pictures"})
+         |> assign(:media_selection_mode, :multiple)
+         |> assign(:media_selected_uuids, [])
+         |> assign(:media_selector_target, "component_dialog_pictures")
+         |> assign(:media_selector_scope, editor_scope(socket))
+         |> assign(:show_media_selector, true)}
+
+      nil ->
+        {:noreply, socket}
+    end
+  end
+
+  # The drop area's form: an entry the upload refuses (too large, not a
+  # picture) is dropped with a message; the others upload on their own
+  # (`auto_upload`) and are taken in `handle_body_image_progress/3`.
+  def handle_event("body_images_validate", _params, socket) do
+    {refused, socket} =
+      Enum.reduce(socket.assigns.uploads.body_images.entries, {[], socket}, fn entry,
+                                                                               {refused, socket} ->
+        if entry.valid?,
+          do: {refused, socket},
+          else: {[entry.client_name | refused], cancel_upload(socket, :body_images, entry.ref)}
+      end)
+
+    socket =
+      cond do
+        refused != [] ->
+          put_flash(
+            socket,
+            :error,
+            gettext("Not taken: %{names}. Pictures (PNG, JPEG, GIF, WebP, AVIF) up to 20 MB.",
+              names: Enum.join(Enum.reverse(refused), ", ")
+            )
+          )
+
+        socket.assigns.uploads.body_images.errors != [] ->
+          put_flash(socket, :error, gettext("At most 20 pictures at a time."))
+
+        true ->
+          socket
+      end
+
+    # The document the pictures are for: they are not put into another one
+    # if the writer switches language or version before they arrive.
+    socket =
+      if socket.assigns.body_upload_doc == nil and
+           socket.assigns.uploads.body_images.entries != [],
+         do: assign(socket, :body_upload_doc, body_doc(socket)),
+         else: socket
+
+    {:noreply, socket}
+  end
+
   def handle_event("component_dialog_cancel", _params, socket) do
     {:noreply, close_component_dialog(socket)}
   end
@@ -1370,6 +1453,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   def handle_event("clear_featured_image", _params, socket),
     do: clear_image_field(socket, "featured_image_uuid", gettext("Featured image cleared"))
+
+  # Issue #74: this language goes back to the version's shared image.
+  def handle_event("clear_featured_image_override", _params, socket),
+    do:
+      clear_image_field(
+        socket,
+        "featured_image_override_uuid",
+        gettext("This language now shows the shared image")
+      )
 
   def handle_event("clear_og_image", _params, socket),
     do: clear_image_field(socket, "og_image_uuid", gettext("OG image cleared"))
@@ -2067,6 +2159,38 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # The mounted hook rendered `@content` itself; nothing to do here.
   def handle_info({:leaf_ready, _}, socket), do: {:noreply, socket}
 
+  # `emit_events` is on for pasted pictures (below); these come with it and
+  # need nothing. No assign changes, so no render either.
+  def handle_info({:leaf_focus, _}, socket), do: {:noreply, socket}
+  def handle_info({:leaf_blur, _}, socket), do: {:noreply, socket}
+  def handle_info({:leaf_selection_changed, _}, socket), do: {:noreply, socket}
+
+  # A picture pasted, or one dropped onto the text (issue #73): stored in the
+  # media library, then inserted where the cursor is as an <Image>. Before,
+  # Leaf put it in the body as a data: image the public page removes.
+  def handle_info({:leaf_paste_image, %{data_url: data_url} = image}, socket) do
+    user_uuid = Shared.actor_uuid_from_socket(socket)
+
+    cond do
+      not can_insert_into_body?(socket) ->
+        {:noreply, socket}
+
+      not is_binary(data_url) ->
+        {:noreply, socket}
+
+      true ->
+        doc = body_doc(socket)
+        name = image[:name]
+
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Uploading the picture…"))
+         |> start_async({:body_image, make_ref()}, fn ->
+           {doc, [BodyImages.store_data_url(data_url, name, user_uuid)]}
+         end)}
+    end
+  end
+
   def handle_info({:leaf_insert_request, %{type: :image}}, socket)
       when socket.assigns.readonly? == true,
       do: {:noreply, socket}
@@ -2075,6 +2199,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     {:noreply,
      socket
      |> assign(:media_selector_scope, editor_scope(socket))
+     |> assign(:media_selection_mode, :multiple)
+     |> assign(:media_selected_uuids, [])
      |> assign(:show_media_selector, true)
      |> assign(:inserting_image_component, true)}
   end
@@ -3203,7 +3329,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # skips the picker: the server checks too. The toolbar's image button
   # (`:image_component`) is checked where it inserts.
   defp media_allowed_for_target?(file_uuid, target)
-       when target in ["featured_image_uuid", "og_image_uuid", "component_dialog_image"],
+       when target in [
+              "featured_image_uuid",
+              "featured_image_override_uuid",
+              "og_image_uuid",
+              "component_dialog_image"
+            ],
        do: file_of_kind?(file_uuid, "image")
 
   defp media_allowed_for_target?(_file_uuid, _target), do: true
@@ -3272,6 +3403,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         glyph: "image",
         title: gettext("Showcase band"),
         icon: toolbar_glyph("▤")
+      },
+      %{
+        id: "phk-grid",
+        glyph: "image",
+        title: gettext("Image grid (pictures side by side)"),
+        icon: toolbar_glyph("▦")
       },
       %{
         id: "phk-gallery",
@@ -3347,6 +3484,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp component_snippet("phk-video", _selected), do: {:dialog, "Video", %{}}
 
   defp component_snippet("phk-gallery", _selected), do: :pick_images
+  defp component_snippet("phk-grid", _selected), do: :pick_grid_images
   defp component_snippet("phk-audio", _selected), do: :pick_audio
 
   defp component_snippet("phk-cta", selected) do
@@ -3373,6 +3511,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   defp component_button(socket, :pick_images, _selection),
     do: open_picker(socket, "gallery", :multiple, :inserting_gallery)
+
+  defp component_button(socket, :pick_grid_images, _selection),
+    do: open_picker(socket, "grid", :multiple, :inserting_grid)
 
   defp component_button(socket, nil, _selection), do: socket
 
@@ -3553,7 +3694,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
           ~r/file_uuid="([0-9a-fA-F-]{36})"/ |> Regex.scan(dialog.inner) |> Enum.map(&List.last/1),
         else: []
 
-    own ++ inner
+    # Pictures added to a Grid's or a Gallery's list in the form (edit mode too).
+    own ++ inner ++ Map.get(dialog, :added_files, [])
   end
 
   defp close_component_dialog(socket), do: ComponentDialog.close(socket)
@@ -3578,6 +3720,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp wrong_media_message(target)
        when target in [
               "featured_image_uuid",
+              "featured_image_override_uuid",
               "og_image_uuid",
               "component_dialog_image",
               "image_component"
@@ -3599,13 +3742,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp media_filter_for_target("audio_uuid"), do: :audio
   defp media_filter_for_target("audio_component"), do: :audio
   defp media_filter_for_target("gallery"), do: :image
+  defp media_filter_for_target("grid"), do: :image
   defp media_filter_for_target("component_dialog_video"), do: :video
   defp media_filter_for_target("component_dialog_image"), do: :image
+  defp media_filter_for_target("component_dialog_pictures"), do: :image
   defp media_filter_for_target("component_dialog_audio"), do: :audio
   # The featured and OpenGraph images (and an image inserted from the
   # toolbar, which rides the featured target) are pictures: their pickers
   # take images only.
   defp media_filter_for_target("featured_image_uuid"), do: :image
+  defp media_filter_for_target("featured_image_override_uuid"), do: :image
   defp media_filter_for_target("og_image_uuid"), do: :image
   defp media_filter_for_target(_target), do: :all
 
@@ -3653,7 +3799,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp file_into_group_folder(_socket, []), do: :ok
 
   defp file_into_group_folder(socket, file_uuids) do
-    if MediaFolders.enabled?() do
+    if MediaFolders.filing?(socket.assigns.group_slug) do
       group_slug = socket.assigns.group_slug
       post_uuid = post_uuid(socket.assigns[:post])
       actor_uuid = Shared.actor_uuid_from_socket(socket)
@@ -3697,17 +3843,30 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # A body-insertion mode that a toolbar button armed, if one is in flight and
   # the selection can satisfy it. Gallery is the only multi-file one.
-  defp insertion_mode(socket, file_ids) do
-    armed = fn key -> Map.get(socket.assigns, key, false) end
-    picked_one? = List.first(file_ids) != nil
+  @insertion_modes [
+    :inserting_audio,
+    :inserting_gallery,
+    :inserting_grid,
+    :inserting_image_component
+  ]
 
-    cond do
-      armed.(:inserting_audio) and picked_one? -> :audio_component
-      armed.(:inserting_gallery) and file_ids != [] -> :gallery
-      armed.(:inserting_image_component) and picked_one? -> :image_component
-      true -> nil
-    end
+  defp insertion_mode(_socket, []), do: nil
+
+  defp insertion_mode(socket, file_ids) do
+    armed = Enum.find(@insertion_modes, &Map.get(socket.assigns, &1, false))
+    insertion_mode_for(armed, file_ids)
   end
+
+  defp insertion_mode_for(:inserting_audio, [file | _]) when is_binary(file), do: :audio_component
+  defp insertion_mode_for(:inserting_gallery, _file_ids), do: :gallery
+  defp insertion_mode_for(:inserting_grid, _file_ids), do: :grid
+  # The toolbar's image button: one picture is an <Image>, several a <Grid>.
+  defp insertion_mode_for(:inserting_image_component, [_, _ | _]), do: :grid
+
+  defp insertion_mode_for(:inserting_image_component, [file]) when is_binary(file),
+    do: :image_component
+
+  defp insertion_mode_for(_armed, _file_ids), do: nil
 
   defp slot_selection_kind(_socket, nil), do: :nothing
 
@@ -3715,6 +3874,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     if media_allowed_for_target?(file_uuid, socket.assigns[:media_selector_target]),
       do: :slot,
       else: :wrong_type
+  end
+
+  defp apply_media_selection(
+         %{assigns: %{component_dialog: %{picking: "pictures"} = dialog}} = socket,
+         :component_dialog,
+         file_ids
+       ) do
+    images = Enum.filter(file_ids, &file_of_kind?(&1, "image"))
+
+    socket =
+      socket
+      |> assign(
+        :component_dialog,
+        ComponentDialog.append_pictures(
+          %{dialog | picking: nil},
+          Helpers.gallery_images(images)
+        )
+      )
+      |> close_media_selector()
+
+    if length(images) < length(file_ids),
+      do: {put_flash(socket, :error, wrong_media_message("image_component")), false},
+      else: {socket, false}
   end
 
   defp apply_media_selection(socket, :component_dialog, [file_uuid | _]) do
@@ -3760,6 +3942,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     {socket
      |> close_media_selector()
      |> open_component_dialog(dialog), false}
+  end
+
+  # Several pictures side by side: only the images of the pick, then the
+  # grid's form (columns follow the count, up to 4).
+  defp apply_media_selection(socket, :grid, file_ids) do
+    case Enum.filter(file_ids, &file_of_kind?(&1, "image")) do
+      [] ->
+        {socket
+         |> close_media_selector()
+         |> put_flash(:error, wrong_media_message("image_component")), false}
+
+      images ->
+        dialog =
+          "Grid"
+          |> ComponentDialog.new(%{"columns" => to_string(min(length(images), 4))},
+            scope: editor_scope(socket)
+          )
+          |> ComponentDialog.put_inner("\n" <> Helpers.gallery_images(images) <> "\n")
+
+        {socket
+         |> close_media_selector()
+         |> open_component_dialog(dialog), false}
+    end
   end
 
   defp apply_media_selection(socket, :image_component, [file_uuid | _]) do
@@ -3832,11 +4037,132 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     |> assign(:inserting_image_component, false)
     |> assign(:inserting_audio, false)
     |> assign(:inserting_gallery, false)
+    |> assign(:inserting_grid, false)
     |> assign(:media_selection_mode, :single)
     |> assign(:media_selected_uuids, [])
   end
 
+  # Every dropped picture has arrived: store them all, then insert. Entries
+  # still uploading wait for the last one, so a drop of several becomes one
+  # grid.
+  defp handle_body_image_progress(:body_images, _entry, socket) do
+    entries = socket.assigns.uploads.body_images.entries
+
+    if entries != [] and Enum.all?(entries, &(&1.done? or not &1.valid?)) do
+      user_uuid = Shared.actor_uuid_from_socket(socket)
+
+      # In the order the files were chosen (an entry's ref counts up), which
+      # is the order the grid shows them in.
+      results =
+        entries
+        |> Enum.filter(& &1.done?)
+        |> Enum.sort_by(&ref_order/1)
+        |> Enum.map(&consume_body_image(socket, &1, user_uuid))
+
+      doc = socket.assigns.body_upload_doc || body_doc(socket)
+
+      {:noreply,
+       socket
+       |> assign(:body_upload_doc, nil)
+       |> insert_body_images(doc, results)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp consume_body_image(socket, entry, user_uuid) do
+    consume_uploaded_entry(socket, entry, fn %{path: path} ->
+      {:ok, BodyImages.store_path(path, entry.client_name, user_uuid)}
+    end)
+  end
+
+  defp ref_order(%{ref: ref}) do
+    case Integer.parse(to_string(ref)) do
+      {n, ""} -> n
+      _ -> 0
+    end
+  end
+
+  @impl true
+  def handle_async({:body_image, _ref}, {:ok, {doc, results}}, socket),
+    do: {:noreply, insert_body_images(socket, doc, results)}
+
+  def handle_async({:body_image, _ref}, {:exit, _reason}, socket),
+    do: {:noreply, put_flash(socket, :error, gettext("The picture could not be stored."))}
+
+  defp insert_body_images(socket, doc, results) do
+    stored = for {:ok, uuid} <- results, do: uuid
+    failed = Enum.reject(results, &match?({:ok, _}, &1))
+
+    socket =
+      cond do
+        stored == [] ->
+          socket
+
+        doc != body_doc(socket) or not can_insert_into_body?(socket) ->
+          put_flash(
+            socket,
+            :warning,
+            gettext(
+              "The pictures are in the media library, but were not inserted: the text open now is another one."
+            )
+          )
+
+        match?([_], stored) ->
+          file_into_group_folder(socket, stored)
+
+          send_update(Leaf,
+            id: "content-editor",
+            action: :insert_markdown,
+            text: Helpers.image_component_markup(hd(stored))
+          )
+
+          put_flash(socket, :info, gettext("Picture inserted"))
+
+        true ->
+          {socket, _autosave?} = apply_media_selection(socket, :grid, stored)
+          socket
+      end
+
+    flash_body_image_failures(socket, failed)
+  end
+
+  defp flash_body_image_failures(socket, []), do: socket
+
+  defp flash_body_image_failures(socket, [{:error, reason} | _] = failed),
+    do: put_flash(socket, :error, body_image_error(reason, length(failed)))
+
+  defp flash_body_image_failures(socket, _failed),
+    do: put_flash(socket, :error, gettext("The picture could not be stored."))
+
+  defp body_image_error(:too_large, _n),
+    do:
+      gettext(
+        "The picture is too large to paste (5 MB at most): drop it on the area under the text instead."
+      )
+
+  defp body_image_error(:not_an_image, _n),
+    do: gettext("That is not a picture the page can show (PNG, JPEG, GIF, WebP or AVIF).")
+
+  defp body_image_error(:no_user, _n), do: gettext("Sign in again to add pictures.")
+  defp body_image_error(_reason, _n), do: gettext("The picture could not be stored.")
+
+  defp body_doc(socket) do
+    {post_uuid(socket.assigns[:post]), socket.assigns[:current_version],
+     socket.assigns[:current_language]}
+  end
+
+  defp can_insert_into_body?(socket) do
+    not (socket.assigns[:readonly?] == true or socket.assigns[:translation_locked?] == true or
+           socket.assigns[:edit_disabled?] == true or
+           socket.assigns[:viewing_older_version] == true)
+  end
+
   defp media_slot_flash("og_image_uuid"), do: gettext("OG image selected")
+
+  defp media_slot_flash("featured_image_override_uuid"),
+    do: gettext("Featured image selected for this language")
+
   defp media_slot_flash("audio_uuid"), do: gettext("Audio version selected")
   defp media_slot_flash(_target), do: gettext("Featured image selected")
 
@@ -4098,7 +4424,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   end
 
   defp share_image_missing?(%{} = form),
-    do: form["featured_image_uuid"] in [nil, ""] and form["og_image_uuid"] in [nil, ""]
+    do:
+      form["featured_image_uuid"] in [nil, ""] and
+        form["featured_image_override_uuid"] in [nil, ""] and
+        form["og_image_uuid"] in [nil, ""]
 
   defp share_image_missing?(_form), do: false
 
@@ -5149,6 +5478,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 debounce={400}
                 toolbar={[:image]}
                 upload_handler={:media_library}
+                emit_events={true}
                 readonly={@edit_disabled? or @viewing_older_version}
                 mode={@leaf_mode}
                 preserve_tags={Renderer.component_tags()}
@@ -5197,6 +5527,46 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
               />
             </div>
           </.form>
+
+          <%!-- Pictures dropped here (any number) are stored in the media
+               library and inserted where the cursor is: one as an <Image>,
+               several as a <Grid> through its form (issue #73). A form of its
+               own, outside the editor's: forms do not nest. A paste, or one
+               picture dropped onto the text, goes through Leaf instead
+               (`{:leaf_paste_image, …}`). --%>
+          <form
+            :if={not (@edit_disabled? or @viewing_older_version)}
+            id="body-images-form"
+            phx-change="body_images_validate"
+            phx-submit="body_images_validate"
+            class="mt-2"
+          >
+            <label
+              id="body-images-drop"
+              phx-drop-target={@uploads.body_images.ref}
+              class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-base-300 px-3 py-2 text-xs text-base-content/60 transition-colors hover:border-primary hover:text-primary [&.phx-drop-target-active]:border-primary [&.phx-drop-target-active]:bg-primary/5"
+            >
+              <.icon name="hero-photo" class="size-4" />
+              <span>
+                {gettext(
+                  "Drop pictures here, or click to choose: one is inserted as an image, several as a grid"
+                )}
+              </span>
+              <.live_file_input upload={@uploads.body_images} class="sr-only" />
+            </label>
+            <ul
+              :if={@uploads.body_images.entries != []}
+              id="body-images-progress"
+              class="mt-1 space-y-1 text-xs text-base-content/70"
+            >
+              <li :for={entry <- @uploads.body_images.entries} class="flex items-center gap-2">
+                <span class="truncate">{entry.client_name}</span>
+                <progress class="progress progress-primary w-24" value={entry.progress} max="100">
+                  {entry.progress}%
+                </progress>
+              </li>
+            </ul>
+          </form>
         </div>
 
         <%!-- Settings: everything about the version that is not its text or
@@ -5397,6 +5767,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                         <%!-- A heading, not a <label>: there is no control to name. --%>
                         <.side_label>{gettext("Featured Image")}</.side_label>
                         <.field_hint hints={@field_hints} field="featured_image_uuid" />
+                        <%!-- Issue #74: the picture below is the version's, every
+                             language shows it unless it has its own (further down). --%>
+                        <p
+                          :if={length(@all_enabled_languages || []) > 1}
+                          id="featured-image-scope"
+                          class="text-xs text-base-content/60 mb-2"
+                        >
+                          {gettext("Shared by all languages")}
+                        </p>
 
                         <%= if preview_url = featured_image_preview_url(@form["featured_image_uuid"]) do %>
                           <%!-- Image Preview with Actions --%>
@@ -5500,6 +5879,79 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                           name="featured_image_uuid"
                           value={@form["featured_image_uuid"]}
                         />
+
+                        <%!-- This language's own picture, shown in its place on the
+                             post, its card and its social preview (issue #74). --%>
+                        <div
+                          :if={length(@all_enabled_languages || []) > 1}
+                          id="featured-image-override"
+                          class="mt-4"
+                        >
+                          <.field_hint hints={@field_hints} field="featured_image_override_uuid" />
+                          <%!-- Set is what counts, not previewable: an image whose
+                               file has no preview must still be clearable. --%>
+                          <%= if @form["featured_image_override_uuid"] not in [nil, ""] do %>
+                            <p class="text-xs text-base-content/60 mb-2">
+                              {gettext("Only for %{language}", language: @current_language_name)}
+                            </p>
+                            <%= if override_url = featured_image_preview_url(@form["featured_image_override_uuid"]) do %>
+                              <img
+                                src={override_url}
+                                alt={gettext("Featured image for %{language}", language: @current_language_name)}
+                                class="w-full rounded-lg border border-base-300 object-cover max-h-40"
+                                loading="lazy"
+                              />
+                            <% end %>
+                            <div
+                              :if={not (@edit_disabled? or @viewing_older_version)}
+                              class="flex flex-wrap gap-2 mt-2"
+                            >
+                              <.button
+                                type="button"
+                                phx-click="open_media_selector"
+                                phx-value-field="featured_image_override_uuid"
+                                variant="outline"
+                                size="sm"
+                                class="gap-1"
+                              >
+                                <.icon name="hero-arrow-path" class="w-4 h-4" />
+                                {gettext("Change")}
+                              </.button>
+                              <.button
+                                id="featured-image-override-clear"
+                                type="button"
+                                phx-click="clear_featured_image_override"
+                                variant="ghost"
+                                size="sm"
+                                class="gap-1"
+                              >
+                                <.icon name="hero-arrow-uturn-left" class="w-4 h-4" />
+                                {gettext("Use the shared image")}
+                              </.button>
+                            </div>
+                          <% else %>
+                            <.button
+                              :if={not (@edit_disabled? or @viewing_older_version)}
+                              id="featured-image-override-pick"
+                              type="button"
+                              phx-click="open_media_selector"
+                              phx-value-field="featured_image_override_uuid"
+                              variant="ghost"
+                              size="sm"
+                              class="gap-1 px-1"
+                            >
+                              <.icon name="hero-language" class="w-4 h-4" />
+                              {gettext("Use a different image for %{language}",
+                                language: @current_language_name
+                              )}
+                            </.button>
+                          <% end %>
+                          <input
+                            type="hidden"
+                            name="featured_image_override_uuid"
+                            value={@form["featured_image_override_uuid"]}
+                          />
+                        </div>
                       </section>
                       <section>
                         <.side_label>{gettext("Options")}</.side_label>

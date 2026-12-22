@@ -353,8 +353,11 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
     contents == [] or Enum.all?(contents, &content_empty?/1)
   end
 
+  # A language's own featured image (issue #74) is content too, as the
+  # version's shared one is.
   defp content_empty?(c) do
-    (c.content || "") == "" and (c.title || "") in ["", Constants.default_title()]
+    (c.content || "") == "" and (c.title || "") in ["", Constants.default_title()] and
+      PublishingContent.get_featured_image_override(c) == nil
   end
 
   defp past_grace_period?(post) do

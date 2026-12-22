@@ -34,6 +34,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   alias Phoenix.LiveView.JS
   alias PhoenixKit.Modules.Publishing.PageBuilder.Components.Video
   alias PhoenixKit.Modules.Publishing.Shared
+  alias PhoenixKit.Modules.Publishing.Web.Editor.Helpers
   alias PhoenixKit.Modules.Storage.URLSigner
 
   @attr_regex ~r/([\w-]+)=(?:"([^"]*)"|'([^']*)')/
@@ -41,7 +42,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   @self_closing_regex Regex.compile!("^<([A-Z][A-Za-z]*)" <> @attrs_part <> ~S"\s*/>$", "s")
   @block_regex Regex.compile!("^<([A-Z][A-Za-z]*)" <> @attrs_part <> ~S"\s*>(.*)</\1>$", "s")
 
-  @tags ~w(Video Image Audio Embed Headline CTA Showcase Note Gallery)
+  @tags ~w(Video Image Audio Embed Headline CTA Showcase Note Gallery Grid)
 
   # The editor's Leaf component.
   @leaf_id "content-editor"
@@ -255,6 +256,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   def label("Showcase"), do: gettext("showcase band")
   def label("Note"), do: gettext("author note")
   def label("Gallery"), do: gettext("gallery")
+  def label("Grid"), do: gettext("image grid")
   def label(tag), do: tag
 
   @doc """
@@ -413,6 +415,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     ]
   end
 
+  # The pictures are the dialog's `inner` (one `<Image>` per line), as a
+  # gallery's are; the form edits the layout only.
+  def spec("Grid") do
+    [
+      %{name: "columns", label: gettext("Columns"), type: :number, min: 1, max: 6},
+      %{name: "columns_sm", label: gettext("Columns on a phone"), type: :number, min: 1, max: 6},
+      %{name: "gap", label: gettext("Gap (e.g. 1rem or 12px)"), type: :text},
+      %{name: "ratio", label: gettext("Shape"), type: :select, options: grid_ratio_options()},
+      %{name: "fit", label: gettext("Fit"), type: :select, options: grid_fit_options()}
+    ]
+  end
+
   def spec(_tag), do: []
 
   # A core whose CTA lists its styles (`styles/0`) reads `style`, `size` and
@@ -504,6 +518,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   end
 
   defp default_values("Gallery"), do: %{"height" => "520", "radius" => "420", "turns" => "2"}
+  defp default_values("Grid"), do: %{"columns" => "3", "gap" => "1rem"}
 
   defp default_values("Showcase"),
     do: %{"side" => "left", "overlap" => "18", "height" => "medium"}
@@ -567,6 +582,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       {gettext("Tall"), "tall"}
     ]
 
+  defp grid_ratio_options do
+    [
+      {gettext("As the pictures are"), ""},
+      {gettext("Square (1:1)"), "1/1"},
+      {gettext("Landscape (4:3)"), "4/3"},
+      {gettext("Wide (16:9)"), "16/9"},
+      {gettext("Portrait (3:4)"), "3/4"}
+    ]
+  end
+
+  defp grid_fit_options,
+    do: [{gettext("Fill the shape (crop)"), ""}, {gettext("Whole picture"), "contain"}]
+
   defp motion_options, do: [{gettext("Drift"), ""}, {gettext("Follow the scroll"), "scroll"}]
 
   # -- changes ---------------------------------------------------------------
@@ -594,11 +622,134 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
           end
       end)
 
-    validate(%{state | values: values})
+    %{state | values: values}
+    |> put_picture_alts(Map.get(params, "picture_alt"))
+    |> validate()
   end
 
   # Params that are not a map (a client sending `component=x`) change nothing.
   def change(state, _params), do: state
+
+  # ============================================================================
+  # Pictures of a Grid or a Gallery (issue #73)
+  # ============================================================================
+
+  @picture_tags ~w(Grid Gallery)
+  @picture_image_regex ~r/^<Image\s+([^>]*?)\s*\/>$/
+  @picture_markdown_regex ~r/^!\[([^\]]*)\]\(([^)\s]+)\)$/
+
+  @doc """
+  The pictures of a Grid's or a Gallery's body, one map per picture
+  (`:kind` `:image` for an `<Image>` line, `:markdown` for `![alt](url)`),
+  in order. `nil` when the body holds anything else (prose, another tag):
+  the form then keeps the body exactly as it is and offers no list.
+  """
+  @spec pictures(t()) :: [map()] | nil
+  def pictures(%{tag: tag, inner: inner}) when tag in @picture_tags and is_binary(inner) do
+    items =
+      inner
+      |> String.split("\n")
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.map(&parse_picture/1)
+
+    if Enum.all?(items, & &1), do: items, else: nil
+  end
+
+  def pictures(_state), do: nil
+
+  defp parse_picture(line) do
+    cond do
+      match = Regex.run(@picture_image_regex, line) ->
+        attrs = parse_attrs(Enum.at(match, 1))
+        map = Map.new(attrs)
+        %{kind: :image, attrs: attrs, file_uuid: map["file_uuid"], alt: map["alt"] || ""}
+
+      match = Regex.run(@picture_markdown_regex, line) ->
+        [_, alt, src] = match
+        %{kind: :markdown, alt: alt, src: src}
+
+      true ->
+        nil
+    end
+  end
+
+  defp picture_line(%{kind: :image, attrs: attrs, alt: alt}) do
+    attrs =
+      if List.keymember?(attrs, "alt", 0),
+        do: List.keyreplace(attrs, "alt", 0, {"alt", alt}),
+        else: attrs ++ [{"alt", alt}]
+
+    attrs
+    |> Enum.reject(fn {k, v} -> k == "alt" and blank?(v) end)
+    |> Enum.map_join("", fn {k, v} -> ~s( #{k}="#{attr_value(v)}") end)
+    |> then(&"<Image#{&1}/>")
+  end
+
+  defp picture_line(%{kind: :markdown, alt: alt, src: src}),
+    do: "![#{alt |> String.replace(["[", "]", "\n"], "") |> String.trim()}](#{src})"
+
+  defp put_pictures(state, pictures),
+    do: %{state | inner: "\n" <> Enum.map_join(pictures, "\n", &picture_line/1) <> "\n"}
+
+  defp put_picture_alts(state, alts) when is_map(alts) do
+    case pictures(state) do
+      nil ->
+        state
+
+      pictures ->
+        pictures
+        |> Enum.with_index()
+        |> Enum.map(fn {picture, i} -> put_alt(picture, Map.get(alts, Integer.to_string(i))) end)
+        |> then(&put_pictures(state, &1))
+    end
+  end
+
+  defp put_picture_alts(state, _alts), do: state
+
+  defp put_alt(picture, alt) when is_binary(alt), do: %{picture | alt: String.slice(alt, 0, 500)}
+  defp put_alt(picture, _alt), do: picture
+
+  @doc """
+  Moves a picture one place up or down, or removes it. An index outside
+  the list, or a body that is not a picture list, changes nothing.
+  """
+  @spec picture_action(t(), String.t(), term()) :: t()
+  def picture_action(state, action, index) do
+    with pictures when is_list(pictures) <- pictures(state),
+         {i, ""} <- Integer.parse(to_string(index)),
+         true <- i >= 0 and i < length(pictures) do
+      case action do
+        "up" when i > 0 -> put_pictures(state, swap(pictures, i, i - 1))
+        "down" when i < length(pictures) - 1 -> put_pictures(state, swap(pictures, i, i + 1))
+        "remove" -> state |> put_pictures(List.delete_at(pictures, i)) |> validate()
+        _ -> state
+      end
+    else
+      _ -> state
+    end
+  end
+
+  defp swap(list, a, b) do
+    list |> List.replace_at(a, Enum.at(list, b)) |> List.replace_at(b, Enum.at(list, a))
+  end
+
+  @doc "Adds `<Image>` lines (picked files) after the pictures there are."
+  @spec append_pictures(t(), String.t()) :: t()
+  def append_pictures(state, lines) when is_binary(lines) do
+    case pictures(%{state | inner: lines}) do
+      nil ->
+        state
+
+      new ->
+        added = for %{kind: :image, file_uuid: uuid} <- new, is_binary(uuid), do: uuid
+
+        state
+        |> put_pictures((pictures(state) || []) ++ new)
+        |> Map.update(:added_files, added, &(&1 ++ added))
+        |> validate()
+    end
+  end
 
   @doc "Sets a media field to a picked file (and clears its link alternative)."
   @spec put_media(t(), String.t(), String.t(), String.t() | nil) :: t()
@@ -683,6 +834,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
       |> spec()
       |> Enum.reduce(%{}, fn field, acc -> check_field(acc, field, values[field.name]) end)
       |> check_component(tag, values)
+      |> check_pictures(state)
 
     %{state | errors: errors}
   end
@@ -790,6 +942,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
   end
 
   defp check_component(errors, _tag, _values), do: errors
+
+  defp check_pictures(errors, state) do
+    if pictures(state) == [],
+      do: Map.put(errors, "pictures", gettext("Add at least one picture.")),
+      else: errors
+  end
 
   defp link_ok?(value) do
     value = String.trim(value)
@@ -922,6 +1080,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     assigns =
       assign(assigns,
         fields: if(assigns.dialog, do: spec(assigns.dialog.tag), else: []),
+        pictures: assigns.dialog && pictures(assigns.dialog),
         source: assigns.dialog && video_source(assigns.dialog)
       )
 
@@ -952,6 +1111,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
         data-component={@dialog.tag}
       >
         <.field :for={field <- @fields} field={field} dialog={@dialog} />
+
+        <.picture_list :if={@pictures} pictures={@pictures} error={@dialog.errors["pictures"]} />
 
         <div
           :if={@dialog.tag == "CTA"}
@@ -1020,6 +1181,91 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.ComponentDialog do
     </.modal>
     """
   end
+
+  attr :pictures, :list, required: true
+  attr :error, :string, default: nil
+
+  # A Grid's or a Gallery's pictures: order, alt text, remove, add more.
+  defp picture_list(assigns) do
+    assigns = assign(assigns, :last, length(assigns.pictures) - 1)
+
+    ~H"""
+    <fieldset id="component-dialog-pictures" class="space-y-2">
+      <legend class="text-sm font-medium mb-1">{gettext("Pictures")}</legend>
+      <div
+        :for={{picture, i} <- Enum.with_index(@pictures)}
+        id={"component-dialog-picture-#{i}"}
+        class="flex items-center gap-2 rounded-lg border border-base-300 p-2"
+      >
+        <img
+          :if={thumb = picture_thumb(picture)}
+          src={thumb}
+          alt=""
+          class="size-12 shrink-0 rounded object-cover bg-base-200"
+          loading="lazy"
+        />
+        <div :if={!picture_thumb(picture)} class="size-12 shrink-0 rounded bg-base-200" />
+        <input
+          type="text"
+          name={"component[picture_alt][#{i}]"}
+          value={picture.alt}
+          placeholder={gettext("Alt text (what the picture shows)")}
+          aria-label={gettext("Alt text of picture %{n}", n: i + 1)}
+          class="input input-sm input-bordered min-w-0 flex-1"
+          phx-debounce="300"
+        />
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs btn-square"
+          phx-click="component_dialog_picture"
+          phx-value-action="up"
+          phx-value-index={i}
+          disabled={i == 0}
+          aria-label={gettext("Move picture %{n} up", n: i + 1)}
+        >
+          <.icon name="hero-arrow-up" class="size-4" />
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs btn-square"
+          phx-click="component_dialog_picture"
+          phx-value-action="down"
+          phx-value-index={i}
+          disabled={i == @last}
+          aria-label={gettext("Move picture %{n} down", n: i + 1)}
+        >
+          <.icon name="hero-arrow-down" class="size-4" />
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs btn-square text-error"
+          phx-click="component_dialog_picture"
+          phx-value-action="remove"
+          phx-value-index={i}
+          aria-label={gettext("Remove picture %{n}", n: i + 1)}
+        >
+          <.icon name="hero-x-mark" class="size-4" />
+        </button>
+      </div>
+      <p :if={@error} class="text-xs text-error">{@error}</p>
+      <button
+        type="button"
+        id="component-dialog-add-pictures"
+        class="btn btn-sm btn-outline gap-1"
+        phx-click="component_dialog_add_pictures"
+      >
+        <.icon name="hero-plus" class="size-4" />
+        {gettext("Add pictures")}
+      </button>
+    </fieldset>
+    """
+  end
+
+  defp picture_thumb(%{kind: :image, file_uuid: uuid}) when is_binary(uuid),
+    do: Helpers.featured_image_preview_url(uuid)
+
+  defp picture_thumb(%{kind: :markdown, src: "http" <> _ = src}), do: src
+  defp picture_thumb(_picture), do: nil
 
   attr :field, :map, required: true
   attr :dialog, :map, required: true
