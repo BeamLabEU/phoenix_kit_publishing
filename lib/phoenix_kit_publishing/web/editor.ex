@@ -1343,8 +1343,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # More pictures for a Grid's or a Gallery's form: the picker over the form,
   # several at once, appended in the order picked.
   def handle_event("component_dialog_add_pictures", _params, socket) do
-    case socket.assigns.component_dialog do
-      %{} = dialog ->
+    dialog = socket.assigns.component_dialog
+
+    # Only a form that shows the list: any other body is kept as it is.
+    case dialog && ComponentDialog.pictures(dialog) do
+      pictures when is_list(pictures) ->
         {:noreply,
          socket
          |> assign(:component_dialog, %{dialog | picking: "pictures"})
@@ -1363,13 +1366,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # picture) is dropped with a message; the others upload on their own
   # (`auto_upload`) and are taken in `handle_body_image_progress/3`.
   def handle_event("body_images_validate", _params, socket) do
-    {refused, socket} =
-      Enum.reduce(socket.assigns.uploads.body_images.entries, {[], socket}, fn entry,
-                                                                               {refused, socket} ->
-        if entry.valid?,
-          do: {refused, socket},
-          else: {[entry.client_name | refused], cancel_upload(socket, :body_images, entry.ref)}
-      end)
+    {taken, refused} = Enum.split_with(socket.assigns.uploads.body_images.entries, & &1.valid?)
+
+    # With `auto_upload` LiveView only reports too many files, it uploads them
+    # all the same: the ones past the limit are dropped here.
+    over = Enum.drop(taken, socket.assigns.uploads.body_images.max_entries)
+
+    socket =
+      Enum.reduce(refused ++ over, socket, &cancel_upload(&2, :body_images, &1.ref))
 
     socket =
       cond do
@@ -1378,11 +1382,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             socket,
             :error,
             gettext("Not taken: %{names}. Pictures (PNG, JPEG, GIF, WebP, AVIF) up to 20 MB.",
-              names: Enum.join(Enum.reverse(refused), ", ")
+              names: Enum.map_join(refused, ", ", & &1.client_name)
             )
           )
 
-        socket.assigns.uploads.body_images.errors != [] ->
+        over != [] ->
           put_flash(socket, :error, gettext("At most 20 pictures at a time."))
 
         true ->
@@ -1398,6 +1402,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
          else: socket
 
     {:noreply, socket}
+  end
+
+  # An upload that broke off stays in the list until it is cancelled, and the
+  # others wait for it: dropping it lets them be inserted.
+  def handle_event("body_images_cancel", %{"ref" => ref}, socket) do
+    if Enum.any?(socket.assigns.uploads.body_images.entries, &(&1.ref == ref)),
+      do: {:noreply, socket |> cancel_upload(:body_images, ref) |> take_body_images()},
+      else: {:noreply, socket}
   end
 
   def handle_event("component_dialog_cancel", _params, socket) do
@@ -3954,16 +3966,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
          |> put_flash(:error, wrong_media_message("image_component")), false}
 
       images ->
-        dialog =
-          "Grid"
-          |> ComponentDialog.new(%{"columns" => to_string(min(length(images), 4))},
-            scope: editor_scope(socket)
-          )
-          |> ComponentDialog.put_inner("\n" <> Helpers.gallery_images(images) <> "\n")
-
         {socket
          |> close_media_selector()
-         |> open_component_dialog(dialog), false}
+         |> open_component_dialog(grid_dialog(socket, images)), false}
     end
   end
 
@@ -4042,13 +4047,24 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     |> assign(:media_selected_uuids, [])
   end
 
+  defp grid_dialog(socket, images) do
+    "Grid"
+    |> ComponentDialog.new(%{"columns" => to_string(min(length(images), 4))},
+      scope: editor_scope(socket)
+    )
+    |> ComponentDialog.put_inner("\n" <> Helpers.gallery_images(images) <> "\n")
+  end
+
   # Every dropped picture has arrived: store them all, then insert. Entries
   # still uploading wait for the last one, so a drop of several becomes one
   # grid.
-  defp handle_body_image_progress(:body_images, _entry, socket) do
-    entries = socket.assigns.uploads.body_images.entries
+  defp handle_body_image_progress(:body_images, _entry, socket),
+    do: {:noreply, take_body_images(socket)}
 
-    if entries != [] and Enum.all?(entries, &(&1.done? or not &1.valid?)) do
+  defp take_body_images(socket) do
+    entries = Enum.reject(socket.assigns.uploads.body_images.entries, & &1.cancelled?)
+
+    if Enum.all?(entries, &(&1.done? or not &1.valid?)) do
       user_uuid = Shared.actor_uuid_from_socket(socket)
 
       # In the order the files were chosen (an entry's ref counts up), which
@@ -4061,12 +4077,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
       doc = socket.assigns.body_upload_doc || body_doc(socket)
 
-      {:noreply,
-       socket
-       |> assign(:body_upload_doc, nil)
-       |> insert_body_images(doc, results)}
+      socket
+      |> assign(:body_upload_doc, nil)
+      |> insert_body_images(doc, results)
     else
-      {:noreply, socket}
+      socket
     end
   end
 
@@ -4099,7 +4114,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         stored == [] ->
           socket
 
-        doc != body_doc(socket) or not can_insert_into_body?(socket) ->
+        not same_body_doc?(doc, body_doc(socket)) or not can_insert_into_body?(socket) ->
           put_flash(
             socket,
             :warning,
@@ -4117,6 +4132,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
             text: Helpers.image_component_markup(hd(stored))
           )
 
+          put_flash(socket, :info, gettext("Picture inserted"))
+
+        # The writer is in a form or the picker: opening the grid's form
+        # would close it and lose what was typed there.
+        socket.assigns.component_dialog != nil or socket.assigns.show_media_selector ->
+          dialog = grid_dialog(socket, stored)
+          write_component(dialog)
+          file_into_group_folder(socket, dialog_files(dialog))
           put_flash(socket, :info, gettext("Picture inserted"))
 
         true ->
@@ -4151,6 +4174,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     {post_uuid(socket.assigns[:post]), socket.assigns[:current_version],
      socket.assigns[:current_language]}
   end
+
+  # A new post gets its uuid from its first save, which may land while its
+  # pictures are still on their way: it is the same document.
+  defp same_body_doc?({nil, version, language}, {_uuid, version, language}), do: true
+  defp same_body_doc?(doc, current), do: doc == current
 
   defp can_insert_into_body?(socket) do
     not (socket.assigns[:readonly?] == true or socket.assigns[:translation_locked?] == true or
@@ -5564,6 +5592,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                 <progress class="progress progress-primary w-24" value={entry.progress} max="100">
                   {entry.progress}%
                 </progress>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-square"
+                  phx-click="body_images_cancel"
+                  phx-value-ref={entry.ref}
+                  aria-label={gettext("Cancel")}
+                >
+                  <.icon name="hero-x-mark" class="size-4" />
+                </button>
               </li>
             </ul>
           </form>

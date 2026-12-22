@@ -697,6 +697,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorStatusRowTest do
   end
 
   describe "the dialog's checks lead to their place" do
+    test "a language's own featured image counts as one" do
+      slug = group!("slug")
+      post = post!(slug, %{slug: "own-image"})
+
+      {:ok, post} =
+        Posts.update_post(slug, post, %{"featured_image_override_uuid" => Ecto.UUID.generate()})
+
+      view = open(slug, post)
+      render_click(view, "status_action", %{"action" => "publish"})
+
+      assert has_element?(view, "#status-dialog")
+      refute has_element?(view, "button[data-check=no-image]")
+    end
+
     test "No featured image: closes the dialog, opens the drawer at the image, saves nothing" do
       slug = group!("slug")
       post = post!(slug, %{slug: "no-image"})

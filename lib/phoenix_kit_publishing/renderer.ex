@@ -2259,8 +2259,13 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     end
   end
 
-  defp format_number(n) when n == trunc(n), do: Integer.to_string(trunc(n))
-  defp format_number(n), do: :erlang.float_to_binary(n, decimals: 3) |> String.trim_trailing("0")
+  # "0.75", "1": never a bare "1.", which is not a CSS number.
+  defp format_number(n) do
+    n
+    |> :erlang.float_to_binary(decimals: 3)
+    |> String.trim_trailing("0")
+    |> String.trim_trailing(".")
+  end
 
   # `W/H` with whole numbers 1–32, else no fixed shape (`auto`, blank, junk).
   defp grid_ratio(value) do

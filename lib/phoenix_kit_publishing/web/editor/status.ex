@@ -406,7 +406,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       post_ahead?: ahead?,
       live_url: live_url(assigns),
       untranslated: untranslated(assigns),
-      featured_image?: (assigns[:form] || %{})["featured_image_uuid"] not in [nil, ""],
+      featured_image?: featured_image?(assigns[:form] || %{}),
       primary_title?: primary_title?(assigns),
       post_title: post_title(assigns),
       time_zone: time_zone_label(),
@@ -417,6 +417,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
       group_slug: assigns[:group_slug]
     }
     |> put_intent()
+  end
+
+  # The shared image, or this language's own in its place (issue #74).
+  defp featured_image?(form) do
+    form["featured_image_uuid"] not in [nil, ""] or
+      form["featured_image_override_uuid"] not in [nil, ""]
   end
 
   # The field of a timestamp post: a schedule starts from the time set (or

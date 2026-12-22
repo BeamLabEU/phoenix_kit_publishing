@@ -8,3 +8,6 @@ phoenix_kit_publishing-*.tar
 
 # Ignore log files
 *.log
+
+# ExUnit :tmp_dir directories
+/tmp/

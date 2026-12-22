@@ -29,6 +29,8 @@ config :phoenix_kit_publishing, PhoenixKitPublishing.Test.Endpoint,
   server: false,
   url: [host: "localhost"],
   render_errors: [formats: [html: PhoenixKitPublishing.Test.Layouts]],
+  # The bus `PhoenixKit.PubSub.Manager` starts: LiveView uploads join a channel.
+  pubsub_server: :phoenix_kit_internal_pubsub,
   live_view: [signing_salt: "publishing-test-live-view-salt-1234567890ab"]
 
 # Endpoint for the real-macro dispatch harness (Test.DispatchRouter —

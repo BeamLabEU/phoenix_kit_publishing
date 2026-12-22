@@ -69,6 +69,7 @@ defmodule PhoenixKit.Modules.Publishing.RendererGridTest do
   end
 
   test "gap takes a length up to 4rem / 64px; anything else is 1rem" do
+    assert style(grid(images(2), ~s(gap="1.0001rem"))) =~ "--pk-grid-gap:1rem"
     assert style(grid(images(2), ~s(gap="0.5rem"))) =~ "--pk-grid-gap:0.5rem"
     assert style(grid(images(2), ~s(gap="12px"))) =~ "--pk-grid-gap:12px"
     assert style(grid(images(2), ~s(gap="500px"))) =~ "--pk-grid-gap:64px"

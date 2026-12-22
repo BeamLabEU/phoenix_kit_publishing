@@ -468,8 +468,14 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   SVG), 5 MB for a paste (checked before decoding), 20 MB for a drop,
   core's `store_file_in_buckets/7` (variants queued), a paste off the
   LiveView process. A picture is inserted at the cursor only into the
-  document it was added in (post, version, language): after a switch it
-  stays in the media library and the writer is told. Before this, Leaf
+  document it was added in (post, version, language; a new post's first
+  save does not make it another one): after a switch it
+  stays in the media library and the writer is told. Several arriving while
+  a component form or the picker is open are inserted as a `<Grid>` without
+  its form, so what is being filled in is not lost. LiveView only reports
+  too many files under `auto_upload`; `body_images_validate` drops the ones
+  past 20. The drop's files are stored in the LiveView process, as core's
+  picker does. Before this, Leaf
   inserted a pasted picture as a `data:` image the public page drops.
 - **The editor's template stays change-tracked.** No template variables
   (`<% x = … %>`) and no helper handed `assigns` in `Web.Editor.render/1`:
