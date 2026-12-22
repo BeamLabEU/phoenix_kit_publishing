@@ -20,6 +20,7 @@ defmodule PhoenixKit.Modules.Publishing.API.SetTranslation do
   def call(input, ctx) do
     with :ok <- texts(input),
          {:ok, input} <- Common.canonical_image_id(input, "og_image_id"),
+         {:ok, input} <- Common.canonical_image_id(input, "featured_image_override_id"),
          {:ok, hit} <- Refs.resolve_post(input["post"], []) |> Refs.post_error(input["post"]),
          :ok <- Refs.ensure_group_active(hit.group) |> Refs.group_error(),
          {:ok, version} <-
@@ -145,7 +146,26 @@ defmodule PhoenixKit.Modules.Publishing.API.SetTranslation do
 
   defp unchanged?(t) do
     t.row.title == t.input["title"] and t.row.content == t.input["content"] and
-      og_changes(t) == %{}
+      og_changes(t) == %{} and image_change(t) == %{}
+  end
+
+  # This language's own featured image (issue #74); absent means keep, null clears it, and the
+  # language then shows the version's shared image.
+  defp image_change(t) do
+    with true <- Map.has_key?(t.input, "featured_image_override_id"),
+         from = (t.og_row && PublishingContent.get_featured_image_override(t.og_row)) || "",
+         to = t.input["featured_image_override_id"] || "",
+         true <- from != to do
+      %{"featured_image_override_id" => %{"scope" => "language", "from" => from, "to" => to}}
+    else
+      _ -> %{}
+    end
+  end
+
+  defp image_params(input) do
+    if Map.has_key?(input, "featured_image_override_id"),
+      do: %{"featured_image_override_uuid" => input["featured_image_override_id"] || ""},
+      else: %{}
   end
 
   defp unchanged(t, true, ctx) do
@@ -179,7 +199,9 @@ defmodule PhoenixKit.Modules.Publishing.API.SetTranslation do
       "live" => hit.db_post.active_version_uuid == version.uuid,
       "public" => Presenter.public_state(hit.db_post, version),
       "changes" =>
-        Map.merge(og_changes(t), %{
+        og_changes(t)
+        |> Map.merge(image_change(t))
+        |> Map.merge(%{
           "title" => %{
             "scope" => "language",
             "from" => clip((row && row.title) || ""),
@@ -194,7 +216,8 @@ defmodule PhoenixKit.Modules.Publishing.API.SetTranslation do
     term =
       {:set_translation, Common.post_state(hit.db_post, hit.group, [version], contents), language,
        Common.sha256(input["title"]), Common.sha256(input["content"]),
-       Common.fingerprint(Common.og_params(input, t.og_row))}
+       Common.fingerprint(Common.og_params(input, t.og_row)),
+       Common.fingerprint(image_params(input))}
 
     Common.preview([out], %{"requires_confirmation" => Danger.set_translation(input, ctx)}, term)
   end
@@ -222,12 +245,13 @@ defmodule PhoenixKit.Modules.Publishing.API.SetTranslation do
     check = Common.locked_check(ctx, fn locked, v -> Danger.live_condition(locked, v, nil) end)
 
     params =
-      Map.merge(
-        %{"title" => input["title"], "content" => input["content"]},
-        Common.og_params(input, t.og_row)
-      )
+      %{"title" => input["title"], "content" => input["content"]}
+      |> Map.merge(Common.og_params(input, t.og_row))
+      |> Map.merge(image_params(input))
 
-    fields = ["content", "title"] ++ Enum.filter(@og_fields, &Map.has_key?(input, &1))
+    fields =
+      ["content", "title"] ++
+        Enum.filter(@og_fields ++ ["featured_image_override_id"], &Map.has_key?(input, &1))
 
     opts =
       base_opts

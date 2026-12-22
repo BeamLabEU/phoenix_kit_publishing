@@ -77,7 +77,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     end
   end
 
-  @form_fields ~w(status published_at slug featured_image_uuid featured category_uuids
+  @form_fields ~w(status published_at slug featured_image_uuid featured_image_override_uuid
+                   featured category_uuids
                    audio_uuid allow_version_access sitemap_exclude version_label url_slug
                    title og_title og_description og_image_uuid custom_fields)
 
@@ -180,7 +181,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
   # colleague's field saves (it has no row to re-read them from), so only
   # those it changed itself are written. The fields saved are remembered for
   # the broadcast that tells the others (`Collaborative.broadcast_fields_saved/2`).
-  @translation_row_fields ~w(title url_slug og_title og_description og_image_uuid)
+  @translation_row_fields ~w(title url_slug og_title og_description og_image_uuid
+                              featured_image_override_uuid)
 
   defp fields_to_save(socket) do
     cond do

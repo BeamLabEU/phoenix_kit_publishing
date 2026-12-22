@@ -181,8 +181,9 @@ defmodule PhoenixKit.Modules.Publishing.API.Tools do
           "sent. version defaults to the highest draft; language defaults to the primary language and must " <>
           "already have text (use set_translation to add a language). description, seo_title, excerpt, " <>
           "featured_image_id, featured, sitemap_exclude and category_ids apply to every language of the " <>
-          "version (language de with description also changes English); title, content and og_* are per " <>
-          "language; slug is post-level. null clears a text field other than title; an absent field is kept. " <>
+          "version (language de with description also changes English); title, content, og_* and " <>
+          "featured_image_override_id (this language's own featured image in place of the shared one; null " <>
+          "clears it) are per language; slug is post-level. null clears a text field other than title; an absent field is kept. " <>
           "featured_image_id and og_image_id are ids of media library files (UUID) or null; an unknown file is " <>
           "refused with unknown_file. Tags come from " <>
           "#hashtags in the body and cannot be set. Edits to the live or an archived version, a slug change " <>
@@ -230,7 +231,9 @@ defmodule PhoenixKit.Modules.Publishing.API.Tools do
           "language is edited with update_post. version defaults to the highest draft. A new language row " <>
           "is created first; if the write then fails an empty row stays (the API deletes nothing) and the " <>
           "error says so. og_title, og_description and og_image_id (a media library file, else unknown_file) are " <>
-          "optional; null clears. Writing to " <>
+          "optional; null clears. featured_image_override_id is this language's own featured image in place " <>
+          "of the version's shared featured_image_id (a media library file); null clears it and the language " <>
+          "shows the shared one. Writing to " <>
           "the live version or an archived one, or body text with HTML, components, post links, link " <>
           "destinations other than http, https, mailto or tel, or bare URLs of another scheme (ftp://, " <>
           "xmpp: addresses), needs a confirmation: send dry_run first and " <>

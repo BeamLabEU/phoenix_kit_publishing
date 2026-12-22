@@ -76,6 +76,7 @@ defmodule PhoenixKit.Modules.Publishing.API.GetPostTest do
              "featured" => true,
              "sitemap_exclude" => true,
              "featured_image_id" => image,
+             "featured_image_override_id" => nil,
              "og" => %{
                "title" => "og-title-value",
                "description" => "og-description-value",

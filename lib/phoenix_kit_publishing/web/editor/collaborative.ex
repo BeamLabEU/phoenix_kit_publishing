@@ -1303,7 +1303,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Collaborative do
   # post's, these belong to the version (every language), the rest to one
   # language.
   @post_fields ~w(slug)
-  @language_fields ~w(title url_slug og_title og_description og_image_uuid)
+  @language_fields ~w(title url_slug og_title og_description og_image_uuid
+                      featured_image_override_uuid)
 
   @doc """
   Another editor saved fields of this post. Re-reads the post and takes the

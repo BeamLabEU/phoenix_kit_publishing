@@ -587,7 +587,102 @@ defmodule PhoenixKit.Modules.Publishing.MediaFolders do
     if enabled?() do
       guarded(fn -> do_file(slug, post_uuid, Enum.uniq(file_uuids), actor_uuid) end)
     else
-      :disabled
+      guarded(fn -> file_into_default(slug, Enum.uniq(file_uuids)) end)
+    end
+  end
+
+  # ============================================================================
+  # A group's default folder, without the host's hooks (issue #73)
+  # ============================================================================
+
+  @default_key "default_media_folder_uuid"
+
+  @doc """
+  Whether files picked or uploaded in `slug`'s editor are filed anywhere:
+  the host's hooks (`enabled?/0`), or else the group's own default folder.
+  """
+  @spec filing?(String.t() | nil) :: boolean()
+  def filing?(slug) do
+    enabled?() or default_folder_for(slug) != nil
+  rescue
+    _ -> false
+  end
+
+  @doc """
+  The folder a group's files go to when the host has configured no hooks:
+  picked on the group's edit page, kept in `data["default_media_folder_uuid"]`
+  — a key of its own, never `data["media_folder_uuid"]`, which the hooks and
+  the media reorganizer own (a picked folder would be moved under the
+  hook's parent). `nil` when none is set, or the folder is gone or not in
+  the Media library. With the hooks configured it is not used: the group's
+  folder is the hooks'.
+  """
+  @spec default_folder(PublishingGroup.t() | nil) :: Folder.t() | nil
+  def default_folder(%PublishingGroup{data: %{@default_key => uuid}}) when is_binary(uuid),
+    do: media_folder(uuid)
+
+  def default_folder(_group), do: nil
+
+  defp default_folder_for(slug) do
+    case group_by_slug(slug) do
+      %PublishingGroup{status: "active"} = group -> default_folder(group)
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Sets (a folder uuid) or clears (`nil`) a group's default media folder.
+  Only a live folder of the Media library is taken
+  (`{:error, :not_a_media_folder}`).
+  """
+  @spec set_default_folder(PublishingGroup.t(), String.t() | nil) ::
+          {:ok, PublishingGroup.t()} | {:error, term()}
+  def set_default_folder(%PublishingGroup{} = group, nil), do: write_default(group, nil)
+
+  def set_default_folder(%PublishingGroup{} = group, folder_uuid) when is_binary(folder_uuid) do
+    case cast(folder_uuid) do
+      [uuid] ->
+        if media_folder(uuid), do: write_default(group, uuid), else: {:error, :not_a_media_folder}
+
+      [] ->
+        {:error, :not_a_media_folder}
+    end
+  end
+
+  # Under the row lock, merged into the data as it is now: the display
+  # settings and the hooks' pointer are written by other paths.
+  defp write_default(group, uuid) do
+    transact(fn ->
+      fresh =
+        from(g in PublishingGroup, where: g.uuid == ^group.uuid, lock: "FOR UPDATE")
+        |> repo().one()
+
+      case fresh do
+        nil -> {:error, :not_found}
+        %PublishingGroup{} = fresh -> put_default(fresh, uuid)
+      end
+    end)
+  end
+
+  defp put_default(%PublishingGroup{data: data} = group, uuid) do
+    data = data || %{}
+    data = if uuid, do: Map.put(data, @default_key, uuid), else: Map.delete(data, @default_key)
+    group |> Ecto.Changeset.change(data: data) |> repo().update()
+  end
+
+  defp file_into_default(slug, file_uuids) do
+    case default_folder_for(slug) do
+      %Folder{uuid: folder_uuid} ->
+        file_uuids
+        |> without_system_managed()
+        |> Enum.flat_map(&attach(&1, folder_uuid, nil))
+        |> case do
+          [] -> :ok
+          failures -> {:error, failures}
+        end
+
+      nil ->
+        :disabled
     end
   end
 

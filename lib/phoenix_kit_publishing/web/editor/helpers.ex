@@ -213,7 +213,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     # path stays safe even if it ever accepts a less-trusted id. (alt text is
     # already sanitised in alt_from_filename/1.)
     safe_uuid = String.replace(file_uuid, ~r/[^0-9a-fA-F-]/, "")
-    ~s(\n<Image file_uuid="#{safe_uuid}" alt="#{alt_from_file(file_uuid)}"/>\n)
+    ~s(\n<Image file_uuid="#{safe_uuid}"#{alt_attr(file_uuid)}/>\n)
+  end
+
+  # No alt from a name that says nothing ("image.png" from a clipboard,
+  # "Screenshot 2026-…", "IMG_1234"): the writer adds one in the form, and
+  # meanwhile the page takes the media library's own text for the file.
+  defp alt_attr(file_uuid) do
+    case alt_from_file(file_uuid) do
+      "" -> ""
+      alt -> ~s( alt="#{alt}")
+    end
   end
 
   @doc """
@@ -312,8 +322,34 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     |> Enum.filter(&is_binary/1)
     |> Enum.map_join("\n", fn uuid ->
       safe = String.replace(uuid, ~r/[^0-9a-fA-F-]/, "")
-      ~s(<Image file_uuid="#{safe}" alt="#{alt_from_file(uuid)}"/>)
+      ~s(<Image file_uuid="#{safe}"#{alt_attr(uuid)}/>)
     end)
+  end
+
+  @doc """
+  What a new translation does not take from the language it is made from:
+  its title, its URL slug and that language's own featured image (issue #74),
+  so it starts on the version's shared image.
+  """
+  @spec blank_translation_metadata(map()) :: map()
+  def blank_translation_metadata(metadata) when is_map(metadata) do
+    shared =
+      case Map.fetch(metadata, :featured_image_shared_uuid) do
+        {:ok, uuid} ->
+          uuid
+
+        :error ->
+          if metadata[:featured_image_override_uuid],
+            do: nil,
+            else: metadata[:featured_image_uuid]
+      end
+
+    %{
+      title: "",
+      url_slug: nil,
+      featured_image_uuid: shared,
+      featured_image_override_uuid: nil
+    }
   end
 
   @doc """
@@ -394,9 +430,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     |> String.slice(0, 100)
     |> case do
       "" -> "Image"
-      alt -> alt
+      alt -> if generic_name?(alt), do: "", else: alt
     end
   end
+
+  @generic_names ~r/^(?:image|pasted image|clipboard|photo|picture|untitled|screenshot.*|screen shot.*|bildschirmfoto.*|capture.*|img ?\d*|dsc ?\d*|dscn ?\d*|pxl ?\d.*|\d+)$/iu
+
+  defp generic_name?(alt), do: Regex.match?(@generic_names, alt)
 
   # Best-effort: a storage/repo hiccup must never block inserting an image —
   # we just fall back to a generic alt. Logged at debug so a persistent failure
@@ -480,7 +520,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     |> Map.put(:content, "")
     # The url_slug is the source language's: a new translation gets one from
     # its own title instead (issue #54), so it must not start with this one.
-    |> Map.put(:metadata, Map.merge(post.metadata, %{title: "", url_slug: nil}))
+    |> Map.put(:metadata, Map.merge(post.metadata, blank_translation_metadata(post.metadata)))
     |> Map.put(:url_slug, nil)
     |> Map.put(:mode, post.mode)
     |> Map.put(:slug, post.slug || Map.get(socket.assigns.form, "slug"))

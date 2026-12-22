@@ -12,8 +12,9 @@ defmodule PhoenixKit.Modules.Publishing.FileReferences do
   (`Storage.builtin_file_references/0`), verbatim: while this module supplies a
   list, core's copy of its tables steps aside. The rest are the other places a
   post names a file — the same list `MediaAdoption` files into a group's folder:
-  a version's `audio_uuid`, a content row's legacy `featured_image_id` and its
-  OG image (`og.image_uuid`), and the body's `file_uuid="…"` component
+  a version's `audio_uuid`, a content row's legacy `featured_image_id`, its
+  own featured image (`featured_image_override_uuid`) and its OG image
+  (`og.image_uuid`), and the body's `file_uuid="…"` component
   attributes and baked `/file/<uuid>/…` URLs. Without them a picture shown
   only through an `<Image>` in a live post counted as an orphan, and
   "Delete all orphaned" took it off the page. Trashed posts and drafts count
@@ -57,7 +58,8 @@ defmodule PhoenixKit.Modules.Publishing.FileReferences do
        dynamic(
          [f],
          fragment(
-           "NOT EXISTS (SELECT 1 FROM phoenix_kit_publishing_contents pc WHERE pc.data->>'featured_image_id' = ?::text OR pc.data->'og'->>'image_uuid' = ?::text)",
+           "NOT EXISTS (SELECT 1 FROM phoenix_kit_publishing_contents pc WHERE pc.data->>'featured_image_id' = ?::text OR pc.data->'og'->>'image_uuid' = ?::text OR pc.data->>'featured_image_override_uuid' = ?::text)",
+           f.uuid,
            f.uuid,
            f.uuid
          )

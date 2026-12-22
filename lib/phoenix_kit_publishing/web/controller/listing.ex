@@ -1027,8 +1027,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.Listing do
     title = Map.get(lang_titles, resolved_key, metadata[:title] || Constants.default_title())
     excerpt = Map.get(lang_excerpts, resolved_key)
 
+    # A language's own featured image (issue #74) in place of the shared one.
+    image =
+      Map.get(post[:language_featured_images] || %{}, resolved_key) ||
+        metadata[:featured_image_uuid]
+
     post
     |> Map.update(:metadata, %{title: title}, &Map.put(&1, :title, title))
+    |> Map.update!(:metadata, &Map.put(&1, :featured_image_uuid, image))
     |> then(fn p ->
       if excerpt, do: Map.put(p, :content, excerpt), else: p
     end)

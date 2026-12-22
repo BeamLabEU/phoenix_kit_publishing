@@ -246,6 +246,7 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess.FileGuard do
       vdata["featured_image_uuid"],
       vdata["audio_uuid"],
       cdata["featured_image_uuid"],
+      cdata["featured_image_override_uuid"],
       cdata["featured_image_id"],
       og_image(cdata["og"])
     ]

@@ -186,7 +186,11 @@ Deliberate non-features, so nobody adds them assuming they were missed.
 - **No media folders unless the host opts in.** Group media folders
   (`MediaFolders`) exist only once the host configures
   `:attachments_parent_folder`; post folders inside them only with
-  `:post_media_folders` too. Without them nothing is created or filed. The
+  `:post_media_folders` too. Without them nothing is created, and a file is
+  filed only into a group's **default folder**, when one was picked on the
+  group's edit page (`data["default_media_folder_uuid"]`, issue #73: a key
+  of its own, never the hooks' `media_folder_uuid`, which the media
+  reorganizer moves; ignored while the hooks are configured). The
   media picker stays unscoped (the whole library) — a picked file is filed
   into the post's or group's folder after the choice, not browsed from it.
 
@@ -384,7 +388,13 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   save; the old slug becomes a 301 through `previous_url_slugs`.
 - **Content format** is Markdown plus inline PHK XML components (`<Image>`,
   `<Hero>`, `<CTA>`, `<Video>`, `<Headline>`, `<Subheadline>`, `<EntityForm>`,
-  `<Audio>`), parsed by Saxy. `<Video>` is publishing's
+  `<Audio>`, `<Grid>`), parsed by Saxy. `<Grid>` (issue #73) lays its
+  `<Image>` lines and Markdown images side by side in pure CSS: `columns`
+  1–6, `columns_sm` (phones), `gap` (a capped length), `ratio` (`W/H`) and
+  `fit` (`cover` / `contain`) travel as custom properties, one constant
+  sheet (`@grid_css`) serves every grid, and each cell is publishing's
+  `Image.render` (dark pair, signed URLs, storage alt; the `large`
+  rendition unless the tag names one). `<Video>` is publishing's
   `PageBuilder.Components.Video`: YouTube through core's player, plus Vimeo,
   uploaded files (`file_uuid`) and direct video-file URLs; its `classify/1`
   is what the editor's Video form accepts.
@@ -425,7 +435,8 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   action runs.
 - **PHK components are inserted and edited through a form**
   (`Web.Editor.ComponentDialog`, one spec per component). Every `phk-*`
-  toolbar button opens it (audio and gallery pick their files first),
+  toolbar button opens it (audio, gallery and grid pick their files first;
+  Leaf's image button picks several, and several become a `<Grid>`),
   `phk-video` included: Leaf's own video entries are denied
   (`Collaborative.deny/1` always carries `:video`), because from Leaf 0.15
   they offer "By URL" / "Video from URL", which write a raw `<video>` tag
@@ -445,6 +456,21 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   after them; attributes the form does not know are kept.
   `leaf_internals_conformance_test.exs` pins those Leaf seams. The CTA's styles come from `cta_styles/0`, offered
   only where core's CTA lists them (`styles/0`).
+- **Pictures into the body (issue #73).** A Grid's and a Gallery's form
+  lists their pictures (`ComponentDialog.pictures/1`: order, alt text,
+  remove, add) when the body is only `<Image>` lines and Markdown images;
+  any other body is kept as it is, with no list. A pasted picture, or one
+  dropped onto the text, arrives as Leaf's `{:leaf_paste_image, …}` (the
+  editor passes `emit_events`, so Leaf's focus, blur and selection events
+  come too and are ignored); several dropped on the area under the text
+  (`#body-images-form`, a LiveView upload) become one `<Grid>`. Both store
+  through `BodyImages`: bytes sniffed (PNG, JPEG, GIF, WebP, AVIF; never
+  SVG), 5 MB for a paste (checked before decoding), 20 MB for a drop,
+  core's `store_file_in_buckets/7` (variants queued), a paste off the
+  LiveView process. A picture is inserted at the cursor only into the
+  document it was added in (post, version, language): after a switch it
+  stays in the media library and the writer is told. Before this, Leaf
+  inserted a pasted picture as a `data:` image the public page drops.
 - **The editor's template stays change-tracked.** No template variables
   (`<% x = … %>`) and no helper handed `assigns` in `Web.Editor.render/1`:
   either switches off LiveView's change tracking for everything after it,
@@ -1021,7 +1047,14 @@ Group (1) ──→ (many) Post (1) ──→ (many) Version (1) ──→ (many
   version-level: every language in a version shares it.
 - **`..._contents`** — per-language title and body: `version_uuid`, `language`
   (unique per version), `title`, `content` (markdown), `url_slug` (per-language
-  routing), plus reserved `status` / `data`. Read fallback: requested language →
+  routing), plus `status` / `data`. `data` holds the language's OG
+  override (`og`), its slug history and `featured_image_override_uuid`
+  (issue #74): the language's own featured image in place of the version's
+  shared `featured_image_uuid`, on the post page, the OG image, the listing
+  cards (`language_featured_images` in the listing map) and the API
+  (`featured_image_override_id`); blank or absent means the shared image.
+  The editor shows both, "Shared by all languages" and "Only for
+  <language>", in every language. Read fallback: requested language →
   site default → first available.
 - **`..._categories`** — hierarchical per-group taxonomy; nullable `parent_uuid`
   self-FK, `slug` unique per group, `name_i18n` display names, `data` JSONB
@@ -1273,7 +1306,8 @@ feature existed (re-record only for a deliberate change to a public page:
   `Storage.AccessGuard` through `Publishing.file_access_guard/2`). An index
   `%{file_uuid => [post_uuid]}` of the files ONLY protected posts use (every
   version and language: version `featured_image_uuid` / `audio_uuid`, content
-  `featured_image_uuid` / `featured_image_id` / `og.image_uuid`, body
+  `featured_image_uuid` / `featured_image_override_uuid` /
+  `featured_image_id` / `og.image_uuid`, body
   `file_uuid="…"` and `/file/<uuid>/` refs; minus those a public post's LIVE
   version shows) lives in `:persistent_term` for 60 s and is dropped by every
   `ListingCache.regenerate/2` after a write (never a cold refill with

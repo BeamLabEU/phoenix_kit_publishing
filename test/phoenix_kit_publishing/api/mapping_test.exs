@@ -167,12 +167,16 @@ defmodule PhoenixKit.Modules.Publishing.API.MappingTest do
         # editor's schedule rejects an older draft with `:version_moved`.
         # The release check (`publish_version/4`'s `:release_of`, `not_scheduled`,
         # `not_a_draft`, `superseded`) is an option no API tool passes.
+        # `BodyImages` (a picture pasted or dropped into the editor's body)
+        # and `MediaFolders.set_default_folder/2` (the group's edit page):
+        # no API tool calls either.
         @error_atoms ++
           ~w(group_not_active wrong_group no_translated_name not_configured other_library miss comments_unavailable)a ++
           ~w(password login forbidden invalid_kind empty_rule password_too_short rate_limited)a ++
           ~w(password_too_long no_defaults)a ++
           ~w(conflict unavailable busy stash_failed store late)a ++
-          ~w(already_live schedule_in_past version_moved not_scheduled not_a_draft superseded)a
+          ~w(already_live schedule_in_past version_moved not_scheduled not_a_draft superseded)a ++
+          ~w(no_user invalid too_large not_an_image storage_failed not_a_media_folder)a
       )
 
     atoms =

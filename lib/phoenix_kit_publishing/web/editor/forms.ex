@@ -64,7 +64,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
       "title" => get_title_for_form(post),
       "status" => post.metadata.status || "draft",
       "published_at" => get_published_at(post),
-      "featured_image_uuid" => Map.get(post.metadata, :featured_image_uuid, ""),
+      # The version's shared image, and this language's own one in its place
+      # (issue #74). `:featured_image_uuid` on the post map is what the
+      # language SHOWS (override first), so the shared field reads the shared
+      # value, or a translation's save would write its own picture over
+      # every language's.
+      "featured_image_uuid" => shared_featured_image(post.metadata),
+      "featured_image_override_uuid" =>
+        Map.get(post.metadata, :featured_image_override_uuid) || "",
       "featured" => Map.get(post.metadata, :featured, false),
       "allow_version_access" => Map.get(post.metadata, :allow_version_access, false),
       "sitemap_exclude" => Map.get(post.metadata, :sitemap_exclude, false),
@@ -200,6 +207,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
         "status" => Map.get(form, "status", "draft") || "draft",
         "published_at" => normalize_published_at(Map.get(form, "published_at")),
         "featured_image_uuid" => featured_image_uuid,
+        "featured_image_override_uuid" => normalize_string(form, "featured_image_override_uuid"),
         "featured" => normalize_featured_flag(form),
         "allow_version_access" => Map.get(form, "allow_version_access") in [true, "true", "on"],
         "sitemap_exclude" => Map.get(form, "sitemap_exclude") in [true, "true", "on"],
@@ -233,6 +241,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
       "published_at" => "",
       "slug" => "",
       "featured_image_uuid" => "",
+      "featured_image_override_uuid" => "",
       "featured" => false,
       "allow_version_access" => false,
       "sitemap_exclude" => false,
@@ -648,6 +657,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Forms do
   @spec floor_datetime_to_minute(DateTime.t()) :: DateTime.t()
   def floor_datetime_to_minute(%DateTime{} = datetime) do
     %DateTime{datetime | second: 0, microsecond: {0, 0}}
+  end
+
+  # The post map of a language carries the shared image under its own key
+  # (`Mapper`); an older or hand-built map has only `:featured_image_uuid`,
+  # which is then the shared one (no override existed).
+  defp shared_featured_image(metadata) do
+    case Map.fetch(metadata, :featured_image_shared_uuid) do
+      {:ok, uuid} -> uuid || ""
+      :error -> Map.get(metadata, :featured_image_uuid) || ""
+    end
   end
 
   @doc """
