@@ -2,6 +2,7 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.MapperTest do
   use ExUnit.Case, async: true
 
   alias PhoenixKit.Modules.Publishing.DBStorage.Mapper
+  alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PublishingContent
   alias PhoenixKit.Modules.Publishing.PublishingGroup
   alias PhoenixKit.Modules.Publishing.PublishingPost
@@ -453,6 +454,45 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.MapperTest do
       result = Mapper.to_listing_map(post, version, [content], [version])
 
       assert result.content == "A meta description"
+    end
+
+    test "the version's stored excerpt shows for the primary language only" do
+      group = build_group()
+      post = build_post(group)
+      version = build_version(post, %{data: %{"excerpt" => "Stored excerpt"}})
+      primary = LanguageHelpers.get_primary_language()
+
+      own = build_content(version, %{language: primary, content: "First paragraph."})
+      other = build_content(version, %{language: "zz", content: "Erster Absatz."})
+
+      result = Mapper.to_listing_map(post, version, [own, other], [version])
+
+      assert result.content == "Stored excerpt"
+      assert result.language_excerpts[primary] == "Stored excerpt"
+      # No language of its own: another language keeps its first paragraph.
+      assert result.language_excerpts["zz"] == "Erster Absatz."
+    end
+
+    test "a language's own excerpt still wins over the version's" do
+      group = build_group()
+      post = build_post(group)
+      version = build_version(post, %{data: %{"excerpt" => "Stored excerpt"}})
+      primary = LanguageHelpers.get_primary_language()
+
+      own = build_content(version, %{language: primary, data: %{"excerpt" => "Own excerpt"}})
+
+      assert Mapper.to_listing_map(post, version, [own], [version]).content == "Own excerpt"
+    end
+
+    test "a blank stored excerpt falls back to the first paragraph" do
+      group = build_group()
+      post = build_post(group)
+      version = build_version(post, %{data: %{"excerpt" => ""}})
+      primary = LanguageHelpers.get_primary_language()
+
+      own = build_content(version, %{language: primary, content: "First paragraph."})
+
+      assert Mapper.to_listing_map(post, version, [own], [version]).content == "First paragraph."
     end
 
     test "builds language_titles and language_excerpts" do

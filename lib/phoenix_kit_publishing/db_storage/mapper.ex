@@ -168,7 +168,7 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
         Map.new(all_versions, &{&1.version_number, format_datetime(&1.published_at)}),
       version_labels: version_labels(all_versions),
       version_dates: version_dates,
-      content: primary_content && extract_excerpt(primary_content),
+      content: primary_content && extract_excerpt(primary_content, version),
       metadata:
         build_listing_metadata(
           post,
@@ -179,7 +179,8 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
         ),
       # Per-language data for listing pages (so language switching shows correct titles)
       language_titles: Map.new(all_contents, fn c -> {c.language, c.title} end),
-      language_excerpts: Map.new(all_contents, fn c -> {c.language, extract_excerpt(c)} end),
+      language_excerpts:
+        Map.new(all_contents, fn c -> {c.language, extract_excerpt(c, version)} end),
       # Languages with a featured image of their own (issue #74); the others
       # show `metadata.featured_image_uuid`, the version's shared one.
       language_featured_images: language_featured_images(all_contents)
@@ -402,21 +403,37 @@ defmodule PhoenixKit.Modules.Publishing.DBStorage.Mapper do
 
   defp legacy_content_fallback(_content, _key), do: nil
 
-  defp extract_excerpt(%PublishingContent{} = content) do
-    case PublishingContent.get_excerpt(content) do
-      excerpt when is_binary(excerpt) and excerpt != "" ->
-        excerpt
-
-      _ ->
-        case PublishingContent.get_description(content) do
-          desc when is_binary(desc) and desc != "" ->
-            desc
-
-          _ ->
-            extract_first_paragraph(content.content)
-        end
+  # A card's text: the language's own excerpt (a legacy row still carrying
+  # one), else the version's stored excerpt for the site's primary language
+  # only (the machine API's `update_post` writes it on the version, and it
+  # carries no language: under another language's title it would be the
+  # wrong language, as the version's `description` was, which cards skip),
+  # else a legacy description, else the first paragraph.
+  defp extract_excerpt(%PublishingContent{} = content, version) do
+    [
+      fn -> PublishingContent.get_excerpt(content) end,
+      fn -> primary_version_excerpt(content, version) end,
+      fn -> PublishingContent.get_description(content) end
+    ]
+    |> Enum.find_value(fn read ->
+      case read.() do
+        text when is_binary(text) and text != "" -> text
+        _ -> nil
+      end
+    end)
+    |> case do
+      nil -> extract_first_paragraph(content.content)
+      text -> text
     end
   end
+
+  defp primary_version_excerpt(%PublishingContent{language: language}, %PublishingVersion{
+         data: %{"excerpt" => excerpt}
+       }) do
+    if language == LanguageHelpers.get_primary_language(), do: excerpt
+  end
+
+  defp primary_version_excerpt(_content, _version), do: nil
 
   defp extract_first_paragraph(nil), do: nil
 
