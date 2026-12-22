@@ -858,7 +858,11 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
       |> get_option(:name)
       |> case do
         nil -> db_group.name
-        value -> String.trim(to_string(value || ""))
+        value when is_binary(value) -> String.trim(value)
+        # A crafted `group[name][x]=1` arrives as a map: `to_string/1` on it
+        # raised and 500'd the update. Read as blank, which the validation
+        # below refuses.
+        _other -> ""
       end
 
     if name == "", do: {:error, :invalid_name}, else: {:ok, name}
@@ -870,7 +874,9 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
       |> get_option(:slug)
       |> case do
         nil -> db_group.slug
-        value -> String.trim(to_string(value || ""))
+        value when is_binary(value) -> String.trim(value)
+        # A crafted `group[slug][x]=1` arrives as a map: ignored, not a 500.
+        _other -> db_group.slug
       end
 
     cond do

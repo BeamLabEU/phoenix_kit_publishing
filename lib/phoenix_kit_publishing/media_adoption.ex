@@ -70,7 +70,10 @@ defmodule PhoenixKit.Modules.Publishing.MediaAdoption do
 
   @uuid "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
   # A PHK component's `file_uuid="…"` and a baked `…/file/<uuid>/…` URL.
-  @body_refs "(?:file_uuid=[\"']|/file/)(#{@uuid})"
+  # Whitespace around `=` is allowed, as in `FileReferences` and
+  # `PostAccess.FileGuard`: Saxy accepts `file_uuid = "…"`, and a reference
+  # this scan misses is a file the adoption never files.
+  @body_refs "(?:file_uuid\\s*=\\s*[\"']|/file/)(#{@uuid})"
 
   @type entry :: %{
           kind: :group | :post,

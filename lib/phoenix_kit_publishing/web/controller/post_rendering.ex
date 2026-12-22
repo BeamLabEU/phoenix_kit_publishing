@@ -110,6 +110,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
     end
   end
 
+  # The versioned route (/v/N) reads a specific version, so it does not go
+  # through `fetch_released/3` — but the catch-up must still fire there: with
+  # Oban not running, a post reached only through /v/N would stay unreleased
+  # indefinitely. Same shape as `fetch_released/3`, re-reading the same
+  # version after the release.
+  defp read_released(group_slug, internal_slug, language, version) do
+    case Publishing.read_post(group_slug, internal_slug, language, version) do
+      {:ok, %{uuid: uuid} = post} when is_binary(uuid) ->
+        if ScheduledRelease.due?(post) and ScheduledRelease.release_due(uuid) != [],
+          do: Publishing.read_post(group_slug, internal_slug, language, version),
+          else: {:ok, post}
+
+      other ->
+        other
+    end
+  end
+
   @doc false
   # Tags a render of a protected post, so the controller adds the protected
   # response headers and the robots meta.
@@ -299,7 +316,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.PostRendering do
   end
 
   defp render_browsable_version(conn, group_slug, internal_slug, version, language) do
-    case Publishing.read_post(group_slug, internal_slug, language, version) do
+    case read_released(group_slug, internal_slug, language, version) do
       {:ok, post} ->
         gated(
           conn,

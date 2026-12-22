@@ -18,6 +18,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.VersionAccessGateTest do
   use PhoenixKitPublishing.ConnCase, async: false
 
   alias PhoenixKit.Modules.Publishing
+  alias PhoenixKit.Modules.Publishing.Constants
+  alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.Posts
@@ -181,5 +183,50 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.VersionAccessGateTest do
     embargoed = build_conn() |> get("/#{slug}/#{Date.to_iso8601(future)}/v/1")
     refute embargoed.status == 200
     refute embargoed.resp_body =~ "EMBARGOED-BODY"
+  end
+
+  test "a /v/N read past a scheduled time releases the waiting version (the catch-up fires there too)" do
+    # The versioned route read its version directly and never ran the
+    # scheduled-release catch-up: with Oban not running, a post reached only
+    # through /v/N stayed unreleased indefinitely.
+    {:ok, group} =
+      Groups.add_group("vgate-rel-#{System.unique_integer([:positive])}", mode: "slug")
+
+    slug = group["slug"]
+
+    {:ok, post} =
+      Posts.create_post(slug, %{title: "Rel", slug: "rel", content: "FIRST-CUT"})
+
+    :ok = Versions.publish_version(slug, post.uuid, 1)
+    {:ok, read} = Publishing.read_post_by_uuid(post.uuid, "en", 1)
+    {:ok, _} = Posts.update_post(slug, read, %{"allow_version_access" => "true"}, %{})
+
+    {:ok, _} = Versions.create_version_from(slug, post.uuid, 1)
+    {:ok, v2} = Publishing.read_post_by_uuid(post.uuid, "en", 2)
+    {:ok, _} = Posts.update_post(slug, v2, %{"content" => "SECOND-CUT"}, publish: false)
+
+    # The marker a schedule leaves, with a time already past (no job ran).
+    past =
+      DateTime.utc_now()
+      |> DateTime.add(-60, :second)
+      |> Constants.to_site_wall()
+      |> DateTime.to_naive()
+      |> NaiveDateTime.to_iso8601()
+      |> String.slice(0, 16)
+
+    version = DBStorage.get_version(post.uuid, 2)
+
+    {:ok, _} =
+      DBStorage.update_version(version, %{
+        data: Map.put(version.data || %{}, "scheduled_at", past)
+      })
+
+    assert DBStorage.get_version(post.uuid, 2).status == "draft"
+
+    conn = build_conn() |> get("/#{slug}/rel/v/1")
+
+    assert DBStorage.get_version(post.uuid, 1).status == "archived"
+    assert DBStorage.get_version(post.uuid, 2).status == "published"
+    assert conn.status == 200
   end
 end

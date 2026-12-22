@@ -180,5 +180,25 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder.VideoComponentTest do
       html = Renderer.render_markdown(~s|<Video url="https://example.com/page" />|)
       assert html =~ "Unable to load video"
     end
+
+    test "a bare & in a block-form URL or caption does not turn the component into an error box" do
+      # Saxy is a strict XML parser: a bare `&` (a query string's, most
+      # often) raised a parse error and the whole block component rendered
+      # "Error rendering component", while the self-closing form of the same
+      # tag — read by regex — tolerated it.
+      html =
+        Renderer.render_markdown(
+          ~s|<Video url="https://cdn.example.com/clip.mp4?a=1&b=2">Tom & Jerry</Video>|
+        )
+
+      assert html =~ ~s|<video src="https://cdn.example.com/clip.mp4?a=1&amp;b=2" controls|
+      assert html =~ "Tom &amp; Jerry"
+      refute html =~ "Error rendering component"
+
+      # Real entities pass through untouched, not double-escaped.
+      html = Renderer.render_markdown(~s|<Video url="/media/clip.mp4">Fish &amp; Chips</Video>|)
+      assert html =~ "Fish &amp; Chips"
+      refute html =~ "&amp;amp;"
+    end
   end
 end

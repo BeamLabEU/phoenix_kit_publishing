@@ -323,6 +323,9 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
       with %PublishingPost{trashed_at: nil} = locked <- DBStorage.lock_post_row!(repo, post.uuid),
            true <- empty_post?(build_post_context(locked)),
            {:ok, trashed} <- DBStorage.update_post(locked, %{trashed_at: DateTime.utc_now()}) do
+        # The same transaction `DBStorage.trash_post/1` runs: a restore must
+        # never revive a scheduled release the auto-trash discarded.
+        DBStorage.clear_pending_releases!(repo, post.uuid)
         trashed.trashed_at
       else
         {:error, reason} -> repo.rollback(reason)
@@ -336,28 +339,46 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
   end
 
   defp version_empty?(ctx, version) do
-    not version_has_featured_image?(version) and version_contents_empty?(ctx, version)
+    not version_holds_media?(version) and version_contents_empty?(ctx, version)
   end
 
-  # A featured-image-only version (no title/body) still holds user content — it
-  # must NOT count as empty, or the auto-trash would discard the image.
-  defp version_has_featured_image?(version) do
-    case (version.data || %{})["featured_image_uuid"] do
-      uuid when is_binary(uuid) and uuid != "" -> true
-      _ -> false
-    end
+  # A version whose only payload is media (no title/body) still holds user
+  # content — it must NOT count as empty, or the auto-trash would discard the
+  # image or the audio file. Blank normalizes to absent here, as every
+  # reader agrees.
+  defp version_holds_media?(version) do
+    data = version.data || %{}
+    present?(data["featured_image_uuid"]) or present?(data["audio_uuid"])
   end
+
+  defp present?(value), do: is_binary(value) and String.trim(value) != ""
 
   defp version_contents_empty?(ctx, version) do
     contents = Map.get(ctx.contents_by_version, version.uuid, [])
     contents == [] or Enum.all?(contents, &content_empty?/1)
   end
 
-  # A language's own featured image (issue #74) is content too, as the
-  # version's shared one is.
+  # A language row whose only payload is an image is content too: its own
+  # featured image (issue #74), the legacy V1 per-language image the mapper
+  # still serves, and the OG image override — FileReferences protects all
+  # three from orphan deletion, so the auto-trash must not discard them.
   defp content_empty?(c) do
     (c.content || "") == "" and (c.title || "") in ["", Constants.default_title()] and
-      PublishingContent.get_featured_image_override(c) == nil
+      PublishingContent.get_featured_image_override(c) == nil and
+      not content_holds_media?(c)
+  end
+
+  defp content_holds_media?(c) do
+    data = c.data || %{}
+
+    og =
+      case Map.get(data, "og") do
+        %{} = og -> og
+        _ -> %{}
+      end
+
+    present?(data["featured_image_uuid"]) or present?(data["featured_image_id"]) or
+      present?(og["image_uuid"])
   end
 
   defp past_grace_period?(post) do
@@ -1163,13 +1184,10 @@ defmodule PhoenixKit.Modules.Publishing.StaleFixer do
     active_version = Enum.find(versions, &(&1.uuid == post.active_version_uuid))
 
     if is_nil(active_version) or not Constants.published?(active_version.status) do
-      Logger.info(
-        "[Publishing] Reconcile: post #{post.uuid} active_version_uuid points to " <>
-          "#{if active_version, do: "#{active_version.status} version", else: "non-existent version"}, clearing"
-      )
-
-      DBStorage.update_post(post, %{active_version_uuid: nil})
-      mark_listing_dirty()
+      # Compare-and-swap, as `fix_active_pointer_cas` does: an unconditional
+      # clear read from this possibly-stale snapshot could wipe a pointer a
+      # concurrent publish just set.
+      cas_clear_pointer(post, post.active_version_uuid, active_version)
     end
   end
 

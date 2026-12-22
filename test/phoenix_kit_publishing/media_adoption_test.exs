@@ -70,6 +70,23 @@ defmodule PhoenixKit.Modules.Publishing.MediaAdoptionTest do
       assert Enum.sort(entry(report, group).adopt) == expected
     end
 
+    test "a body ref with whitespace around `=` is seen, as the parser and the file guard see it" do
+      # Saxy accepts `file_uuid = "…"` and PostAccess.FileGuard's scanner
+      # allows the whitespace; the adoption scan (and FileReferences' orphan
+      # check) used to miss it — a file a live post shows could be treated as
+      # unreferenced.
+      group = group!("News")
+      spaced = file!()
+
+      post!(group,
+        contents: [{"en", ~s(<Image file_uuid = "#{spaced.uuid}" alt="x"/>), %{}}]
+      )
+
+      {:ok, report} = MediaAdoption.run(nil)
+
+      assert entry(report, group).adopt == [spaced.uuid]
+    end
+
     test "trashed posts count, trashed groups and unknown uuids do not" do
       news = group!("News")
       old = group!("Old", %{status: "trashed"})

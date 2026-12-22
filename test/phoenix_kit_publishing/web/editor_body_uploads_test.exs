@@ -73,6 +73,54 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyUploadsTest do
     assert text =~ "<Image file_uuid="
   end
 
+  test "pictures in flight are not inserted into another post of the same version and language",
+       %{
+         conn: conn,
+         slug: slug
+       } do
+    # The nil-uuid clause of `same_body_doc?/2` used to equate an unsaved
+    # draft with ANY post of the same version and language: drop pictures on
+    # a new draft, navigate to an existing post (same LiveView, so the
+    # upload survives), and they were inserted into that post's body.
+    {:ok, other} =
+      Posts.create_post(slug, %{title: "Other", slug: "other", content: "Other body"})
+
+    {:ok, view, _html} = live(conn, "/admin/publishing/#{slug}/new")
+    upload = pictures(view, 1)
+    view |> form("#body-images-form") |> render_change(upload)
+    render_upload(upload, "p1.png", 50)
+
+    render_patch(view, "/admin/publishing/#{slug}/#{other[:uuid]}/edit")
+
+    render_upload(upload, "p1.png", 50)
+
+    refute_push_event(view, @leaf, %{action: "insert_markdown"}, 100)
+    assert render(view) =~ "were not inserted"
+
+    {:ok, reread} = Posts.read_post(slug, other[:uuid], nil, nil)
+    assert reread[:content] == "Other body"
+  end
+
+  test "pictures in flight are not inserted into another unsaved draft", %{
+    conn: conn,
+    slug: slug
+  } do
+    # Two unsaved drafts are two documents: each new-post mount mints a
+    # fresh draft nonce.
+    {:ok, view, _html} = live(conn, "/admin/publishing/#{slug}/new")
+    upload = pictures(view, 1)
+    view |> form("#body-images-form") |> render_change(upload)
+    render_upload(upload, "p1.png", 50)
+
+    render_patch(view, "/admin/publishing/#{slug}/new")
+
+    render_upload(upload, "p1.png", 50)
+
+    refute_push_event(view, @leaf, %{action: "insert_markdown"}, 100)
+    assert render(view) =~ "were not inserted"
+    assert assigns_of(view).is_new_post
+  end
+
   test "pictures arriving while a form is open leave the form as it is", %{
     conn: conn,
     slug: slug

@@ -296,6 +296,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     |> ComponentDialog.close()
     |> Phoenix.Component.assign(:content, content)
     |> Phoenix.Component.assign(:awaiting_buffer_ref, ref)
+    # Every hand-over bumps the generation: a click that was waiting on a
+    # flush from BEFORE this one holds a reply carrying the replaced
+    # document's text, and must not apply it (`Web.Editor`'s pending-flush
+    # clauses compare the generation the click armed at).
+    |> Phoenix.Component.assign(
+      :handover_generation,
+      (socket.assigns[:handover_generation] || 0) + 1
+    )
     |> then(fn socket ->
       if Keyword.get(opts, :retry, false),
         do: socket,

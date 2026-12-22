@@ -1841,13 +1841,11 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
 
     if version do
       language = post[:language] || LanguageHelpers.get_primary_language()
-      post_metadata = post[:metadata] || %{}
       # nil = the save carries no body: the row keeps the one it has
       # (`upsert_post_content/6`). Live editing writes the body through its
       # room, so a field save must not write the editor's copy over it.
       content = Map.get(params, "content")
       new_title = resolve_post_title(params, post, content)
-      new_status = Map.get(params, "status", post_metadata[:status] || "draft")
 
       # Promote any legacy content.data keys that V2 stores at the version
       # level (description / featured_image_uuid / seo_title / excerpt). The
@@ -1869,8 +1867,12 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         locked_check: locked_check
       }
 
-      with :ok <- validate_title_for_publish(language, new_status, new_title),
-           {:ok, {db_post, final_slug}} <- persist_post_update(version, write_ctx) do
+      # The blank-title guard runs inside the transaction, under the post row
+      # lock, against the status the row itself holds (`upsert_post_content`):
+      # the caller's map mirrors the form, and a form still saying "draft"
+      # must not let a blank primary title onto a version a colleague published
+      # meanwhile.
+      with {:ok, {db_post, final_slug}} <- persist_post_update(version, write_ctx) do
         log_legacy_metadata_promoted(legacy_promotions, version, language)
         read_updated_post(db_post, group_slug, final_slug, language, version_number)
       end
@@ -2001,6 +2003,21 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   defp maybe_put(map, _key, nil), do: map
   defp maybe_put(map, key, value), do: Map.put(map, key, value)
 
+  # The status a save leaves the version in, for the blank-title guard: the
+  # one the params ask for ("published" included — the after-save publish
+  # step attempts it and re-checks the title itself, but the save refuses
+  # first, with the plainer error), a demotion the live version refuses
+  # (the row keeps its status), or — when the params carry no status at
+  # all — the one the ROW holds, never the caller's map, whose status mirror
+  # can predate a colleague's publish.
+  defp effective_status(version, params) do
+    case Map.get(params, "status") do
+      nil -> version.status || "draft"
+      @status_published -> @status_published
+      status -> save_writable_status(version, status) || version.status || "draft"
+    end
+  end
+
   # Writes title + content + language + url_slug to the content row.
   # Content rows no longer carry status or featured_image_uuid — those live on the version.
   # A save without "content" or "title" leaves that column as the row has it:
@@ -2016,36 +2033,43 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
     content = kept_body(content, existing_content, post)
     new_title = kept_title(new_title, existing_content, params)
 
-    resolved_url_slug =
-      case Map.fetch(params, "url_slug") do
-        # A key that's present but empty means "leave it alone", not "clear
-        # it". Taking it literally blanked the content row's slug AND filed
-        # the old one as a previous slug, so the post lost its URL and gained
-        # a redirect pointing at nothing. The editor always sends a string, so
-        # this is about programmatic callers passing a partial map.
-        {:ok, val} when val in [nil, ""] -> existing_url_slug
-        {:ok, val} -> val
-        :error -> existing_url_slug
+    # The blank-title guard, under the post row lock (this runs inside
+    # `persist_post_update`'s transaction) and against the status the save
+    # will leave in effect — never the caller's map, whose status mirror can
+    # predate a colleague's publish. `version` here is the fresh under-lock
+    # read, and the title is the one this write actually stores.
+    with :ok <- validate_title_for_publish(language, effective_status(version, params), new_title) do
+      resolved_url_slug =
+        case Map.fetch(params, "url_slug") do
+          # A key that's present but empty means "leave it alone", not "clear
+          # it". Taking it literally blanked the content row's slug AND filed
+          # the old one as a previous slug, so the post lost its URL and gained
+          # a redirect pointing at nothing. The editor always sends a string, so
+          # this is about programmatic callers passing a partial map.
+          {:ok, val} when val in [nil, ""] -> existing_url_slug
+          {:ok, val} -> val
+          :error -> existing_url_slug
+        end
+
+      # Content data only holds content-row-specific metadata (previous_url_slugs, etc.)
+      content_data =
+        existing_data
+        |> preserve_content_data(params, post)
+        |> record_previous_url_slug(existing_url_slug, resolved_url_slug)
+        |> put_og_overrides(params)
+        |> put_featured_image_override(params)
+
+      case DBStorage.upsert_content(%{
+             version_uuid: version.uuid,
+             language: language,
+             title: new_title,
+             content: content,
+             url_slug: resolved_url_slug,
+             data: content_data
+           }) do
+        {:ok, _} -> :ok
+        {:error, reason} -> {:error, reason}
       end
-
-    # Content data only holds content-row-specific metadata (previous_url_slugs, etc.)
-    content_data =
-      existing_data
-      |> preserve_content_data(params, post)
-      |> record_previous_url_slug(existing_url_slug, resolved_url_slug)
-      |> put_og_overrides(params)
-      |> put_featured_image_override(params)
-
-    case DBStorage.upsert_content(%{
-           version_uuid: version.uuid,
-           language: language,
-           title: new_title,
-           content: content,
-           url_slug: resolved_url_slug,
-           data: content_data
-         }) do
-      {:ok, _} -> :ok
-      {:error, reason} -> {:error, reason}
     end
   end
 
@@ -2109,21 +2133,51 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   # flat editor form fields (og_title / og_description / og_image_uuid).
   #
   # Authoritative only when the save actually carries og_* fields (the editor's
-  # meta form does). A blank field clears that override key; clearing all three
-  # drops the "og" map entirely. Saves that don't include og_* fields at all
-  # (AI translation, programmatic update_post callers) leave the existing
-  # override untouched — it survives via @content_only_data_keys above.
+  # meta form does). Key by key: an existing post's save carries only the
+  # fields this editor changed, so a key absent from the params KEEPS its
+  # stored value — rebuilding the whole map from the params erased the stored
+  # description and image whenever only the title was edited. A present-but-
+  # blank field clears that key; clearing all three drops the "og" map
+  # entirely. Saves that don't include og_* fields at all (AI translation,
+  # programmatic update_post callers) leave the existing override untouched —
+  # it survives via @content_only_data_keys above. The machine API sends all
+  # three keys whenever it sends any (`API.Common.og_params/2`, the unspecified
+  # ones taken from the current og), so its replace-whole-map semantics are
+  # unchanged.
   defp put_og_overrides(data, params) do
     if Enum.any?(@og_override_form_keys, &Map.has_key?(params, &1)) do
       og =
-        %{}
-        |> maybe_put_og("title", Map.get(params, "og_title"))
-        |> maybe_put_og("description", Map.get(params, "og_description"))
-        |> maybe_put_og("image_uuid", Map.get(params, "og_image_uuid"))
+        data
+        |> Map.get("og")
+        |> case do
+          %{} = og -> og
+          _ -> %{}
+        end
+        |> put_og_key("title", params, "og_title")
+        |> put_og_key("description", params, "og_description")
+        |> put_og_key("image_uuid", params, "og_image_uuid")
 
       if map_size(og) == 0, do: Map.delete(data, "og"), else: Map.put(data, "og", og)
     else
       data
+    end
+  end
+
+  # One og key: absent from the params keeps the stored value, a present blank
+  # (or nil) clears the key, a value replaces it.
+  defp put_og_key(og, key, params, form_key) do
+    case Map.fetch(params, form_key) do
+      :error ->
+        og
+
+      {:ok, value} when is_binary(value) ->
+        case String.trim(value) do
+          "" -> Map.delete(og, key)
+          trimmed -> Map.put(og, key, trimmed)
+        end
+
+      {:ok, _} ->
+        Map.delete(og, key)
     end
   end
 
@@ -2145,15 +2199,6 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
         data
     end
   end
-
-  defp maybe_put_og(map, key, value) when is_binary(value) do
-    case String.trim(value) do
-      "" -> map
-      trimmed -> Map.put(map, key, trimmed)
-    end
-  end
-
-  defp maybe_put_og(map, _key, _value), do: map
 
   # Reads the current content row and returns a map of legacy V1 keys that
   # are present on `content.data` but absent from `version.data`. The caller

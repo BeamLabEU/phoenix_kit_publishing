@@ -97,6 +97,23 @@ defmodule PhoenixKit.Modules.Publishing.API.GetPostTest do
     assert fields["featured_image_id"] == nil
   end
 
+  test "a stored blank featured image answers null, not an empty string", %{g: g, post: post} do
+    # The API's clear path can store "" (an explicit clear that wins over the
+    # legacy fallback on the module's own surfaces); the API boundary answers
+    # null, never "".
+    version = Repo.get_by!(PublishingVersion, post_uuid: post[:uuid], version_number: 1)
+
+    {:ok, _} =
+      Repo.update(
+        Ecto.Changeset.change(version,
+          data: Map.put(version.data || %{}, "featured_image_uuid", "")
+        )
+      )
+
+    assert {:ok, %{"fields" => fields}} = get(%{"id" => post[:uuid]})
+    assert fields["featured_image_id"] == nil
+  end
+
   test "include_content false omits the markdown", %{post: post} do
     assert {:ok, body} = get(%{"id" => post[:uuid]}, %{"include_content" => false})
     refute Map.has_key?(body, "markdown")

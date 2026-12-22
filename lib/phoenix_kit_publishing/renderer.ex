@@ -1901,7 +1901,12 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
             "--pk-hx-rot:#{Float.round(duration / turns, 3)}s"
           ] ++ gallery_background(Map.get(attrs, "background"))
 
-        gid = "g#{:erlang.phash2({images, height, radius, turns, motion}, 100_000)}"
+        # The keyframes' shape depends on `strands` too (a card's phase is
+        # strand/strands, its progress index/per_strand), so it belongs in the
+        # hash: two scroll galleries that differ only in strands must not
+        # share a gid, or their same-named @keyframes collide and the first
+        # gallery animates on the second's geometry (CSS last-wins).
+        gid = "g#{:erlang.phash2({images, height, radius, turns, motion, strands}, 100_000)}"
 
         geometry = %{
           strands: strands,
@@ -2281,6 +2286,7 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
 
   defp render_page_builder_block(fragment) do
     fragment
+    |> escape_bare_ampersands()
     |> PageBuilder.render_content()
     |> case do
       {:ok, html} ->
@@ -2293,6 +2299,17 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
         component_error(gettext("Error rendering component"))
     end
   end
+
+  # Saxy is a strict XML parser: a bare `&` — a query string's, most often
+  # (`?a=1&b=2`, YouTube's `&t=`, a signed CDN URL) — raises a parse error and
+  # the whole block component became an error box, while the self-closing form
+  # of the same tag, read by regex, tolerated it. Escape the ampersands that
+  # do not already begin an entity; real entities (`&amp;`, `&#39;`,
+  # `&quot;`) pass through untouched, in text and attribute values alike.
+  @bare_ampersand ~r/&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#x[0-9a-fA-F]+);)/
+
+  defp escape_bare_ampersands(fragment),
+    do: Regex.replace(@bare_ampersand, fragment, "&amp;")
 
   # ===========================================================================
   # <Showcase> — image bled to one edge, text on the other, sharing an overlap

@@ -129,6 +129,29 @@ defmodule PhoenixKit.Modules.Publishing.UpdatePostPublishTest do
     assert {nil, _version_uuid, "draft"} = stored(ctx.post.uuid)
   end
 
+  # The guard reads the ROW's status under the post lock, not the caller's
+  # map: an editor whose form still mirrors "draft" (a colleague published
+  # through a path that sent no field save) must not write a blank primary
+  # title onto the now-live version.
+  test "a blank title is refused on a version the caller's map still mirrors as draft", ctx do
+    :ok = Publishing.publish_version(ctx.slug, ctx.post.uuid, 1)
+    {:ok, live} = Publishing.read_post_by_uuid(ctx.post.uuid, "en", 1)
+    assert live.metadata[:status] == "published"
+
+    # The stale mirror: metadata says draft, the row says published.
+    stale = put_in(live, [:metadata, :status], "draft")
+
+    assert {:error, :title_required} =
+             Publishing.update_post(ctx.slug, stale, %{"title" => ""})
+
+    # Nothing was written: the live version keeps its title and status.
+    assert {active, version_uuid, "published"} = stored(ctx.post.uuid)
+    assert active == version_uuid
+    version = DBStorage.get_version(ctx.post.uuid, 1)
+    primary = LanguageHelpers.get_primary_language()
+    assert DBStorage.get_content(version.uuid, primary).title == "Written by the API"
+  end
+
   # The one refusal that comes AFTER the save: the translation's own title is
   # fine, but the primary language has none, so publish_version says no.
   test "a publish refused after the save is {:publish_failed, reason}, the save standing", ctx do

@@ -214,6 +214,17 @@ defmodule PhoenixKit.Integration.Publishing.GroupsTest do
       assert updated["name"] == new_name
     end
 
+    test "a map-shaped name or slug param is refused or ignored, not a 500" do
+      # A crafted `group[name][x]=1` arrives as a map; `to_string/1` on it
+      # raised Protocol.UndefinedError and 500'd the update.
+      {:ok, group} = Groups.add_group(unique_name())
+
+      assert {:error, :invalid_name} = Groups.update_group(group["slug"], %{name: %{"x" => 1}})
+
+      assert {:ok, updated} = Groups.update_group(group["slug"], %{slug: %{"x" => 1}})
+      assert updated["slug"] == group["slug"]
+    end
+
     test "updates group slug" do
       {:ok, group} = Groups.add_group(unique_name())
       new_slug = "updated-slug-#{System.unique_integer([:positive])}"

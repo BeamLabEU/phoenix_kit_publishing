@@ -208,6 +208,32 @@ defmodule PhoenixKit.Modules.Publishing.RendererGalleryTest do
     assert length(Enum.uniq(starts)) > 1, "every card would start facing the same way"
   end
 
+  test "two scroll galleries that differ only in strands get distinct keyframe names" do
+    # The per-card keyframes depend on `strands` (a card's phase is
+    # strand/strands), so the gid hash must include it: two galleries on one
+    # page that differed only in strands shared a gid, and their same-named
+    # @keyframes collided — CSS last-wins made the first gallery animate on
+    # the second's geometry.
+    html =
+      render("""
+      <Gallery height="520" radius="420" turns="2" motion="scroll" strands="2">
+      #{four_images()}
+      </Gallery>
+
+      <Gallery height="520" radius="420" turns="2" motion="scroll" strands="3">
+      #{four_images()}
+      </Gallery>
+      """)
+
+    names =
+      Regex.scan(~r/@keyframes (pk-hx-g\d+-m\d+)/, html)
+      |> Enum.map(&Enum.at(&1, 1))
+      |> Enum.uniq()
+
+    # 4 cards per gallery, and the two galleries must not share a gid.
+    assert length(names) == 8
+  end
+
   test "the scroll timeline is named, not view() on the cards" do
     html = gallery(four_images(), ~s(motion="scroll"))
 

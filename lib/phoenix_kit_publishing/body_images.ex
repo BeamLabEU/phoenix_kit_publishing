@@ -163,14 +163,18 @@ defmodule PhoenixKit.Modules.Publishing.BodyImages do
   defp file_name(_name, ext), do: "image.#{ext}"
 
   defp with_temp_file(bytes, fun) do
+    # Unpredictable name, created EXCLUSIVELY: `File.write!/2` alone follows
+    # a pre-planted symlink at a guessable path (unique_integer is node-local
+    # and sequential), overwriting another file with attacker-influenced
+    # bytes; [:exclusive] refuses to open anything that already exists.
     path =
       Path.join(
         System.tmp_dir!(),
-        "pk-publishing-paste-#{System.unique_integer([:positive])}"
+        "pk-publishing-paste-#{Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)}"
       )
 
     try do
-      :ok = File.write!(path, bytes)
+      :ok = File.write!(path, bytes, [:exclusive])
       fun.(path)
     after
       File.rm(path)

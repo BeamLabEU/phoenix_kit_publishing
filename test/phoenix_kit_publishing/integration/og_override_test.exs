@@ -83,6 +83,58 @@ defmodule PhoenixKit.Integration.Publishing.OgOverrideTest do
 
       assert after_unrelated[:metadata][:og]["title"] == "Keep Me"
     end
+
+    test "a field save carrying only og_title keeps the stored description and image" do
+      # An existing post's save carries only the fields this editor changed
+      # (Web.Editor.Persistence.fields_to_save/1). Rebuilding the whole og map
+      # from such a partial params erased the stored description and image
+      # whenever only the title was edited.
+      group = create_group()
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Base"})
+
+      {:ok, full} =
+        Posts.update_post(
+          group["slug"],
+          post,
+          %{
+            "og_title" => "T1",
+            "og_description" => "Desc 1",
+            "og_image_uuid" => "018e3c4a-9f6b-7890-abcd-ef1234567890"
+          },
+          %{}
+        )
+
+      {:ok, retitled} = Posts.update_post(group["slug"], full, %{"og_title" => "T2"}, %{})
+
+      assert retitled[:metadata][:og] == %{
+               "title" => "T2",
+               "description" => "Desc 1",
+               "image_uuid" => "018e3c4a-9f6b-7890-abcd-ef1234567890"
+             }
+
+      # Persisted, not just echoed.
+      {:ok, reread} = Posts.read_post(group["slug"], post[:uuid], nil, nil)
+      assert reread[:metadata][:og]["description"] == "Desc 1"
+      assert reread[:metadata][:og]["image_uuid"] == "018e3c4a-9f6b-7890-abcd-ef1234567890"
+    end
+
+    test "blanking one og field clears only that key" do
+      group = create_group()
+      {:ok, post} = Posts.create_post(group["slug"], %{title: "Base"})
+
+      {:ok, full} =
+        Posts.update_post(
+          group["slug"],
+          post,
+          %{"og_title" => "T1", "og_description" => "Desc 1"},
+          %{}
+        )
+
+      {:ok, cleared} =
+        Posts.update_post(group["slug"], full, %{"og_description" => ""}, %{})
+
+      assert cleared[:metadata][:og] == %{"title" => "T1"}
+    end
   end
 
   describe "Publishing.og_resolve/2 — the phoenix_kit_og template-wiring seam" do

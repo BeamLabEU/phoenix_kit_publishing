@@ -24,8 +24,12 @@ defmodule PhoenixKit.Modules.Publishing.FileReferences do
   import Ecto.Query, only: [dynamic: 2]
 
   # A PHK component's `file_uuid="…"` and a baked `…/file/<uuid>/…` URL, as in
-  # `MediaAdoption`. Postgres ARE syntax; matched case-insensitively below.
-  @body_refs ~S<(?:file_uuid=["']|/file/)([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})>
+  # `MediaAdoption` and `PostAccess.FileGuard`. Whitespace around `=` is
+  # allowed: Saxy (the component parser) accepts `file_uuid = "…"`, so the
+  # page renders and the file guard protects such a reference — the orphan
+  # check must see it too. Postgres ARE syntax; matched case-insensitively
+  # below.
+  @body_refs ~S<(?:file_uuid\s*=\s*["']|/file/)([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})>
 
   @spec pairs() :: [{String.t(), Ecto.Query.dynamic_expr()}]
   def pairs do

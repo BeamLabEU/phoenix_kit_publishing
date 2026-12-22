@@ -141,7 +141,7 @@ defmodule PhoenixKit.Modules.Publishing.API.GetPost do
       "description" => data["description"],
       "seo_title" => data["seo_title"],
       "excerpt" => data["excerpt"],
-      "featured_image_id" => PublishingVersion.get_featured_image_uuid(version),
+      "featured_image_id" => blank_to_nil(PublishingVersion.get_featured_image_uuid(version)),
       # This language's own image in place of the shared one (issue #74), or nil.
       "featured_image_override_id" =>
         content && PublishingContent.get_featured_image_override(content),
@@ -158,4 +158,13 @@ defmodule PhoenixKit.Modules.Publishing.API.GetPost do
       "url_slug" => content && content.url_slug
     }
   end
+
+  # A stored "" is an explicit "cleared" that wins over the legacy fallback on
+  # the module's own surfaces (the mapper reads it truthy on purpose), but it
+  # is not an id: the API answers null.
+  defp blank_to_nil(value) when is_binary(value) do
+    if String.trim(value) == "", do: nil, else: value
+  end
+
+  defp blank_to_nil(value), do: value
 end

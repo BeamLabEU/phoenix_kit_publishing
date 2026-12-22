@@ -269,6 +269,73 @@ defmodule PhoenixKit.Integration.Publishing.StaleFixerTest do
     assert is_nil(reloaded.trashed_at)
   end
 
+  test "does NOT trash a version that has only an audio file" do
+    {:ok, group} = Groups.add_group(unique_name(), mode: "timestamp")
+    {:ok, post} = Posts.create_post(group["slug"], %{})
+    [v1] = DBStorage.list_versions(post.uuid)
+    {:ok, _} = DBStorage.update_version(v1, %{data: %{"audio_uuid" => "audio-123"}})
+    age_post(post.uuid, 600)
+
+    db_post = DBStorage.get_post_by_uuid(post.uuid, [:group])
+    StaleFixer.fix_stale_post(db_post)
+
+    # An audio-only version is content too — FileReferences protects the
+    # file, so the auto-trash must not discard the post holding it.
+    assert is_nil(DBStorage.get_post_by_uuid(post.uuid).trashed_at)
+  end
+
+  test "does NOT trash a post whose only content is a legacy per-language image or an OG image" do
+    {:ok, group} = Groups.add_group(unique_name(), mode: "timestamp")
+
+    # Legacy V1 per-language featured image, still served by the mapper.
+    {:ok, legacy} = Posts.create_post(group["slug"], %{})
+    [v1] = DBStorage.list_versions(legacy.uuid)
+    [c1] = DBStorage.list_contents(v1.uuid)
+
+    {:ok, _} =
+      DBStorage.update_content(c1, %{data: %{"featured_image_uuid" => "img-legacy"}})
+
+    # An OG image override alone.
+    {:ok, og_only} = Posts.create_post(group["slug"], %{})
+    [v2] = DBStorage.list_versions(og_only.uuid)
+    [c2] = DBStorage.list_contents(v2.uuid)
+    {:ok, _} = DBStorage.update_content(c2, %{data: %{"og" => %{"image_uuid" => "og-img"}}})
+
+    age_post(legacy.uuid, 600)
+    age_post(og_only.uuid, 600)
+
+    StaleFixer.fix_stale_post(DBStorage.get_post_by_uuid(legacy.uuid, [:group]))
+    StaleFixer.fix_stale_post(DBStorage.get_post_by_uuid(og_only.uuid, [:group]))
+
+    assert is_nil(DBStorage.get_post_by_uuid(legacy.uuid).trashed_at)
+    assert is_nil(DBStorage.get_post_by_uuid(og_only.uuid).trashed_at)
+  end
+
+  test "auto-trashing an empty post drops its pending release markers" do
+    # `DBStorage.trash_post/1` clears pending releases in its transaction so
+    # a restore revives nothing; the auto-trash took a plain update_post and
+    # left the marker, so a restore before the release time let the worker
+    # publish the discarded draft.
+    {:ok, group} = Groups.add_group(unique_name(), mode: "slug")
+    {:ok, post} = Posts.create_post(group["slug"], %{})
+    {:ok, _v2} = Versions.create_version_from(group["slug"], post.uuid, 1)
+
+    [_v1, v2] = DBStorage.list_versions(post.uuid)
+
+    {:ok, _} =
+      DBStorage.update_version(v2, %{
+        data: Map.put(v2.data || %{}, "scheduled_at", "2026-12-31T10:00")
+      })
+
+    age_post(post.uuid, 600)
+
+    StaleFixer.fix_stale_post(DBStorage.get_post_by_uuid(post.uuid, [:group]))
+
+    assert not is_nil(DBStorage.get_post_by_uuid(post.uuid).trashed_at)
+    [_, v2_after] = DBStorage.list_versions(post.uuid)
+    refute Map.has_key?(v2_after.data || %{}, "scheduled_at")
+  end
+
   test "reading an empty post past the grace period by uuid answers not found once it is trashed" do
     {:ok, group} = Groups.add_group(unique_name(), mode: "slug")
     {:ok, post} = Posts.create_post(group["slug"], %{})

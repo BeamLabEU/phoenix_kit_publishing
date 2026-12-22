@@ -17,6 +17,8 @@ defmodule PhoenixKit.Modules.Publishing.Views.VisitorTable do
 
   use GenServer
 
+  alias PhoenixKit.Modules.Publishing.Constants
+
   @table :phoenix_kit_publishing_view_visitors
   # Past midnight, so the day being swept is over on every clock that agrees
   # with this one to within a second.
@@ -43,7 +45,7 @@ defmodule PhoenixKit.Modules.Publishing.Views.VisitorTable do
   @max_rows 500_000
 
   @spec first_view_today?(String.t(), binary(), String.t()) :: boolean()
-  def first_view_today?(post_uuid, visitor_hash, day \\ today()) do
+  def first_view_today?(post_uuid, visitor_hash, day \\ site_today()) do
     if day_count(day) >= @max_rows do
       true
     else
@@ -136,5 +138,12 @@ defmodule PhoenixKit.Modules.Publishing.Views.VisitorTable do
   # The site's day can still be yesterday's UTC date after UTC midnight.
   defp oldest_kept, do: Date.utc_today() |> Date.add(-1) |> Date.to_iso8601()
 
+  # The sweep runs on the UTC clock (just after UTC midnight, above), so its
+  # default day stays UTC.
   defp today, do: Date.to_iso8601(Date.utc_today())
+
+  # The default day a view is counted on is the SITE's, as `Views` passes
+  # explicitly — a UTC default here would count a visitor twice (or not at
+  # all) around the zone difference for any caller that omitted it.
+  defp site_today, do: Date.to_iso8601(Constants.site_today())
 end

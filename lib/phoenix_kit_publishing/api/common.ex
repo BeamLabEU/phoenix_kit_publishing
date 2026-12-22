@@ -11,6 +11,7 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
   alias PhoenixKit.Modules.Publishing.API.TextScan
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Storage
+  alias PhoenixKit.Modules.Storage.Libraries
 
   alias PhoenixKit.Modules.Publishing.{
     PublishingCategory,
@@ -313,10 +314,19 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
     end
   end
 
+  # A file of ANOTHER library is not a media-library file, whatever its
+  # status: core's own convention reads a nil library_uuid as Media
+  # (storage.ex), and a hidden system library's file must not become a
+  # post's public featured image through a forged id.
   defp existing_file(input, field, uuid) do
     case Storage.get_file(uuid) do
-      %{status: status, system_managed: false} when status != "trashed" ->
-        {:ok, Map.put(input, field, uuid)}
+      %{status: status, system_managed: false, library_uuid: library_uuid}
+      when status != "trashed" ->
+        if is_nil(library_uuid) or Libraries.media?(library_uuid) do
+          {:ok, Map.put(input, field, uuid)}
+        else
+          invalid(field, "is not a file of the media library", "unknown_file")
+        end
 
       _missing_or_hidden ->
         invalid(field, "is not a file of the media library", "unknown_file")

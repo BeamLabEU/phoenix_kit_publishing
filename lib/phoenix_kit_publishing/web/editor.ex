@@ -197,6 +197,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign_page_trail(nil)
       |> assign(:show_media_selector, false)
       |> assign(:body_upload_doc, nil)
+      |> assign(:draft_nonce, nil)
+      |> assign(:draft_became_uuid, nil)
       |> allow_upload(:body_images,
         accept: BodyImages.accept(),
         max_entries: 20,
@@ -220,6 +222,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:form_key, nil)
       |> assign(:awaiting_buffer_ref, nil)
       |> assign(:pending_after_flush, nil)
+      |> assign(:pending_flush_generation, nil)
+      |> assign(:handover_generation, 0)
       |> assign(:flush_slow?, false)
       |> assign(:leaf_dirty, false)
       |> assign(:handover_retried?, false)
@@ -760,6 +764,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
       |> assign(:current_edit_url, nil)
       |> assign(:db_post_slug, nil)
       |> assign(:form_key, form_key)
+      # A fresh identity for this unsaved draft: pictures added here belong
+      # to THIS draft, never to another unsaved one or to any post of the
+      # same version and language (`same_body_doc?/2`). The first save may
+      # land while they are still on their way; `adopt_created_post` then
+      # records the uuid this draft became.
+      |> assign(:draft_nonce, "draft-#{System.unique_integer([:positive])}")
+      |> assign(:draft_became_uuid, nil)
       |> assign(:current_version, 1)
       |> assign(:available_versions, [])
       |> assign(:version_statuses, %{})
@@ -2050,60 +2061,83 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
 
   # The flush `after_flush/2` asked for before a switch, a preview or a
   # translation: the surface's last keystrokes, applied first, then the
-  # action the click asked for.
+  # action the click asked for. The reply is only honored while no hand-over
+  # has happened SINCE the click armed it (`pending_flush_generation` vs
+  # `handover_generation`): a reply that arrives after `set_editor_content/2`
+  # replaced the document underneath the click carries the OLD document's
+  # text, and applying it — or running the click against the new document —
+  # is exactly the cross-document corruption the hand-over protocol exists to
+  # prevent. A click made while an earlier hand-over is still unanswered is
+  # fine: its generation is the current one, so it runs as before.
   def handle_info(
         {:leaf_flushed, %{ref: ref}},
         %{assigns: %{pending_after_flush: {ref, _action}, collab_doc: doc}} = socket
       )
       when is_binary(doc) do
-    # A live document: the editor sends its last keystrokes to the room as
-    # operations on a short timer of its own, which can land just after this
-    # reply. Give them a moment, then have the room write the body, then act.
-    Process.send_after(self(), {:collab_settled, ref}, @collab_settle_ms)
-    {:noreply, socket}
+    if stale_pending_flush?(socket) do
+      {:noreply, drop_stale_pending_flush(socket)}
+    else
+      # A live document: the editor sends its last keystrokes to the room as
+      # operations on a short timer of its own, which can land just after this
+      # reply. Give them a moment, then have the room write the body, then act.
+      Process.send_after(self(), {:collab_settled, ref}, @collab_settle_ms)
+      {:noreply, socket}
+    end
   end
 
   def handle_info(
         {:leaf_flushed, %{ref: ref, markdown: content}},
         %{assigns: %{pending_after_flush: {ref, action}}} = socket
       ) do
-    {:noreply, socket} =
-      socket
-      |> assign(:pending_after_flush, nil)
-      |> assign(:flush_slow?, false)
-      |> apply_flushed(content)
+    if stale_pending_flush?(socket) do
+      {:noreply, drop_stale_pending_flush(socket)}
+    else
+      {:noreply, socket} =
+        socket
+        |> assign(:pending_after_flush, nil)
+        |> assign(:pending_flush_generation, nil)
+        |> assign(:flush_slow?, false)
+        |> apply_flushed(content)
 
-    action.(socket)
+      action.(socket)
+    end
   end
 
   # A flush answered for a document that has since been replaced again.
   def handle_info({:leaf_flushed, _}, socket), do: {:noreply, socket}
 
+  # Same generation guard as the flush replies above: a hand-over that started
+  # during the settle window means the document changed underneath the click.
   def handle_info(
         {:collab_settled, ref},
         %{assigns: %{pending_after_flush: {ref, action}}} = socket
       ) do
-    socket =
-      socket
-      |> assign(:pending_after_flush, nil)
-      |> assign(:flush_slow?, false)
-      |> take_unproven_change()
+    if stale_pending_flush?(socket) do
+      {:noreply, drop_stale_pending_flush(socket)}
+    else
+      socket =
+        socket
+        |> assign(:pending_after_flush, nil)
+        |> assign(:pending_flush_generation, nil)
+        |> assign(:flush_slow?, false)
+        |> take_unproven_change()
 
-    # The body must be written before the editor moves on: a click that
-    # left with the room's write refused would leave the text behind
-    # unsaved (kept on the row, but out of sight).
-    case Collaborative.flush_body(socket) do
-      :ok ->
-        action.(socket)
+      # The body must be written before the editor moves on: a click that
+      # left with the room's write refused would leave the text behind
+      # unsaved (kept on the row, but out of sight).
+      case Collaborative.flush_body(socket) do
+        :ok ->
+          action.(socket)
 
-      # The body is written; only a kept copy waits in the room, which
-      # keeps retrying it. Nothing to stay for.
-      {:error, :copy_pending} ->
-        {:noreply, socket} = action.(socket)
-        {:noreply, put_flash(socket, :warning, copy_pending_message())}
+        # The body is written; only a kept copy waits in the room, which
+        # keeps retrying it. Nothing to stay for.
+        {:error, :copy_pending} ->
+          {:noreply, socket} = action.(socket)
+          {:noreply, put_flash(socket, :warning, copy_pending_message())}
 
-      {:error, reason} ->
-        {:noreply, put_flash(socket, :error, body_not_written_message(reason))}
+        {:error, reason} ->
+          {:noreply, put_flash(socket, :error, body_not_written_message(reason))}
+      end
     end
   end
 
@@ -2131,6 +2165,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     {:noreply,
      socket
      |> assign(:pending_after_flush, nil)
+     |> assign(:pending_flush_generation, nil)
      |> assign(:flush_slow?, false)
      |> put_flash(
        :warning,
@@ -2183,23 +2218,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   def handle_info({:leaf_paste_image, %{data_url: data_url} = image}, socket) do
     user_uuid = Shared.actor_uuid_from_socket(socket)
 
-    cond do
-      not can_insert_into_body?(socket) ->
-        {:noreply, socket}
+    if is_binary(data_url) do
+      # Not refused here when the body cannot be edited right now: the
+      # picture is still stored, and the arrival check tells the writer it
+      # was not inserted (a silent drop lost the picture with no word).
+      doc = body_doc(socket)
+      name = image[:name]
 
-      not is_binary(data_url) ->
-        {:noreply, socket}
-
-      true ->
-        doc = body_doc(socket)
-        name = image[:name]
-
-        {:noreply,
-         socket
-         |> put_flash(:info, gettext("Uploading the picture…"))
-         |> start_async({:body_image, make_ref()}, fn ->
-           {doc, [BodyImages.store_data_url(data_url, name, user_uuid)]}
-         end)}
+      {:noreply,
+       socket
+       |> put_flash(:info, gettext("Uploading the picture…"))
+       |> start_async({:body_image, make_ref()}, fn ->
+         {doc, [BodyImages.store_data_url(data_url, name, user_uuid)]}
+       end)}
+    else
+      {:noreply, socket}
     end
   end
 
@@ -3081,6 +3114,31 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   # after `@flush_abandon_ms` gives the click up with a warning — never an
   # action on stale text. A newer click replaces an older pending action;
   # the older reply is ignored by its ref.
+  # A click whose flush reply arrived after the document was replaced
+  # underneath it (an AI translation landed, a version was deleted, a refused
+  # body was reloaded): the reply carries the old document's text, so neither
+  # it nor the click may run against the new one. Dropped with a word rather
+  # than silently — the writer clicked something and should know it did not
+  # happen. The hand-over's own flush answers separately
+  # (`awaiting_buffer_ref`).
+  defp stale_pending_flush?(socket) do
+    (socket.assigns[:pending_flush_generation] || 0) !=
+      (socket.assigns[:handover_generation] || 0)
+  end
+
+  defp drop_stale_pending_flush(socket) do
+    socket
+    |> assign(:pending_after_flush, nil)
+    |> assign(:pending_flush_generation, nil)
+    |> assign(:flush_slow?, false)
+    |> put_flash(
+      :warning,
+      gettext(
+        "The text was reloaded while you waited, so that action was not run. Please try again."
+      )
+    )
+  end
+
   defp after_flush(socket, action) when is_function(action, 1) do
     ref = "act-#{System.unique_integer([:positive])}"
     send_update(Leaf, id: "content-editor", action: :flush, ref: ref)
@@ -3089,6 +3147,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     {:noreply,
      socket
      |> assign(:pending_after_flush, {ref, action})
+     |> assign(:pending_flush_generation, socket.assigns[:handover_generation] || 0)
      |> assign(:flush_slow?, false)}
   end
 
@@ -4114,12 +4173,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
         stored == [] ->
           socket
 
-        not same_body_doc?(doc, body_doc(socket)) or not can_insert_into_body?(socket) ->
+        not same_body_doc?(doc, socket) ->
           put_flash(
             socket,
             :warning,
             gettext(
               "The pictures are in the media library, but were not inserted: the text open now is another one."
+            )
+          )
+
+        not can_insert_into_body?(socket) ->
+          put_flash(
+            socket,
+            :warning,
+            gettext(
+              "The pictures are in the media library, but were not inserted: this text cannot be edited right now."
             )
           )
 
@@ -4170,15 +4238,36 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
   defp body_image_error(:no_user, _n), do: gettext("Sign in again to add pictures.")
   defp body_image_error(_reason, _n), do: gettext("The picture could not be stored.")
 
+  # The document a picture belongs to: post, version, language. An unsaved
+  # draft has no uuid, so it is identified by its `draft_nonce` instead —
+  # two unsaved drafts are never the same document.
   defp body_doc(socket) do
-    {post_uuid(socket.assigns[:post]), socket.assigns[:current_version],
-     socket.assigns[:current_language]}
+    {post_uuid(socket.assigns[:post]) || socket.assigns[:draft_nonce],
+     socket.assigns[:current_version], socket.assigns[:current_language]}
   end
 
-  # A new post gets its uuid from its first save, which may land while its
-  # pictures are still on their way: it is the same document.
-  defp same_body_doc?({nil, version, language}, {_uuid, version, language}), do: true
-  defp same_body_doc?(doc, current), do: doc == current
+  # A picture is inserted only into the document it was added in. A new post
+  # gets its uuid from its first save, which may land while its pictures are
+  # still on their way: it is the same document — but only for THE draft that
+  # became that uuid (`draft_became_uuid`, set by `adopt_created_post`), never
+  # for any other post of the same version and language, and never for another
+  # unsaved draft (each new-post mount mints a fresh `draft_nonce`).
+  defp same_body_doc?(doc, socket) do
+    {current_uuid, current_version, current_language} = body_doc(socket)
+
+    case doc do
+      {^current_uuid, ^current_version, ^current_language} ->
+        true
+
+      {nonce, ^current_version, ^current_language}
+      when is_binary(nonce) and is_binary(current_uuid) ->
+        nonce == socket.assigns[:draft_nonce] and
+          current_uuid == socket.assigns[:draft_became_uuid]
+
+      _ ->
+        false
+    end
+  end
 
   defp can_insert_into_body?(socket) do
     not (socket.assigns[:readonly?] == true or socket.assigns[:translation_locked?] == true or
@@ -5563,7 +5652,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                picture dropped onto the text, goes through Leaf instead
                (`{:leaf_paste_image, …}`). --%>
           <form
-            :if={not (@edit_disabled? or @viewing_older_version)}
+            :if={not (@edit_disabled? or @viewing_older_version or @readonly? or @translation_locked?)}
             id="body-images-form"
             phx-change="body_images_validate"
             phx-submit="body_images_validate"

@@ -517,6 +517,23 @@ defmodule PhoenixKit.Modules.Publishing.API.UpdatePostTest do
     assert Fx.version(ctx.post[:uuid]).data["featured_image_uuid"] in [nil, ""]
   end
 
+  test "an image id of ANOTHER library's file is refused as unknown_file", ctx do
+    # A hidden private library's file must not become a post's public
+    # featured image through a forged id: the tool promises media-library
+    # files, and Storage.get_file/1 reads any library.
+    other_library = MediaFixtures.library!()
+    foreign = MediaFixtures.file!(%{library_uuid: other_library.uuid}).uuid
+
+    for field <- ~w(featured_image_id og_image_id featured_image_override_id),
+        overrides <- [%{}, %{dry_run?: true}] do
+      assert {:error, :validation_failed, _, %{errors: [%{path: ^field, reason: "unknown_file"}]}} =
+               edit(ctx, %{field => foreign}, overrides),
+             "#{field}"
+    end
+
+    assert Fx.version(ctx.post[:uuid]).data["featured_image_uuid"] in [nil, ""]
+  end
+
   test "featured, sitemap_exclude and featured_image_id are written to the version data with scope version",
        ctx do
     image = MediaFixtures.file!().uuid

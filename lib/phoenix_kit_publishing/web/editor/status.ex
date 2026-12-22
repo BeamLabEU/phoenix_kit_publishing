@@ -615,8 +615,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Status do
     with %{uuid: uuid} when is_binary(uuid) <- assigns[:post],
          %{} = post <- DBStorage.get_post_by_uuid(uuid),
          %{} = version <- DBStorage.get_version(uuid, assigns[:current_version] || 1) do
+      # `published_at` belongs here too: a colleague's date save broadcasts
+      # `post_fields_saved` with "published_at" and marks the dialog stale,
+      # but without it in the fingerprint the comparison no-opped and the
+      # confirm wrote the dialog's stale date over the colleague's new one.
       {post.active_version_uuid, post.post_date, post.post_time, version.status,
-       ScheduledRelease.scheduled_at(version)}
+       version.published_at, ScheduledRelease.scheduled_at(version)}
     else
       _ -> nil
     end

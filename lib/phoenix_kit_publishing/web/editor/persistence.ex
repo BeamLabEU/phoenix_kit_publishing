@@ -605,7 +605,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
     |> Phoenix.Component.assign(:post, new_post)
     |> Phoenix.Component.assign(:is_new_post, false)
     |> Phoenix.Component.assign(:db_post_slug, new_post[:slug])
+    # The uuid this unsaved draft became: pictures added before the first
+    # save and still on their way belong to this document now
+    # (`Editor.same_body_doc?/2`) — and to no other post.
+    |> put_became_uuid(new_post[:uuid])
   end
+
+  defp put_became_uuid(socket, nil), do: socket
+
+  defp put_became_uuid(socket, uuid),
+    do: Phoenix.Component.assign(socket, :draft_became_uuid, uuid)
 
   # ============================================================================
   # Update Operations
@@ -1139,6 +1148,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
             do: nil,
             else: success_message
 
+        # A new post's first save: the uuid this unsaved draft became, so
+        # pictures added before it and still on their way are inserted into
+        # this document — and no other (`Editor.same_body_doc?/2`).
+        became_uuid =
+          if socket.assigns[:is_new_post] && is_binary(updated_post[:uuid]),
+            do: updated_post[:uuid],
+            else: nil
+
         alias PhoenixKit.Modules.Publishing.Web.Editor.Forms
         form = updated_post |> Forms.post_form() |> preserve_live_buffers(socket)
 
@@ -1155,6 +1172,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Persistence do
           |> Phoenix.Component.assign(:available_languages, updated_post.available_languages)
           |> Helpers.mark_clean()
           |> Phoenix.Component.assign(extra_assigns)
+          |> put_became_uuid(became_uuid)
           # The row exists now: the document goes live, keeping what is on
           # screen (a keystroke typed during the save included).
           |> Collaborative.sync(same_scope: true)
