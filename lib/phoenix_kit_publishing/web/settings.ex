@@ -1061,7 +1061,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
               <div>
                 <p class="font-medium">{gettext("Protected posts: a signed-in reader without access sees")}</p>
                 <p class="text-xs text-base-content/60">
-                  {gettext("“Not found” does not even tell them the post exists.")}
+                  {gettext("“The same answer as a missing post” does not even tell them the post exists.")}
                 </p>
               </div>
             </div>
