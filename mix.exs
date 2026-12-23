@@ -95,7 +95,7 @@ defmodule PhoenixKitPublishing.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour, Settings API, and core infrastructure.
-      # Floor 3.12.0: besides everything 3.5.0 brought (the machine API
+      # Floor 3.13.0, the core this module is built and tested against: besides everything 3.5.0 brought (the machine API
       # `PhoenixKit.API`, `Storage.ResourceFolders`, `TreePicker`,
       # `PhoenixKitWeb.Actor`, `Activity.log/3`, the `file_references/0` and
       # `expected_schema/0` callbacks) this module calls `PhoenixKitWeb.CSP`
@@ -107,7 +107,7 @@ defmodule PhoenixKitPublishing.MixProject do
       # `Languages.display_name/2` and the unsent-work guard the admin pages
       # are written for. The compound requirement's ceiling stays open through
       # every core 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.12.0 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.13.0 and < 4.0.0"),
       # PhoenixKitAI owns the generic AI-translation pipeline that this module's
       # `AITranslatable` adapter plugs into. 0.17 ships ai_multilang_tabs/1,
       # which the group editor imports directly.

@@ -18,10 +18,10 @@ Or for local development:
 
 Then run `mix deps.get` and `mix phoenix_kit.install`. The module is auto-discovered by PhoenixKit at startup — no additional config needed. The installer also adds the necessary Tailwind CSS `@source` directive so all styles render correctly.
 
-Publishing needs `phoenix_kit` 3.12.0 or later (`>= 3.12.0 and < 4.0.0`),
+Publishing needs `phoenix_kit` 3.13.0 or later (`>= 3.13.0 and < 4.0.0`),
 Leaf `~> 0.15` (0.15.0 through later 0.x releases; from 0.16 Leaf's own
 toolbar, menus and dialogs are translated) and `mdex` 0.15.2 or later
-(`>= 0.15.2 and < 1.0.0`). PhoenixKit 3.12 loads the
+(`>= 0.15.2 and < 1.0.0`). PhoenixKit loads the
 installed Leaf bundle on demand. Remove any hard-coded
 `/assets/vendor/leaf.js` script tag from the host layout so a stale bundle
 cannot interfere with collaborative editing, component previews or saving
@@ -792,7 +792,7 @@ REST, `/mcp/admin` over MCP): an AI agent, a script or an integration can read
 and edit groups, posts, versions, translations and categories the way an admin
 does in the editor. Core owns keys, scopes, rate limits, validation and the
 confirmation flow; this module declares the tools and the data rules. It needs
-`phoenix_kit` 3.12.0 or later, the floor the module as a whole requires. The tools appear only while
+`phoenix_kit` 3.13.0 or later, the floor the module as a whole requires. The tools appear only while
 Publishing is enabled.
 
 **Enable it.** Switch on `api_admin_enabled` and create a key in

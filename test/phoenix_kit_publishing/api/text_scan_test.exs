@@ -188,7 +188,7 @@ defmodule PhoenixKit.Modules.Publishing.API.TextScanTest do
       text = "ok " <> <<0xFF, 0xFE>> <> " <b>bad"
       assert %{"findings" => [%{"fragment" => fragment}]} = TextScan.scan(text)
       assert String.valid?(fragment)
-      assert {:ok, _} = Jason.encode(TextScan.scan(text))
+      assert JSON.encode!(TextScan.scan(text))
       refute TextScan.dangerous?(<<0xFF, 0xFE, "plain">>)
     end
 

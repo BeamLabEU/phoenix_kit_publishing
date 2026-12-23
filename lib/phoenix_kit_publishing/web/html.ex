@@ -135,16 +135,25 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
 
   def jsonld_script(assigns) do
     data = article_jsonld(assigns.og, assigns.post, assigns.language)
-    # escape: :html_safe encodes angle brackets as unicode escapes inside
-    # JSON strings, so no value can smuggle a closing script tag and break
-    # out of the element.
-    assigns = assign(assigns, :json, data && Jason.encode!(data, escape: :html_safe))
+    assigns = assign(assigns, :json, data && script_safe_json(data))
 
     ~H"""
     <script :if={@json} type="application/ld+json">
       <%= Phoenix.HTML.raw(@json) %>
     </script>
     """
+  end
+
+  # `<`, `>` and `&` as unicode escapes (they occur only inside the strings of
+  # encoded JSON), so no value can smuggle a closing script tag and break out of
+  # the element; U+2028 and U+2029 likewise, and `/` as `\/`.
+  defp script_safe_json(data) do
+    data
+    |> JSON.encode!()
+    |> String.replace(["<", ">", "&", "/", "\u2028", "\u2029"], fn
+      "/" -> "\\/"
+      <<char::utf8>> -> "\\u" <> (char |> Integer.to_string(16) |> String.pad_leading(4, "0"))
+    end)
   end
 
   defp article_jsonld(og, post, language) do
@@ -600,7 +609,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     # config element — otherwise they'd be hardcoded English inside the static
     # JS string on otherwise fully-localized public pages.
     assigns =
-      assign(assigns, :months_json, Jason.encode!(translated_abbreviated_month_names()))
+      assign(assigns, :months_json, JSON.encode!(translated_abbreviated_month_names()))
 
     ~H"""
     <%= if @enabled do %>

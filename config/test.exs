@@ -50,6 +50,6 @@ config :phoenix_kit_publishing, :live_editing,
   flush_at_most_every: 60_000,
   idle_after: 300
 
-config :phoenix, :json_library, Jason
+config :phoenix, :json_library, JSON
 
 config :logger, level: :warning
