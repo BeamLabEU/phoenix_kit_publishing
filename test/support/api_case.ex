@@ -108,7 +108,7 @@ defmodule PhoenixKitPublishing.Test.ApiCase do
   """
   def call_without_dry_run_key(name, input) do
     tool = tool!(name)
-    input = input |> Jason.encode!() |> Jason.decode!()
+    input = input |> JSON.encode!() |> JSON.decode!()
     {:ok, valid} = Executor.validate_input(tool, input)
     {module, function} = tool.handler
     apply(module, function, [valid, Map.delete(ctx(), :dry_run?)])
@@ -116,7 +116,7 @@ defmodule PhoenixKitPublishing.Test.ApiCase do
 
   def call(name, input, overrides \\ %{}) do
     tool = tool!(name)
-    input = input |> Jason.encode!() |> Jason.decode!()
+    input = input |> JSON.encode!() |> JSON.decode!()
 
     case Executor.validate_input(tool, input) do
       {:ok, valid} ->

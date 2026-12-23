@@ -75,7 +75,7 @@ defmodule PhoenixKit.Modules.Publishing.API.GroupReadToolsTest do
 
       assert Enum.map(settings, & &1["key"]) == GroupSettings.keys()
       assert defaults == GroupSettings.default_config()
-      assert {:ok, _} = Jason.encode(settings)
+      assert JSON.encode!(settings)
       assert Enum.all?(settings, &is_binary(&1["type"]))
     end
 

@@ -145,7 +145,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.CollabPerfBenchTest do
     pushes =
       msgs
       |> Enum.flat_map(fn
-        {_ref, {:push_event, event, payload}} -> [{event, byte_size(Jason.encode!(payload))}]
+        {_ref, {:push_event, event, payload}} -> [{event, byte_size(JSON.encode!(payload))}]
         _ -> []
       end)
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))

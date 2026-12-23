@@ -125,7 +125,7 @@ defmodule PhoenixKit.Modules.Publishing.API.ExecutorTest do
   # Runs a tool through core's real `Executor.call/4`. Answers `{status, decoded_body, conn}`.
   defp call_with(token, name, input) do
     conn = Executor.call(authed(token), :admin, name, input)
-    {conn.status, Jason.decode!(conn.resp_body), conn}
+    {conn.status, JSON.decode!(conn.resp_body), conn}
   end
 
   defp title(ctx), do: Fx.content(ctx.post[:uuid]).title
