@@ -208,6 +208,70 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.LanguageSwitcherExposureT
     end
   end
 
+  describe "language names for readers" do
+    # A reader's switcher names each language in itself ("Eesti | Русский"),
+    # by core's `native_display_name/2`; the admin keeps the English names.
+    test "the post page and the host's translations name each language in itself",
+         %{conn: conn, group_slug: group_slug} do
+      {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
+      prior_config = Settings.get_setting("languages_config")
+
+      {:ok, _} =
+        Settings.update_json_setting("languages_config", %{
+          "languages" =>
+            for {code, name, i} <- [
+                  {"en", "English", 0},
+                  {"et", "Estonian", 1},
+                  {"ru", "Russian", 2}
+                ] do
+              %{
+                "code" => code,
+                "name" => name,
+                "is_default" => i == 0,
+                "is_enabled" => true,
+                "position" => i
+              }
+            end
+        })
+
+      on_exit(fn ->
+        case prior_config do
+          nil -> :ok
+          config when is_map(config) -> Settings.update_json_setting("languages_config", config)
+          config when is_binary(config) -> Settings.update_setting("languages_config", config)
+        end
+      end)
+
+      {:ok, post} = Posts.read_post(group_slug, "hello-world", nil, nil)
+
+      for {lang, title} <- [{"et", "Tere maailm"}, {"ru", "Привет, мир"}] do
+        PhoenixKitPublishing.Test.ApiFixtures.translation!(
+          group_slug,
+          post.uuid,
+          lang,
+          title,
+          "body"
+        )
+      end
+
+      conn = get(conn, "/" <> group_slug <> "/hello-world")
+      html = html_response(conn, 200)
+
+      names = Enum.map(conn.assigns[:phoenix_kit_publishing_translations], & &1.name)
+      assert "Eesti" in names
+      assert "Русский" in names
+      refute "Estonian" in names
+      refute "Russian" in names
+
+      # A bare base code is named without the default dialect's region.
+      assert "English" in names
+
+      # Once in the host's nav (test layout) and once in the in-page switcher.
+      assert length(Regex.scan(~r/Eesti/, html)) >= 2
+      assert length(Regex.scan(~r/Русский/, html)) >= 2
+    end
+  end
+
   describe "publishing_show_language_switcher setting" do
     test "default is true — in-page switcher renders when translations > 1", %{
       conn: conn,

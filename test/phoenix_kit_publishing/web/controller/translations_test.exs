@@ -190,8 +190,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
         |> Map.new(&{&1.code, &1.name})
 
       assert names == %{
-               "en" => short("English", "English (United States)"),
-               "de" => short("German", "German (Germany)")
+               "en" => short("English", "English (US)"),
+               "de" => short("Deutsch", "Deutsch (Deutschland)")
              }
     end
 
@@ -203,9 +203,10 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
         ])
         |> Map.new(&{&1.code, &1.name})
 
-      assert names["en-US"] == "English (United States)"
-      assert names["en-GB"] == "English (United Kingdom)"
-      assert names["de"] == short("German", "German (Germany)")
+      # A reader's switcher names each language in itself.
+      assert names["en-US"] == "English (US)"
+      assert names["en-GB"] == "English (UK)"
+      assert names["de"] == short("Deutsch", "Deutsch (Deutschland)")
     end
 
     test "the post switcher names languages, not upcased codes" do
@@ -227,8 +228,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
         |> Map.new(&{&1.code, &1.name})
 
       assert names == %{
-               "en" => short("English", "English (United States)"),
-               "de" => short("German", "German (Germany)")
+               "en" => short("English", "English (US)"),
+               "de" => short("Deutsch", "Deutsch (Deutschland)")
              }
     end
   end

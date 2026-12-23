@@ -52,7 +52,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.Translations do
         %{
           code: display_code,
           display_code: display_code,
-          name: Language.get_language_name(lang, alongside: shown),
+          name: Language.get_native_language_name(lang, alongside: shown),
           flag: Language.get_language_flag(lang),
           url: PublishingHTML.group_listing_path(display_code, group_slug),
           current: display_code == current_language
@@ -180,7 +180,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.Translations do
       %{
         code: display_code,
         display_code: display_code,
-        name: Language.get_language_name(lang, alongside: languages),
+        name: Language.get_native_language_name(lang, alongside: languages),
         flag: Language.get_language_flag(lang),
         url: url,
         current: lang == post.language,

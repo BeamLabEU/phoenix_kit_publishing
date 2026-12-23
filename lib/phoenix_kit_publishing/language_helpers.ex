@@ -189,6 +189,34 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
   end
 
   @doc """
+  The name a language calls itself (`"Eesti"`, `"Русский"`), by the same
+  rule as `display_name/2` (core's
+  `PhoenixKit.Modules.Languages.native_display_name/2`, core 3.12, this
+  module's floor): what a reader's language switcher shows, on the public
+  pages, in the translations handed to the host layout and in the admin
+  Preview, which shows the public page. Other admin pages keep
+  `display_name/2`. A language with no known native name gets its English
+  one; with core's naming switched off, the native name without the region
+  rule.
+  """
+  @spec native_display_name(String.t() | map() | nil, keyword()) :: String.t() | nil
+  def native_display_name(lang_or_code, opts \\ []) do
+    if core_display_name?() do
+      display_name(lang_or_code, Keyword.put(opts, :native, true))
+    else
+      case lang_or_code do
+        code when is_binary(code) -> code |> get_language_info() |> native_or_full()
+        info -> native_or_full(info)
+      end
+    end
+  end
+
+  defp native_or_full(nil), do: nil
+
+  defp native_or_full(%{} = info),
+    do: Map.get(info, :native) || Map.get(info, :name) || Map.get(info, :code)
+
+  @doc """
   Whether core names the languages
   (`PhoenixKit.Modules.Languages.display_name/2`, core 3.12, this module's
   floor). `config :phoenix_kit_publishing, :core_language_display_name, false`
@@ -364,8 +392,12 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
 
         Enum.find(all_languages, fn lang -> DialectMapper.extract_base(lang.code) == base_code end)
 
+      # A bare base code ("en") is named without the default dialect's
+      # region, in English and in itself alike.
       default_match when is_base_code ->
-        %{default_match | name: extract_base_language_name(default_match.name)}
+        default_match
+        |> Map.put(:name, extract_base_language_name(default_match.name))
+        |> Map.put(:native, extract_base_language_name(Map.get(default_match, :native)))
 
       default_match ->
         default_match
