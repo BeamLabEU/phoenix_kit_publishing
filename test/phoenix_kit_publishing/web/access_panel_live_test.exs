@@ -12,6 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Modules.Publishing.Web.Components.AccessPanel
   alias PhoenixKit.Settings
+  alias PhoenixKitPublishing.Test.ApiFixtures
 
   setup do
     {:ok, _} = Settings.update_boolean_setting("languages_enabled", false)
@@ -132,7 +133,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
     group: group,
     post: post
   } do
-    user = PhoenixKitPublishing.Test.ApiFixtures.user!()
+    user = ApiFixtures.user!()
     view = editor(conn, group, post)
     view |> element("#post-access-panel button[phx-value-kind=user]") |> render_click()
 

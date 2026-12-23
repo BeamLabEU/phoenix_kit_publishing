@@ -22,6 +22,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.LanguageSwitcherExposureT
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Settings
+  alias PhoenixKitPublishing.Test.ApiFixtures
 
   @show_switcher_key "publishing_show_language_switcher"
 
@@ -245,7 +246,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.LanguageSwitcherExposureT
       {:ok, post} = Posts.read_post(group_slug, "hello-world", nil, nil)
 
       for {lang, title} <- [{"et", "Tere maailm"}, {"ru", "Привет, мир"}] do
-        PhoenixKitPublishing.Test.ApiFixtures.translation!(
+        ApiFixtures.translation!(
           group_slug,
           post.uuid,
           lang,
