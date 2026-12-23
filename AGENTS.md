@@ -11,7 +11,7 @@ the `PhoenixKit.Module` behaviour, so a host app gets it by adding the dependenc
 — no config, no route wiring. Public pages are served by a plain Phoenix
 controller (dead views); the admin side is LiveView.
 
-- **Depends on:** `phoenix_kit` `>= 3.12.0 and < 4.0.0` (Hex — floor 3.12.0;
+- **Depends on:** `phoenix_kit` `>= 3.13.0 and < 4.0.0` (Hex — floor 3.13.0;
   the compound form keeps the ceiling open through core 3.x), `phoenix_kit_ai` `~> 0.27`
   (hard — it owns the `Translatable` adapter behaviour, the per-language Oban
   fan-out, the LLM call and `ai_multilang_tabs/1`; publishing contributes only
@@ -55,7 +55,7 @@ settings tab carries the `metadata` core's Settings overview reads (3.11).
 `data-confirm` in its own dialog, and ships what the admin pages are written
 for: the two-step `confirm_button/1`, `datetime_input/1`,
 `Languages.display_name/2` and the unsent-work guard. The module's checks for
-those stay for now (see TODOs), but a core below 3.12 is no longer a supported
+those stay for now (see TODOs), but a core below 3.13 is no longer a supported
 combination. Don't lower it.
 
 The `leaf` requirement is `~> 0.15`, the same as core 3.12's. 0.15 is the
@@ -223,7 +223,7 @@ This repo's `precommit` alias also runs `deps.unlock --check-unused` and
 `precommit` that compiles and tests cleanly.
 
 The machine API (`lib/phoenix_kit_publishing/api/`) compiles only against a core
-that carries `PhoenixKit.API`, and the floor in `mix.exs` is core 3.12.0,
+that carries `PhoenixKit.API`, and the floor in `mix.exs` is core 3.13.0,
 so a host on an older core cannot resolve the package. Raise the floor, and the line
 under "Depends on", in the same change that starts using a newer core API. To run the
 suite against an unreleased core, point `PHOENIX_KIT_PATH` at a checkout, as above.
