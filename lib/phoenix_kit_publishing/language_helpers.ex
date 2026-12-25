@@ -191,8 +191,8 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
   @doc """
   The name a language calls itself (`"Eesti"`, `"Русский"`), by the same
   rule as `display_name/2` (core's
-  `PhoenixKit.Modules.Languages.native_display_name/2`, core 3.12, this
-  module's floor): what a reader's language switcher shows, on the public
+  `PhoenixKit.Modules.Languages.native_display_name/2`, core 3.12+, below
+  this module's floor): what a reader's language switcher shows, on the public
   pages, in the translations handed to the host layout and in the admin
   Preview, which shows the public page. Other admin pages keep
   `display_name/2`. A language with no known native name gets its English
@@ -218,8 +218,8 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
 
   @doc """
   Whether core names the languages
-  (`PhoenixKit.Modules.Languages.display_name/2`, core 3.12, this module's
-  floor). `config :phoenix_kit_publishing, :core_language_display_name, false`
+  (`PhoenixKit.Modules.Languages.display_name/2`, core 3.12+, below this
+  module's floor). `config :phoenix_kit_publishing, :core_language_display_name, false`
   turns it off, and `display_name/2` then keeps every language's full name.
   """
   @spec core_display_name?() :: boolean()
@@ -422,7 +422,14 @@ defmodule PhoenixKit.Modules.Publishing.LanguageHelpers do
     result = exact_match || find_configured_by_base(configured_languages, language_code)
 
     if result do
-      %{code: result.code, name: result.name || result.code, flag: result.flag || ""}
+      # `:native` is the configured name of the language in itself, for a
+      # language core's predefined list does not know.
+      %{
+        code: result.code,
+        name: result.name || result.code,
+        native: Map.get(result, :native),
+        flag: result.flag || ""
+      }
     else
       nil
     end
