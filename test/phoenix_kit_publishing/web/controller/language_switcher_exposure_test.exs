@@ -18,6 +18,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.LanguageSwitcherExposureT
 
   use PhoenixKitPublishing.ConnCase
 
+  alias PhoenixKit.Modules.Languages
+  alias PhoenixKit.Modules.Languages.DialectMapper
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
@@ -259,17 +261,33 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.LanguageSwitcherExposureT
       html = html_response(conn, 200)
 
       names = Enum.map(conn.assigns[:phoenix_kit_publishing_translations], & &1.name)
-      assert "Eesti" in names
-      assert "Русский" in names
+      # The names are core's locale data: a bare base code is named by its
+      # default dialect, without the region.
+      native = fn code ->
+        code
+        |> DialectMapper.base_to_dialect()
+        |> Languages.get_available_language_by_code()
+        |> Map.fetch!(:native)
+        |> String.split(" (")
+        |> hd()
+      end
+
+      estonian = native.("et")
+      russian = native.("ru")
+
+      assert estonian in names
+      assert russian in names
       refute "Estonian" in names
       refute "Russian" in names
+      refute estonian == "Estonian"
+      refute russian == "Russian"
 
       # A bare base code is named without the default dialect's region.
-      assert "English" in names
+      assert native.("en") in names
 
       # Once in the host's nav (test layout) and once in the in-page switcher.
-      assert length(Regex.scan(~r/Eesti/, html)) >= 2
-      assert length(Regex.scan(~r/Русский/, html)) >= 2
+      assert length(String.split(html, estonian)) >= 3
+      assert length(String.split(html, russian)) >= 3
     end
   end
 
