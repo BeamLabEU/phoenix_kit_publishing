@@ -145,8 +145,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
       |> render_submit()
 
     assert html =~ "No account for: nobody-here@example.com"
-    refute html =~ user.email
+    refute has_element?(view, "#post-access-panel [data-access-rule=user]")
+    assert PostAccess.list_rules({:post, post.uuid}) == []
     refute PostAccess.protected?(post.uuid)
+
+    # A repeated unknown address is named once.
+    html =
+      view
+      |> form("#post-access-panel-add", %{
+        "rule" => %{"emails" => "twice@example.com, twice@example.com"}
+      })
+      |> render_submit()
+
+    assert html =~ "No account for: twice@example.com"
+    refute html =~ "twice@example.com, twice@example.com"
 
     html =
       view
@@ -155,15 +167,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
 
     assert html =~ "Name at least one account"
 
-    # A repeated address, after a no-break space as pasted from a mail client.
+    # Two addresses with only a no-break space between them, as pasted from
+    # a mail client, and one of them repeated.
+    other = ApiFixtures.user!()
+
     view
     |> form("#post-access-panel-add", %{
-      "rule" => %{"emails" => "#{user.email},\u00A0#{user.email}"}
+      "rule" => %{"emails" => "#{user.email}\u00A0#{other.email}\t#{user.email}"}
     })
     |> render_submit()
 
     [rule] = PostAccess.list_rules({:post, post.uuid})
-    assert rule.config["user_uuids"] == [user.uuid]
+    assert Enum.sort(rule.config["user_uuids"]) == Enum.sort([user.uuid, other.uuid])
   end
 
   test "an empty Roles rule asks for a role", %{conn: conn, group: group, post: post} do
@@ -289,8 +304,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
     refute has_element?(view, "#group-access-panel button[phx-value-kind=token]")
     refute has_element?(view, "#group-access-panel [data-no-secret-link]")
 
+    # The settings row alone (no gate rule) is still "no default rules".
+    view
+    |> element("#group-access-panel input[phx-click=toggle_list_protected]")
+    |> render_click()
+
+    assert has_element?(view, "#group-access-panel [data-access-summary]", "No default rules")
+
     view |> element("#group-access-panel button[phx-value-kind=signed_in]") |> render_click()
     view |> form("#group-access-panel-add") |> render_submit()
+    refute has_element?(view, "#group-access-panel [data-access-summary]", "No default rules")
 
     view
     |> element("#group-access-panel button[phx-click=preview_apply]")
