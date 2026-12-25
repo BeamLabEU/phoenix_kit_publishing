@@ -943,7 +943,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
     @note_regex
     |> Regex.scan(mask_scanned_code(content), capture: :all_but_first)
     |> Enum.with_index(1)
-    |> Enum.map_reduce(%{}, fn {[body, _phrase], number}, seen ->
+    |> Enum.map_reduce(%{}, fn {[masked_body, _phrase], number}, seen ->
+      # Captured from the masked text, like take_note/3: the body is printed
+      # as text, past the one unmask of the markdown pass.
+      body = unmask_scanned_code(masked_body)
       occurrence = Map.get(seen, body, 0) + 1
 
       {%{number: number, id: note_dom_id(body, occurrence), body: body},
@@ -1000,7 +1003,12 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   # and the duplicate-body occurrence a plain count of what came before.
   defp take_note(part, {out, notes}, notes_style) do
     case Regex.run(@note_regex, part) do
-      [^part, body, phrase] ->
+      [^part, masked_body, phrase] ->
+        # The body leaves the document here (a `data-note` attribute, the
+        # Notes section, the panel), so the markdown pass never unmasks it: a
+        # `<` in inline code showed the internal sentinel. list_notes/1 does
+        # the same, so the ref and the panel derive one id.
+        body = unmask_scanned_code(masked_body)
         number = length(notes) + 1
         # Occurrence of this exact body so far — duplicate note texts must not
         # collide on the panel anchor (note_dom_id/2).
