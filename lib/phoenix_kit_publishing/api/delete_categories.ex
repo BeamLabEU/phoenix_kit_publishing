@@ -4,6 +4,8 @@ defmodule PhoenixKit.Modules.Publishing.API.DeleteCategories do
 
   alias PhoenixKit.Modules.Publishing.API.{Common, Refs}
   alias PhoenixKit.Modules.Publishing.Categories
+  alias PhoenixKit.Modules.Publishing.PublishingPostCategory
+  alias PhoenixKit.Modules.Publishing.TableName
 
   @tool "publishing.delete_categories"
 
@@ -137,7 +139,7 @@ defmodule PhoenixKit.Modules.Publishing.API.DeleteCategories do
 
   defp post_category_counts(uuids) do
     sql =
-      "SELECT category_uuid, count(*) FROM phoenix_kit_publishing_post_categories " <>
+      "SELECT category_uuid, count(*) FROM #{TableName.qualified(PublishingPostCategory)} " <>
         "WHERE category_uuid = ANY($1) GROUP BY category_uuid"
 
     dumped = Enum.map(uuids, &Ecto.UUID.dump!/1)

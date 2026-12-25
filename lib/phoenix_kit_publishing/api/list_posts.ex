@@ -7,6 +7,8 @@ defmodule PhoenixKit.Modules.Publishing.API.ListPosts do
 
   alias PhoenixKit.Modules.Publishing.API.{Common, Presenter, Refs}
   alias PhoenixKit.Modules.Publishing.{Constants, DBStorage, PostAccess}
+  alias PhoenixKit.Modules.Publishing.{PublishingGroup, PublishingPost, PublishingVersion}
+  alias PhoenixKit.Modules.Publishing.TableName
   alias PhoenixKit.Modules.Publishing.Web.Controller.Listing
 
   @default_limit 20
@@ -115,10 +117,10 @@ defmodule PhoenixKit.Modules.Publishing.API.ListPosts do
 
         sql = """
         SELECT p.uuid
-        FROM phoenix_kit_publishing_posts p
-        JOIN phoenix_kit_publishing_groups g ON g.uuid = p.group_uuid
+        FROM #{TableName.qualified(PublishingPost)} p
+        JOIN #{TableName.qualified(PublishingGroup)} g ON g.uuid = p.group_uuid
         JOIN LATERAL (
-          SELECT v.data FROM phoenix_kit_publishing_versions v
+          SELECT v.data FROM #{TableName.qualified(PublishingVersion)} v
           WHERE v.post_uuid = p.uuid
           ORDER BY (v.uuid = p.active_version_uuid) DESC, v.version_number DESC
           LIMIT 1

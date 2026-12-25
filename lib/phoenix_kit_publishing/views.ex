@@ -47,6 +47,12 @@ defmodule PhoenixKit.Modules.Publishing.Views do
 
   defp repo, do: PhoenixKit.RepoHelper.repo()
 
+  # The rollup table has no schema module, so nothing applies the install's
+  # schema prefix (`PhoenixKit.SchemaPrefix`) to it: every query on it passes
+  # the posts table's. Without it a prefixed install that leaves `search_path`
+  # alone counted nothing, one rescued warning per page view.
+  defp table_prefix, do: PublishingPost.__schema__(:prefix)
+
   # ===========================================================================
   # Recording
   # ===========================================================================
@@ -116,7 +122,8 @@ defmodule PhoenixKit.Modules.Publishing.Views do
         ]
       ],
       on_conflict: [inc: [count: 1]],
-      conflict_target: [:post_uuid, :view_date]
+      conflict_target: [:post_uuid, :view_date],
+      prefix: table_prefix()
     )
 
     :ok
@@ -243,7 +250,7 @@ defmodule PhoenixKit.Modules.Publishing.Views do
       group_by: v.post_uuid,
       select: {v.post_uuid, sum(v.count)}
     )
-    |> repo().all()
+    |> repo().all(prefix: table_prefix())
     |> Map.new(fn {raw_uuid, total} -> {Ecto.UUID.load!(raw_uuid), total} end)
   rescue
     # Table missing (host not yet on V159) — every reader degrades to zeros.
@@ -275,7 +282,7 @@ defmodule PhoenixKit.Modules.Publishing.Views do
       select: {v.post_uuid, sum(v.count)},
       limit: ^limit
     )
-    |> repo().all()
+    |> repo().all(prefix: table_prefix())
     |> Enum.map(fn {raw_uuid, views} -> {Ecto.UUID.load!(raw_uuid), views} end)
   rescue
     _ -> []

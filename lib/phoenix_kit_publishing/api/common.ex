@@ -18,7 +18,9 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
     PublishingContent,
     PublishingGroup,
     PublishingPost,
-    SlugHelpers
+    PublishingVersion,
+    SlugHelpers,
+    TableName
   }
 
   alias PhoenixKit.Users.Auth
@@ -548,9 +550,9 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
   def published_post_counts!(group_slug) do
     sql = """
     SELECT c.item #>> '{}', count(DISTINCT p.uuid)
-    FROM phoenix_kit_publishing_posts p
-    JOIN phoenix_kit_publishing_groups g ON g.uuid = p.group_uuid
-    JOIN phoenix_kit_publishing_versions v ON v.uuid = p.active_version_uuid,
+    FROM #{TableName.qualified(PublishingPost)} p
+    JOIN #{TableName.qualified(PublishingGroup)} g ON g.uuid = p.group_uuid
+    JOIN #{TableName.qualified(PublishingVersion)} v ON v.uuid = p.active_version_uuid,
     jsonb_array_elements(CASE jsonb_typeof(v.data -> 'category_uuids')
                            WHEN 'array' THEN v.data -> 'category_uuids'
                            WHEN 'string' THEN jsonb_build_array(v.data -> 'category_uuids')
@@ -589,9 +591,9 @@ defmodule PhoenixKit.Modules.Publishing.API.Common do
   def filed_versions_counts!(group_slug, uuids) do
     sql = """
     SELECT c.uuid_text, count(DISTINCT v.uuid)
-    FROM phoenix_kit_publishing_versions v
-    JOIN phoenix_kit_publishing_posts p ON p.uuid = v.post_uuid
-    JOIN phoenix_kit_publishing_groups g ON g.uuid = p.group_uuid,
+    FROM #{TableName.qualified(PublishingVersion)} v
+    JOIN #{TableName.qualified(PublishingPost)} p ON p.uuid = v.post_uuid
+    JOIN #{TableName.qualified(PublishingGroup)} g ON g.uuid = p.group_uuid,
     jsonb_array_elements_text(CASE WHEN jsonb_typeof(v.data -> 'category_uuids') = 'array'
                                    THEN v.data -> 'category_uuids' ELSE '[]'::jsonb END) AS c(uuid_text)
     WHERE g.slug = $1 AND c.uuid_text = ANY($2)
