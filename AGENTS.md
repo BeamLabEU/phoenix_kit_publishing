@@ -610,7 +610,7 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `Date.utc_today/0` or `Calendar.strftime` with a fixed pattern for a date
   a person reads. Date-and-time inputs go through
   `Web.Components.SiteDatetimeInput` (core's `<.datetime_input>`, with its
-  browser-zone notice; core 3.12, the floor, and still feature-detected; off
+  browser-zone notice; core 3.12, below the floor, and still feature-detected; off
   with `config :phoenix_kit_publishing, :core_datetime_input, false`), a
   date alone through core's `<.date_input>`.
 - **Admin LiveView assigns available on every admin page:**
@@ -618,8 +618,8 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
 - **Confirmations follow core's rule** (core guide, "Buttons and
   confirmations"): a reversible destructive action in a dense row is core's
   two-step `confirm_button/1`, an irreversible one a `data-confirm` dialog
-  (core's `phoenix_kit.js` shows it in-app). Both arrived in core 3.12, the
-  floor. The Publishing index's group cards still feature-detect the two-step
+  (core's `phoenix_kit.js` shows it in-app). Both arrived in core 3.12, below
+  the floor. The Publishing index's group cards still feature-detect the two-step
   button (`Web.Index.two_step_button?/0`, forced off with
   `config :phoenix_kit_publishing, :core_confirm_button, false`) and call it
   without naming it at compile time; with the switch off they get the
@@ -648,7 +648,7 @@ Five rules; the routing mechanism is in
   never the base — a base comparison also claims the primary's siblings, and
   `/en-GB/…` would 301 onto the prefixless URL that serves `en-US`.
 - **A language's name is shown through `LanguageHelpers.display_name/2`.**
-  It wraps core's `Languages.display_name/2` (core 3.12, the floor; still
+  It wraps core's `Languages.display_name/2` (core 3.12, below the floor; still
   feature-detected, `core_display_name?/0`): no region while a language is
   the only enabled variant of its language ("English", not "English (United
   States)"), the region beside a sibling or with core's
