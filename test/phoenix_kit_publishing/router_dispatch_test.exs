@@ -127,6 +127,7 @@ defmodule PhoenixKitPublishing.RouterDispatchIntegrationTest do
   """
   use PhoenixKitPublishing.DataCase, async: true
 
+  alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKitPublishing.RouterDispatch
 
@@ -392,7 +393,7 @@ defmodule PhoenixKitPublishing.RouterDispatchIntegrationTest do
     # that still exists, and serving it would shadow core's own page.
     test "an existing group slugged `users` does not take `/users/log-in` over" do
       {:ok, _} =
-        PhoenixKit.Modules.Publishing.DBStorage.create_group(%{
+        DBStorage.create_group(%{
           name: unique_name(),
           slug: "users",
           mode: "slug"
