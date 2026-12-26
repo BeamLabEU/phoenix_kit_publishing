@@ -17,6 +17,7 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
   alias PhoenixKit.Modules.Publishing.Renderer
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SitemapRefresh
+  alias PhoenixKit.Modules.Publishing.SlugHelpers
   alias PhoenixKit.Modules.Publishing.StaleFixer
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Slug
@@ -919,6 +920,15 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
   @doc "The group slugs refused because core or this module's admin serves that segment."
   @spec reserved_group_slugs() :: [String.t()]
   def reserved_group_slugs, do: @admin_route_segments ++ @core_route_segments
+
+  @doc """
+  Whether `slug` is the first segment of one of core's own routes (or a
+  reserved route word): a group holding such a slug, created before it was
+  refused, is never served at the root (`RouterDispatch`).
+  """
+  @spec core_route_segment?(String.t()) :: boolean()
+  def core_route_segment?(slug) when is_binary(slug),
+    do: slug in @core_route_segments or SlugHelpers.reserved_route_word?(slug)
 
   defp valid_group_slug?(slug) do
     Publishing.valid_slug?(slug) and slug not in @admin_route_segments and

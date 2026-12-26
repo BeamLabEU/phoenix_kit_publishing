@@ -387,6 +387,23 @@ defmodule PhoenixKitPublishing.RouterDispatchIntegrationTest do
     end
   end
 
+  describe "maybe_rewrite/1 — a group holding one of core's route segments" do
+    # `Groups.add_group/2` refuses these slugs now; a group created before
+    # that still exists, and serving it would shadow core's own page.
+    test "an existing group slugged `users` does not take `/users/log-in` over" do
+      {:ok, _} =
+        PhoenixKit.Modules.Publishing.DBStorage.create_group(%{
+          name: unique_name(),
+          slug: "users",
+          mode: "slug"
+        })
+
+      conn = %Plug.Conn{path_info: ["users", "log-in"], request_path: "/users/log-in", private: %{}}
+
+      assert RouterDispatch.maybe_rewrite(conn) == :pass
+    end
+  end
+
   describe "maybe_rewrite/1 — reserved route prefixes take precedence over a real group" do
     test "passes through when the group's own slug is reserved by another module" do
       # Mirrors phoenix_kit_legal creating a real publishing group to store

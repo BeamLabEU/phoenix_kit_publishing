@@ -298,7 +298,8 @@ defmodule PhoenixKitPublishing.RouterDispatch do
   defp known_group(nil), do: nil
 
   defp known_group(slug) when is_binary(slug) do
-    if reserved_by_other_module?(slug) or GroupSlugs.member?(slug) == false do
+    if reserved_by_other_module?(slug) or Groups.core_route_segment?(slug) or
+         GroupSlugs.member?(slug) == false do
       nil
     else
       case Groups.fetch_group(slug) do
@@ -318,6 +319,11 @@ defmodule PhoenixKitPublishing.RouterDispatch do
     :exit, _reason -> nil
   end
 
+  # A group created before its slug was refused (one of core's own first
+  # segments, `Groups.core_route_segment?/1`) still exists; serving it at the
+  # root would take core's page over (`/users/log-in`), so it is not served
+  # there. Its admin pages and data are untouched; renaming it serves it again.
+  #
   # A group slug that collides with another module's reserved top-level route
   # (e.g. phoenix_kit_legal reserves "legal" for its own host-app LiveView) is
   # never treated as one of publishing's own — even if a same-named group
