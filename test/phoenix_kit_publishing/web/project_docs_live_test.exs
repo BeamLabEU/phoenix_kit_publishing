@@ -49,6 +49,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLiveTest do
     assert html =~ "No publishing group linked to this project yet."
   end
 
+  # `fetch_group/1` returns a trashed group too: the tab offered "New entry" and
+  # "Open in Publishing", and the second bounced to the groups index.
+  test "a trashed group is not shown as linked", %{conn: conn, group: group} do
+    {:ok, _} = Groups.trash_group(group["slug"])
+
+    {:ok, _view, html} = mount_tab(conn, %{"config" => %{"group_slug" => group["slug"]}})
+
+    assert html =~ "is in the trash"
+    refute html =~ "Open in Publishing"
+    refute html =~ "New entry"
+  end
+
   # A `live_render` child starts without a Gettext locale; the hub passes the
   # viewer's in the session, and the tab must apply it.
   test "the tab renders in the session's locale", %{conn: conn, group: group} do

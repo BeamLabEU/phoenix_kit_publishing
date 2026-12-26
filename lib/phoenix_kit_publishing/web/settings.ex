@@ -230,10 +230,11 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
     case Settings.update_setting(@memory_cache_key, to_string(new_value)) do
       {:ok, _} ->
         # If disabling memory cache, erase ALL listing-cache entries (every group +
-        # both persistent_term prefixes) so a later re-enable can't serve stale
-        # pre-disable data. The old loop only cleared the posts key for the groups it
-        # happened to have loaded (L7).
-        if !new_value, do: ListingCache.erase_all()
+        # both persistent_term prefixes) on every node, so a later re-enable can't
+        # serve stale pre-disable data. The old loop only cleared the posts key for
+        # the groups it happened to have loaded (L7), and a local-only erase left
+        # each peer node's listings in place.
+        if !new_value, do: ListingCache.invalidate_all()
 
         {:noreply,
          socket
@@ -1061,7 +1062,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
               <div>
                 <p class="font-medium">{gettext("Protected posts: a signed-in reader without access sees")}</p>
                 <p class="text-xs text-base-content/60">
-                  {gettext("“Not found” does not even tell them the post exists.")}
+                  {gettext("“The same answer as a missing post” does not even tell them the post exists.")}
                 </p>
               </div>
             </div>

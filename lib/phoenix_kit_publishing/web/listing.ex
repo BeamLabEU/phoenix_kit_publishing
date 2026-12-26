@@ -894,8 +894,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Listing do
     assign(socket, :page_title, (group && group["name"]) || slug)
   end
 
+  # With a message: a link to a group that was trashed or renamed since (the
+  # projects hub's Docs tab, a bookmark) otherwise lands on the groups index
+  # with no word of why.
   defp redirect_if_missing(%{assigns: %{current_group: nil}} = socket) do
-    push_navigate(socket, to: Routes.path("/admin/publishing"))
+    socket
+    |> put_flash(:error, gettext("Group not found"))
+    |> push_navigate(to: Routes.path("/admin/publishing"))
   end
 
   defp redirect_if_missing(socket), do: socket

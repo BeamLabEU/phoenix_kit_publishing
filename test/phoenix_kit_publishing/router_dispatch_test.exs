@@ -127,6 +127,7 @@ defmodule PhoenixKitPublishing.RouterDispatchIntegrationTest do
   """
   use PhoenixKitPublishing.DataCase, async: true
 
+  alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKitPublishing.RouterDispatch
 
@@ -136,6 +137,37 @@ defmodule PhoenixKitPublishing.RouterDispatchIntegrationTest do
   # spaces/uppercase with `:invalid_slug`, so display names like
   # `unique_name/0` can't double as slugs.
   defp unique_slug, do: "dispatch-test-#{System.unique_integer([:positive])}"
+
+  # The dispatch claims a group's path only while the module serves it.
+  setup do
+    {:ok, _} = PhoenixKit.Settings.update_boolean_setting("publishing_enabled", true)
+    :ok
+  end
+
+  # The controller answers every request with a 404 when the module or its
+  # public pages are off, so a rewrite only kept a host route on the group's
+  # path dead for as long as the group row existed.
+  describe "maybe_rewrite/1 — the module or its public pages are off" do
+    setup do
+      {:ok, group} = Groups.add_group(unique_name())
+      slug = group["slug"]
+      %{slug: slug, conn: %Plug.Conn{path_info: [slug], request_path: "/" <> slug, private: %{}}}
+    end
+
+    test "a group's path is rewritten while both are on", %{conn: conn} do
+      assert {:rewrite, _} = RouterDispatch.maybe_rewrite(conn)
+    end
+
+    test "the module off: the path is the host's", %{conn: conn} do
+      {:ok, _} = PhoenixKit.Settings.update_boolean_setting("publishing_enabled", false)
+      assert RouterDispatch.maybe_rewrite(conn) == :pass
+    end
+
+    test "the public pages off: the path is the host's", %{conn: conn} do
+      {:ok, _} = PhoenixKit.Settings.update_boolean_setting("publishing_public_enabled", false)
+      assert RouterDispatch.maybe_rewrite(conn) == :pass
+    end
+  end
 
   describe "maybe_rewrite/1 — known group at path_info[0] (non-localized)" do
     test "rewrites under the root discriminator segment" do
@@ -349,6 +381,27 @@ defmodule PhoenixKitPublishing.RouterDispatchIntegrationTest do
       conn = %Plug.Conn{
         path_info: ["about"],
         request_path: "/about",
+        private: %{}
+      }
+
+      assert RouterDispatch.maybe_rewrite(conn) == :pass
+    end
+  end
+
+  describe "maybe_rewrite/1 — a group holding one of core's route segments" do
+    # `Groups.add_group/2` refuses these slugs now; a group created before
+    # that still exists, and serving it would shadow core's own page.
+    test "an existing group slugged `users` does not take `/users/log-in` over" do
+      {:ok, _} =
+        DBStorage.create_group(%{
+          name: unique_name(),
+          slug: "users",
+          mode: "slug"
+        })
+
+      conn = %Plug.Conn{
+        path_info: ["users", "log-in"],
+        request_path: "/users/log-in",
         private: %{}
       }
 

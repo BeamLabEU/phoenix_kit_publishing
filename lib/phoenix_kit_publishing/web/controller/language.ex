@@ -431,6 +431,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.Language do
   end
 
   @doc """
+  The name a language calls itself, for a reader's language switcher
+  (`LanguageHelpers.native_display_name/2`; options as there), or the code
+  upcased when no language has it.
+  """
+  @spec get_native_language_name(String.t(), keyword()) :: String.t()
+  def get_native_language_name(code, opts \\ []) do
+    LanguageHelpers.native_display_name(code, opts) || String.upcase(code)
+  end
+
+  @doc """
   Gets a language's flag emoji.
   """
   @spec get_language_flag(String.t()) :: String.t()

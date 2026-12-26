@@ -48,6 +48,19 @@ defmodule PhoenixKit.Modules.Publishing.PostAccess.FileGuard do
 
   @type answer :: :allow | :private | :deny
 
+  @doc "The file uuids a body references (`file_uuid=\"…\"`, `/file/<uuid>`), sorted, each once."
+  @spec body_file_refs(String.t() | nil) :: [String.t()]
+  def body_file_refs(body) when is_binary(body) do
+    @body_refs
+    |> Regex.scan(body, capture: :all_but_first)
+    |> List.flatten()
+    |> Enum.map(&String.downcase/1)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  def body_file_refs(_body), do: []
+
   @doc "The answer for `file` (anything with a `:uuid`) on this request."
   @spec check(map(), Plug.Conn.t()) :: answer()
   def check(%{uuid: uuid}, conn) when is_binary(uuid) do

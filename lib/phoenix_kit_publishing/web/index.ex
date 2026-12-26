@@ -428,8 +428,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
 
   @doc """
   Whether a card's trash button is core's two-step `confirm_button/1`
-  (`PhoenixKitWeb.Components.Core.ConfirmButton`, core 3.12, this module's
-  floor). `config :phoenix_kit_publishing, :core_confirm_button, false`
+  (`PhoenixKitWeb.Components.Core.ConfirmButton`, core 3.12+, below this
+  module's floor). `config :phoenix_kit_publishing, :core_confirm_button, false`
   turns it off (tests): the button then asks in a `data-confirm` dialog.
   """
   @spec two_step_button?() :: boolean()

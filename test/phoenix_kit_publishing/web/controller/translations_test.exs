@@ -1,6 +1,7 @@
 defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
   use PhoenixKitPublishing.DataCase, async: true
 
+  alias PhoenixKit.Modules.Languages
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.Web.Controller.Translations
   alias PhoenixKit.Settings
@@ -173,6 +174,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
     defp short(short, full),
       do: if(LanguageHelpers.core_display_name?(), do: short, else: full)
 
+    # The names come from core's locale data, so they are read from it
+    # rather than spelled out here.
+    defp native(code), do: Languages.get_available_language_by_code(code).native
+    defp native_base(code), do: code |> native() |> String.split(" (") |> hd()
+    defp native_short(code), do: short(native_base(code), native(code))
+
     defp published_post(langs) do
       %{
         available_languages: langs,
@@ -189,10 +196,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
         |> Translations.build_listing_translations("en", [published_post(["en-US", "de-DE"])])
         |> Map.new(&{&1.code, &1.name})
 
-      assert names == %{
-               "en" => short("English", "English (United States)"),
-               "de" => short("German", "German (Germany)")
-             }
+      assert names == %{"en" => native_short("en-US"), "de" => native_short("de-DE")}
     end
 
     test "the listing switcher keeps the regions of two enabled variants" do
@@ -203,9 +207,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
         ])
         |> Map.new(&{&1.code, &1.name})
 
-      assert names["en-US"] == "English (United States)"
-      assert names["en-GB"] == "English (United Kingdom)"
-      assert names["de"] == short("German", "German (Germany)")
+      # A reader's switcher names each language in itself.
+      assert names["en-US"] == native("en-US")
+      assert names["en-GB"] == native("en-GB")
+      refute names["en-US"] == names["en-GB"]
+      assert names["de"] == native_short("de-DE")
+
+      # In itself, not in English.
+      refute names["de"] =~ "German"
     end
 
     test "the post switcher names languages, not upcased codes" do
@@ -226,10 +235,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.TranslationsTest do
         |> Translations.build_translation_links(post, "en-US")
         |> Map.new(&{&1.code, &1.name})
 
-      assert names == %{
-               "en" => short("English", "English (United States)"),
-               "de" => short("German", "German (Germany)")
-             }
+      assert names == %{"en" => native_short("en-US"), "de" => native_short("de-DE")}
     end
   end
 end

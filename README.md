@@ -152,7 +152,7 @@ Each post has one or more versions. The version holds all metadata that applies 
 | post_uuid | UUIDv7 | FK → posts |
 | version_number | integer | Sequential (v1, v2, ...), unique per post |
 | status | string | `"draft"` / `"published"` / `"archived"` |
-| published_at | utc_datetime | When this version was first published |
+| published_at | utc_datetime | The version's publication date: set on its first publish to the post's first publication date (now, for a post never published before), so a new revision does not re-date the post; a date set in the editor is kept |
 | created_by_uuid | UUIDv7 | FK → users (audit) |
 | data | JSONB | featured_image_uuid, tags, seo, description, allow_version_access, notes, created_from, `media_folder_uuid` (the post's folder, on every version — see [Media folders](#media-folders)) |
 
@@ -506,16 +506,23 @@ When core's `default_language_no_prefix` setting is enabled (Languages module; i
 Public URLs are dynamic — the group slug is a database row, not a compile-time
 literal — so these routes can't be declared normally. Publishing registers its
 catch-all under an internal prefix and overrides the host router's `call/2`
-(`RouterDispatch`): on each `GET`/`HEAD`, if the first non-locale path segment
-matches a known group slug, the path is rewritten to the internal prefix and
-Phoenix matches it there. Otherwise the request passes through untouched.
+(`RouterDispatch`): on each `GET`, `HEAD` or `POST`, if the first non-locale path
+segment matches a known group slug, the path is rewritten to the internal prefix
+and Phoenix matches it there. Otherwise the request passes through untouched.
 
-Two consequences worth knowing:
+Three consequences worth knowing:
 
 - **A host route whose first segment equals a group slug will never match.** The
   rewrite happens in `call/2`, before route matching — declaration order in
-  `router.ex` doesn't help. Only `GET`/`HEAD` are rewritten, so a `POST /blog/...`
-  still reaches the host.
+  `router.ex` doesn't help. `POST` is rewritten too (the public comment form), so
+  a host `POST /blog/...` is shadowed as well; `PUT`, `PATCH` and `DELETE` still
+  reach the host.
+- **With the module off, or its public pages off, nothing is rewritten**, so a
+  host route on a group's path works again. A trashed group still claims its
+  path (and answers 404) until it is deleted or renamed.
+- **A group cannot take the slug of one of core's own top-level routes**
+  (`users`, `dashboard`, `profile`, …): it would take those pages over, the
+  log-in page included.
 - **`mix phx.routes` shows these routes under `__phoenix_kit_publishing_dispatch`**,
   not at their public paths.
 
@@ -529,7 +536,7 @@ Another PhoenixKit module can claim a top-level segment by implementing
 def reserved_route_prefixes, do: ["shop"]
 ```
 
-`RouterDispatch.known_group?/1` consults
+`RouterDispatch.known_group/1` consults
 `PhoenixKit.ModuleRegistry.all_reserved_route_prefixes/0` and refuses to claim a
 reserved segment **even when a group with that exact slug exists in publishing's
 own data**.

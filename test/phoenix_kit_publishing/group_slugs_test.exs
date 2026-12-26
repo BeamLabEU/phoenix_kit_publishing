@@ -110,6 +110,8 @@ defmodule PhoenixKit.Modules.Publishing.GroupSlugsTest do
   end
 
   test "a request for no group makes no group query once the set is built" do
+    # The dispatch claims a group's path only while the module is on.
+    {:ok, _} = PhoenixKit.Settings.update_boolean_setting("publishing_enabled", true)
     slug = group!("news")
     GroupSlugs.init()
     conn = fn path -> Phoenix.ConnTest.build_conn(:get, path) end

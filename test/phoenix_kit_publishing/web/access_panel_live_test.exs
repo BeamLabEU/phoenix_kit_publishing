@@ -12,6 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Modules.Publishing.Web.Components.AccessPanel
   alias PhoenixKit.Settings
+  alias PhoenixKitPublishing.Test.ApiFixtures
 
   setup do
     {:ok, _} = Settings.update_boolean_setting("languages_enabled", false)
@@ -112,6 +113,79 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
     view = editor(conn, group, post)
     refute has_element?(view, "#post-access-panel button[phx-value-kind=token]")
     assert has_element?(view, "#post-access-panel button[phx-value-kind=password]")
+  end
+
+  test "a post without a public URL says why there is no secret link", %{
+    conn: conn,
+    group: group,
+    post: post
+  } do
+    view = editor(conn, group, post)
+    assert has_element?(view, "#post-access-panel [data-no-secret-link]", "public address")
+
+    :ok = Versions.publish_version(group["slug"], post.uuid, 1)
+    view = editor(conn, group, post)
+    refute has_element?(view, "#post-access-panel [data-no-secret-link]")
+  end
+
+  test "a Users rule with an unknown address names it and saves nothing", %{
+    conn: conn,
+    group: group,
+    post: post
+  } do
+    user = ApiFixtures.user!()
+    view = editor(conn, group, post)
+    view |> element("#post-access-panel button[phx-value-kind=user]") |> render_click()
+
+    html =
+      view
+      |> form("#post-access-panel-add", %{
+        "rule" => %{"emails" => "#{user.email}\nnobody-here@example.com"}
+      })
+      |> render_submit()
+
+    assert html =~ "No account for: nobody-here@example.com"
+    refute has_element?(view, "#post-access-panel [data-access-rule=user]")
+    assert PostAccess.list_rules({:post, post.uuid}) == []
+    refute PostAccess.protected?(post.uuid)
+
+    # A repeated unknown address is named once.
+    html =
+      view
+      |> form("#post-access-panel-add", %{
+        "rule" => %{"emails" => "twice@example.com, twice@example.com"}
+      })
+      |> render_submit()
+
+    assert html =~ "No account for: twice@example.com"
+    refute html =~ "twice@example.com, twice@example.com"
+
+    html =
+      view
+      |> form("#post-access-panel-add", %{"rule" => %{"emails" => "  "}})
+      |> render_submit()
+
+    assert html =~ "Name at least one account"
+
+    # Two addresses with only a no-break space between them, as pasted from
+    # a mail client, and one of them repeated.
+    other = ApiFixtures.user!()
+
+    view
+    |> form("#post-access-panel-add", %{
+      "rule" => %{"emails" => "#{user.email}\u00A0#{other.email}\t#{user.email}"}
+    })
+    |> render_submit()
+
+    [rule] = PostAccess.list_rules({:post, post.uuid})
+    assert Enum.sort(rule.config["user_uuids"]) == Enum.sort([user.uuid, other.uuid])
+  end
+
+  test "an empty Roles rule asks for a role", %{conn: conn, group: group, post: post} do
+    view = editor(conn, group, post)
+    view |> element("#post-access-panel button[phx-value-kind=role]") |> render_click()
+    html = view |> form("#post-access-panel-add") |> render_submit()
+    assert html =~ "Choose at least one role."
   end
 
   test "group defaults need publishing.manage, whatever the page let through", %{group: group} do
@@ -226,10 +300,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
       |> live("/admin/publishing/edit-group/#{group["slug"]}")
 
     assert has_element?(view, "#group-access-panel", "Default access for new posts")
+    assert has_element?(view, "#group-access-panel [data-access-summary]", "No default rules")
     refute has_element?(view, "#group-access-panel button[phx-value-kind=token]")
+    refute has_element?(view, "#group-access-panel [data-no-secret-link]")
+
+    # The settings row alone (no gate rule) is still "no default rules".
+    view
+    |> element("#group-access-panel input[phx-click=toggle_list_protected]")
+    |> render_click()
+
+    assert has_element?(view, "#group-access-panel [data-access-summary]", "No default rules")
 
     view |> element("#group-access-panel button[phx-value-kind=signed_in]") |> render_click()
     view |> form("#group-access-panel-add") |> render_submit()
+    refute has_element?(view, "#group-access-panel [data-access-summary]", "No default rules")
 
     view
     |> element("#group-access-panel button[phx-click=preview_apply]")
@@ -239,6 +323,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.AccessPanelLiveTest do
 
     view |> form("#group-access-panel-apply") |> render_submit()
     assert PostAccess.protected?(post.uuid)
+
+    # Nothing left to change: no "Change 0 posts" button.
+    view
+    |> element("#group-access-panel button[phx-click=preview_apply]")
+    |> render_click()
+
+    refute has_element?(view, "#group-access-panel [data-apply-confirm]")
+
+    assert has_element?(
+             view,
+             "#group-access-panel [data-apply-nothing]",
+             "No posts would be changed."
+           )
 
     {:ok, new_post} = Posts.create_post(group["slug"], %{title: "Next week", slug: "next-week"})
     assert PostAccess.protected?(new_post.uuid)
