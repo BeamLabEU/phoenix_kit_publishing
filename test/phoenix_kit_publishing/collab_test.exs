@@ -972,5 +972,39 @@ defmodule PhoenixKit.Modules.Publishing.CollabTest do
     test "answers :not_found for a row that is gone", %{post: post} do
       assert {:error, :not_found} = Posts.write_live_body(post.uuid, 9, post.language, "x", nil)
     end
+
+    # A listing rebuild drops the file guard's index (`FileGuard.current_generation/0`
+    # moves), so the generation tells whether a flush rebuilt the group's listing.
+    test "a draft's flush leaves the listing alone; the live version's rebuilds it",
+         %{group: group, post: post} do
+      alias PhoenixKit.Modules.Publishing.PostAccess.FileGuard
+      alias PhoenixKit.Modules.Publishing.Versions
+
+      :ok = Versions.publish_version(group, post.uuid, 1)
+      {:ok, _} = Versions.create_version_from(group, post.uuid, 1)
+
+      FileGuard.invalidate()
+      before = FileGuard.current_generation()
+      assert :ok = Posts.write_live_body(post.uuid, 2, post.language, "Draft words.", nil)
+      assert FileGuard.current_generation() == before, "a draft's flush rebuilt the listing"
+
+      assert :ok = Posts.write_live_body(post.uuid, 1, post.language, "Live words.", nil)
+      refute FileGuard.current_generation() == before
+    end
+
+    test "a draft's flush that starts using a file drops the file guard's index",
+         %{group: group, post: post} do
+      alias PhoenixKit.Modules.Publishing.PostAccess.FileGuard
+      alias PhoenixKit.Modules.Publishing.Versions
+
+      :ok = Versions.publish_version(group, post.uuid, 1)
+      {:ok, _} = Versions.create_version_from(group, post.uuid, 1)
+
+      FileGuard.invalidate()
+      before = FileGuard.current_generation()
+      file = "/file/019b0000-0000-7000-8000-000000000001/original"
+      assert :ok = Posts.write_live_body(post.uuid, 2, post.language, "![x](#{file})", nil)
+      refute FileGuard.current_generation() == before
+    end
   end
 end
