@@ -398,7 +398,11 @@ defmodule PhoenixKitPublishing.RouterDispatchIntegrationTest do
           mode: "slug"
         })
 
-      conn = %Plug.Conn{path_info: ["users", "log-in"], request_path: "/users/log-in", private: %{}}
+      conn = %Plug.Conn{
+        path_info: ["users", "log-in"],
+        request_path: "/users/log-in",
+        private: %{}
+      }
 
       assert RouterDispatch.maybe_rewrite(conn) == :pass
     end

@@ -23,7 +23,9 @@ defmodule PhoenixKit.Modules.Publishing.PublishDateInheritTest do
     :ok = Versions.publish_version(ctx.slug, ctx.post.uuid, 1)
 
     month_ago = DateTime.utc_now() |> DateTime.add(-30, :day) |> DateTime.truncate(:second)
-    {:ok, _} = DBStorage.update_version(DBStorage.get_version(ctx.post.uuid, 1), %{published_at: month_ago})
+
+    {:ok, _} =
+      DBStorage.update_version(DBStorage.get_version(ctx.post.uuid, 1), %{published_at: month_ago})
 
     {:ok, _} = Versions.create_version_from(ctx.slug, ctx.post.uuid, 1)
     v2 = DBStorage.get_version(ctx.post.uuid, 2)
@@ -39,7 +41,9 @@ defmodule PhoenixKit.Modules.Publishing.PublishDateInheritTest do
     {:ok, _} = Versions.create_version_from(ctx.slug, ctx.post.uuid, 1)
 
     chosen = ~U[2026-01-02 03:04:05Z]
-    {:ok, _} = DBStorage.update_version(DBStorage.get_version(ctx.post.uuid, 2), %{published_at: chosen})
+
+    {:ok, _} =
+      DBStorage.update_version(DBStorage.get_version(ctx.post.uuid, 2), %{published_at: chosen})
 
     :ok = Versions.publish_version(ctx.slug, ctx.post.uuid, 2)
 
