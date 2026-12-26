@@ -168,6 +168,7 @@ defmodule PhoenixKit.Modules.Publishing.ListingCacheRegenerateTest do
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Modules.Publishing.Web.Controller.Listing
   alias PhoenixKit.Modules.Publishing.Web.Controller.PostFetching
@@ -225,7 +226,7 @@ defmodule PhoenixKit.Modules.Publishing.ListingCacheRegenerateTest do
       assert ListingCache.exists?(group_slug)
 
       {:ok, _} = Settings.update_boolean_setting("publishing_memory_cache_enabled", false)
-      PhoenixKit.Modules.Publishing.PubSub.subscribe_to_cache_invalidations()
+      PublishingPubSub.subscribe_to_cache_invalidations()
 
       assert :ok = ListingCache.regenerate(group_slug)
 
@@ -235,7 +236,7 @@ defmodule PhoenixKit.Modules.Publishing.ListingCacheRegenerateTest do
 
     test "a cold-cache refill while disabled broadcasts nothing", %{group_slug: group_slug} do
       {:ok, _} = Settings.update_boolean_setting("publishing_memory_cache_enabled", false)
-      PhoenixKit.Modules.Publishing.PubSub.subscribe_to_cache_invalidations()
+      PublishingPubSub.subscribe_to_cache_invalidations()
 
       assert :ok = ListingCache.regenerate(group_slug, broadcast: false)
       refute_receive {:cache_invalidated, ^group_slug}, 50
@@ -357,7 +358,7 @@ defmodule PhoenixKit.Modules.Publishing.ListingCacheRegenerateTest do
     test "invalidate_all/0 erases here and announces every group to the peers",
          %{group_slug: group_slug} do
       :ok = ListingCache.regenerate(group_slug)
-      PhoenixKit.Modules.Publishing.PubSub.subscribe_to_cache_invalidations()
+      PublishingPubSub.subscribe_to_cache_invalidations()
 
       :ok = ListingCache.invalidate_all()
 

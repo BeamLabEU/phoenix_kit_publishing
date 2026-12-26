@@ -12,7 +12,7 @@ defmodule PhoenixKit.Modules.Publishing.TableName do
   `relation does not exist`.
   """
 
-  @doc "`\"prefix\".\"source\"` of a schema module, or the bare `source` without a prefix."
+  @doc "A schema module's table: prefix and source, each quoted, or the bare source without a prefix."
   @spec qualified(module()) :: String.t()
   def qualified(schema) when is_atom(schema),
     do: qualified(schema.__schema__(:prefix), schema.__schema__(:source))
