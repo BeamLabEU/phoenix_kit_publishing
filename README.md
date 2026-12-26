@@ -152,7 +152,7 @@ Each post has one or more versions. The version holds all metadata that applies 
 | post_uuid | UUIDv7 | FK → posts |
 | version_number | integer | Sequential (v1, v2, ...), unique per post |
 | status | string | `"draft"` / `"published"` / `"archived"` |
-| published_at | utc_datetime | When this version was first published |
+| published_at | utc_datetime | The version's publication date: set on its first publish to the post's first publication date (now, for a post never published before), so a new revision does not re-date the post; a date set in the editor is kept |
 | created_by_uuid | UUIDv7 | FK → users (audit) |
 | data | JSONB | featured_image_uuid, tags, seo, description, allow_version_access, notes, created_from, `media_folder_uuid` (the post's folder, on every version — see [Media folders](#media-folders)) |
 
