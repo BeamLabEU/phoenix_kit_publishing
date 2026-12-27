@@ -84,6 +84,31 @@ defmodule PhoenixKit.Modules.Publishing.GroupSlugTest do
     end
   end
 
+  # The public dispatch rewrites a request whose first segment is a group slug
+  # before the router matches, so a group named "Users" took over
+  # `/users/log-in` and nobody could sign in.
+  describe "core's top-level route segments" do
+    test "a name that slugifies to one gets a suffix" do
+      assert {:ok, %{"slug" => "users-2"}} = Groups.add_group("Users")
+      assert {:ok, %{"slug" => "dashboard-2"}} = Groups.add_group("Dashboard")
+    end
+
+    test "an explicit one is refused, at create and at rename" do
+      for slug <- ~w(users dashboard profile oauth access file) do
+        assert {:error, :invalid_slug} = Groups.add_group("X", slug: slug), slug
+      end
+
+      {:ok, group} = Groups.add_group("Rename #{System.unique_integer([:positive])}")
+      assert {:error, :invalid_slug} = Groups.update_group(group["slug"], %{"slug" => "users"})
+    end
+
+    test "the list is readable, and holds the admin segments too" do
+      reserved = Groups.reserved_group_slugs()
+      assert "users" in reserved
+      assert "new-group" in reserved
+    end
+  end
+
   describe "creation without an explicit slug" do
     test "is now valid — the dead-code path this fixes" do
       cs = changeset(%{name: "My Publication", mode: "timestamp"})

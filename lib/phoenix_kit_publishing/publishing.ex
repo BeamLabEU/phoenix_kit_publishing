@@ -1010,8 +1010,10 @@ defmodule PhoenixKit.Modules.Publishing do
 
   Group slugs cannot be language codes (like 'en', 'es', 'fr') to prevent routing ambiguity,
   and cannot be route words the host serves itself (`admin`, `api`, `assets`, …, see
-  `SlugHelpers.reserved_route_word?/1`): a group slugged `admin` is shadowed by the host's
-  own routes and never reachable. `Groups.add_group/2` suffixes a derived slug past a
+  `SlugHelpers.reserved_route_word?/1`): a group slugged `admin` would take the host's own
+  pages over, because the dispatch rewrites a group's path before the router matches.
+  `Groups.add_group/2` also refuses core's other top-level segments (`users`, `dashboard`,
+  …, `Groups.reserved_group_slugs/0`); it suffixes a derived slug past a
   reserved word (`Admin` → `admin-2`) and refuses an explicit one (`{:error, :invalid_slug}`).
   """
   @spec valid_slug?(any()) :: boolean()
