@@ -610,7 +610,7 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   `Date.utc_today/0` or `Calendar.strftime` with a fixed pattern for a date
   a person reads. Date-and-time inputs go through
   `Web.Components.SiteDatetimeInput` (core's `<.datetime_input>`, with its
-  browser-zone notice; core 3.12, the floor, and still feature-detected; off
+  browser-zone notice; core 3.12, below the floor, and still feature-detected; off
   with `config :phoenix_kit_publishing, :core_datetime_input, false`), a
   date alone through core's `<.date_input>`.
 - **Admin LiveView assigns available on every admin page:**
@@ -618,8 +618,8 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
 - **Confirmations follow core's rule** (core guide, "Buttons and
   confirmations"): a reversible destructive action in a dense row is core's
   two-step `confirm_button/1`, an irreversible one a `data-confirm` dialog
-  (core's `phoenix_kit.js` shows it in-app). Both arrived in core 3.12, the
-  floor. The Publishing index's group cards still feature-detect the two-step
+  (core's `phoenix_kit.js` shows it in-app). Both arrived in core 3.12, below
+  the floor. The Publishing index's group cards still feature-detect the two-step
   button (`Web.Index.two_step_button?/0`, forced off with
   `config :phoenix_kit_publishing, :core_confirm_button, false`) and call it
   without naming it at compile time; with the switch off they get the
@@ -648,7 +648,7 @@ Five rules; the routing mechanism is in
   never the base — a base comparison also claims the primary's siblings, and
   `/en-GB/…` would 301 onto the prefixless URL that serves `en-US`.
 - **A language's name is shown through `LanguageHelpers.display_name/2`.**
-  It wraps core's `Languages.display_name/2` (core 3.12, the floor; still
+  It wraps core's `Languages.display_name/2` (core 3.12, below the floor; still
   feature-detected, `core_display_name?/0`): no region while a language is
   the only enabled variant of its language ("English", not "English (United
   States)"), the region beside a sibling or with core's
@@ -656,7 +656,13 @@ Five rules; the routing mechanism is in
   `alongside:`, so a translation in a disabled sibling keeps both regions.
   With the check off (`config :phoenix_kit_publishing,
   :core_language_display_name, false`) every language keeps its full name.
-  Codes, URLs, `hreflang` and stored values never go through it.
+  Codes, URLs, `hreflang` and stored values never go through it. A
+  reader's language switcher (the public pages' translations, and the
+  `:phoenix_kit_publishing_translations` assign) names each language in
+  itself through `LanguageHelpers.native_display_name/2` (core's
+  `native_display_name/2`, core 3.12, same region rule); so does the
+  admin Preview, which shows the public page. The other admin pages keep
+  `display_name/2`.
 - **Normalize on read, not before it.** `Posts.read_post/4` and the slug finders
   retry through the legacy base language on `:not_found` and repair the row in
   place via `StaleFixer`. Don't pre-check for staleness on the hot path; the
@@ -1171,7 +1177,7 @@ branches (`index/1`, `show/1` in `Web.HTML`).
 
 | Assign | Shape | Notes |
 |--------|-------|-------|
-| `:phoenix_kit_publishing_translations` | list of `%{code, name, flag, url, current, enabled}` (`name` is the name to show, `LanguageHelpers.display_name/2`) | Always set on listing + post conns, regardless of `publishing_show_language_switcher`. Exactly those six fields on both route types — the controller normalises at the boundary, stripping internal-only fields (`display_code`; on post routes also `known`) so external consumers get one uniform shape. `enabled` is `false` only for the current entry when it is a legacy/disabled language (every other disabled entry is dropped, since it is not publicly routable) — hosts use it to keep that entry out of hreflang |
+| `:phoenix_kit_publishing_translations` | list of `%{code, name, flag, url, current, enabled}` (`name` is the language's name in itself, `LanguageHelpers.native_display_name/2`: a reader's switcher shows "Eesti", not "Estonian") | Always set on listing + post conns, regardless of `publishing_show_language_switcher`. Exactly those six fields on both route types — the controller normalises at the boundary, stripping internal-only fields (`display_code`; on post routes also `known`) so external consumers get one uniform shape. `enabled` is `false` only for the current entry when it is a legacy/disabled language (every other disabled entry is dropped, since it is not publicly routable) — hosts use it to keep that entry out of hreflang |
 | `:og` | listing: `%{title, url, locale, type: "website"}`; post: `%{title, description, image, url, locale, type: "article"}` plus up to three `og:image:*` hints (`image_width`, `image_height`, `image_type`) | 4 fields on listings, 6–9 on posts. `description` and `image` may be `nil` |
 
 **Function-component layouts only see declared attrs.** Both assigns reach

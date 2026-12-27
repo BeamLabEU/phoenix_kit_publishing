@@ -8,8 +8,8 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput do
   Core's `<.datetime_input>` (`PhoenixKitWeb.Components.Core.DatetimeInput`)
   is used: typed and shown in the site's date and time formats, with a notice
   under the field when the browser's time zone is not the site's ("Site time
-  (Europe/Tallinn). Your time: …"). It arrived in core 3.12, this module's
-  floor, and is still feature-detected (`core?/0`, forced off with
+  (Europe/Tallinn). Your time: …"). It arrived in core 3.12, below this
+  module's floor, and is still feature-detected (`core?/0`, forced off with
   `config :phoenix_kit_publishing, :core_datetime_input, false`) and called
   without naming it at compile time. With the switch off the field is the
   browser's `datetime-local` input under the same label, with a "Displays
