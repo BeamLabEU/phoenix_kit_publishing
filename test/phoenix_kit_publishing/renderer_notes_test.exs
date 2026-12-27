@@ -111,6 +111,29 @@ defmodule PhoenixKit.Modules.Publishing.RendererNotesTest do
     end
   end
 
+  # The note regex runs over the code-masked text, where a `<` inside inline
+  # code is an internal sentinel. The body is printed outside the markdown
+  # pass (the only unmask), so the sentinel reached the page.
+  describe "a `<` in inline code inside a note" do
+    @content "Text <Note note=\"wrap it in a `<b>` tag\">phrase</Note> more"
+
+    test "footnotes: the section and the popover show the character" do
+      html = Renderer.render_markdown(@content)
+
+      refute html =~ "pk-code-lt"
+      assert html =~ "wrap it in a `&lt;b&gt;` tag"
+    end
+
+    test "panel: the ref and list_notes/1 agree on the id, and the body is clean" do
+      html = Renderer.render_markdown(@content, notes_style: "panel")
+      assert [%{id: id, body: body}] = Renderer.list_notes(@content)
+
+      refute html =~ "pk-code-lt"
+      assert body == "wrap it in a `<b>` tag"
+      assert html =~ ~s(href="#pk-note-panel-#{id}")
+    end
+  end
+
   describe "list_notes/1" do
     test "returns document-ordered notes with stable content-derived ids" do
       content = """

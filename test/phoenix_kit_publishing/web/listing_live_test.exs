@@ -553,4 +553,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.ListingLiveTest do
     {path, _flash} = assert_redirect(view, 1000)
     assert String.ends_with?(path, "/admin/publishing/#{new_slug}")
   end
+
+  # A link to a group trashed since (the projects hub's Docs tab, a bookmark)
+  # used to land on the groups index with no word of why.
+  test "a group that is not there redirects to the index with a message", %{conn: conn} do
+    assert {:error, {:live_redirect, %{to: to, flash: flash}}} =
+             conn
+             |> put_test_scope(fake_scope())
+             |> live("/admin/publishing/no-such-group-here")
+
+    assert String.ends_with?(to, "/admin/publishing")
+    assert flash["error"] == "Group not found"
+  end
 end

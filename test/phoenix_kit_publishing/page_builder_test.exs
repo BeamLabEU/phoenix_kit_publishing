@@ -52,6 +52,18 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilderTest do
       assert html(safe) =~ "{{missing}}"
     end
 
+    # `{{missing}}` above survives either way, because `:missing` is an atom
+    # the VM already has. A name it has never seen made `to_existing_atom`
+    # raise, and the rescue answered "" — the placeholder vanished.
+    test "an unresolved variable whose name is no existing atom is kept too" do
+      name = "pk_never_an_atom_" <> Integer.to_string(System.unique_integer([:positive]))
+
+      assert {:ok, safe} =
+               PageBuilder.render_content("<Foobar>Using {{#{name}}} templates</Foobar>")
+
+      assert html(safe) =~ "Using {{#{name}}} templates"
+    end
+
     test "returns parse_error for malformed XML" do
       assert {:error, {:parse_error, _}} = PageBuilder.render_content("<Foobar")
     end

@@ -145,7 +145,8 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
   @doc """
   Publishes a version, making it the live version for the post.
 
-  - Sets the target version status to "published" and `published_at` (if not already set)
+  - Sets the target version status to "published" and, if not already set, `published_at`
+    to the post's first publication date (now for a post never published before)
   - Archives the previously published version (status -> "archived")
   - Sets `post.active_version_uuid` to the target version's UUID
 
@@ -296,7 +297,7 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
         release_check!(repo, target_version, versions, Keyword.get(opts, :release_of))
         validate_primary_title!(repo, target_version)
         archive_other_published_versions!(repo, versions, version)
-        publish_and_activate!(repo, locked_post, target_version)
+        publish_and_activate!(repo, locked_post, target_version, versions)
       end)
 
     case tx_result do
@@ -388,11 +389,16 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
     end
   end
 
-  defp publish_and_activate!(repo, db_post, target_version) do
+  # A version that was never published takes the post's first publication
+  # date, not now: a new revision is not a new post, and a slug-mode post
+  # sorts by its live version's date, so publishing v2 a month later moved
+  # the post to the top of the listing and the feed. A date the version
+  # already carries (set in the editor, or an earlier publication) stays.
+  defp publish_and_activate!(repo, db_post, target_version, versions) do
     publish_attrs =
       if target_version.published_at,
         do: %{status: Constants.status_published()},
-        else: %{status: Constants.status_published(), published_at: UtilsDate.utc_now()}
+        else: %{status: Constants.status_published(), published_at: first_published_at(versions)}
 
     case DBStorage.update_version(target_version, publish_attrs) do
       {:ok, published_version} ->
@@ -404,6 +410,13 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
       {:error, reason} ->
         repo.rollback(reason)
     end
+  end
+
+  defp first_published_at(versions) do
+    versions
+    |> Enum.map(& &1.published_at)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.min(DateTime, fn -> UtilsDate.utc_now() end)
   end
 
   defp broadcast_publish(group_slug, post_uuid, version, opts) do

@@ -42,10 +42,14 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLive do
     put_session_locale(session)
     group_slug = get_in(session, ["config", "group_slug"])
 
-    group =
+    # `fetch_group/1` returns a trashed group too. Its admin listing is gone
+    # (the links below bounced to the groups index), so the tab says where the
+    # group went instead of offering them.
+    {group, trashed?} =
       case group_slug && safe(fn -> Groups.fetch_group(group_slug) end) do
-        {:ok, group} -> group
-        _ -> nil
+        {:ok, %{"status" => "trashed"}} -> {nil, true}
+        {:ok, group} -> {group, false}
+        _ -> {nil, false}
       end
 
     {posts, total} =
@@ -67,6 +71,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLive do
        project_uuid: session["project_uuid"],
        group_slug: group_slug,
        group: group,
+       trashed?: trashed?,
        posts: posts,
        total: total,
        candidates: candidates
@@ -131,10 +136,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.ProjectDocsLive do
       <% else %>
         <div class="card border border-dashed border-base-300 bg-base-100">
           <div class="card-body py-6 gap-2">
-            <p class="text-sm opacity-70 text-center">
+            <p :if={@trashed?} class="text-sm opacity-70 text-center">
+              {gettext("The publishing group linked to this project is in the trash.")}
+            </p>
+            <p :if={@trashed?} class="text-xs opacity-50 text-center">
+              {gettext(
+                "Restore it in the Publishing admin, or paste another group's slug into this tab's settings."
+              )}
+            </p>
+            <p :if={!@trashed?} class="text-sm opacity-70 text-center">
               {gettext("No publishing group linked to this project yet.")}
             </p>
-            <p class="text-xs opacity-50 text-center">
+            <p :if={!@trashed?} class="text-xs opacity-50 text-center">
               {gettext(
                 "Paste a group slug into this tab's settings in the project's Modules & features panel."
               )}
