@@ -66,12 +66,22 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
         &(&1.kind in PublishingAccessRule.gate_kinds())
       )
     )
-    |> assign(:summary, PostAccess.summary(rules))
+    |> assign(:summary, summary(socket.assigns.owner, rules))
     |> assign(:match, PostAccess.match_of(rules))
     |> assign(:list_protected, PostAccess.list_protected?(rules))
     |> assign(:roles, roles)
     |> assign(:role_names, Map.new(roles, &{&1.uuid, &1.name}))
   end
+
+  # A group with no default rule does not make anything public: its new
+  # posts start without rules (public), and its existing posts keep theirs.
+  defp summary({:group, _}, rules) do
+    if Enum.any?(rules, &(&1.kind in PublishingAccessRule.gate_kinds())),
+      do: PostAccess.summary(rules),
+      else: gettext("No default rules: new posts are public.")
+  end
+
+  defp summary(_owner, rules), do: PostAccess.summary(rules)
 
   defp safe_roles do
     Roles.list_roles()
@@ -105,23 +115,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   defp do_event("cancel_add", _params, socket), do: {:noreply, assign(socket, :adding, nil)}
 
   defp do_event("add_rule", %{"rule" => params}, socket) do
-    params = resolve_users(params)
-
     result =
-      case params["kind"] do
-        "password" ->
-          PostAccess.set_password(
-            socket.assigns.owner,
-            params["password"] || "",
-            params,
-            opts(socket)
-          )
+      with {:ok, params} <- resolve_users(params) do
+        case params["kind"] do
+          "password" ->
+            PostAccess.set_password(
+              socket.assigns.owner,
+              params["password"] || "",
+              params,
+              opts(socket)
+            )
 
-        "token" ->
-          create_link(socket, params)
+          "token" ->
+            create_link(socket, params)
 
-        _ ->
-          PostAccess.add_rule(socket.assigns.owner, params, opts(socket))
+          _ ->
+            PostAccess.add_rule(socket.assigns.owner, params, opts(socket))
+        end
       end
 
     case result do
@@ -132,6 +142,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
       {:ok, _rule} ->
         {:noreply,
          socket |> load() |> assign(adding: nil, message: {:info, gettext("Access updated.")})}
+
+      {:error, :empty_rule} ->
+        {:noreply, assign(socket, :message, {:error, empty_rule_message(params["kind"])})}
 
       {:error, reason} ->
         {:noreply, assign(socket, :message, {:error, error_message(reason)})}
@@ -229,21 +242,23 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
   defp create_link(_socket, _params), do: {:error, :links_are_per_post}
 
   # "user" rules are typed as e-mail addresses; each must be an account.
+  # One that is not refuses the rule and names the address, rather than
+  # saving the others without it.
   defp resolve_users(%{"kind" => "user", "emails" => emails} = params) when is_binary(emails) do
     found =
       emails
-      |> String.split([",", " ", "\n", ";"], trim: true)
-      |> Enum.map(&Auth.get_user_by_email(String.trim(&1)))
+      |> String.split(~r/[\s,;]+/u, trim: true)
+      |> Enum.uniq()
+      |> Enum.map(&{&1, Auth.get_user_by_email(&1)})
 
-    if Enum.any?(found, &is_nil/1) or found == [] do
-      Map.put(params, "user_uuids", [])
-    else
-      Map.put(params, "user_uuids", Enum.map(found, & &1.uuid))
+    case for {email, nil} <- found, do: email do
+      [] -> {:ok, Map.put(params, "user_uuids", for({_email, user} <- found, do: user.uuid))}
+      unknown -> {:error, {:unknown_emails, unknown}}
     end
   end
 
-  defp resolve_users(%{"kind" => "user"} = params), do: Map.put(params, "user_uuids", [])
-  defp resolve_users(params), do: params
+  defp resolve_users(%{"kind" => "user"} = params), do: {:ok, Map.put(params, "user_uuids", [])}
+  defp resolve_users(params), do: {:ok, params}
 
   defp opts(socket), do: [actor_uuid: Scope.user_uuid(socket.assigns.scope)]
 
@@ -271,10 +286,15 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
         "This group has no default rules yet: add one first. Applying none would make every post public."
       )
 
-  defp error_message(:empty_rule),
-    do: gettext("Choose at least one role, or name accounts that exist.")
+  defp error_message({:unknown_emails, emails}),
+    do: gettext("No account for: %{emails}", emails: Enum.join(emails, ", "))
 
   defp error_message(_), do: gettext("That didn't save. Please check the values and try again.")
+
+  defp empty_rule_message("user"),
+    do: gettext("Name at least one account by its e-mail address.")
+
+  defp empty_rule_message(_kind), do: gettext("Choose at least one role.")
 
   # ===========================================================================
   # Render
@@ -328,7 +348,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
 
         <p class="text-sm wrap-anywhere" data-access-summary>{@summary}</p>
 
-        <div :if={@message} class={["alert text-sm py-2", message_class(@message)]}>
+        <div :if={@message} class={["alert text-sm py-2 wrap-anywhere", message_class(@message)]}>
           {elem(@message, 1)}
         </div>
 
@@ -403,6 +423,17 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
             <.icon name="hero-plus" class="w-4 h-4" /> {label}
           </button>
         </div>
+
+        <%!-- Why there is no "Secret link" button yet (`add_choices/2`). --%>
+        <p
+          :if={is_nil(@adding) and not group?(@owner) and @public_url in [nil, ""]}
+          class="text-xs text-base-content/60"
+          data-no-secret-link
+        >
+          {gettext(
+            "Secret links need the post's public address, and it has none here: the post is not published, this is not its live version, or public pages are off."
+          )}
+        </p>
 
         <form
           :if={@adding}
@@ -503,9 +534,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Components.AccessPanel do
             <button type="button" phx-click="preview_apply" phx-value-keep_custom={to_string(@keep_custom)} phx-target={@myself} class="btn btn-outline btn-xs">
               {gettext("Apply to existing posts…")}
             </button>
-            <button :if={@apply_preview} type="submit" class="btn btn-warning btn-xs" data-apply-confirm>
+            <button :if={@apply_preview && @apply_preview > 0} type="submit" class="btn btn-warning btn-xs" data-apply-confirm>
               {ngettext("Change %{count} post", "Change %{count} posts", @apply_preview)}
             </button>
+            <span :if={@apply_preview == 0} class="text-xs text-base-content/60" data-apply-nothing>
+              {gettext("No posts would be changed.")}
+            </span>
           </div>
         </form>
 
