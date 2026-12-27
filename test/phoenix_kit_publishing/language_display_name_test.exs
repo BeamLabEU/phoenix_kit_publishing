@@ -11,6 +11,7 @@ defmodule PhoenixKit.Modules.Publishing.LanguageDisplayNameTest do
   # The fallback test flips an application env value.
   use PhoenixKitPublishing.DataCase, async: false
 
+  alias PhoenixKit.Modules.Languages
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.PresenceHelpers
   alias PhoenixKit.Modules.Publishing.Web.Controller.Language
@@ -191,6 +192,59 @@ defmodule PhoenixKit.Modules.Publishing.LanguageDisplayNameTest do
       assert LanguageHelpers.display_name("en-US") == "English (United States)"
       assert Helpers.get_language_name("en-US") == "English (United States)"
       assert LanguageHelpers.display_name("zz-QQ") == nil
+    end
+
+    # A reader's switcher still names a language in itself, without the
+    # region rule.
+    test "names a language in itself, with its region" do
+      native = Languages.get_available_language_by_code("de-DE").native
+      assert is_binary(native)
+      refute native == "German (Germany)"
+
+      assert LanguageHelpers.native_display_name("de-DE") == native
+      assert Language.get_native_language_name("de-DE") == native
+
+      info = LanguageHelpers.get_language_info("de-DE")
+      assert LanguageHelpers.native_display_name(info) == native
+
+      # A bare base code loses the default dialect's region in both names.
+      [base | _] = String.split(native, " (")
+      assert LanguageHelpers.native_display_name("de") == base
+
+      assert LanguageHelpers.native_display_name("zz-QQ") == nil
+      assert LanguageHelpers.native_display_name(nil) == nil
+      assert Language.get_native_language_name("zz-QQ") == "ZZ-QQ"
+    end
+  end
+
+  # A language only the site's own list knows (core's predefined list has no
+  # such code) keeps the native name the list gives it.
+  describe "a language only the site's list knows" do
+    setup do
+      {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
+
+      {:ok, _} =
+        Settings.update_json_setting("languages_config", %{
+          "languages" => [
+            %{"code" => "en-US", "is_default" => true, "is_enabled" => true, "position" => 0},
+            %{
+              "code" => "tlh",
+              "name" => "Klingon",
+              "native" => "tlhIngan Hol",
+              "is_default" => false,
+              "is_enabled" => true,
+              "position" => 1
+            }
+          ]
+        })
+
+      :ok
+    end
+
+    test "is named in itself for readers, in English for the admin" do
+      assert Languages.get_available_language_by_code("tlh") == nil
+      assert LanguageHelpers.display_name("tlh") == "Klingon"
+      assert LanguageHelpers.native_display_name("tlh") == "tlhIngan Hol"
     end
   end
 end

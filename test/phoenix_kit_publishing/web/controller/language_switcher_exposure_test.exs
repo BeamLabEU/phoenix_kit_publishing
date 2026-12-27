@@ -18,10 +18,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.LanguageSwitcherExposureT
 
   use PhoenixKitPublishing.ConnCase
 
+  alias PhoenixKit.Modules.Languages
+  alias PhoenixKit.Modules.Languages.DialectMapper
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Posts
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Settings
+  alias PhoenixKitPublishing.Test.ApiFixtures
 
   @show_switcher_key "publishing_show_language_switcher"
 
@@ -205,6 +208,86 @@ defmodule PhoenixKit.Modules.Publishing.Web.Controller.LanguageSwitcherExposureT
       assert html =~
                ~s(data-testid="host-publishing-translations" data-count="#{expected_count}"),
              "post-page render dropped :phoenix_kit_publishing_translations at the function-component layout boundary"
+    end
+  end
+
+  describe "language names for readers" do
+    # A reader's switcher names each language in itself ("Eesti | Русский"),
+    # by core's `native_display_name/2`; the admin keeps the English names.
+    test "the post page and the host's translations name each language in itself",
+         %{conn: conn, group_slug: group_slug} do
+      {:ok, _} = Settings.update_boolean_setting("languages_enabled", true)
+      prior_config = Settings.get_setting("languages_config")
+
+      {:ok, _} =
+        Settings.update_json_setting("languages_config", %{
+          "languages" =>
+            for {code, name, i} <- [
+                  {"en", "English", 0},
+                  {"et", "Estonian", 1},
+                  {"ru", "Russian", 2}
+                ] do
+              %{
+                "code" => code,
+                "name" => name,
+                "is_default" => i == 0,
+                "is_enabled" => true,
+                "position" => i
+              }
+            end
+        })
+
+      on_exit(fn ->
+        case prior_config do
+          nil -> :ok
+          config when is_map(config) -> Settings.update_json_setting("languages_config", config)
+          config when is_binary(config) -> Settings.update_setting("languages_config", config)
+        end
+      end)
+
+      {:ok, post} = Posts.read_post(group_slug, "hello-world", nil, nil)
+
+      for {lang, title} <- [{"et", "Tere maailm"}, {"ru", "Привет, мир"}] do
+        ApiFixtures.translation!(
+          group_slug,
+          post.uuid,
+          lang,
+          title,
+          "body"
+        )
+      end
+
+      conn = get(conn, "/" <> group_slug <> "/hello-world")
+      html = html_response(conn, 200)
+
+      names = Enum.map(conn.assigns[:phoenix_kit_publishing_translations], & &1.name)
+      # The names are core's locale data: a bare base code is named by its
+      # default dialect, without the region.
+      native = fn code ->
+        code
+        |> DialectMapper.base_to_dialect()
+        |> Languages.get_available_language_by_code()
+        |> Map.fetch!(:native)
+        |> String.split(" (")
+        |> hd()
+      end
+
+      estonian = native.("et")
+      russian = native.("ru")
+
+      assert estonian in names
+      assert russian in names
+      refute "Estonian" in names
+      refute "Russian" in names
+      refute estonian == "Estonian"
+      refute russian == "Russian"
+
+      # A bare base code is named without the default dialect's region.
+      assert native.("en") in names
+
+      # Once in the host's nav (test layout) and once in the in-page switcher.
+      assert length(String.split(html, estonian)) >= 3
+      assert length(String.split(html, russian)) >= 3
     end
   end
 
