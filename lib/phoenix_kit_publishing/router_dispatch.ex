@@ -47,8 +47,10 @@ defmodule PhoenixKitPublishing.RouterDispatch do
   """
 
   alias PhoenixKit.ModuleRegistry
+  alias PhoenixKit.Modules.Publishing
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.GroupSlugs
+  alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.Web.Controller.Language
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
 
@@ -233,9 +235,22 @@ defmodule PhoenixKitPublishing.RouterDispatch do
   defp dispatch(nil, _conn, _prefix_segments, _rest), do: :pass
 
   defp dispatch({segment, group, group_path}, conn, prefix_segments, rest) do
-    if host_owned?(group, group_path),
+    if host_owned?(group, group_path) or not serving?(),
       do: :pass,
       else: {:rewrite, rewrite(conn, segment, prefix_segments, rest)}
+  end
+
+  # With the module off, or its public pages off (`publishing_public_enabled`),
+  # the controller answers every one of these requests with a 404, so claiming
+  # the path only kept a host route on it dead for as long as the group row
+  # existed. Asked after a group matched: a request for anything else never
+  # reads the two settings.
+  defp serving? do
+    Publishing.enabled?() and PublicUrl.public_enabled?()
+  rescue
+    _ -> false
+  catch
+    :exit, _reason -> false
   end
 
   # Localized shape `/:language/:group` — segment 0 MUST be a language the
@@ -283,7 +298,8 @@ defmodule PhoenixKitPublishing.RouterDispatch do
   defp known_group(nil), do: nil
 
   defp known_group(slug) when is_binary(slug) do
-    if reserved_by_other_module?(slug) or GroupSlugs.member?(slug) == false do
+    if reserved_by_other_module?(slug) or Groups.core_route_segment?(slug) or
+         GroupSlugs.member?(slug) == false do
       nil
     else
       case Groups.fetch_group(slug) do
@@ -303,6 +319,11 @@ defmodule PhoenixKitPublishing.RouterDispatch do
     :exit, _reason -> nil
   end
 
+  # A group created before its slug was refused (one of core's own first
+  # segments, `Groups.core_route_segment?/1`) still exists; serving it at the
+  # root would take core's page over (`/users/log-in`), so it is not served
+  # there. Its admin pages and data are untouched; renaming it serves it again.
+  #
   # A group slug that collides with another module's reserved top-level route
   # (e.g. phoenix_kit_legal reserves "legal" for its own host-app LiveView) is
   # never treated as one of publishing's own — even if a same-named group

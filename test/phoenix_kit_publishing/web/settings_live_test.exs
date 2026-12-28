@@ -325,6 +325,26 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
     assert is_binary(html)
   end
 
+  # The hint under the protected-posts setting quotes one of the select's
+  # options; it once named a choice the list did not offer.
+  test "the protected-posts hint quotes an option the select offers", %{conn: conn} do
+    {:ok, _view, html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/settings/publishing")
+
+    document = LazyHTML.from_document(html)
+
+    option =
+      document
+      |> LazyHTML.query(~s(#setting-access-forbidden-status option[value="404"]))
+      |> LazyHTML.text()
+      |> String.trim()
+
+    assert option != ""
+    assert LazyHTML.text(document) =~ "“#{option}” does not"
+  end
+
   test "toggle_render_cache flips the global render-cache setting", %{conn: conn} do
     {:ok, view, _html} =
       conn

@@ -168,6 +168,11 @@ defmodule PhoenixKit.Modules.Publishing.ListingCache do
       |> do_regenerate(broadcast?, started_seq, started_ms)
       |> erase_after_failed_rebuild(group_slug, broadcast?)
     else
+      # The cache is off HERE, but a peer may still hold a listing from before
+      # it was turned off (or not have seen the setting change yet), and
+      # `read/1` serves whatever term exists the moment the cache is back on.
+      # A write therefore still erases the group on every node.
+      if broadcast?, do: invalidate(group_slug)
       :ok
     end
   rescue
@@ -575,12 +580,11 @@ defmodule PhoenixKit.Modules.Publishing.ListingCache do
   end
 
   @doc """
-  Erases EVERY listing-cache `:persistent_term` entry (all groups, this node).
+  Erases EVERY listing-cache `:persistent_term` entry (all groups) on THIS node
+  only, with no broadcast. `invalidate_all/0` is the cluster-wide form and what
+  the settings toggle calls; on its own this leaves every peer's terms in place.
 
-  Used when memory caching is toggled off, so a later re-enable can't serve
-  pre-disable data — `read/1` returns `:cache_miss` while disabled, but the stale
-  terms would otherwise still be present (under both prefixes) the moment it's
-  re-enabled. `:persistent_term` has no prefix-scan, so this filters the full term
+  `:persistent_term` has no prefix-scan, so this filters the full term
   snapshot — fine for a rare admin toggle, never call it on a hot path.
   """
   @spec erase_all() :: :ok
@@ -599,6 +603,33 @@ defmodule PhoenixKit.Modules.Publishing.ListingCache do
     end)
 
     :ok
+  end
+
+  @doc """
+  Erases every group's listing on every node: `erase_all/0` here, then one
+  `{:cache_invalidated, slug}` per group so each peer's `CacheSync` erases its
+  own copy.
+
+  Used when memory caching is toggled off, so a later re-enable can't serve
+  pre-disable data: `read/1` returns `:cache_miss` while disabled, but the
+  terms would otherwise still be present on every node the moment it is back
+  on. Delivery is PubSub's at-most-once; the writes made while the cache is
+  off erase their group everywhere too (`regenerate/2`).
+  """
+  @spec invalidate_all() :: :ok
+  def invalidate_all do
+    erase_all()
+    FileGuard.invalidate()
+
+    nil
+    |> DBStorage.list_groups()
+    |> Enum.each(&PublishingPubSub.broadcast_cache_invalidated(&1.slug))
+
+    :ok
+  rescue
+    error ->
+      Logger.warning("[ListingCache] invalidate_all could not reach the peers: #{inspect(error)}")
+      :ok
   end
 
   @doc """

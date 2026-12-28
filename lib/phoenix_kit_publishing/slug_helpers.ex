@@ -245,8 +245,8 @@ defmodule PhoenixKit.Modules.Publishing.SlugHelpers do
         {:error, :reserved_language_code}
 
       # Post/group slugs become URL segments too, so reject route words like
-      # "admin"/"api" the same way url_slugs do — a post slugged "admin" is
-      # unreachable behind the host's own routes.
+      # "admin"/"api" the same way url_slugs do: a group slugged "admin" would
+      # take the host's own pages over (see `reserved_route_word?/1`).
       reserved_route_word?(slug) ->
         {:error, :reserved_route_word}
 
@@ -258,9 +258,12 @@ defmodule PhoenixKit.Modules.Publishing.SlugHelpers do
   @doc """
   Whether `slug` is a route word the host serves itself (`admin`, `api`,
   `assets`, `phoenix_kit`, `auth`, `login`, `logout`, `register`,
-  `settings`). A group or post slugged with one is shadowed by the host's
-  own routes and never reachable — `validate_slug/1`, `validate_url_slug/4`
-  and `PhoenixKit.Modules.Publishing.valid_slug?/1` all refuse it here.
+  `settings`). A group slugged with one would take those pages over:
+  `RouterDispatch` rewrites a request whose first segment is a group slug
+  before the router matches, so the group wins, not the host.
+  `validate_slug/1`, `validate_url_slug/4` and
+  `PhoenixKit.Modules.Publishing.valid_slug?/1` all refuse it here; groups
+  refuse core's other top-level segments too (`Groups.reserved_group_slugs/0`).
   """
   @spec reserved_route_word?(String.t()) :: boolean()
   def reserved_route_word?(slug) when is_binary(slug), do: slug in @reserved_route_words

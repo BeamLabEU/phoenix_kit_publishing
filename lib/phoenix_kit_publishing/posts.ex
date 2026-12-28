@@ -31,6 +31,7 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   alias PhoenixKit.Modules.Publishing.LanguageHelpers
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.PostAccess
+  alias PhoenixKit.Modules.Publishing.PostAccess.FileGuard
   alias PhoenixKit.Modules.Publishing.Posts.LiveStash
   alias PhoenixKit.Modules.Publishing.PublishingPost
   alias PhoenixKit.Modules.Publishing.PublishingVersion
@@ -811,8 +812,8 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
           {:conflict, LiveStash.stash_live_body(repo, row, document, run, true)}
 
         true ->
-          {:written, group_slug} = write_live_body_row(repo, row, version, document)
-          {{:written, group_slug}, LiveStash.settle_live_stash(repo, row, document)}
+          {:written, group_slug, listing} = write_live_body_row(repo, row, version, document)
+          {{:written, group_slug, listing}, LiveStash.settle_live_stash(repo, row, document)}
       end
     end)
   end
@@ -844,24 +845,48 @@ defmodule PhoenixKit.Modules.Publishing.Posts do
   defp live_body_outcome(:unchanged, _post_uuid), do: :ok
   defp live_body_outcome(:conflict, _post_uuid), do: {:error, :conflict}
 
-  defp live_body_outcome({:written, group_slug}, post_uuid) when is_binary(group_slug) do
-    ListingCache.regenerate(group_slug)
+  defp live_body_outcome({:written, group_slug, listing}, post_uuid)
+       when is_binary(group_slug) do
+    case listing do
+      :regenerate -> ListingCache.regenerate(group_slug)
+      :guard -> FileGuard.invalidate_everywhere()
+      :none -> :ok
+    end
+
     PublishingPubSub.broadcast_post_updated(group_slug, %{uuid: post_uuid})
     :ok
   end
 
-  defp live_body_outcome({:written, _no_group}, _post_uuid), do: :ok
+  defp live_body_outcome({:written, _no_group, _listing}, _post_uuid), do: :ok
+
+  # What a live flush changes for readers of the group. The listing shows each
+  # post's live version only, so a draft's body leaves it as it is and the
+  # rebuild (a whole-group query per keystroke flush) is skipped. A draft of a
+  # protected post can still start or stop using a file, and the file guard
+  # indexes every version, so its index is dropped when the body's file
+  # references changed.
+  defp listing_change(%{active_version_uuid: uuid}, %{uuid: uuid}, _before, _after)
+       when is_binary(uuid),
+       do: :regenerate
+
+  defp listing_change(_post, _version, before, after_write) do
+    if FileGuard.body_file_refs(before) == FileGuard.body_file_refs(after_write),
+      do: :none,
+      else: :guard
+  end
 
   defp write_live_body_row(repo, row, version, document) do
     with {:ok, _} <- DBStorage.update_content(row, %{content: document}),
          :ok <- refresh_version_tags(version) do
+      post = DBStorage.get_post_by_uuid(version.post_uuid, [:group])
+
       group_slug =
-        case DBStorage.get_post_by_uuid(version.post_uuid, [:group]) do
+        case post do
           %{group: %{slug: slug}} -> slug
           _ -> nil
         end
 
-      {:written, group_slug}
+      {:written, group_slug, listing_change(post, version, row.content, document)}
     else
       {:error, reason} -> repo.rollback(reason)
     end

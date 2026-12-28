@@ -100,6 +100,8 @@ defmodule PhoenixKit.Modules.Publishing.PageBuilder do
       end
     end)
   rescue
-    _ -> ""
+    # An unknown name (`to_existing_atom` raises) is unresolved, not empty: nil
+    # keeps the placeholder, "" deleted it from the page.
+    _ -> nil
   end
 end

@@ -168,6 +168,7 @@ defmodule PhoenixKit.Modules.Publishing.ListingCacheRegenerateTest do
   alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.ListingCache
   alias PhoenixKit.Modules.Publishing.Posts
+  alias PhoenixKit.Modules.Publishing.PubSub, as: PublishingPubSub
   alias PhoenixKit.Modules.Publishing.Versions
   alias PhoenixKit.Modules.Publishing.Web.Controller.Listing
   alias PhoenixKit.Modules.Publishing.Web.Controller.PostFetching
@@ -208,10 +209,37 @@ defmodule PhoenixKit.Modules.Publishing.ListingCacheRegenerateTest do
       assert is_binary(ListingCache.cache_generated_at(group_slug))
     end
 
-    test "regenerate is a no-op when memory cache is disabled",
+    test "regenerate installs nothing when memory cache is disabled",
          %{group_slug: group_slug} do
       {:ok, _} = Settings.update_boolean_setting("publishing_memory_cache_enabled", false)
       assert :ok = ListingCache.regenerate(group_slug)
+      refute ListingCache.exists?(group_slug)
+    end
+
+    # A peer node may still hold a listing from before the cache was turned
+    # off, and `read/1` serves whatever term exists once it is back on. A
+    # write made while it is off must therefore still erase the group
+    # everywhere; it used to do nothing at all.
+    test "a write while the cache is disabled still erases the group on every node",
+         %{group_slug: group_slug} do
+      :ok = ListingCache.regenerate(group_slug)
+      assert ListingCache.exists?(group_slug)
+
+      {:ok, _} = Settings.update_boolean_setting("publishing_memory_cache_enabled", false)
+      PublishingPubSub.subscribe_to_cache_invalidations()
+
+      assert :ok = ListingCache.regenerate(group_slug)
+
+      refute ListingCache.exists?(group_slug)
+      assert_receive {:cache_invalidated, ^group_slug}
+    end
+
+    test "a cold-cache refill while disabled broadcasts nothing", %{group_slug: group_slug} do
+      {:ok, _} = Settings.update_boolean_setting("publishing_memory_cache_enabled", false)
+      PublishingPubSub.subscribe_to_cache_invalidations()
+
+      assert :ok = ListingCache.regenerate(group_slug, broadcast: false)
+      refute_receive {:cache_invalidated, ^group_slug}, 50
     end
 
     # A regeneration whose DB snapshot predates a mutation must not land on
@@ -323,6 +351,19 @@ defmodule PhoenixKit.Modules.Publishing.ListingCacheRegenerateTest do
       refute ListingCache.exists?(group_slug)
       # The timestamp prefixes are cleared too (the old per-group loop missed them).
       assert ListingCache.cache_generated_at(group_slug) == nil
+    end
+
+    # erase_all/0 is this node only: the settings toggle calls invalidate_all/0,
+    # which also tells every peer to erase each group.
+    test "invalidate_all/0 erases here and announces every group to the peers",
+         %{group_slug: group_slug} do
+      :ok = ListingCache.regenerate(group_slug)
+      PublishingPubSub.subscribe_to_cache_invalidations()
+
+      :ok = ListingCache.invalidate_all()
+
+      refute ListingCache.exists?(group_slug)
+      assert_receive {:cache_invalidated, ^group_slug}
     end
   end
 
