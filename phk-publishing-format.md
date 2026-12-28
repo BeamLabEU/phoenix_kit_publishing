@@ -322,6 +322,30 @@ Behaviour worth knowing:
 
 ---
 
+## Image grids — `<Grid>`
+
+Pictures side by side in rows, in plain CSS. The body is one `<Image>` (or
+Markdown image) per line:
+
+```markdown
+<Grid columns="4" columns_sm="2" gap="1rem" ratio="4/3" fit="cover">
+<Image file_uuid="019a6f96-..." alt="First" caption="Optional caption" />
+<Image file_uuid="019a6f97-..." alt="Second" />
+</Grid>
+```
+
+- `columns` — 1–6 (default 3).
+- `columns_sm` — columns under 640px, at most `columns` (default 2, or 1 for a
+  one-column grid).
+- `gap` — a length in `rem`, `em` or `px`, at most `4rem` / `64px` (default
+  `1rem`).
+- `ratio` — `W/H` with whole numbers 1–32; left out, each picture keeps its own
+  shape.
+- `fit` — with a `ratio`: `cover` (default, crops) or `contain`.
+
+A cell uses the picture's `large` rendition unless its tag sets `file_variant`.
+A picture that cannot be found is left out, and a grid with none shows nothing.
+
 ## Author notes — `<Note>`
 
 Annotate a phrase to clarify it for readers:

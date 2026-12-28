@@ -138,7 +138,9 @@ defmodule PhoenixKit.Modules.Publishing.BodyImages do
            file_name(name, ext),
            mime_type: Sniff.mime(format)
          ) do
-      {:ok, file, :duplicate} -> {:ok, file.uuid}
+      # The same bytes again: core answers the row it has, which may be in the
+      # trash (a 404 for readers, pruned later). It is wanted again.
+      {:ok, file, :duplicate} -> {:ok, Storage.revive_duplicate(file).uuid}
       {:ok, file} -> {:ok, file.uuid}
       {:error, _reason} -> {:error, :storage_failed}
     end

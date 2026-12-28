@@ -365,7 +365,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   none), safe inside an attribute.
   """
   @spec media_title(String.t()) :: String.t()
-  def media_title(file_uuid) when is_binary(file_uuid), do: alt_from_file(file_uuid)
+  def media_title(file_uuid) when is_binary(file_uuid), do: name_from_file(file_uuid) || "Image"
 
   @doc """
   An inline `<Audio>` player for a chosen file. Distinct from the settings
@@ -375,7 +375,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
   @spec audio_component_markup(String.t()) :: String.t()
   def audio_component_markup(file_uuid) when is_binary(file_uuid) do
     safe = String.replace(file_uuid, ~r/[^0-9a-fA-F-]/, "")
-    ~s(\n<Audio file_uuid="#{safe}" title="#{alt_from_file(file_uuid)}"/>\n)
+    ~s(\n<Audio file_uuid="#{safe}" title="#{media_title(file_uuid)}"/>\n)
   end
 
   # The tags whose `file_uuid` is a picture. Audio carries a file too, but drawn
@@ -416,19 +416,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     }
   end
 
+  # A picture's alt text: the file's name, or "" when it says nothing about
+  # the picture. A title (`media_title/1`) keeps such a name: "01" is a track.
   defp alt_from_file(file_uuid) do
-    case safe_get_file(file_uuid) do
-      %{original_file_name: name} when is_binary(name) and name != "" ->
-        alt_from_filename(name)
-
-      _ ->
-        "Image"
+    case name_from_file(file_uuid) do
+      nil -> "Image"
+      name -> if generic_name?(name), do: "", else: name
     end
   end
 
-  # Turn a stored filename into human-ish alt text, stripped of any characters
+  defp name_from_file(file_uuid) do
+    case safe_get_file(file_uuid) do
+      %{original_file_name: name} when is_binary(name) and name != "" ->
+        clean_filename(name)
+
+      _ ->
+        nil
+    end
+  end
+
+  # Turn a stored filename into human-ish text, stripped of any characters
   # that would terminate the `alt="..."` attribute or the component tag.
-  defp alt_from_filename(name) do
+  defp clean_filename(name) do
     name
     |> Path.rootname()
     |> String.replace(~r/[_-]+/u, " ")
@@ -437,12 +446,12 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor.Helpers do
     |> String.trim()
     |> String.slice(0, 100)
     |> case do
-      "" -> "Image"
-      alt -> if generic_name?(alt), do: "", else: alt
+      "" -> nil
+      text -> text
     end
   end
 
-  @generic_names ~r/^(?:image|pasted image|clipboard|photo|picture|untitled|screenshot.*|screen shot.*|bildschirmfoto.*|capture.*|img ?\d*|dsc ?\d*|dscn ?\d*|pxl ?\d.*|\d+)$/iu
+  @generic_names ~r/^(?:image|pasted image|clipboard|photo|picture|untitled|screenshot.*|screen shot.*|bildschirmfoto.*|capture(?: ?\d.*| d.?[ée]cran.*)?|img ?\d*|dsc ?\d*|dscn ?\d*|pxl ?\d.*|\d+)$/iu
 
   defp generic_name?(alt), do: Regex.match?(@generic_names, alt)
 

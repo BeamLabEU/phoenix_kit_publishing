@@ -3104,16 +3104,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     end
   end
 
-  # Ask Leaf for its buffer before acting on it. The saves in
-  # `flush_before_switch/1`, the preview and the translation enqueue only see
-  # what the server holds, and Leaf keeps up to a debounce of keystrokes —
-  # its blur flush, which the very click that got us here triggered, arrives
-  # AFTER the click. So: flush with a ref, and run `action` (a fun of the
-  # socket) once `{:leaf_flushed, ref}` has come back with the buffer
-  # applied. No reply after `@flush_slow_ms` shows a "collecting" state; none
-  # after `@flush_abandon_ms` gives the click up with a warning — never an
-  # action on stale text. A newer click replaces an older pending action;
-  # the older reply is ignored by its ref.
   # A click whose flush reply arrived after the document was replaced
   # underneath it (an AI translation landed, a version was deleted, a refused
   # body was reloaded): the reply carries the old document's text, so neither
@@ -3139,6 +3129,16 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
     )
   end
 
+  # Ask Leaf for its buffer before acting on it. The saves in
+  # `flush_before_switch/1`, the preview and the translation enqueue only see
+  # what the server holds, and Leaf keeps up to a debounce of keystrokes —
+  # its blur flush, which the very click that got us here triggered, arrives
+  # AFTER the click. So: flush with a ref, and run `action` (a fun of the
+  # socket) once `{:leaf_flushed, ref}` has come back with the buffer
+  # applied. No reply after `@flush_slow_ms` shows a "collecting" state; none
+  # after `@flush_abandon_ms` gives the click up with a warning — never an
+  # action on stale text. A newer click replaces an older pending action;
+  # the older reply is ignored by its ref.
   defp after_flush(socket, action) when is_function(action, 1) do
     ref = "act-#{System.unique_integer([:positive])}"
     send_update(Leaf, id: "content-editor", action: :flush, ref: ref)

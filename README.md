@@ -72,7 +72,7 @@ PhoenixKit.Modules.Publishing.enable_system()
 - **Simultaneous editing** — several people edit one post at once: the body live through Leaf's collaboration rooms (carets in each writer's colour), the other fields saved field by field, and faces beside each language, version and post row showing who is editing what
 - **AI Translation** — Background translation through `phoenix_kit_ai` (one Oban job per target language)
 - **Two-Layer Caching** — Listing cache (`:persistent_term`, ~0.1us reads) + render cache (ETS, 24h TTL)
-- **Rich Content** — Markdown + inline PHK components (Image, Hero, CTA, Video, Audio, Embed, Headline, Subheadline, EntityForm, Showcase, Gallery, Note)
+- **Rich Content** — Markdown + inline PHK components (Image, Hero, CTA, Video, Audio, Embed, Headline, Subheadline, EntityForm, Showcase, Gallery, Grid, Note)
 - **Admin Interface** — Full CRUD with inline status controls, skeleton loading, trash management
 - **Public Routes** — SEO-friendly URLs with smart language/date fallbacks, pagination, breadcrumbs
 - **Featured Images** — Media library integration through core's media picker
@@ -169,7 +169,7 @@ One row per language per version. All languages share the version's status and m
 | content | text | Markdown/PHK body in this language |
 | url_slug | string | Per-language URL slug (for localized URLs) |
 | status | string | Reserved for future per-language overrides (unused by UI) |
-| data | JSONB | Reserved for future per-language overrides (unused by UI) |
+| data | JSONB | The language's OpenGraph override (`og`), its previous URL slugs and `featured_image_override_uuid` (its own featured image in place of the version's shared one) |
 
 #### `phoenix_kit_publishing_categories` — Hierarchical per-group taxonomy
 
@@ -605,7 +605,25 @@ Regular **Markdown** content with all GitHub-flavored features.
 <EntityForm entity="contact" />
 ```
 
-Supported components: `Image`, `Hero`, `CTA`, `Headline`, `Subheadline`, `Video`, `Audio`, `Embed`, `EntityForm`, `Showcase`, `Gallery`, `Note`. The full format is in `phk-publishing-format.md`.
+`<Grid>` puts pictures side by side, one `<Image>` (or Markdown image) per line:
+
+```markdown
+<Grid columns="3" columns_sm="1" gap="1rem" ratio="4/3" fit="cover">
+<Image file_uuid="019a6f96-..." alt="First" caption="Optional caption" />
+<Image file_uuid="019a6f97-..." alt="Second" />
+</Grid>
+```
+
+`columns` is 1–6 (3 by default), `columns_sm` the columns on a phone, `gap` at
+most `4rem` / `64px`, `ratio` a `W/H` shape (left out: each picture's own) and
+`fit` `cover` or `contain`.
+
+In the editor a picture can be pasted, dropped or picked: it is stored in the
+media library (PNG, JPEG, GIF, WebP or AVIF; 5 MB for a paste, 20 MB for a file
+dropped under the text) and inserted as an `<Image>`, several at once as a
+`<Grid>`.
+
+Supported components: `Image`, `Hero`, `CTA`, `Headline`, `Subheadline`, `Video`, `Audio`, `Embed`, `EntityForm`, `Showcase`, `Gallery`, `Grid`, `Note`. The full format is in `phk-publishing-format.md`.
 
 ## Settings
 
@@ -727,7 +745,12 @@ Hosts must ship the JavaScript bundle matching the installed Leaf package.
 ## Media folders
 
 Off by default: a host that configures nothing keeps today's behaviour and no
-folder is created. To keep each group's media in its own folder —
+folder is created. Without any configuration an admin can still pick one existing
+folder for a group on its edit page ("Media folder"): pictures picked, pasted or
+dropped in that group's posts are then filed there. The hooks below replace that
+choice.
+
+To keep each group's media in its own folder —
 `Publishing/News`, `Publishing/Legal` — add the ready-made hooks:
 
 ```elixir

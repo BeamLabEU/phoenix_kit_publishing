@@ -73,6 +73,28 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorBodyUploadsTest do
     assert text =~ "<Image file_uuid="
   end
 
+  test "a picture that lies in the trash is restored when it is added again", %{
+    conn: conn,
+    slug: slug
+  } do
+    view = edit(conn, slug)
+    # One at a time: the first upload, trashed, then the same bytes again.
+    [first, again] =
+      for round <- 1..2 do
+        upload = pictures(view, 1)
+        view |> form("#body-images-form") |> render_change(upload)
+        render_upload(upload, "p1.png")
+        assert_push_event(view, @leaf, %{action: "insert_markdown", text: text})
+        [_, uuid] = Regex.run(~r/file_uuid="([^"]+)"/, text)
+
+        if round == 1, do: {:ok, _} = Storage.trash_file(uuid)
+        uuid
+      end
+
+    assert again == first
+    assert %{status: "active", trashed_at: nil} = Storage.get_file(first)
+  end
+
   test "pictures in flight are not inserted into another post of the same version and language",
        %{
          conn: conn,
