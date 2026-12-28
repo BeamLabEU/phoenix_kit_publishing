@@ -50,6 +50,37 @@ defmodule PhoenixKit.Modules.Publishing.PublishDateInheritTest do
     assert DBStorage.get_version(ctx.post.uuid, 2).published_at == chosen
   end
 
+  test "a date typed on a draft that was never published is not inherited", ctx do
+    :ok = Versions.publish_version(ctx.slug, ctx.post.uuid, 1)
+    first = DBStorage.get_version(ctx.post.uuid, 1).published_at
+
+    {:ok, _} = Versions.create_version_from(ctx.slug, ctx.post.uuid, 1)
+
+    {:ok, _} =
+      DBStorage.update_version(DBStorage.get_version(ctx.post.uuid, 2), %{
+        published_at: ~U[2020-01-02 03:04:05Z]
+      })
+
+    {:ok, _} = Versions.create_version_from(ctx.slug, ctx.post.uuid, 1)
+    :ok = Versions.publish_version(ctx.slug, ctx.post.uuid, 3)
+
+    assert DBStorage.get_version(ctx.post.uuid, 3).published_at == first
+  end
+
+  test "an unpublished post keeps its first publication date for the next version", ctx do
+    :ok = Versions.publish_version(ctx.slug, ctx.post.uuid, 1)
+    month_ago = DateTime.utc_now() |> DateTime.add(-30, :day) |> DateTime.truncate(:second)
+
+    {:ok, _} =
+      DBStorage.update_version(DBStorage.get_version(ctx.post.uuid, 1), %{published_at: month_ago})
+
+    :ok = Versions.unpublish_post(ctx.slug, ctx.post.uuid)
+    {:ok, _} = Versions.create_version_from(ctx.slug, ctx.post.uuid, 1)
+    :ok = Versions.publish_version(ctx.slug, ctx.post.uuid, 2)
+
+    assert DBStorage.get_version(ctx.post.uuid, 2).published_at == month_ago
+  end
+
   test "a post never published before is dated now", ctx do
     before = DateTime.utc_now() |> DateTime.add(-5, :second)
     :ok = Versions.publish_version(ctx.slug, ctx.post.uuid, 1)

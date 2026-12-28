@@ -72,6 +72,16 @@ defmodule PhoenixKit.Modules.Publishing.PublicUrlTest do
       metadata: %{status: "published"}
     }
 
+  # `RouterDispatch` does not serve a group on one of core's segments, so a
+  # link there would open core's page.
+  test "a group on one of core's route segments has no public address of its own" do
+    assert PublicUrl.group_url("users", "en", mode: :own) == nil
+    assert PublicUrl.post_url("users", post(), "en", mode: :own) == nil
+    assert is_binary(PublicUrl.group_url("news", "en", mode: :own))
+
+    assert PublicUrl.group_url("users", "en", mode: {:hook, PublicUrlHook}) == "/choir/users/"
+  end
+
   test "absolute/2 prefixes paths only" do
     assert PublicUrl.absolute("/a/b", "https://site.test") == "https://site.test/a/b"
     assert PublicUrl.absolute("/a/b", nil) == "/a/b"

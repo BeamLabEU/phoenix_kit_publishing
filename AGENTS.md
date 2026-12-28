@@ -274,7 +274,9 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   each a path, an absolute URL or `nil`; the post map carries `:url_slug`
   resolved through `Web.HTML.post_url_slug/2`, never title-derived), else
   `Web.HTML`'s own builders while `publishing_public_enabled` is on, else `nil`
-  (no link rather than a 404). A raising or malformed hook answer is logged
+  (no link rather than a 404). A group on one of core's own route segments
+  (`Groups.core_route_segment?/1`, the renamed admin area included) is not
+  dispatched and answers `nil` too. A raising or malformed hook answer is logged
   and read as `nil`. Lists read `PublicUrl.mode/0` once (`:public_url_mode`
   assign) and pass it as `mode:`. Public-page rendering (canonical URLs,
   feeds, redirects, OG) never reads the hook. Admin URL *previews* (the

@@ -79,7 +79,10 @@ defmodule PhoenixKit.Modules.Publishing.Renderer do
   #      heading on the left of a centred or right-aligned column.
   # v21: <Grid> renders as a row of images instead of falling through to the
   #      unknown-component path; a cached v20 entry would keep the fallback.
-  @cache_version "v21"
+  # v22: a note whose inline code holds a `<` shows the author's text, and an
+  #      unresolved `{{placeholder}}` in a block stays; a cached v21 entry
+  #      would keep the internal code mask and the deleted placeholder.
+  @cache_version "v22"
 
   @generated_styles_key :pk_publishing_generated_styles
 

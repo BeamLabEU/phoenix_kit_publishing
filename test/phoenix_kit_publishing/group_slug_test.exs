@@ -206,5 +206,25 @@ defmodule PhoenixKit.Modules.Publishing.GroupSlugTest do
 
       assert is_binary(Errors.message(:invalid_slug))
     end
+
+    # Core can serve its admin area from another segment (`:admin_path`).
+    test "the host's renamed admin segment is reserved like `admin`" do
+      previous = Application.get_env(:phoenix_kit, :admin_path)
+
+      on_exit(fn ->
+        if previous,
+          do: Application.put_env(:phoenix_kit, :admin_path, previous),
+          else: Application.delete_env(:phoenix_kit, :admin_path)
+
+        PhoenixKit.Config.clear_admin_path_cache()
+      end)
+
+      Application.put_env(:phoenix_kit, :admin_path, "/backoffice")
+      PhoenixKit.Config.clear_admin_path_cache()
+
+      assert Groups.core_route_segment?("backoffice")
+      assert {:error, :invalid_slug} = Groups.add_group("Desk", slug: "backoffice")
+      assert {:ok, %{"slug" => "backoffice-2"}} = Groups.add_group("Backoffice")
+    end
   end
 end

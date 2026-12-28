@@ -18,7 +18,9 @@ defmodule PhoenixKit.Modules.Publishing.PublicUrl do
        own URLs points the admin at those.
     2. Otherwise Publishing's own public path (`Web.HTML.build_post_url/4`,
        `Web.HTML.group_listing_path/2`) while `publishing_public_enabled` is
-       on, the default.
+       on, the default. A group whose slug is one of core's own route
+       segments (`Groups.core_route_segment?/1`) is not served there, so it
+       and its posts answer `nil`.
     3. Otherwise `nil`: public pages are off and nothing else serves the
        post, so the admin shows no link rather than one that 404s.
 
@@ -53,6 +55,7 @@ defmodule PhoenixKit.Modules.Publishing.PublicUrl do
 
   require Logger
 
+  alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKit.Modules.Publishing.Web.HTML, as: PublishingHTML
   alias PhoenixKit.Settings
 
@@ -135,7 +138,8 @@ defmodule PhoenixKit.Modules.Publishing.PublicUrl do
         nil
 
       :own ->
-        PublishingHTML.build_post_url(group_slug, post, language, opts[:date_counts])
+        if served?(group_slug),
+          do: PublishingHTML.build_post_url(group_slug, post, language, opts[:date_counts])
 
       {:hook, module} ->
         post = Map.put(post, :url_slug, PublishingHTML.post_url_slug(post, language))
@@ -147,11 +151,20 @@ defmodule PhoenixKit.Modules.Publishing.PublicUrl do
   @spec group_url(String.t(), String.t() | nil, keyword()) :: String.t() | nil
   def group_url(group_slug, language, opts \\ []) do
     case Keyword.get_lazy(opts, :mode, &mode/0) do
-      :none -> nil
-      :own -> PublishingHTML.group_listing_path(language, group_slug)
-      {:hook, module} -> call_hook(module, :group_url, [group_slug, language])
+      :none ->
+        nil
+
+      :own ->
+        if served?(group_slug), do: PublishingHTML.group_listing_path(language, group_slug)
+
+      {:hook, module} ->
+        call_hook(module, :group_url, [group_slug, language])
     end
   end
+
+  # `RouterDispatch` leaves core's own segments to core, so a link there
+  # would open core's page (or a 404), not the group.
+  defp served?(group_slug), do: not Groups.core_route_segment?(group_slug)
 
   @doc """
   `url` ready for an `href` on the admin page: a path (`/…`) gets the site's

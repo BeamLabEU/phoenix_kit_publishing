@@ -412,10 +412,16 @@ defmodule PhoenixKit.Modules.Publishing.Versions do
     end
   end
 
+  # Only versions that went public count: a date typed on a draft that was
+  # never published is not a publication of the post. A post with none (all of
+  # its versions are drafts) falls back to the dates its drafts carry, which
+  # is where unpublishing leaves the first publication date.
   defp first_published_at(versions) do
-    versions
+    dated = Enum.filter(versions, & &1.published_at)
+    public = Enum.reject(dated, &(&1.status == Constants.status_draft()))
+
+    if(public == [], do: dated, else: public)
     |> Enum.map(& &1.published_at)
-    |> Enum.reject(&is_nil/1)
     |> Enum.min(DateTime, fn -> UtilsDate.utc_now() end)
   end
 

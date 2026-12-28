@@ -922,17 +922,21 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
   def reserved_group_slugs, do: @admin_route_segments ++ @core_route_segments
 
   @doc """
-  Whether `slug` is the first segment of one of core's own routes (or a
-  reserved route word): a group holding such a slug, created before it was
-  refused, is never served at the root (`RouterDispatch`).
+  Whether `slug` is the first segment of one of core's own routes, the
+  host's renamed admin area (core's `:admin_path`) included, or a reserved
+  route word: a group holding such a slug, created before it was refused, is
+  never served at the root (`RouterDispatch`) and has no public address
+  (`PublicUrl`).
   """
   @spec core_route_segment?(String.t()) :: boolean()
   def core_route_segment?(slug) when is_binary(slug),
-    do: slug in @core_route_segments or SlugHelpers.reserved_route_word?(slug)
+    do:
+      slug in @core_route_segments or SlugHelpers.reserved_route_word?(slug) or
+        "/" <> slug == PhoenixKit.Config.get_admin_path()
 
   defp valid_group_slug?(slug) do
     Publishing.valid_slug?(slug) and slug not in @admin_route_segments and
-      slug not in @core_route_segments
+      not core_route_segment?(slug)
   end
 
   defp db_group_to_map(%{
