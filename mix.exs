@@ -1,7 +1,7 @@
 defmodule PhoenixKitPublishing.MixProject do
   use Mix.Project
 
-  @version "0.23.0"
+  @version "0.24.0"
   @source_url "https://github.com/BeamLabEU/phoenix_kit_publishing"
 
   def project do
@@ -95,7 +95,8 @@ defmodule PhoenixKitPublishing.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour, Settings API, and core infrastructure.
-      # Floor 3.14.1, the core this module is built and tested against: besides everything 3.5.0 brought (the machine API
+      # Floor 3.14.1, the core this module is built and tested against:
+      # besides everything 3.5.0 brought (the machine API
       # `PhoenixKit.API`, `Storage.ResourceFolders`, `TreePicker`,
       # `PhoenixKitWeb.Actor`, `Activity.log/3`, the `file_references/0` and
       # `expected_schema/0` callbacks) this module calls `PhoenixKitWeb.CSP`

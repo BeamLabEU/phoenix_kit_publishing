@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.24.0 - 2026-12-28
+
+PRs #75 and #76. **Requires phoenix_kit 3.14.1 or later** (`>= 3.14.1 and < 4.0.0`) and MDEx 0.15.2 or later (`>= 0.15.2 and < 1.0.0`). Leaf stays at `~> 0.15`. Update them together: `mix deps.update phoenix_kit leaf mdex`, then run `mix phoenix_kit.update`. This module adds no migration.
+
+Upgrade notes:
+
+- **A group whose slug is one of core's own top-level routes is no longer served publicly.** The slugs are `users`, `dashboard`, `profile`, `oauth`, `access`, `push`, `handoff`, `tiles`, `notifications`, `context`, `sitemap`, `sitemaps`, `people`, `mcp`, `maintenance`, `file`, `console`, `llms` and `confirm`, the reserved words (`admin`, `api`, `assets`, `phoenix_kit`, `auth`, `login`, `logout`, `register`, `settings`) and the site's own admin path. Such a group used to take core's page over, the log-in page included. It keeps its posts and admin pages; rename it to serve it again. Until then core's sitemap still lists its addresses.
+- **Language switchers name each language in itself** ("Eesti", not "Estonian"). `name` in the `:phoenix_kit_publishing_translations` assign changes with it, so a host layout that prints it does too.
+- **Comments:** a host with `phoenix_kit_comments` 0.10 or later needs that module's V2 migration (`mix phoenix_kit.update`). Until it runs, existing threads can appear empty.
+- With Leaf 0.16 or later the editor's own toolbar, menus and dialogs are translated again; on Leaf 0.15 they are in English.
+
+### Added
+
+- **Image grids.** `<Grid>` lays pictures side by side, with columns, columns on a phone, gap, shape and fit. The toolbar has a button for it, and picking several images with the image button makes one.
+- **Pictures go straight into the text.** A picture pasted or dropped onto the text, or any number up to 20 dropped on the area under it, is stored in the media library and inserted: one as an `<Image>`, several as a `<Grid>`. PNG, JPEG, GIF, WebP and AVIF are taken, checked by content; at most 5 MB for a paste and 20 MB for a file dropped under the text. A pasted picture used to be saved inside the text, where public pages remove it.
+- **The Grid and Gallery forms list their pictures:** order, alt text, remove and add.
+- **A featured image per language.** A translation can have its own image in place of the shared one, on the post page, the listing card and the link preview. The machine API reads and writes it as `featured_image_override_id`.
+- **A default media folder per group,** picked on the group's edit page, for sites without the media-folder hooks.
+- **Comments written in an organization's session record the person behind them** in the activity log and, with Comments 0.10 or later, on the comment itself. The activity log also names an admin who was signed in as somebody else.
+
+### Changed
+
+- The `phoenix_kit` floor moves from 3.12.0 to 3.14.1 and MDEx's from 0.13 to 0.15.2.
+- **Publishing a new version no longer re-dates the post.** A version without a date takes the post's first publication date, so publishing v2 does not move an old post to the top of the listing and the feed. A date set in the editor is kept.
+- With the module or its public pages off, a host route on a group's path works again.
+- Listing cards show the excerpt stored on a post (the machine API writes it) for the site's primary language.
+- A comment held for review says so beside the form and leaves the form open.
+- Live editing of a draft no longer rebuilds the group's listing on every save of the text.
+- A picture whose file name says nothing ("image.png", "IMG_1234") gets no alt text from it; the page uses the media library's text for the file.
+- JSON is encoded with Elixir's built-in `JSON` instead of Jason.
+- Render cache version v22: every post is rendered again once after the upgrade.
+
+### Fixed
+
+- **With MDEx 0.15.2, galleries, showcases and stretched blocks lost their layout** on public pages, because MDEx began removing the CSS they use.
+- **Editing one link-preview field erased the other two.** Saving only the social title dropped the stored description and image.
+- A primary title could be cleared on a version a colleague had just published.
+- A preview, language switch or translation clicked just before the text was replaced could apply the old text to the new document. The click is now dropped, with a message.
+- Automatic clean-up of empty posts trashed posts that held only an audio file, a language's own image or a link-preview image, and left their scheduled releases pending.
+- Deleting orphaned media could take a file a post still shows, when its tag had spaces around `=`.
+- A post read only through its `/v/N` address missed a scheduled release that was due.
+- The publish dialog could overwrite a date a colleague had just changed.
+- Installs with a database schema prefix: view counts, the machine API's category and post filters and the orphaned-media check failed or counted nothing.
+- **Access panel:** an address without an account refuses the rule and is named; a group without default rules says its new posts are public; the panel says why there is no secret-link button yet.
+- Turning the listing cache off, or writing while it is off, clears the old listing on every node.
+- **Machine API:** an image id from another storage library is refused, a cleared featured image reads as `null`, and a previewed change says when a line was cut.
+- A component with a bare `&` in it showed an error box. Two scrolling galleries that differ only in strands no longer share an animation.
+- An author note shows a `<` in inline code, and an unknown `{{placeholder}}` in a block stays on the page.
+- The project's Docs tab says when its group is in the trash, and a link to a missing group says "Group not found".
+
 ## 0.23.0 - 2026-12-12
 
 PR #72. **Requires phoenix_kit 3.12.0 or later** (`>= 3.12.0 and < 4.0.0`) and Leaf 0.15.0 or later (`~> 0.15`, which core 3.12 requires as well). Update them together: `mix deps.update phoenix_kit leaf`, run `mix phoenix_kit.update` (core's V239; this module adds no migration), and update the Leaf JS bundle the host serves along with the package. A layout that still hard-codes `/assets/vendor/leaf.js` keeps a stale Leaf and must drop that tag: current core loads Leaf's JS from the installed version.
