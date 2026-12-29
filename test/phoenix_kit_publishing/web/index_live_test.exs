@@ -622,4 +622,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
       refute has_element?(view, actions <> " [data-pk-two-step]")
     end
   end
+
+  # A group created before its slug was refused is not served at the root;
+  # its card and its settings page say so instead of leaving it silently dead.
+  test "a group on one of core's route segments is flagged as not shown on the site",
+       %{conn: conn} do
+    {:ok, _} =
+      DBStorage.create_group(%{name: "Legacy People", slug: "users", mode: "slug"})
+
+    {:ok, normal} =
+      Groups.add_group("Index Served #{System.unique_integer([:positive])}", mode: "slug")
+
+    conn = put_test_scope(conn, fake_scope())
+    {:ok, view, _html} = live(conn, "/admin/publishing")
+
+    assert has_element?(view, "#group-card-users [data-group-unserved]")
+    refute has_element?(view, "#group-card-#{normal["slug"]} [data-group-unserved]")
+
+    {:ok, edit, _html} = live(conn, "/admin/publishing/edit-group/users")
+    assert has_element?(edit, "[data-group-unserved]", "PhoenixKit uses the address /users")
+
+    {:ok, edit, _html} = live(conn, "/admin/publishing/edit-group/#{normal["slug"]}")
+    refute has_element?(edit, "[data-group-unserved]")
+  end
 end

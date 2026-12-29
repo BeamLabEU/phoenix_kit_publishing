@@ -6189,3 +6189,18 @@ msgstr "Przywróć ją w panelu administracyjnym modułu Publikowanie albo wklej
 #, elixir-autogen, elixir-format
 msgid "The publishing group linked to this project is in the trash."
 msgstr "Grupa publikacji powiązana z tym projektem jest w koszu."
+
+#: lib/phoenix_kit_publishing/errors.ex:392
+#, elixir-autogen, elixir-format
+msgid "The slug \"%{slug}\" is reserved: PhoenixKit or another module already uses that address. Please choose a different slug."
+msgstr "Slug „%{slug}” jest zarezerwowany: PhoenixKit lub inny moduł już używa tego adresu. Wybierz inny slug."
+
+#: lib/phoenix_kit_publishing/web/index.ex:582
+#, elixir-autogen, elixir-format
+msgid "Not shown on the site: PhoenixKit uses this address. Change the slug in Settings to publish this group."
+msgstr "Niewidoczne w witrynie: PhoenixKit używa tego adresu. Zmień slug w Ustawieniach, aby opublikować tę grupę."
+
+#: lib/phoenix_kit_publishing/web/edit.ex:600
+#, elixir-autogen, elixir-format
+msgid "This group's pages are not shown on the site: PhoenixKit uses the address /%{slug} for its own pages. Choose a different slug to publish them."
+msgstr "Strony tej grupy nie są widoczne w witrynie: PhoenixKit używa adresu /%{slug} dla własnych stron. Wybierz inny slug, aby je opublikować."

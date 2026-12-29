@@ -168,6 +168,15 @@ defmodule PhoenixKit.Modules.Publishing do
   defdelegate preset_types(), to: Groups
   defdelegate valid_types(), to: Groups
   defdelegate restore_group(slug), to: Groups
+  defdelegate reserved_group_slug?(slug), to: Groups
+
+  @doc """
+  Whether a group with this slug is left unserved at the site root because
+  PhoenixKit owns that address (a group created before the slug was refused).
+  """
+  @spec group_slug_unserved?(String.t()) :: boolean()
+  def group_slug_unserved?(slug) when is_binary(slug), do: Groups.core_route_segment?(slug)
+  def group_slug_unserved?(_), do: false
   defdelegate restore_group(slug, opts), to: Groups
   defdelegate list_trashed_groups(), to: Groups
 

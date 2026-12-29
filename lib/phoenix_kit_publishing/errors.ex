@@ -43,6 +43,7 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
 
   use Gettext, backend: PhoenixKitPublishing.Gettext
 
+  alias PhoenixKit.Modules.Publishing.Groups
   alias PhoenixKitWeb.Components.Core.Input
 
   @max_log_bytes 500
@@ -376,6 +377,25 @@ defmodule PhoenixKit.Modules.Publishing.Errors do
       candidate
     else
       clip_to_utf8_boundary(string, max - 1)
+    end
+  end
+
+  @doc """
+  The message for a refused group slug: "reserved" when the slug is well
+  formed but the address is already taken (`users`, `sitemap`, a language
+  code …), the format rules otherwise.
+  """
+  @spec group_slug_message(String.t() | nil) :: String.t()
+  def group_slug_message(slug) do
+    if Groups.reserved_group_slug?(slug) do
+      gettext(
+        "The slug \"%{slug}\" is reserved: PhoenixKit or another module already uses that address. Please choose a different slug.",
+        slug: String.trim(slug)
+      )
+    else
+      gettext(
+        "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-group-name)"
+      )
     end
   end
 end

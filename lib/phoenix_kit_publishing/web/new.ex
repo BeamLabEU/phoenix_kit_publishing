@@ -641,21 +641,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.New do
            last_generated_slug,
            auto_item_names?
          )
-         |> put_flash(:error, create_error_message(reason))}
+         |> put_flash(:error, create_error_message(reason, slug))}
     end
   end
 
-  defp create_error_message(:already_exists), do: gettext("That publishing group already exists")
-  defp create_error_message(:invalid_name), do: gettext("Please enter a valid name")
-  defp create_error_message(:invalid_mode), do: gettext("Invalid URL mode")
-  defp create_error_message(:invalid_type), do: gettext("Invalid content type")
+  defp create_error_message(:already_exists, _slug),
+    do: gettext("That publishing group already exists")
 
-  defp create_error_message(:invalid_slug),
-    do:
-      gettext(
-        "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-group-name)"
-      )
+  defp create_error_message(:invalid_name, _slug), do: gettext("Please enter a valid name")
+  defp create_error_message(:invalid_mode, _slug), do: gettext("Invalid URL mode")
+  defp create_error_message(:invalid_type, _slug), do: gettext("Invalid content type")
 
-  defp create_error_message(reason),
+  defp create_error_message(:invalid_slug, slug), do: Errors.group_slug_message(slug)
+
+  defp create_error_message(reason, _slug),
     do: gettext("Couldn't create this group.") <> " " <> Errors.message(reason)
 end
