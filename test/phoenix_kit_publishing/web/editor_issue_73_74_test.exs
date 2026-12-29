@@ -30,13 +30,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorIssue7374Test do
     %{slug: slug, post: post}
   end
 
-  defp open_editor(conn, slug, post) do
+  defp open_editor(conn, slug, post, query \\ "") do
     user = user!()
 
     {:ok, view, html} =
       conn
       |> put_test_scope(fake_scope(user_uuid: user.uuid, email: user.email))
-      |> live("/admin/publishing/#{slug}/#{post[:uuid]}/edit")
+      |> live("/admin/publishing/#{slug}/#{post[:uuid]}/edit#{query}")
 
     {view, html}
   end
@@ -87,10 +87,19 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorIssue7374Test do
       refute has_element?(view, "#featured-image-override")
     end
 
-    test "with several, the shared image says so and a language can take its own",
+    test "the primary language is not offered its own image (the shared one is its image)",
          %{conn: conn, slug: slug, post: post} do
       two_languages!()
-      {view, _html} = open_editor(conn, slug, post)
+      {view, _html} = open_editor(conn, slug, post, "?lang=en-US")
+
+      assert has_element?(view, "#featured-image-scope")
+      refute has_element?(view, "#featured-image-override")
+    end
+
+    test "with several, the shared image says so and another language can take its own",
+         %{conn: conn, slug: slug, post: post} do
+      two_languages!()
+      {view, _html} = open_editor(conn, slug, post, "?lang=de-DE")
 
       assert has_element?(view, "#featured-image-scope")
       assert has_element?(view, "#featured-image-override-pick")

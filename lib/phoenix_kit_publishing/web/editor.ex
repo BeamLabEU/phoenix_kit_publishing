@@ -6007,9 +6007,18 @@ defmodule PhoenixKit.Modules.Publishing.Web.Editor do
                         />
 
                         <%!-- This language's own picture, shown in its place on the
-                             post, its card and its social preview (issue #74). --%>
+                             post, its card and its social preview (issue #74).
+                             Not offered on the primary language: there the
+                             shared image IS the language's image, and an override
+                             would leave a shared image that no language shows. An
+                             override set there before stays visible so it can be
+                             cleared. --%>
                         <div
-                          :if={length(@all_enabled_languages || []) > 1}
+                          :if={
+                            length(@all_enabled_languages || []) > 1 and
+                              (@is_primary_language == false or
+                                 @form["featured_image_override_uuid"] not in [nil, ""])
+                          }
                           id="featured-image-override"
                           class="mt-4"
                         >
