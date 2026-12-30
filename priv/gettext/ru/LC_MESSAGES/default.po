@@ -6189,3 +6189,18 @@ msgstr "Восстановите её в разделе администриро
 #, elixir-autogen, elixir-format
 msgid "The publishing group linked to this project is in the trash."
 msgstr "Группа публикаций, привязанная к этому проекту, находится в корзине."
+
+#: lib/phoenix_kit_publishing/errors.ex:392
+#, elixir-autogen, elixir-format
+msgid "The slug \"%{slug}\" is reserved: PhoenixKit or another module already uses that address. Please choose a different slug."
+msgstr "Слаг «%{slug}» зарезервирован: этот адрес уже использует PhoenixKit или другой модуль. Выберите другой слаг."
+
+#: lib/phoenix_kit_publishing/web/index.ex:582
+#, elixir-autogen, elixir-format
+msgid "Not shown on the site: PhoenixKit uses this address. Change the slug in Settings to publish this group."
+msgstr "Не показывается на сайте: этот адрес использует PhoenixKit. Измените слаг в настройках, чтобы опубликовать эту группу."
+
+#: lib/phoenix_kit_publishing/web/edit.ex:600
+#, elixir-autogen, elixir-format
+msgid "This group's pages are not shown on the site: PhoenixKit uses the address /%{slug} for its own pages. Choose a different slug to publish them."
+msgstr "Страницы этой группы не показываются на сайте: PhoenixKit использует адрес /%{slug} для своих страниц. Выберите другой слаг, чтобы опубликовать их."

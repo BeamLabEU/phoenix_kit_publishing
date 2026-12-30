@@ -170,4 +170,27 @@ defmodule PhoenixKit.Modules.Publishing.Web.NewLiveTest do
 
     assert is_binary(html)
   end
+
+  test "a well-formed but reserved slug is called reserved, not an invalid format",
+       %{conn: conn} do
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/publishing/new-group")
+
+    html =
+      render_submit(view, "add_group", %{
+        "group" => %{"name" => "People", "slug" => "users", "type" => "blog", "mode" => "slug"}
+      })
+
+    assert html =~ "is reserved"
+    refute html =~ "Invalid slug format"
+
+    html =
+      render_submit(view, "add_group", %{
+        "group" => %{"name" => "People", "slug" => "Bad_Slug", "type" => "blog", "mode" => "slug"}
+      })
+
+    assert html =~ "Invalid slug format"
+  end
 end

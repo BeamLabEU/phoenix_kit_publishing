@@ -6169,3 +6169,18 @@ msgstr "Taasta see Publishingu haldusalas või kleebi selle vahekaardi seadetess
 #, elixir-autogen, elixir-format
 msgid "The publishing group linked to this project is in the trash."
 msgstr "Selle projektiga seotud avaldamisrühm on prügikastis."
+
+#: lib/phoenix_kit_publishing/errors.ex:392
+#, elixir-autogen, elixir-format
+msgid "The slug \"%{slug}\" is reserved: PhoenixKit or another module already uses that address. Please choose a different slug."
+msgstr "Slug „%{slug}“ on reserveeritud: PhoenixKit või mõni teine moodul kasutab seda aadressi juba. Valige teine slug."
+
+#: lib/phoenix_kit_publishing/web/index.ex:582
+#, elixir-autogen, elixir-format
+msgid "Not shown on the site: PhoenixKit uses this address. Change the slug in Settings to publish this group."
+msgstr "Saidil ei kuvata: PhoenixKit kasutab seda aadressi. Selle grupi avaldamiseks muutke seadetes slugi."
+
+#: lib/phoenix_kit_publishing/web/edit.ex:600
+#, elixir-autogen, elixir-format
+msgid "This group's pages are not shown on the site: PhoenixKit uses the address /%{slug} for its own pages. Choose a different slug to publish them."
+msgstr "Selle grupi lehti saidil ei kuvata: PhoenixKit kasutab aadressi /%{slug} oma lehtede jaoks. Nende avaldamiseks valige teine slug."

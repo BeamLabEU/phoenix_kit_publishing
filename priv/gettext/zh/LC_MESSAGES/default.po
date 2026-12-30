@@ -6149,3 +6149,18 @@ msgstr "请在发布模块管理后台中恢复它，或将其他分组的 slug 
 #, elixir-autogen, elixir-format
 msgid "The publishing group linked to this project is in the trash."
 msgstr "关联到此项目的发布分组位于回收站中。"
+
+#: lib/phoenix_kit_publishing/errors.ex:392
+#, elixir-autogen, elixir-format
+msgid "The slug \"%{slug}\" is reserved: PhoenixKit or another module already uses that address. Please choose a different slug."
+msgstr "slug“%{slug}”已被保留：PhoenixKit 或其他模块已在使用该地址。请选择其他 slug。"
+
+#: lib/phoenix_kit_publishing/web/index.ex:582
+#, elixir-autogen, elixir-format
+msgid "Not shown on the site: PhoenixKit uses this address. Change the slug in Settings to publish this group."
+msgstr "未在网站上显示：PhoenixKit 正在使用此地址。请在设置中更改 slug 以发布此分组。"
+
+#: lib/phoenix_kit_publishing/web/edit.ex:600
+#, elixir-autogen, elixir-format
+msgid "This group's pages are not shown on the site: PhoenixKit uses the address /%{slug} for its own pages. Choose a different slug to publish them."
+msgstr "此分组的页面未在网站上显示：PhoenixKit 将地址 /%{slug} 用于自己的页面。请选择其他 slug 以发布它们。"

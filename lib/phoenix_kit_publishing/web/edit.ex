@@ -588,6 +588,20 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
                 placeholder={gettext("e.g. product-updates")}
                 required
               />
+              <div
+                :if={Publishing.group_slug_unserved?(@group["slug"])}
+                role="alert"
+                class="alert alert-warning text-sm"
+                data-group-unserved
+              >
+                <.icon name="hero-exclamation-triangle" class="w-5 h-5 shrink-0" />
+                <span>
+                  {gettext(
+                    "This group's pages are not shown on the site: PhoenixKit uses the address /%{slug} for its own pages. Choose a different slug to publish them.",
+                    slug: @group["slug"]
+                  )}
+                </span>
+              </div>
               <%!-- One compact hint: what the slug is for and its format; the
                 field's own error says what is wrong with a typed one. --%>
               <p class="text-xs text-base-content/60">
@@ -1049,12 +1063,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
       {:error, :invalid_slug} ->
         {:noreply,
          socket
-         |> put_flash(
-           :error,
-           gettext(
-             "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-group-name)"
-           )
-         )
+         |> put_flash(:error, Errors.group_slug_message(params["slug"]))
          |> assign(:form, failed_save_form(socket, params))}
 
       {:error, :not_found} ->

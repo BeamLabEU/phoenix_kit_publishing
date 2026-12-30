@@ -934,6 +934,20 @@ defmodule PhoenixKit.Modules.Publishing.Groups do
       slug in @core_route_segments or SlugHelpers.reserved_route_word?(slug) or
         "/" <> slug == PhoenixKit.Config.get_admin_path()
 
+  @doc """
+  Whether `slug` is well formed but refused as a group slug because the address
+  is already taken (this module's admin, core's own routes, a reserved route
+  word or a language code). The forms use it to say "reserved" rather than
+  "invalid format" for a slug like `users`.
+  """
+  @spec reserved_group_slug?(String.t() | nil) :: boolean()
+  def reserved_group_slug?(slug) when is_binary(slug) do
+    slug = String.trim(slug)
+    slug != "" and SlugHelpers.matches_shape?(slug) and not valid_group_slug?(slug)
+  end
+
+  def reserved_group_slug?(_), do: false
+
   defp valid_group_slug?(slug) do
     Publishing.valid_slug?(slug) and slug not in @admin_route_segments and
       not core_route_segment?(slug)

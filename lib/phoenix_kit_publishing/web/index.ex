@@ -568,6 +568,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                       <p class="text-xs font-mono text-base-content/50 truncate" data-group-slug>
                         /{insight.slug}
                       </p>
+                      <%!-- A group created before its slug was refused is not
+                            served at the root (RouterDispatch); say so instead
+                            of leaving its pages silently dead. --%>
+                      <p
+                        :if={Publishing.group_slug_unserved?(insight.slug)}
+                        class="text-xs text-warning flex items-start gap-1"
+                        data-group-unserved
+                      >
+                        <.icon name="hero-exclamation-triangle" class="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>
+                          {gettext(
+                            "Not shown on the site: PhoenixKit uses this address. Change the slug in Settings to publish this group."
+                          )}
+                        </span>
+                      </p>
                       <%!-- The exact moment (the viewer's zone and formats) is the
                             line's hint; the <time> takes no pointer so its own
                             title (site zone) never covers it. --%>
