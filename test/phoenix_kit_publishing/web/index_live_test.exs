@@ -1,3 +1,14 @@
+defmodule PhoenixKitPublishing.Test.IndexPublicUrlHook do
+  @moduledoc false
+  @behaviour PhoenixKit.Modules.Publishing.PublicUrl
+
+  @impl true
+  def post_url(post, _language, group_slug), do: "/site/#{group_slug}/#{post.url_slug}"
+
+  @impl true
+  def group_url(group_slug, _language), do: "/site/#{group_slug}"
+end
+
 defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
   @moduledoc """
   Smoke tests for the Index admin page (group list).
@@ -644,5 +655,51 @@ defmodule PhoenixKit.Modules.Publishing.Web.IndexLiveTest do
 
     {:ok, edit, _html} = live(conn, "/admin/publishing/edit-group/#{normal["slug"]}")
     refute has_element?(edit, "[data-group-unserved]")
+  end
+
+  describe "the not-served warning on a group with one of core's slugs" do
+    setup do
+      {:ok, _} =
+        DBStorage.create_group(%{name: "Legacy People", slug: "users", mode: "slug"})
+
+      :ok
+    end
+
+    defp refute_unserved(conn) do
+      conn = put_test_scope(conn, fake_scope())
+      {:ok, view, _html} = live(conn, "/admin/publishing")
+      assert has_element?(view, "#group-card-users")
+      refute has_element?(view, "[data-group-unserved]")
+
+      {:ok, edit, _html} = live(conn, "/admin/publishing/edit-group/users")
+      refute has_element?(edit, "[data-group-unserved]")
+    end
+
+    # The host shows the group at its own address: the slug takes nothing over.
+    test "is not shown when the host's hook gives the public addresses", %{conn: conn} do
+      Application.put_env(
+        :phoenix_kit_publishing,
+        :public_url,
+        PhoenixKitPublishing.Test.IndexPublicUrlHook
+      )
+
+      on_exit(fn -> Application.delete_env(:phoenix_kit_publishing, :public_url) end)
+      refute_unserved(conn)
+    end
+
+    # No group is public then, and another slug would not change that.
+    test "is not shown while public pages are off", %{conn: conn} do
+      {:ok, _} = Settings.update_boolean_setting("publishing_public_enabled", false)
+      refute_unserved(conn)
+    end
+
+    test "is not shown on a trashed card, which has no Settings button", %{conn: conn} do
+      {:ok, _} = Groups.trash_group("users")
+      {:ok, view, _html} = conn |> put_test_scope(fake_scope()) |> live("/admin/publishing")
+      render_click(view, "switch_view", %{"mode" => "trashed"})
+
+      assert has_element?(view, "#group-card-users")
+      refute has_element?(view, "[data-group-unserved]")
+    end
   end
 end

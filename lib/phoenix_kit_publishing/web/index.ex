@@ -570,9 +570,13 @@ defmodule PhoenixKit.Modules.Publishing.Web.Index do
                       </p>
                       <%!-- A group created before its slug was refused is not
                             served at the root (RouterDispatch); say so instead
-                            of leaving its pages silently dead. --%>
+                            of leaving its pages silently dead. Not in the
+                            trash: a trashed group is not public anyway. --%>
                       <p
-                        :if={Publishing.group_slug_unserved?(insight.slug)}
+                        :if={
+                          @view_mode == "active" and
+                            PublicUrl.blocked_by_slug?(insight.slug, mode: @public_url_mode)
+                        }
                         class="text-xs text-warning flex items-start gap-1"
                         data-group-unserved
                       >

@@ -277,7 +277,10 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   (no link rather than a 404). A group on one of core's own route segments
   (`Groups.core_route_segment?/1`, the renamed admin area included) is not
   dispatched and answers `nil` too. A raising or malformed hook answer is logged
-  and read as `nil`. Lists read `PublicUrl.mode/0` once (`:public_url_mode`
+  and read as `nil`. The index card and the group's edit page warn about such a
+  slug through `PublicUrl.blocked_by_slug?/2`, only while Publishing serves its
+  own pages: with a hook or with public pages off the slug is not the reason.
+  Lists read `PublicUrl.mode/0` once (`:public_url_mode`
   assign) and pass it as `mode:`. Public-page rendering (canonical URLs,
   feeds, redirects, OG) never reads the hook. Admin URL *previews* (the
   translation slug's "Preview:" line, the new-group URL pattern) are not links
@@ -1067,9 +1070,11 @@ Group (1) ──→ (many) Post (1) ──→ (many) Version (1) ──→ (many
   shared `featured_image_uuid`, on the post page, the OG image, the listing
   cards (`language_featured_images` in the listing map) and the API
   (`featured_image_override_id`); blank or absent means the shared image.
-  The editor shows both, "Shared by all languages" and "Only for
-  <language>", in every language. Read fallback: requested language →
-  site default → first available.
+  The editor shows the shared image ("Shared by all languages") in every
+  language and offers the language's own ("Only for <language>") on the
+  others only, not on the primary one, whose image the shared one is; an
+  override already stored there stays visible so it can be cleared. Read
+  fallback: requested language → site default → first available.
 - **`..._categories`** — hierarchical per-group taxonomy; nullable `parent_uuid`
   self-FK, `slug` unique per group, `name_i18n` display names, `data` JSONB
   (module chain V3) with `color` (hex or a daisyUI theme colour), `icon` (a

@@ -96,6 +96,29 @@ defmodule PhoenixKit.Modules.Publishing.Web.EditorIssue7374Test do
       refute has_element?(view, "#featured-image-override")
     end
 
+    test "an override stored on the primary language before can still be cleared",
+         %{conn: conn, slug: slug, post: post} do
+      two_languages!()
+      file = file!()
+
+      {:ok, post} =
+        Posts.update_post(slug, post, %{"featured_image_override_uuid" => file.uuid})
+
+      assert post.metadata.featured_image_override_uuid == file.uuid
+      {view, _html} = open_editor(conn, slug, post, "?lang=en-US")
+      assert has_element?(view, "#featured-image-override-clear")
+
+      render_click(view, "clear_featured_image_override", %{})
+      refute has_element?(view, "#featured-image-override")
+
+      render_click(view, "save", %{})
+
+      eventually(fn ->
+        {:ok, saved} = Posts.read_post_by_uuid(post.uuid, "en-US")
+        assert saved.metadata.featured_image_override_uuid in [nil, ""]
+      end)
+    end
+
     test "with several, the shared image says so and another language can take its own",
          %{conn: conn, slug: slug, post: post} do
       two_languages!()

@@ -33,6 +33,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
   alias PhoenixKit.Modules.Publishing.DBStorage
   alias PhoenixKit.Modules.Publishing.Errors
   alias PhoenixKit.Modules.Publishing.MediaFolders
+  alias PhoenixKit.Modules.Publishing.PublicUrl
   alias PhoenixKit.Modules.Publishing.Shared
   alias PhoenixKit.Modules.Publishing.SiteSettings
   alias PhoenixKit.Modules.Publishing.Web.Components.SiteDatetimeInput
@@ -589,7 +590,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Edit do
                 required
               />
               <div
-                :if={Publishing.group_slug_unserved?(@group["slug"])}
+                :if={PublicUrl.blocked_by_slug?(@group["slug"])}
                 role="alert"
                 class="alert alert-warning text-sm"
                 data-group-unserved

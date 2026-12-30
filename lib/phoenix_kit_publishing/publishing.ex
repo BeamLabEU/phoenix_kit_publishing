@@ -173,6 +173,8 @@ defmodule PhoenixKit.Modules.Publishing do
   @doc """
   Whether a group with this slug is left unserved at the site root because
   PhoenixKit owns that address (a group created before the slug was refused).
+  About this module's own public pages only: a host that shows the group
+  through its `:public_url` hook is not asked (`PublicUrl.blocked_by_slug?/2`).
   """
   @spec group_slug_unserved?(String.t()) :: boolean()
   def group_slug_unserved?(slug) when is_binary(slug), do: Groups.core_route_segment?(slug)

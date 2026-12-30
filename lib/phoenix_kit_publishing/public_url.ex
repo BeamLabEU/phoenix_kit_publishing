@@ -162,6 +162,17 @@ defmodule PhoenixKit.Modules.Publishing.PublicUrl do
     end
   end
 
+  @doc """
+  Whether the group's slug is what keeps it off the site: Publishing serves
+  its own public pages and the slug is one of core's route segments. The admin
+  then says to change the slug. `false` with a host hook (the host shows the
+  group at its own address) and while public pages are off (another slug would
+  publish nothing). Option `:mode`, as for `group_url/3`.
+  """
+  @spec blocked_by_slug?(String.t(), keyword()) :: boolean()
+  def blocked_by_slug?(group_slug, opts \\ []),
+    do: not served?(group_slug) and Keyword.get_lazy(opts, :mode, &mode/0) == :own
+
   # `RouterDispatch` leaves core's own segments to core, so a link there
   # would open core's page (or a 404), not the group.
   defp served?(group_slug), do: not Groups.core_route_segment?(group_slug)
