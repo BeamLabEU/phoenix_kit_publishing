@@ -138,10 +138,11 @@ defmodule PhoenixKitPublishing.MigrationsTest do
         assert Exception.message(error) =~ "invalid PhoenixKit schema prefix"
       end
 
-      for fun <- [:migrated_version, :migrated_version_runtime] do
-        assert_raise ArgumentError, ~r/invalid PhoenixKit schema prefix/, fn ->
-          apply(Migrations, fun, [[prefix: "Bad-Prefix"]])
-        end
+      # Only the runtime reader here: `migrated_version/1` is migration context
+      # only, and outside a migration core's `ModuleChain` fails looking up the
+      # migration runner before it reaches the prefix.
+      assert_raise ArgumentError, ~r/invalid PhoenixKit schema prefix/, fn ->
+        Migrations.migrated_version_runtime(prefix: "Bad-Prefix")
       end
     end
 
