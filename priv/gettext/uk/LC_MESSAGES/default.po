@@ -27,7 +27,7 @@ msgstr "«Перекласти лише відсутні» створить пе
 msgid "\"Translate to All\" will create or overwrite translations for all enabled languages."
 msgstr "«Перекласти на всі мови» створить або перезапише переклади для всіх увімкнених мов."
 
-#: lib/phoenix_kit_publishing/web/html.ex:2978
+#: lib/phoenix_kit_publishing/web/html.ex:2980
 #, elixir-autogen, elixir-format
 msgid "%B %-d, %Y"
 msgstr "%-d %B %Y р."
@@ -51,7 +51,7 @@ msgstr[1] "%{count} версії"
 msgstr[2] "%{count} версій"
 
 #: lib/phoenix_kit_publishing/web/html.ex:2957
-#: lib/phoenix_kit_publishing/web/html.ex:3323
+#: lib/phoenix_kit_publishing/web/html.ex:3325
 #: lib/phoenix_kit_publishing/web/listing.ex:921
 #: lib/phoenix_kit_publishing/web/listing.ex:946
 #, elixir-autogen, elixir-format
@@ -78,27 +78,27 @@ msgstr "Перекласти за допомогою ШІ"
 msgid "AI Translation"
 msgstr "Переклад за допомогою ШІ"
 
-#: lib/phoenix_kit_publishing/errors.ex:214
+#: lib/phoenix_kit_publishing/errors.ex:215
 #, elixir-autogen, elixir-format
 msgid "AI endpoint is disabled"
 msgstr "Кінцеву точку ШІ вимкнено"
 
-#: lib/phoenix_kit_publishing/errors.ex:213
+#: lib/phoenix_kit_publishing/errors.ex:214
 #, elixir-autogen, elixir-format
 msgid "AI endpoint not found"
 msgstr "Кінцеву точку ШІ не знайдено"
 
-#: lib/phoenix_kit_publishing/errors.ex:211
+#: lib/phoenix_kit_publishing/errors.ex:212
 #, elixir-autogen, elixir-format
 msgid "AI module is not enabled"
 msgstr "Модуль «ШІ» не ввімкнено"
 
-#: lib/phoenix_kit_publishing/errors.ex:225
+#: lib/phoenix_kit_publishing/errors.ex:226
 #, elixir-autogen, elixir-format
 msgid "AI request failed: %{reason}"
 msgstr "Не вдалося виконати запит до ШІ: %{reason}"
 
-#: lib/phoenix_kit_publishing/errors.ex:217
+#: lib/phoenix_kit_publishing/errors.ex:218
 #, elixir-autogen, elixir-format
 msgid "AI translation failed: %{reason}"
 msgstr "Не вдалося виконати переклад за допомогою ШІ: %{reason}"
@@ -135,25 +135,20 @@ msgstr "Для всіх мов уже є переклади"
 msgid "All versions of this post have been deleted. Please navigate away."
 msgstr "Усі версії цього допису видалено. Перейдіть на іншу сторінку."
 
-#: lib/phoenix_kit_publishing/errors.ex:126
+#: lib/phoenix_kit_publishing/errors.ex:127
 #, elixir-autogen, elixir-format
 msgid "Already exists"
 msgstr "Уже існує"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6705
+#: lib/phoenix_kit_publishing/web/editor.ex:6714
 #, elixir-autogen, elixir-format
 msgid "Another post"
 msgstr "Інший допис"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3919
+#: lib/phoenix_kit_publishing/web/html.ex:3888
 #, elixir-autogen, elixir-format
 msgid "Apr"
 msgstr "квіт."
-
-#: lib/phoenix_kit_publishing/web/html.ex:3902
-#, elixir-autogen, elixir-format
-msgid "April"
-msgstr "квітня"
 
 #: lib/phoenix_kit_publishing/web/components/version_switcher.ex:233
 #: lib/phoenix_kit_publishing/web/editor.ex:2787
@@ -165,15 +160,10 @@ msgstr "квітня"
 msgid "Archived"
 msgstr "В архіві"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3926
+#: lib/phoenix_kit_publishing/web/html.ex:3895
 #, elixir-autogen, elixir-format
 msgid "Aug"
 msgstr "серп."
-
-#: lib/phoenix_kit_publishing/web/html.ex:3906
-#, elixir-autogen, elixir-format
-msgid "August"
-msgstr "серпня"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:5105
 #, elixir-autogen, elixir-format
@@ -197,12 +187,12 @@ msgstr "Назад до %{group}"
 msgid "Back to Editor"
 msgstr "Назад до редактора"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1369
+#: lib/phoenix_kit_publishing/web/settings.ex:1371
 #, elixir-autogen, elixir-format
 msgid "Cache Hits"
 msgstr "Влучання в кеш"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1373
+#: lib/phoenix_kit_publishing/web/settings.ex:1377
 #, elixir-autogen, elixir-format
 msgid "Cache Misses"
 msgstr "Промахи кешу"
@@ -212,7 +202,7 @@ msgstr "Промахи кешу"
 msgid "Cache cleared for %{group}"
 msgstr "Кеш для %{group} очищено"
 
-#: lib/phoenix_kit_publishing/errors.ex:127
+#: lib/phoenix_kit_publishing/errors.ex:128
 #, elixir-autogen, elixir-format
 msgid "Cache miss"
 msgstr "Промах кешу"
@@ -234,8 +224,8 @@ msgstr "Кешований згенерований HTML опублікован�
 
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:503
 #: lib/phoenix_kit_publishing/web/editor.ex:5689
-#: lib/phoenix_kit_publishing/web/editor.ex:6672
-#: lib/phoenix_kit_publishing/web/editor.ex:6733
+#: lib/phoenix_kit_publishing/web/editor.ex:6681
+#: lib/phoenix_kit_publishing/web/editor.ex:6742
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1174
 #: lib/phoenix_kit_publishing/web/editor/status.ex:1215
 #: lib/phoenix_kit_publishing/web/editor/status.ex:1421
@@ -243,17 +233,17 @@ msgstr "Кешований згенерований HTML опублікован�
 msgid "Cancel"
 msgstr "Скасувати"
 
-#: lib/phoenix_kit_publishing/errors.ex:170
+#: lib/phoenix_kit_publishing/errors.ex:171
 #, elixir-autogen, elixir-format
 msgid "Cannot delete the last language"
 msgstr "Не можна видалити останню мову"
 
-#: lib/phoenix_kit_publishing/errors.ex:171
+#: lib/phoenix_kit_publishing/errors.ex:172
 #, elixir-autogen, elixir-format
 msgid "Cannot delete the last version"
 msgstr "Не можна видалити останню версію"
 
-#: lib/phoenix_kit_publishing/errors.ex:128
+#: lib/phoenix_kit_publishing/errors.ex:129
 #, elixir-autogen, elixir-format
 msgid "Cannot delete the live version"
 msgstr "Не можна видалити активну версію"
@@ -271,28 +261,28 @@ msgstr "Зберегти неможливо, поки триває перекл�
 
 #: lib/phoenix_kit_publishing/web/editor.ex:5932
 #: lib/phoenix_kit_publishing/web/editor.ex:5961
-#: lib/phoenix_kit_publishing/web/editor.ex:6044
-#: lib/phoenix_kit_publishing/web/editor.ex:6468
+#: lib/phoenix_kit_publishing/web/editor.ex:6053
+#: lib/phoenix_kit_publishing/web/editor.ex:6477
 #, elixir-autogen, elixir-format
 msgid "Change"
 msgstr "Змінити"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6501
+#: lib/phoenix_kit_publishing/web/editor.ex:6510
 #, elixir-autogen, elixir-format
 msgid "Choose OG image"
 msgstr "Вибрати OG-зображення"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6719
+#: lib/phoenix_kit_publishing/web/editor.ex:6728
 #, elixir-autogen, elixir-format
 msgid "Choose a different URL slug for this post, or change the other post's slug."
 msgstr "Виберіть інший URL-slug для цього допису або змініть slug іншого допису."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6615
+#: lib/phoenix_kit_publishing/web/editor.ex:6624
 #, elixir-autogen, elixir-format
 msgid "Choose how to create the new version:"
 msgstr "Виберіть, як створити нову версію:"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:612
+#: lib/phoenix_kit_publishing/web/edit.ex:627
 #, elixir-autogen, elixir-format
 msgid "Chronological URLs ideal for news and updates."
 msgstr "Хронологічні URL — ідеально для новин і оновлень."
@@ -319,17 +309,17 @@ msgstr "Очистити кеш"
 msgid "Clear cache for this group"
 msgstr "Очистити кеш цієї групи"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6574
+#: lib/phoenix_kit_publishing/web/editor.ex:6583
 #, elixir-autogen, elixir-format
 msgid "Clear the %{language} translation content? You can always add a new translation for this language later."
 msgstr "Очистити вміст перекладу (%{language})? Ви завжди зможете пізніше додати новий переклад для цієї мови."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6581
+#: lib/phoenix_kit_publishing/web/editor.ex:6590
 #, elixir-autogen, elixir-format
 msgid "Clear translation"
 msgstr "Очистити переклад"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6568
+#: lib/phoenix_kit_publishing/web/editor.ex:6577
 #: lib/phoenix_kit_publishing/web/settings.ex:1252
 #: lib/phoenix_kit_publishing/web/settings.ex:1324
 #: lib/phoenix_kit_publishing/web/settings.ex:1432
@@ -347,7 +337,7 @@ msgstr "Натисніть, щоб вибрати з медіабібліоте�
 msgid "Complete"
 msgstr "Готово"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6728
+#: lib/phoenix_kit_publishing/web/editor.ex:6737
 #, elixir-autogen, elixir-format
 msgid "Confirm Translation"
 msgstr "Підтвердити переклад"
@@ -363,7 +353,7 @@ msgstr "Тип вмісту"
 msgid "Content type determines default item naming and may affect how content is displayed."
 msgstr "Тип вмісту визначає типові назви елементів і може впливати на те, як відображається вміст."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6651
+#: lib/phoenix_kit_publishing/web/editor.ex:6660
 #, elixir-autogen, elixir-format
 msgid "Copy from v%{version}"
 msgstr "Копіювати з v%{version}"
@@ -450,7 +440,7 @@ msgstr "Не вдалося оновити промпт перекладу за 
 msgid "Couldn't update the post status."
 msgstr "Не вдалося оновити статус допису."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6612
+#: lib/phoenix_kit_publishing/web/editor.ex:6621
 #, elixir-autogen, elixir-format
 msgid "Create New Version"
 msgstr "Створити нову версію"
@@ -462,14 +452,14 @@ msgid "Create Post"
 msgstr "Створити допис"
 
 #: lib/phoenix_kit_publishing/web/index.ex:488
-#: lib/phoenix_kit_publishing/web/index.ex:777
-#: lib/phoenix_kit_publishing/web/index.ex:783
+#: lib/phoenix_kit_publishing/web/index.ex:796
+#: lib/phoenix_kit_publishing/web/index.ex:802
 #: lib/phoenix_kit_publishing/web/new.ex:577
 #, elixir-autogen, elixir-format
 msgid "Create Publishing Group"
 msgstr "Створити групу публікацій"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6682
+#: lib/phoenix_kit_publishing/web/editor.ex:6691
 #, elixir-autogen, elixir-format
 msgid "Create Version"
 msgstr "Створити версію"
@@ -479,7 +469,7 @@ msgstr "Створити версію"
 msgid "Create a publishing group to manage its cache."
 msgstr "Створіть групу публікацій, щоб керувати її кешем."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6632
+#: lib/phoenix_kit_publishing/web/editor.ex:6641
 #, elixir-autogen, elixir-format
 msgid "Create an empty version with no content"
 msgstr "Створити порожню версію без вмісту"
@@ -504,7 +494,7 @@ msgstr "Створено нову версію %{version} з v%{source}"
 msgid "Created:"
 msgstr "Створено:"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6678
+#: lib/phoenix_kit_publishing/web/editor.ex:6687
 #: lib/phoenix_kit_publishing/web/listing.ex:1499
 #: lib/phoenix_kit_publishing/web/new.ex:578
 #, elixir-autogen, elixir-format
@@ -526,7 +516,7 @@ msgstr "Власний URL-slug '%{slug}' для %{language} очищено, о�
 msgid "Custom URL slug '%{slug}' was cleared from %{count} translations because it conflicts with another post's post slug"
 msgstr "Власний URL-slug '%{slug}' очищено в перекладах (%{count}), оскільки він конфліктує зі slug іншого допису"
 
-#: lib/phoenix_kit_publishing/errors.ex:140
+#: lib/phoenix_kit_publishing/errors.ex:141
 #, elixir-autogen, elixir-format
 msgid "Database update failed"
 msgstr "Не вдалося оновити базу даних"
@@ -536,22 +526,17 @@ msgstr "Не вдалося оновити базу даних"
 msgid "Date"
 msgstr "Дата"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3930
+#: lib/phoenix_kit_publishing/web/html.ex:3899
 #, elixir-autogen, elixir-format
 msgid "Dec"
 msgstr "груд."
-
-#: lib/phoenix_kit_publishing/web/html.ex:3910
-#, elixir-autogen, elixir-format
-msgid "December"
-msgstr "грудня"
 
 #: lib/phoenix_kit_publishing/web/post_show.ex:283
 #, elixir-autogen, elixir-format
 msgid "Default Language"
 msgstr "Мова за замовчуванням"
 
-#: lib/phoenix_kit_publishing/publishing.ex:850
+#: lib/phoenix_kit_publishing/publishing.ex:861
 #: lib/phoenix_kit_publishing/web/settings.ex:786
 #, elixir-autogen, elixir-format
 msgid "Default Language Without Prefix"
@@ -567,12 +552,12 @@ msgstr "Промпт перекладу за замовчуванням ство
 msgid "Default translation prompt updated"
 msgstr "Промпт перекладу за замовчуванням оновлено"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6438
+#: lib/phoenix_kit_publishing/web/editor.ex:6447
 #, elixir-autogen, elixir-format
 msgid "Defaults to post description"
 msgstr "За замовчуванням — опис допису"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6413
+#: lib/phoenix_kit_publishing/web/editor.ex:6422
 #, elixir-autogen, elixir-format
 msgid "Defaults to post title"
 msgstr "За замовчуванням — заголовок допису"
@@ -582,15 +567,15 @@ msgstr "За замовчуванням — заголовок допису"
 msgid "Define your own content type and item names."
 msgstr "Визначте власний тип вмісту та назви елементів."
 
-#: lib/phoenix_kit_publishing/web/index.ex:751
-#: lib/phoenix_kit_publishing/web/index.ex:760
-#: lib/phoenix_kit_publishing/web/index.ex:763
+#: lib/phoenix_kit_publishing/web/index.ex:770
+#: lib/phoenix_kit_publishing/web/index.ex:779
+#: lib/phoenix_kit_publishing/web/index.ex:782
 #, elixir-autogen, elixir-format
 msgid "Delete Forever"
 msgstr "Видалити остаточно"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:623
-#: lib/phoenix_kit_publishing/web/index.ex:750
+#: lib/phoenix_kit_publishing/web/index.ex:769
 #, elixir-autogen, elixir-format
 msgid "Deleting…"
 msgstr "Видалення…"
@@ -601,7 +586,7 @@ msgstr "Видалення…"
 msgid "Description"
 msgstr "Опис"
 
-#: lib/phoenix_kit_publishing/errors.ex:141
+#: lib/phoenix_kit_publishing/errors.ex:142
 #, elixir-autogen, elixir-format
 msgid "Destination already exists"
 msgstr "Місце призначення вже існує"
@@ -616,7 +601,7 @@ msgstr "Деталі"
 msgid "Disabled language:"
 msgstr "Вимкнена мова:"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6731
+#: lib/phoenix_kit_publishing/web/editor.ex:6740
 #, elixir-autogen, elixir-format
 msgid "Do you want to continue with the translation?"
 msgstr "Продовжити переклад?"
@@ -631,7 +616,7 @@ msgstr "Продовжити переклад?"
 msgid "Draft"
 msgstr "Чернетка"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6661
+#: lib/phoenix_kit_publishing/web/editor.ex:6670
 #, elixir-autogen, elixir-format
 msgid "Duplicate all content and translations from version %{version}"
 msgstr "Дублювати весь вміст і переклади з версії %{version}"
@@ -662,17 +647,17 @@ msgstr "Увімкнено"
 msgid "Enqueueing…"
 msgstr "Постановка в чергу…"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1379
+#: lib/phoenix_kit_publishing/web/settings.ex:1383
 #, elixir-autogen, elixir-format
 msgid "Entries Cached"
 msgstr "Записів у кеші"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1220
+#: lib/phoenix_kit_publishing/renderer.ex:1223
 #, elixir-autogen, elixir-format
 msgid "Error rendering markdown"
 msgstr "Помилка обробки Markdown"
 
-#: lib/phoenix_kit_publishing/errors.ex:199
+#: lib/phoenix_kit_publishing/errors.ex:200
 #, elixir-autogen, elixir-format
 msgid "Every time slot on this post's date is taken. Change the date or time, then try again."
 msgstr "Усі часові слоти на дату цього допису зайнято. Змініть дату або час і спробуйте ще раз."
@@ -682,12 +667,12 @@ msgstr "Усі часові слоти на дату цього допису з�
 msgid "Examples: \"Create new %{singular}\", \"View all %{plural}\""
 msgstr "Приклади: «Створити %{singular}», «Переглянути всі %{plural}»"
 
-#: lib/phoenix_kit_publishing/errors.ex:221
+#: lib/phoenix_kit_publishing/errors.ex:222
 #, elixir-autogen, elixir-format
 msgid "Failed to extract AI response: %{reason}"
 msgstr "Не вдалося отримати відповідь ШІ: %{reason}"
 
-#: lib/phoenix_kit_publishing/errors.ex:229
+#: lib/phoenix_kit_publishing/errors.ex:230
 #, elixir-autogen, elixir-format
 msgid "Failed to read source post: %{reason}"
 msgstr "Не вдалося прочитати вихідний допис: %{reason}"
@@ -723,15 +708,10 @@ msgstr "Головне зображення прибрано"
 msgid "Featured image selected"
 msgstr "Головне зображення вибрано"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3917
+#: lib/phoenix_kit_publishing/web/html.ex:3886
 #, elixir-autogen, elixir-format
 msgid "Feb"
 msgstr "лют."
-
-#: lib/phoenix_kit_publishing/web/html.ex:3900
-#, elixir-autogen, elixir-format
-msgid "February"
-msgstr "лютого"
 
 #: lib/phoenix_kit_publishing/web/new.ex:411
 #, elixir-autogen, elixir-format
@@ -743,12 +723,12 @@ msgstr "Поширені запитання. Елементи називають
 msgid "Generate Default Prompt"
 msgstr "Згенерувати промпт за замовчуванням"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6512
+#: lib/phoenix_kit_publishing/web/editor.ex:6521
 #, elixir-autogen, elixir-format
 msgid "Generated OG image"
 msgstr "Згенероване OG-зображення"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6521
+#: lib/phoenix_kit_publishing/web/editor.ex:6530
 #, elixir-autogen, elixir-format
 msgid "Generated OG image preview"
 msgstr "Попередній перегляд згенерованого OG-зображення"
@@ -759,7 +739,7 @@ msgstr "Попередній перегляд згенерованого OG-зо
 msgid "Group"
 msgstr "Група"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:559
+#: lib/phoenix_kit_publishing/web/edit.ex:560
 #: lib/phoenix_kit_publishing/web/new.ex:353
 #, elixir-autogen, elixir-format
 msgid "Group Name"
@@ -775,8 +755,8 @@ msgstr "Slug групи"
 msgid "Group moved to trash"
 msgstr "Групу переміщено в кошик"
 
-#: lib/phoenix_kit_publishing/errors.ex:143
-#: lib/phoenix_kit_publishing/web/edit.ex:1063
+#: lib/phoenix_kit_publishing/errors.ex:144
+#: lib/phoenix_kit_publishing/web/edit.ex:1073
 #: lib/phoenix_kit_publishing/web/listing.ex:902
 #, elixir-autogen, elixir-format
 msgid "Group not found"
@@ -792,12 +772,12 @@ msgstr "Групу остаточно видалено"
 msgid "Group restored"
 msgstr "Групу відновлено"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:1024
+#: lib/phoenix_kit_publishing/web/edit.ex:1039
 #, elixir-autogen, elixir-format
 msgid "Group updated"
 msgstr "Групу оновлено"
 
-#: lib/phoenix_kit_publishing/web/settings.ex:1383
+#: lib/phoenix_kit_publishing/web/settings.ex:1389
 #, elixir-autogen, elixir-format
 msgid "Hit Rate"
 msgstr "Частка влучань"
@@ -812,21 +792,21 @@ msgstr "Як заголовки нелатинськими алфавітами 
 msgid "Image component inserted"
 msgstr "Компонент зображення вставлено"
 
-#: lib/phoenix_kit_publishing/publishing.ex:853
+#: lib/phoenix_kit_publishing/publishing.ex:864
 #: lib/phoenix_kit_publishing/web/settings.ex:861
 #: lib/phoenix_kit_publishing/web/settings.ex:871
 #, elixir-autogen, elixir-format
 msgid "In-Page Edit Button"
 msgstr "Кнопка «Редагувати» на сторінці"
 
-#: lib/phoenix_kit_publishing/publishing.ex:851
+#: lib/phoenix_kit_publishing/publishing.ex:862
 #: lib/phoenix_kit_publishing/web/settings.ex:819
 #: lib/phoenix_kit_publishing/web/settings.ex:829
 #, elixir-autogen, elixir-format
 msgid "In-Page Language Switcher"
 msgstr "Перемикач мови на сторінці"
 
-#: lib/phoenix_kit_publishing/publishing.ex:852
+#: lib/phoenix_kit_publishing/publishing.ex:863
 #: lib/phoenix_kit_publishing/web/settings.ex:840
 #: lib/phoenix_kit_publishing/web/settings.ex:850
 #, elixir-autogen, elixir-format
@@ -863,48 +843,47 @@ msgstr "Перемикач мови на сторінці вимкнено — �
 msgid "In-page language switcher enabled — publishing pages will render their own switcher"
 msgstr "Перемикач мови на сторінці ввімкнено — сторінки публікацій виводитимуть власний перемикач"
 
-#: lib/phoenix_kit_publishing/web/new.ex:650
+#: lib/phoenix_kit_publishing/web/new.ex:652
 #, elixir-autogen, elixir-format
 msgid "Invalid URL mode"
 msgstr "Недійсний режим URL"
 
-#: lib/phoenix_kit_publishing/errors.ex:144
+#: lib/phoenix_kit_publishing/errors.ex:145
 #, elixir-autogen, elixir-format
 msgid "Invalid content"
 msgstr "Недійсний вміст"
 
-#: lib/phoenix_kit_publishing/web/new.ex:651
+#: lib/phoenix_kit_publishing/web/new.ex:653
 #, elixir-autogen, elixir-format
 msgid "Invalid content type"
 msgstr "Недійсний тип вмісту"
 
-#: lib/phoenix_kit_publishing/errors.ex:145
+#: lib/phoenix_kit_publishing/errors.ex:146
 #, elixir-autogen, elixir-format
 msgid "Invalid format"
 msgstr "Недійсний формат"
 
-#: lib/phoenix_kit_publishing/errors.ex:146
+#: lib/phoenix_kit_publishing/errors.ex:147
 #, elixir-autogen, elixir-format
 msgid "Invalid mode"
 msgstr "Недійсний режим"
 
-#: lib/phoenix_kit_publishing/errors.ex:151
+#: lib/phoenix_kit_publishing/errors.ex:152
 #, elixir-autogen, elixir-format
 msgid "Invalid name"
 msgstr "Недійсна назва"
 
-#: lib/phoenix_kit_publishing/errors.ex:153
+#: lib/phoenix_kit_publishing/errors.ex:154
 #, elixir-autogen, elixir-format
 msgid "Invalid path"
 msgstr "Недійсний шлях"
 
-#: lib/phoenix_kit_publishing/errors.ex:154
+#: lib/phoenix_kit_publishing/errors.ex:155
 #, elixir-autogen, elixir-format
 msgid "Invalid slug"
 msgstr "Недійсний slug"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:1054
-#: lib/phoenix_kit_publishing/web/new.ex:655
+#: lib/phoenix_kit_publishing/errors.ex:396
 #, elixir-autogen, elixir-format
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-group-name)"
 msgstr "Недійсний формат slug. Використовуйте лише малі латинські літери, цифри та дефіси (наприклад, my-group-name)"
@@ -916,17 +895,17 @@ msgstr "Недійсний формат slug. Використовуйте ли�
 msgid "Invalid slug format. Please use only lowercase letters, numbers, and hyphens (e.g. my-post-title)"
 msgstr "Недійсний формат slug. Використовуйте лише малі латинські літери, цифри та дефіси (наприклад, my-post-title)"
 
-#: lib/phoenix_kit_publishing/errors.ex:160
+#: lib/phoenix_kit_publishing/errors.ex:161
 #, elixir-autogen, elixir-format
 msgid "Invalid status"
 msgstr "Недійсний статус"
 
-#: lib/phoenix_kit_publishing/errors.ex:161
+#: lib/phoenix_kit_publishing/errors.ex:162
 #, elixir-autogen, elixir-format
 msgid "Invalid type"
 msgstr "Недійсний тип"
 
-#: lib/phoenix_kit_publishing/errors.ex:162
+#: lib/phoenix_kit_publishing/errors.ex:163
 #, elixir-autogen, elixir-format
 msgid "Invalid version"
 msgstr "Недійсна версія"
@@ -941,37 +920,22 @@ msgstr "Назви елементів"
 msgid "Items called \"%{plural}\"."
 msgstr "Елементи називаються «%{plural}»."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3916
+#: lib/phoenix_kit_publishing/web/html.ex:3885
 #, elixir-autogen, elixir-format
 msgid "Jan"
 msgstr "січ."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3899
-#, elixir-autogen, elixir-format
-msgid "January"
-msgstr "січня"
-
-#: lib/phoenix_kit_publishing/web/html.ex:3925
+#: lib/phoenix_kit_publishing/web/html.ex:3894
 #, elixir-autogen, elixir-format
 msgid "Jul"
 msgstr "лип."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3905
-#, elixir-autogen, elixir-format
-msgid "July"
-msgstr "липня"
-
-#: lib/phoenix_kit_publishing/web/html.ex:3924
+#: lib/phoenix_kit_publishing/web/html.ex:3893
 #, elixir-autogen, elixir-format
 msgid "Jun"
 msgstr "черв."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3904
-#, elixir-autogen, elixir-format
-msgid "June"
-msgstr "червня"
-
-#: lib/phoenix_kit_publishing/web/editor.ex:6746
+#: lib/phoenix_kit_publishing/web/editor.ex:6755
 #, elixir-autogen, elixir-format
 msgid "Keep editing"
 msgstr "Продовжити редагування"
@@ -981,7 +945,7 @@ msgstr "Продовжити редагування"
 msgid "Languages"
 msgstr "Мови"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6745
+#: lib/phoenix_kit_publishing/web/editor.ex:6754
 #, elixir-autogen, elixir-format
 msgid "Leave"
 msgstr "Вийти"
@@ -991,7 +955,7 @@ msgstr "Вийти"
 msgid "Legal pages like terms and privacy policy. Items called \"%{plural}\"."
 msgstr "Юридичні сторінки, як-от умови використання та політика конфіденційності. Елементи називаються «%{plural}»."
 
-#: lib/phoenix_kit_publishing/publishing.ex:874
+#: lib/phoenix_kit_publishing/publishing.ex:885
 #: lib/phoenix_kit_publishing/web/settings.ex:760
 #: lib/phoenix_kit_publishing/web/settings.ex:1137
 #, elixir-autogen, elixir-format
@@ -1013,27 +977,17 @@ msgstr "Керувати кінцевими точками"
 msgid "Manage Prompts"
 msgstr "Керувати промптами"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3918
+#: lib/phoenix_kit_publishing/web/html.ex:3887
 #, elixir-autogen, elixir-format
 msgid "Mar"
 msgstr "бер."
-
-#: lib/phoenix_kit_publishing/web/html.ex:3901
-#, elixir-autogen, elixir-format
-msgid "March"
-msgstr "березня"
-
-#: lib/phoenix_kit_publishing/web/html.ex:3903
-#, elixir-autogen, elixir-format
-msgid "May"
-msgstr "травня"
 
 #: lib/phoenix_kit_publishing/web/settings.ex:1213
 #, elixir-autogen, elixir-format
 msgid "Memory"
 msgstr "Пам'ять"
 
-#: lib/phoenix_kit_publishing/publishing.ex:876
+#: lib/phoenix_kit_publishing/publishing.ex:887
 #: lib/phoenix_kit_publishing/web/settings.ex:1167
 #: lib/phoenix_kit_publishing/web/settings.ex:1175
 #, elixir-autogen, elixir-format
@@ -1060,7 +1014,7 @@ msgstr "Кеш у пам'яті вимкнено. Сторінки зі спис
 msgid "Mode"
 msgstr "Режим"
 
-#: lib/phoenix_kit_publishing/web/index.ex:720
+#: lib/phoenix_kit_publishing/web/index.ex:739
 #, elixir-autogen, elixir-format
 msgid "Move this group to trash?"
 msgstr "Перемістити цю групу в кошик?"
@@ -1070,11 +1024,11 @@ msgstr "Перемістити цю групу в кошик?"
 msgid "Move this post to trash?"
 msgstr "Перемістити цей допис у кошик?"
 
-#: lib/phoenix_kit_publishing/web/index.ex:702
-#: lib/phoenix_kit_publishing/web/index.ex:708
-#: lib/phoenix_kit_publishing/web/index.ex:709
 #: lib/phoenix_kit_publishing/web/index.ex:721
-#: lib/phoenix_kit_publishing/web/index.ex:722
+#: lib/phoenix_kit_publishing/web/index.ex:727
+#: lib/phoenix_kit_publishing/web/index.ex:728
+#: lib/phoenix_kit_publishing/web/index.ex:740
+#: lib/phoenix_kit_publishing/web/index.ex:741
 #: lib/phoenix_kit_publishing/web/listing.ex:1864
 #, elixir-autogen, elixir-format
 msgid "Move to trash"
@@ -1090,17 +1044,17 @@ msgstr "Новий"
 msgid "New Version"
 msgstr "Нова версія"
 
-#: lib/phoenix_kit_publishing/errors.ex:212
+#: lib/phoenix_kit_publishing/errors.ex:213
 #, elixir-autogen, elixir-format
 msgid "No AI prompt selected"
 msgstr "Промпт ШІ не вибрано"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6488
+#: lib/phoenix_kit_publishing/web/editor.ex:6497
 #, elixir-autogen, elixir-format
 msgid "No OG image set."
 msgstr "OG-зображення не задано."
 
-#: lib/phoenix_kit_publishing/errors.ex:175
+#: lib/phoenix_kit_publishing/errors.ex:176
 #, elixir-autogen, elixir-format
 msgid "No UUID"
 msgstr "Немає UUID"
@@ -1110,7 +1064,7 @@ msgstr "Немає UUID"
 msgid "No other languages enabled to translate to"
 msgstr "Немає інших увімкнених мов для перекладу"
 
-#: lib/phoenix_kit_publishing/errors.ex:173
+#: lib/phoenix_kit_publishing/errors.ex:174
 #, elixir-autogen, elixir-format
 msgid "No post"
 msgstr "Немає допису"
@@ -1125,7 +1079,7 @@ msgstr "Допис не вказано"
 msgid "No posts found"
 msgstr "Дописів не знайдено"
 
-#: lib/phoenix_kit_publishing/web/index.ex:583
+#: lib/phoenix_kit_publishing/web/index.ex:602
 #, elixir-autogen, elixir-format
 msgid "No published posts yet"
 msgstr "Опублікованих дописів ще немає"
@@ -1135,7 +1089,7 @@ msgstr "Опублікованих дописів ще немає"
 msgid "No published posts yet."
 msgstr "Опублікованих дописів ще немає."
 
-#: lib/phoenix_kit_publishing/errors.ex:174
+#: lib/phoenix_kit_publishing/errors.ex:175
 #, elixir-autogen, elixir-format
 msgid "No published version"
 msgstr "Немає опублікованої версії"
@@ -1145,43 +1099,38 @@ msgstr "Немає опублікованої версії"
 msgid "No publishing groups yet"
 msgstr "Груп публікацій ще немає"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:971
+#: lib/phoenix_kit_publishing/web/edit.ex:986
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:574
 #, elixir-autogen, elixir-format
 msgid "None"
 msgstr "Немає"
 
-#: lib/phoenix_kit_publishing/errors.ex:177
+#: lib/phoenix_kit_publishing/errors.ex:178
 #, elixir-autogen, elixir-format
 msgid "Not found"
 msgstr "Не знайдено"
 
-#: lib/phoenix_kit_publishing/errors.ex:178
+#: lib/phoenix_kit_publishing/errors.ex:179
 #, elixir-autogen, elixir-format
 msgid "Not published"
 msgstr "Не опубліковано"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3929
+#: lib/phoenix_kit_publishing/web/html.ex:3898
 #, elixir-autogen, elixir-format
 msgid "Nov"
 msgstr "лист."
-
-#: lib/phoenix_kit_publishing/web/html.ex:3909
-#, elixir-autogen, elixir-format
-msgid "November"
-msgstr "листопада"
 
 #: lib/phoenix_kit_publishing/web/settings.ex:793
 #, elixir-autogen, elixir-format
 msgid "OFF — primary language URLs include the locale prefix (e.g. /en/blog/post). Managed on the Languages page."
 msgstr "ВИМК — URL основної мови містять мовний префікс (наприклад, /en/blog/post). Налаштовується на сторінці «Мови»."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6421
+#: lib/phoenix_kit_publishing/web/editor.ex:6430
 #, elixir-autogen, elixir-format
 msgid "OG description"
 msgstr "OG-опис"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6445
+#: lib/phoenix_kit_publishing/web/editor.ex:6454
 #, elixir-autogen, elixir-format
 msgid "OG image"
 msgstr "OG-зображення"
@@ -1191,7 +1140,7 @@ msgstr "OG-зображення"
 msgid "OG image cleared"
 msgstr "OG-зображення прибрано"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6452
+#: lib/phoenix_kit_publishing/web/editor.ex:6461
 #, elixir-autogen, elixir-format
 msgid "OG image preview"
 msgstr "Попередній перегляд OG-зображення"
@@ -1201,12 +1150,12 @@ msgstr "Попередній перегляд OG-зображення"
 msgid "OG image selected"
 msgstr "OG-зображення вибрано"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6398
+#: lib/phoenix_kit_publishing/web/editor.ex:6407
 #, elixir-autogen, elixir-format
 msgid "OG title"
 msgstr "OG-заголовок"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6692
+#: lib/phoenix_kit_publishing/web/editor.ex:6701
 #, elixir-autogen, elixir-format
 msgid "OK"
 msgstr "OK"
@@ -1216,30 +1165,25 @@ msgstr "OK"
 msgid "ON — primary language URLs are prefixless (e.g. /blog/post). Managed on the Languages page."
 msgstr "УВІМК — URL основної мови не мають префікса (наприклад, /blog/post). Налаштовується на сторінці «Мови»."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3928
+#: lib/phoenix_kit_publishing/web/html.ex:3897
 #, elixir-autogen, elixir-format
 msgid "Oct"
 msgstr "жовт."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3908
-#, elixir-autogen, elixir-format
-msgid "October"
-msgstr "жовтня"
-
-#: lib/phoenix_kit_publishing/web/edit.ex:595
+#: lib/phoenix_kit_publishing/web/edit.ex:610
 #: lib/phoenix_kit_publishing/web/new.ex:376
 #, elixir-autogen, elixir-format
 msgid "Only lowercase letters (a-z), numbers (0-9), and hyphens (-) are allowed. Must not start or end with a hyphen."
 msgstr "Дозволено лише малі латинські літери (a-z), цифри (0-9) і дефіси (-). Не може починатися чи закінчуватися дефісом."
 
 #: lib/phoenix_kit_publishing/web/html.ex:2604
-#: lib/phoenix_kit_publishing/web/index.ex:633
-#: lib/phoenix_kit_publishing/web/index.ex:639
+#: lib/phoenix_kit_publishing/web/index.ex:652
+#: lib/phoenix_kit_publishing/web/index.ex:658
 #, elixir-autogen, elixir-format
 msgid "Open"
 msgstr "Відкрити"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6713
+#: lib/phoenix_kit_publishing/web/editor.ex:6722
 #, elixir-autogen, elixir-format
 msgid "Open that post"
 msgstr "Відкрити той допис"
@@ -1249,7 +1193,7 @@ msgstr "Відкрити той допис"
 msgid "Organizes posts by date/time in URLs. Great for news, updates, and chronological feeds."
 msgstr "Упорядковує дописи в URL за датою та часом. Чудово підходить для новин, оновлень і хронологічних стрічок."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6368
+#: lib/phoenix_kit_publishing/web/editor.ex:6377
 #, elixir-autogen, elixir-format
 msgid "Override how this post looks when shared on social media. Leave a field blank to use the post's own title, description, or featured image."
 msgstr "Перевизначте, як виглядатиме цей допис, коли ним діляться в соцмережах. Залиште поле порожнім, щоб використати власні заголовок, опис чи головне зображення допису."
@@ -1259,17 +1203,17 @@ msgstr "Перевизначте, як виглядатиме цей допис,
 msgid "Per-translation URLs are always exposed on the conn under :phoenix_kit_publishing_translations — your host layout can read them whether the in-page switcher is enabled or not."
 msgstr "URL для кожного перекладу завжди доступні в conn під ключем :phoenix_kit_publishing_translations — макет вашого сайту може їх читати незалежно від того, чи ввімкнено перемикач на сторінці."
 
-#: lib/phoenix_kit_publishing/web/index.ex:756
+#: lib/phoenix_kit_publishing/web/index.ex:775
 #, elixir-autogen, elixir-format
 msgid "Permanently delete this group and all its posts? This cannot be undone."
 msgstr "Остаточно видалити цю групу та всі її дописи? Цю дію не можна скасувати."
 
-#: lib/phoenix_kit_publishing/web/new.ex:649
+#: lib/phoenix_kit_publishing/web/new.ex:651
 #, elixir-autogen, elixir-format
 msgid "Please enter a valid name"
 msgstr "Введіть коректну назву"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:1046
+#: lib/phoenix_kit_publishing/web/edit.ex:1061
 #, elixir-autogen, elixir-format
 msgid "Please provide a valid group name."
 msgstr "Укажіть коректну назву групи."
@@ -1303,7 +1247,7 @@ msgstr "Множина"
 msgid "Post created and saved"
 msgstr "Допис створено й збережено"
 
-#: lib/phoenix_kit_publishing/errors.ex:186
+#: lib/phoenix_kit_publishing/errors.ex:187
 #, elixir-autogen, elixir-format
 msgid "Post is trashed"
 msgstr "Допис у кошику"
@@ -1313,7 +1257,7 @@ msgstr "Допис у кошику"
 msgid "Post moved to trash"
 msgstr "Допис переміщено в кошик"
 
-#: lib/phoenix_kit_publishing/errors.ex:185
+#: lib/phoenix_kit_publishing/errors.ex:186
 #: lib/phoenix_kit_publishing/web/editor.ex:411
 #: lib/phoenix_kit_publishing/web/editor.ex:608
 #: lib/phoenix_kit_publishing/web/editor.ex:718
@@ -1342,7 +1286,7 @@ msgid "Post title"
 msgstr "Заголовок допису"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:551
-#: lib/phoenix_kit_publishing/web/index.ex:591
+#: lib/phoenix_kit_publishing/web/index.ex:610
 #: lib/phoenix_kit_publishing/web/settings.ex:1207
 #, elixir-autogen, elixir-format
 msgid "Posts"
@@ -1371,8 +1315,8 @@ msgstr "Помилка попереднього перегляду"
 msgid "Preview Mode"
 msgstr "Режим попереднього перегляду"
 
-#: lib/phoenix_kit_publishing/web/index.ex:666
-#: lib/phoenix_kit_publishing/web/index.ex:692
+#: lib/phoenix_kit_publishing/web/index.ex:685
+#: lib/phoenix_kit_publishing/web/index.ex:711
 #: lib/phoenix_kit_publishing/web/listing.ex:1453
 #, elixir-autogen, elixir-format
 msgid "Public"
@@ -1387,8 +1331,8 @@ msgstr "Публічний URL"
 #: lib/phoenix_kit_publishing/web/components/version_switcher.ex:231
 #: lib/phoenix_kit_publishing/web/editor.ex:2785
 #: lib/phoenix_kit_publishing/web/editor/status.ex:346
-#: lib/phoenix_kit_publishing/web/index.ex:580
 #: lib/phoenix_kit_publishing/web/index.ex:599
+#: lib/phoenix_kit_publishing/web/index.ex:618
 #: lib/phoenix_kit_publishing/web/listing.ex:1177
 #: lib/phoenix_kit_publishing/web/listing.ex:1245
 #: lib/phoenix_kit_publishing/web/post_show.ex:157
@@ -1401,10 +1345,10 @@ msgstr "Опубліковано"
 msgid "Published (Live)"
 msgstr "Опубліковано (активна версія)"
 
-#: lib/phoenix_kit_publishing/publishing.ex:659
-#: lib/phoenix_kit_publishing/publishing.ex:691
+#: lib/phoenix_kit_publishing/publishing.ex:670
+#: lib/phoenix_kit_publishing/publishing.ex:702
 #: lib/phoenix_kit_publishing/web/categories_live.ex:41
-#: lib/phoenix_kit_publishing/web/edit.ex:89
+#: lib/phoenix_kit_publishing/web/edit.ex:90
 #: lib/phoenix_kit_publishing/web/editor.ex:190
 #: lib/phoenix_kit_publishing/web/index.ex:85
 #: lib/phoenix_kit_publishing/web/listing.ex:58
@@ -1476,7 +1420,7 @@ msgstr "Перебудова…"
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:394
 #: lib/phoenix_kit_publishing/web/editor.ex:5944
 #: lib/phoenix_kit_publishing/web/editor.ex:5973
-#: lib/phoenix_kit_publishing/web/editor.ex:6480
+#: lib/phoenix_kit_publishing/web/editor.ex:6489
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:1309
 #, elixir-autogen, elixir-format
 msgid "Remove"
@@ -1484,13 +1428,13 @@ msgstr "Прибрати"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:5938
 #: lib/phoenix_kit_publishing/web/editor.ex:5967
-#: lib/phoenix_kit_publishing/web/editor.ex:6327
-#: lib/phoenix_kit_publishing/web/editor.ex:6474
+#: lib/phoenix_kit_publishing/web/editor.ex:6336
+#: lib/phoenix_kit_publishing/web/editor.ex:6483
 #, elixir-autogen, elixir-format
 msgid "Removing…"
 msgstr "Вилучення…"
 
-#: lib/phoenix_kit_publishing/publishing.ex:879
+#: lib/phoenix_kit_publishing/publishing.ex:890
 #: lib/phoenix_kit_publishing/web/settings.ex:766
 #: lib/phoenix_kit_publishing/web/settings.ex:1310
 #: lib/phoenix_kit_publishing/web/settings.ex:1343
@@ -1539,19 +1483,19 @@ msgstr "Кеш рендерингу вимкнено. Дописи формув�
 msgid "Render the language switcher on listing + post pages. Disable when your host layout already provides one."
 msgstr "Виводити перемикач мови на сторінках списків і дописів. Вимкніть, якщо макет вашого сайту вже має власний перемикач."
 
-#: lib/phoenix_kit_publishing/errors.ex:187
+#: lib/phoenix_kit_publishing/errors.ex:188
 #, elixir-autogen, elixir-format
 msgid "Resource not found"
 msgstr "Ресурс не знайдено"
 
-#: lib/phoenix_kit_publishing/web/index.ex:735
-#: lib/phoenix_kit_publishing/web/index.ex:741
+#: lib/phoenix_kit_publishing/web/index.ex:754
+#: lib/phoenix_kit_publishing/web/index.ex:760
 #: lib/phoenix_kit_publishing/web/listing.ex:1789
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "Відновити"
 
-#: lib/phoenix_kit_publishing/web/index.ex:734
+#: lib/phoenix_kit_publishing/web/index.ex:753
 #: lib/phoenix_kit_publishing/web/listing.ex:1781
 #, elixir-autogen, elixir-format
 msgid "Restoring…"
@@ -1579,7 +1523,7 @@ msgstr "Збережено"
 msgid "Saving..."
 msgstr "Збереження..."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:915
+#: lib/phoenix_kit_publishing/web/edit.ex:930
 #: lib/phoenix_kit_publishing/web/editor.ex:4820
 #: lib/phoenix_kit_publishing/web/editor/status.ex:1227
 #: lib/phoenix_kit_publishing/web/editor/status.ex:1269
@@ -1604,27 +1548,22 @@ msgstr "Виберіть промпт..."
 msgid "Select an endpoint..."
 msgstr "Виберіть кінцеву точку..."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:610
+#: lib/phoenix_kit_publishing/web/edit.ex:625
 #, elixir-autogen, elixir-format
 msgid "Semantic URLs ideal for evergreen content."
 msgstr "Семантичні URL — ідеально для вмісту, що не застаріває."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3927
+#: lib/phoenix_kit_publishing/web/html.ex:3896
 #, elixir-autogen, elixir-format
 msgid "Sep"
 msgstr "вер."
-
-#: lib/phoenix_kit_publishing/web/html.ex:3907
-#, elixir-autogen, elixir-format
-msgid "September"
-msgstr "вересня"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:4901
 #: lib/phoenix_kit_publishing/web/editor.ex:4904
 #: lib/phoenix_kit_publishing/web/editor.ex:5709
 #: lib/phoenix_kit_publishing/web/editor.ex:5722
-#: lib/phoenix_kit_publishing/web/index.ex:644
-#: lib/phoenix_kit_publishing/web/index.ex:650
+#: lib/phoenix_kit_publishing/web/index.ex:663
+#: lib/phoenix_kit_publishing/web/index.ex:669
 #: lib/phoenix_kit_publishing/web/listing.ex:1483
 #: lib/phoenix_kit_publishing/web/listing.ex:1484
 #: lib/phoenix_kit_publishing/web/listing.ex:1487
@@ -1645,31 +1584,31 @@ msgstr "Однина"
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:549
 #: lib/phoenix_kit_publishing/web/categories_live.ex:662
-#: lib/phoenix_kit_publishing/web/edit.ex:587
+#: lib/phoenix_kit_publishing/web/edit.ex:588
 #: lib/phoenix_kit_publishing/web/editor.ex:5772
 #: lib/phoenix_kit_publishing/web/post_show.ex:196
 #, elixir-autogen, elixir-format
 msgid "Slug"
 msgstr "Slug"
 
-#: lib/phoenix_kit_publishing/publishing.ex:858
+#: lib/phoenix_kit_publishing/publishing.ex:869
 #: lib/phoenix_kit_publishing/web/settings.ex:991
 #: lib/phoenix_kit_publishing/web/settings.ex:1006
 #, elixir-autogen, elixir-format
 msgid "Slug Style"
 msgstr "Стиль slug"
 
-#: lib/phoenix_kit_publishing/errors.ex:193
+#: lib/phoenix_kit_publishing/errors.ex:194
 #, elixir-autogen, elixir-format
 msgid "Slug already exists"
 msgstr "Такий slug уже існує"
 
-#: lib/phoenix_kit_publishing/errors.ex:190
+#: lib/phoenix_kit_publishing/errors.ex:191
 #, elixir-autogen, elixir-format
 msgid "Slug conflicts with a reserved language code"
 msgstr "Slug конфліктує із зарезервованим кодом мови"
 
-#: lib/phoenix_kit_publishing/errors.ex:192
+#: lib/phoenix_kit_publishing/errors.ex:193
 #, elixir-autogen, elixir-format
 msgid "Slug conflicts with a reserved route word"
 msgstr "Slug конфліктує із зарезервованим словом маршруту"
@@ -1684,29 +1623,29 @@ msgstr "Slug обов'язковий. Введіть заголовок, щоб 
 msgid "Slug style updated to %{style}"
 msgstr "Стиль slug змінено на %{style}"
 
-#: lib/phoenix_kit_publishing/errors.ex:194
+#: lib/phoenix_kit_publishing/errors.ex:195
 #, elixir-autogen, elixir-format
 msgid "Slug taken"
 msgstr "Slug зайнято"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:610
+#: lib/phoenix_kit_publishing/web/edit.ex:625
 #: lib/phoenix_kit_publishing/web/new.ex:551
 #: lib/phoenix_kit_publishing/web/post_show.ex:166
 #, elixir-autogen, elixir-format
 msgid "Slug-based"
 msgstr "На основі slug"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6356
+#: lib/phoenix_kit_publishing/web/editor.ex:6365
 #, elixir-autogen, elixir-format
 msgid "Social / OpenGraph"
 msgstr "Соцмережі / OpenGraph"
 
-#: lib/phoenix_kit_publishing/errors.ex:256
+#: lib/phoenix_kit_publishing/errors.ex:257
 #, elixir-autogen, elixir-format
 msgid "Some fields are invalid. Please review and try again."
 msgstr "Деякі поля заповнено неправильно. Перевірте їх і спробуйте ще раз."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:1095
+#: lib/phoenix_kit_publishing/web/edit.ex:1105
 #, elixir-autogen, elixir-format
 msgid "Something went wrong while saving this group."
 msgstr "Під час збереження цієї групи сталася помилка."
@@ -1716,7 +1655,7 @@ msgstr "Під час збереження цієї групи сталася п
 msgid "Something went wrong while saving this post."
 msgstr "Під час збереження цього допису сталася помилка."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6630
+#: lib/phoenix_kit_publishing/web/editor.ex:6639
 #, elixir-autogen, elixir-format
 msgid "Start blank"
 msgstr "Почати з нуля"
@@ -1746,7 +1685,7 @@ msgstr "Статус змінено на %{status}"
 msgid "Store in :persistent_term for sub-microsecond reads"
 msgstr "Зберігати в :persistent_term для читання за частки мікросекунди"
 
-#: lib/phoenix_kit_publishing/web/new.ex:648
+#: lib/phoenix_kit_publishing/web/new.ex:649
 #, elixir-autogen, elixir-format
 msgid "That publishing group already exists"
 msgstr "Така група публікацій уже існує"
@@ -1756,12 +1695,12 @@ msgstr "Така група публікацій уже існує"
 msgid "That slug is already used by another post in this group. Please choose a different one."
 msgstr "Цей slug уже використовує інший допис у цій групі. Виберіть інший."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6391
+#: lib/phoenix_kit_publishing/web/editor.ex:6400
 #, elixir-autogen, elixir-format
 msgid "The OpenGraph plugin is enabled — the final image is generated from a template. Values you set below feed into that template (title, description, image) in place of the post's own; leave a field blank to use the post default."
 msgstr "Плагін OpenGraph увімкнено — підсумкове зображення генерується за шаблоном. Значення, які ви вкажете нижче (заголовок, опис, зображення), підставляються в цей шаблон замість власних значень допису; залиште поле порожнім, щоб використати значення допису за замовчуванням."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6698
+#: lib/phoenix_kit_publishing/web/editor.ex:6707
 #, elixir-autogen, elixir-format
 msgid "The URL slug %{slug} is already used by another post in this group:"
 msgstr "URL-slug %{slug} уже використовує інший допис у цій групі:"
@@ -1772,7 +1711,7 @@ msgid "The page you requested was not found. Showing closest match."
 msgstr "Запитану сторінку не знайдено. Показано найближчий відповідник."
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:62
-#: lib/phoenix_kit_publishing/web/edit.ex:80
+#: lib/phoenix_kit_publishing/web/edit.ex:81
 #, elixir-autogen, elixir-format
 msgid "The requested group could not be found."
 msgstr "Запитану групу не знайдено."
@@ -1782,7 +1721,7 @@ msgstr "Запитану групу не знайдено."
 msgid "The slug \"%{slug}\" is already used by another post in this group. Choose a different slug or change the title."
 msgstr "Slug «%{slug}» уже використовує інший допис у цій групі. Виберіть інший slug або змініть заголовок."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:594
+#: lib/phoenix_kit_publishing/web/edit.ex:609
 #, elixir-autogen, elixir-format
 msgid "The slug is used in URLs for this group's public pages."
 msgstr "Slug використовується в URL публічних сторінок цієї групи."
@@ -1822,7 +1761,7 @@ msgstr "Версію, яку ви редагували, видалено. Пер
 msgid "This is how the post will appear to visitors"
 msgstr "Так допис побачать відвідувачі"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6515
+#: lib/phoenix_kit_publishing/web/editor.ex:6524
 #, elixir-autogen, elixir-format
 msgid "This is the image the OG plugin will show on social shares for this post — rendered from the assigned template using the values set above."
 msgstr "Це зображення плагін OG показуватиме, коли цим дописом діляться в соцмережах, — його згенеровано з призначеного шаблону на основі значень, указаних вище."
@@ -1863,14 +1802,14 @@ msgstr "Буде перезаписано наявний вміст для мо�
 msgid "This will translate the %{source} content to %{target}, overwriting any existing content."
 msgstr "Вміст буде перекладено з %{source} на %{target}, а весь наявний вміст буде перезаписано."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:612
+#: lib/phoenix_kit_publishing/web/edit.ex:627
 #: lib/phoenix_kit_publishing/web/new.ex:526
 #: lib/phoenix_kit_publishing/web/post_show.ex:167
 #, elixir-autogen, elixir-format
 msgid "Timestamp-based"
 msgstr "На основі часу"
 
-#: lib/phoenix_kit_publishing/errors.ex:203
+#: lib/phoenix_kit_publishing/errors.ex:204
 #, elixir-autogen, elixir-format
 msgid "Title is required to publish"
 msgstr "Для публікації потрібен заголовок"
@@ -1886,7 +1825,7 @@ msgstr "Для збереження потрібен заголовок."
 msgid "Title is required."
 msgstr "Потрібен заголовок."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6732
+#: lib/phoenix_kit_publishing/web/editor.ex:6741
 #, elixir-autogen, elixir-format
 msgid "Translate"
 msgstr "Перекласти"
@@ -1968,7 +1907,7 @@ msgstr "Транслітерація — privet"
 msgid "Trash"
 msgstr "Кошик"
 
-#: lib/phoenix_kit_publishing/web/index.ex:793
+#: lib/phoenix_kit_publishing/web/index.ex:812
 #: lib/phoenix_kit_publishing/web/listing.ex:1281
 #, elixir-autogen, elixir-format
 msgid "Trash is empty"
@@ -1980,8 +1919,8 @@ msgstr "Кошик порожній"
 msgid "Trashed"
 msgstr "У кошику"
 
-#: lib/phoenix_kit_publishing/web/index.ex:707
-#: lib/phoenix_kit_publishing/web/index.ex:716
+#: lib/phoenix_kit_publishing/web/index.ex:726
+#: lib/phoenix_kit_publishing/web/index.ex:735
 #: lib/phoenix_kit_publishing/web/listing.ex:1861
 #, elixir-autogen, elixir-format
 msgid "Trashing…"
@@ -1997,12 +1936,12 @@ msgstr "Режим URL"
 msgid "URL Slug"
 msgstr "URL-slug"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:607
+#: lib/phoenix_kit_publishing/web/edit.ex:622
 #, elixir-autogen, elixir-format
 msgid "URL mode"
 msgstr "Режим URL"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6693
+#: lib/phoenix_kit_publishing/web/editor.ex:6702
 #, elixir-autogen, elixir-format
 msgid "URL slug already in use"
 msgstr "URL-slug уже використовується"
@@ -2017,7 +1956,7 @@ msgstr "URL-slug не може бути кодом мови"
 msgid "URL slug cannot be a reserved word (admin, api, assets, etc.)"
 msgstr "URL-slug не може бути зарезервованим словом (admin, api, assets тощо)"
 
-#: lib/phoenix_kit_publishing/errors.ex:134
+#: lib/phoenix_kit_publishing/errors.ex:135
 #, elixir-autogen, elixir-format
 msgid "URL slug conflicts with another post"
 msgstr "URL-slug конфліктує з іншим дописом"
@@ -2032,7 +1971,7 @@ msgstr "URL-slug — це попередня адреса іншого допи�
 msgid "URL slug must be lowercase letters, numbers, and hyphens only"
 msgstr "URL-slug може містити лише малі латинські літери, цифри та дефіси"
 
-#: lib/phoenix_kit_publishing/errors.ex:266
+#: lib/phoenix_kit_publishing/errors.ex:267
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr "Неочікувана помилка: %{reason}"
@@ -2058,13 +1997,13 @@ msgstr "Невідомо"
 msgid "Unknown language:"
 msgstr "Невідома мова:"
 
-#: lib/phoenix_kit_publishing/errors.ex:204
+#: lib/phoenix_kit_publishing/errors.ex:205
 #, elixir-autogen, elixir-format
 msgid "Unpublished"
 msgstr "Не опубліковано"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:4800
-#: lib/phoenix_kit_publishing/web/editor.ex:6742
+#: lib/phoenix_kit_publishing/web/editor.ex:6751
 #, elixir-autogen, elixir-format
 msgid "Unsaved changes"
 msgstr "Незбережені зміни"
@@ -2076,7 +2015,7 @@ msgstr "Незбережені зміни"
 msgid "Unsaved draft"
 msgstr "Незбережена чернетка"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:338
+#: lib/phoenix_kit_publishing/web/edit.ex:339
 #: lib/phoenix_kit_publishing/web/editor.ex:356
 #: lib/phoenix_kit_publishing/web/editor.ex:359
 #: lib/phoenix_kit_publishing/web/editor.ex:3021
@@ -2118,7 +2057,7 @@ msgstr "Використовується в URL і як унікальний і�
 msgid "Uses semantic URLs and editable slugs. Ideal for documentation, guides, and evergreen content."
 msgstr "Використовує семантичні URL і slug, які можна редагувати. Ідеально для документації, посібників і вмісту, що не застаріває."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:599
+#: lib/phoenix_kit_publishing/web/edit.ex:614
 #: lib/phoenix_kit_publishing/web/new.ex:380
 #, elixir-autogen, elixir-format
 msgid "Valid examples"
@@ -2134,12 +2073,12 @@ msgstr "Версія %{version} - %{status}"
 msgid "Version %{version} was published by another editor"
 msgstr "Версію %{version} опублікував інший редактор"
 
-#: lib/phoenix_kit_publishing/errors.ex:205
+#: lib/phoenix_kit_publishing/errors.ex:206
 #, elixir-autogen, elixir-format
 msgid "Version access is disabled"
 msgstr "Доступ до версій вимкнено"
 
-#: lib/phoenix_kit_publishing/errors.ex:206
+#: lib/phoenix_kit_publishing/errors.ex:207
 #: lib/phoenix_kit_publishing/web/editor.ex:1642
 #: lib/phoenix_kit_publishing/web/editor.ex:1648
 #: lib/phoenix_kit_publishing/web/editor.ex:3103
@@ -2157,7 +2096,7 @@ msgstr "Версії"
 msgid "View Public"
 msgstr "Переглянути на сайті"
 
-#: lib/phoenix_kit_publishing/web/index.ex:663
+#: lib/phoenix_kit_publishing/web/index.ex:682
 #: lib/phoenix_kit_publishing/web/listing.ex:1448
 #: lib/phoenix_kit_publishing/web/listing.ex:1449
 #, elixir-autogen, elixir-format
@@ -2184,7 +2123,7 @@ msgstr "Напишіть тут свій вміст..."
 msgid "You don't have permission to clear translations"
 msgstr "У вас немає дозволу очищати переклади"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6744
+#: lib/phoenix_kit_publishing/web/editor.ex:6753
 #, elixir-autogen, elixir-format
 msgid "You have unsaved changes. Leave without saving?"
 msgstr "У вас є незбережені зміни. Вийти без збереження?"
@@ -2194,7 +2133,7 @@ msgstr "У вас є незбережені зміни. Вийти без збе
 msgid "auto-generated from title"
 msgstr "генерується автоматично із заголовка"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:560
+#: lib/phoenix_kit_publishing/web/edit.ex:561
 #: lib/phoenix_kit_publishing/web/new.ex:354
 #, elixir-autogen, elixir-format
 msgid "e.g. Product Updates"
@@ -2210,7 +2149,7 @@ msgstr "наприклад, допис, запитання"
 msgid "e.g. posts, questions"
 msgstr "наприклад, дописи, запитання"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:588
+#: lib/phoenix_kit_publishing/web/edit.ex:589
 #: lib/phoenix_kit_publishing/web/new.ex:367
 #, elixir-autogen, elixir-format
 msgid "e.g. product-updates"
@@ -2231,7 +2170,7 @@ msgstr "необов'язково"
 msgid "your-group"
 msgstr "your-group"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3269
+#: lib/phoenix_kit_publishing/web/html.ex:3271
 #, elixir-autogen, elixir-format
 msgid "%{count} min read"
 msgid_plural "%{count} min read"
@@ -2239,88 +2178,88 @@ msgstr[0] "%{count} хв читання"
 msgstr[1] "%{count} хв читання"
 msgstr[2] "%{count} хв читання"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:738
+#: lib/phoenix_kit_publishing/web/edit.ex:753
 #, elixir-autogen, elixir-format
 msgid "A clickable date rail down the side to jump through the archive."
 msgstr "Клікабельна шкала дат збоку, щоб швидко переходити архівом."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:790
+#: lib/phoenix_kit_publishing/web/edit.ex:805
 #, elixir-autogen, elixir-format
 msgid "A large hero image above the title."
 msgstr "Велике зображення-обкладинка над заголовком."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:879
+#: lib/phoenix_kit_publishing/web/edit.ex:894
 #, elixir-autogen, elixir-format
 msgid "A side rail of the post's headings; hidden on short posts."
 msgstr "Бічна панель із заголовками допису; прихована в коротких дописах."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:872
+#: lib/phoenix_kit_publishing/web/edit.ex:887
 #, elixir-autogen, elixir-format
 msgid "A thin bar at the top that fills as the reader scrolls."
 msgstr "Тонка смуга вгорі, що заповнюється під час прокручування."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:424
-#: lib/phoenix_kit_publishing/web/edit.ex:463
+#: lib/phoenix_kit_publishing/web/edit.ex:425
+#: lib/phoenix_kit_publishing/web/edit.ex:464
 #, elixir-autogen, elixir-format
 msgid "Above the title"
 msgstr "Над заголовком"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:865
+#: lib/phoenix_kit_publishing/web/edit.ex:880
 #, elixir-autogen, elixir-format
 msgid "An estimated 'N min read' under the title."
 msgstr "Орієнтовне «N хв читання» під заголовком."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:885
+#: lib/phoenix_kit_publishing/web/edit.ex:900
 #, elixir-autogen, elixir-format
 msgid "Appearance"
 msgstr "Зовнішній вигляд"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:886
+#: lib/phoenix_kit_publishing/web/edit.ex:901
 #, elixir-autogen, elixir-format
 msgid "Applies to every public page in this group."
 msgstr "Застосовується до всіх публічних сторінок цієї групи."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:380
+#: lib/phoenix_kit_publishing/web/edit.ex:381
 #, elixir-autogen, elixir-format
 msgid "Automatic (fit to the posts)"
 msgstr "Автоматично (за дописами)"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:462
+#: lib/phoenix_kit_publishing/web/edit.ex:463
 #, elixir-autogen, elixir-format
 msgid "Below the title"
 msgstr "Під заголовком"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:493
+#: lib/phoenix_kit_publishing/web/edit.ex:494
 #, elixir-autogen, elixir-format
 msgid "Branded — recolored to match the theme"
 msgstr "Фірмовий — перефарбований у кольори теми"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:383
+#: lib/phoenix_kit_publishing/web/edit.ex:384
 #, elixir-autogen, elixir-format
 msgid "By day"
 msgstr "За днями"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:382
+#: lib/phoenix_kit_publishing/web/edit.ex:383
 #, elixir-autogen, elixir-format
 msgid "By month"
 msgstr "За місяцями"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:381
+#: lib/phoenix_kit_publishing/web/edit.ex:382
 #, elixir-autogen, elixir-format
 msgid "By year"
 msgstr "За роками"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:764
+#: lib/phoenix_kit_publishing/web/edit.ex:779
 #, elixir-autogen, elixir-format
 msgid "Content width"
 msgstr "Ширина вмісту"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:492
+#: lib/phoenix_kit_publishing/web/edit.ex:493
 #, elixir-autogen, elixir-format
 msgid "Default — the browser's native scrollbar"
 msgstr "Стандартний — власна смуга прокручування браузера"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6093
+#: lib/phoenix_kit_publishing/web/editor.ex:6102
 #, elixir-autogen, elixir-format
 msgid "Feature this post"
 msgstr "Зробити допис головним"
@@ -2336,32 +2275,32 @@ msgstr "Зробити допис головним"
 msgid "Featured"
 msgstr "Головне"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:689
+#: lib/phoenix_kit_publishing/web/edit.ex:704
 #, elixir-autogen, elixir-format
 msgid "Featured layout"
 msgstr "Макет головних дописів"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:573
+#: lib/phoenix_kit_publishing/web/edit.ex:574
 #, elixir-autogen, elixir-format
 msgid "Group Name (%{lang})"
 msgstr "Назва групи (%{lang})"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:391
+#: lib/phoenix_kit_publishing/web/edit.ex:392
 #, elixir-autogen, elixir-format
 msgid "Hero band — a large banner above the list"
 msgstr "Широка смуга — великий банер над списком"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:464
+#: lib/phoenix_kit_publishing/web/edit.ex:465
 #, elixir-autogen, elixir-format
 msgid "Hidden"
 msgstr "Приховано"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:678
+#: lib/phoenix_kit_publishing/web/edit.ex:693
 #, elixir-autogen, elixir-format
 msgid "Highlight featured posts"
 msgstr "Виділяти головні дописи"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:392
+#: lib/phoenix_kit_publishing/web/edit.ex:393
 #, elixir-autogen, elixir-format
 msgid "Highlighted card — a larger card within the grid"
 msgstr "Виділена картка — більша картка в сітці"
@@ -2371,32 +2310,32 @@ msgstr "Виділена картка — більша картка в сітц�
 msgid "Jump to date"
 msgstr "Перейти до дати"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:577
+#: lib/phoenix_kit_publishing/web/edit.ex:578
 #, elixir-autogen, elixir-format
 msgid "Leave blank to use the primary-language name."
 msgstr "Залиште порожнім, щоб використати назву основною мовою."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:621
+#: lib/phoenix_kit_publishing/web/edit.ex:636
 #, elixir-autogen, elixir-format
 msgid "Listing page"
 msgstr "Сторінка списку"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:472
+#: lib/phoenix_kit_publishing/web/edit.ex:473
 #, elixir-autogen, elixir-format
 msgid "Narrow"
 msgstr "Вузька"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:443
+#: lib/phoenix_kit_publishing/web/edit.ex:444
 #, elixir-autogen, elixir-format
 msgid "Newest first (by publish date)"
 msgstr "Спершу новіші (за датою публікації)"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:473
+#: lib/phoenix_kit_publishing/web/edit.ex:474
 #, elixir-autogen, elixir-format
 msgid "Normal"
 msgstr "Звичайна"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:444
+#: lib/phoenix_kit_publishing/web/edit.ex:445
 #, elixir-autogen, elixir-format
 msgid "Oldest first (by publish date)"
 msgstr "Спершу старіші (за датою публікації)"
@@ -2406,128 +2345,128 @@ msgstr "Спершу старіші (за датою публікації)"
 msgid "On this page"
 msgstr "На цій сторінці"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:894
+#: lib/phoenix_kit_publishing/web/edit.ex:909
 #, elixir-autogen, elixir-format
 msgid "Only recolors the real scrollbar — keyboard and touch scrolling stay normal."
 msgstr "Змінює лише колір самої смуги прокручування — прокручування з клавіатури та на сенсорних екранах працює як зазвичай."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6095
+#: lib/phoenix_kit_publishing/web/editor.ex:6104
 #, elixir-autogen, elixir-format
 msgid "Pins this post to the top of its listing and shows it larger. The group's settings control whether featured posts appear and how they're displayed."
 msgstr "Закріплює цей допис угорі списку та показує його більшим. Від налаштувань групи залежить, чи з'являються головні дописи і як вони відображаються."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:770
+#: lib/phoenix_kit_publishing/web/edit.ex:785
 #, elixir-autogen, elixir-format
 msgid "Post date position"
 msgstr "Розташування дати допису"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:626
+#: lib/phoenix_kit_publishing/web/edit.ex:641
 #, elixir-autogen, elixir-format
 msgid "Post order"
 msgstr "Порядок дописів"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:759
+#: lib/phoenix_kit_publishing/web/edit.ex:774
 #, elixir-autogen, elixir-format
 msgid "Post page"
 msgstr "Сторінка допису"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:680
+#: lib/phoenix_kit_publishing/web/edit.ex:695
 #, elixir-autogen, elixir-format
 msgid "Posts marked featured in the editor are pinned to the top and shown larger."
 msgstr "Дописи, позначені в редакторі як головні, закріплюються вгорі й показуються більшими."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:890
+#: lib/phoenix_kit_publishing/web/edit.ex:905
 #, elixir-autogen, elixir-format
 msgid "Scrollbar style"
 msgstr "Стиль смуги прокручування"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:736
+#: lib/phoenix_kit_publishing/web/edit.ex:751
 #, elixir-autogen, elixir-format
 msgid "Show a date-timeline rail"
 msgstr "Показувати шкалу дат"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:877
+#: lib/phoenix_kit_publishing/web/edit.ex:892
 #, elixir-autogen, elixir-format
 msgid "Show a heading navigation rail"
 msgstr "Показувати навігацію за заголовками"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:870
+#: lib/phoenix_kit_publishing/web/edit.ex:885
 #, elixir-autogen, elixir-format
 msgid "Show a reading-progress bar"
 msgstr "Показувати індикатор прогресу читання"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:781
+#: lib/phoenix_kit_publishing/web/edit.ex:796
 #, elixir-autogen, elixir-format
 msgid "Show the breadcrumb trail"
 msgstr "Показувати навігаційний ланцюжок"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:788
+#: lib/phoenix_kit_publishing/web/edit.ex:803
 #, elixir-autogen, elixir-format
 msgid "Show the featured image"
 msgstr "Показувати головне зображення"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:671
+#: lib/phoenix_kit_publishing/web/edit.ex:686
 #, elixir-autogen, elixir-format
 msgid "Show the post count"
 msgstr "Показувати кількість дописів"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:863
+#: lib/phoenix_kit_publishing/web/edit.ex:878
 #, elixir-autogen, elixir-format
 msgid "Show the reading time"
 msgstr "Показувати час читання"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:783
+#: lib/phoenix_kit_publishing/web/edit.ex:798
 #, elixir-autogen, elixir-format
 msgid "The 'Home / Blog / …' navigation trail above the title."
 msgstr "Навігаційний ланцюжок «Головна / Блог / …» над заголовком."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:622
+#: lib/phoenix_kit_publishing/web/edit.ex:637
 #, elixir-autogen, elixir-format
 msgid "The public page that lists this group's posts (e.g. /blog)."
 msgstr "Публічна сторінка зі списком дописів цієї групи (наприклад, /blog)."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:673
+#: lib/phoenix_kit_publishing/web/edit.ex:688
 #, elixir-autogen, elixir-format
 msgid "The total number of posts, shown under the listing title."
 msgstr "Загальна кількість дописів, що показується під заголовком списку."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:494
+#: lib/phoenix_kit_publishing/web/edit.ex:495
 #, elixir-autogen, elixir-format
 msgid "Thin — branded and slimmer"
 msgstr "Тонкий — фірмовий і вужчий"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:745
+#: lib/phoenix_kit_publishing/web/edit.ex:760
 #, elixir-autogen, elixir-format
 msgid "Timeline markers"
 msgstr "Позначки шкали дат"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:760
+#: lib/phoenix_kit_publishing/web/edit.ex:775
 #, elixir-autogen, elixir-format
 msgid "What shows on an individual post and how it's laid out."
 msgstr "Що відображається на сторінці окремого допису і як її скомпоновано."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:474
+#: lib/phoenix_kit_publishing/web/edit.ex:475
 #: lib/phoenix_kit_publishing/web/editor/component_dialog.ex:554
 #, elixir-autogen, elixir-format
 msgid "Wide"
 msgstr "Широка"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:724
+#: lib/phoenix_kit_publishing/web/edit.ex:739
 #, elixir-autogen, elixir-format
 msgid "A post card's image clicks through to the post, same as the title."
 msgstr "Зображення в картці допису веде на допис, так само як заголовок."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:799
+#: lib/phoenix_kit_publishing/web/edit.ex:814
 #, elixir-autogen, elixir-format
 msgid "A subtle 'Back to %{group}' link above the post, mirroring the footer button."
 msgstr "Ненав'язливе посилання «Назад до %{group}» над дописом, що повторює кнопку внизу."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:722
+#: lib/phoenix_kit_publishing/web/edit.ex:737
 #, elixir-autogen, elixir-format
 msgid "Clickable card images"
 msgstr "Клікабельні зображення карток"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:700
+#: lib/phoenix_kit_publishing/web/edit.ex:715
 #, elixir-autogen, elixir-format
 msgid "Highlight the latest post"
 msgstr "Виділяти найновіший допис"
@@ -2539,73 +2478,73 @@ msgstr "Виділяти найновіший допис"
 msgid "Latest"
 msgstr "Найновіше"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:711
+#: lib/phoenix_kit_publishing/web/edit.ex:726
 #, elixir-autogen, elixir-format
 msgid "Latest layout"
 msgstr "Макет найновішого допису"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:795
+#: lib/phoenix_kit_publishing/web/edit.ex:810
 #, elixir-autogen, elixir-format
 msgid "Show the top back link"
 msgstr "Показувати верхнє посилання «Назад»"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:702
+#: lib/phoenix_kit_publishing/web/edit.ex:717
 #, elixir-autogen, elixir-format
 msgid "The most recent post is pinned into its own 'Latest' band under any featured posts and shown larger."
 msgstr "Найновіший допис закріплюється в окремій смузі «Найновіше» під головними дописами й показується більшим."
 
 #: lib/phoenix_kit_publishing/web/categories_live.ex:725
-#: lib/phoenix_kit_publishing/web/edit.ex:905
+#: lib/phoenix_kit_publishing/web/edit.ex:920
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Зберегти"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:917
+#: lib/phoenix_kit_publishing/web/edit.ex:932
 #, elixir-autogen, elixir-format
 msgid "Save and exit"
 msgstr "Зберегти й вийти"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:404
+#: lib/phoenix_kit_publishing/web/edit.ex:405
 #, elixir-autogen, elixir-format
 msgid "Classic — image beside or above the text"
 msgstr "Класичний — зображення поруч із текстом або над ним"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:406
+#: lib/phoenix_kit_publishing/web/edit.ex:407
 #, elixir-autogen, elixir-format
 msgid "Cover panel — background image with a solid text panel"
 msgstr "Панель-обкладинка — фонове зображення із суцільною текстовою панеллю"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:405
+#: lib/phoenix_kit_publishing/web/edit.ex:406
 #, elixir-autogen, elixir-format
 msgid "Cover — the image is the background, text overlaid"
 msgstr "Обкладинка — зображення як фон, текст поверх"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:694
+#: lib/phoenix_kit_publishing/web/edit.ex:709
 #, elixir-autogen, elixir-format
 msgid "Featured style"
 msgstr "Стиль головних дописів"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:716
+#: lib/phoenix_kit_publishing/web/edit.ex:731
 #, elixir-autogen, elixir-format
 msgid "Latest style"
 msgstr "Стиль найновішого допису"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:407
+#: lib/phoenix_kit_publishing/web/edit.ex:408
 #, elixir-autogen, elixir-format
 msgid "Minimal — text only, no image"
 msgstr "Мінімальний — лише текст, без зображення"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:408
+#: lib/phoenix_kit_publishing/web/edit.ex:409
 #, elixir-autogen, elixir-format
 msgid "Top image — a wide image banner above the text"
 msgstr "Зображення вгорі — широкий банер над текстом"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:729
+#: lib/phoenix_kit_publishing/web/edit.ex:744
 #, elixir-autogen, elixir-format
 msgid "Card hover animations"
 msgstr "Анімація карток під час наведення"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:731
+#: lib/phoenix_kit_publishing/web/edit.ex:746
 #, elixir-autogen, elixir-format
 msgid "Cards lift slightly on hover as a click cue."
 msgstr "Картки трохи піднімаються під час наведення, підказуючи, що на них можна натиснути."
@@ -2647,7 +2586,7 @@ msgstr "Категорію створено"
 msgid "Category deleted — its children moved to the top level"
 msgstr "Категорію видалено — її підкатегорії переміщено на верхній рівень"
 
-#: lib/phoenix_kit_publishing/errors.ex:155
+#: lib/phoenix_kit_publishing/errors.ex:156
 #: lib/phoenix_kit_publishing/web/categories_live.ex:99
 #: lib/phoenix_kit_publishing/web/categories_live.ex:182
 #, elixir-autogen, elixir-format
@@ -2664,7 +2603,7 @@ msgstr "Категорію оновлено"
 msgid "Category: %{name}"
 msgstr "Категорія: %{name}"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:856
+#: lib/phoenix_kit_publishing/web/edit.ex:871
 #, elixir-autogen, elixir-format
 msgid "Chronological newer/older post links at the bottom of the post page."
 msgstr "Хронологічні посилання на новіший/старіший допис унизу сторінки допису."
@@ -2719,12 +2658,12 @@ msgstr "Додає на сторінки дописів скрипт schema.org 
 msgid "Filter posts…"
 msgstr "Фільтрувати дописи…"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:452
+#: lib/phoenix_kit_publishing/web/edit.ex:453
 #, elixir-autogen, elixir-format
 msgid "Grid — cards with images"
 msgstr "Сітка — картки із зображеннями"
 
-#: lib/phoenix_kit_publishing/publishing.ex:856
+#: lib/phoenix_kit_publishing/publishing.ex:867
 #: lib/phoenix_kit_publishing/web/settings.ex:949
 #: lib/phoenix_kit_publishing/web/settings.ex:959
 #, elixir-autogen, elixir-format
@@ -2741,17 +2680,17 @@ msgstr "Структуровані дані JSON-LD вимкнено"
 msgid "JSON-LD structured data enabled on post pages"
 msgstr "Структуровані дані JSON-LD увімкнено на сторінках дописів"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:453
+#: lib/phoenix_kit_publishing/web/edit.ex:454
 #, elixir-autogen, elixir-format
 msgid "List — horizontal rows with a thumbnail"
 msgstr "Список — горизонтальні рядки з мініатюрою"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:632
+#: lib/phoenix_kit_publishing/web/edit.ex:647
 #, elixir-autogen, elixir-format
 msgid "Listing layout"
 msgstr "Макет списку"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:454
+#: lib/phoenix_kit_publishing/web/edit.ex:455
 #, elixir-autogen, elixir-format
 msgid "Minimal — date and title only, no images"
 msgstr "Мінімальний — лише дата й заголовок, без зображень"
@@ -2810,7 +2749,7 @@ msgstr "Батьківська категорія"
 msgid "Position"
 msgstr "Позиція"
 
-#: lib/phoenix_kit_publishing/publishing.ex:854
+#: lib/phoenix_kit_publishing/publishing.ex:865
 #: lib/phoenix_kit_publishing/web/settings.ex:907
 #: lib/phoenix_kit_publishing/web/settings.ex:917
 #, elixir-autogen, elixir-format
@@ -2827,7 +2766,7 @@ msgstr "RSS-стрічки вимкнено — URL стрічок поверт�
 msgid "RSS feeds enabled — every group serves /<group>/feed.xml"
 msgstr "RSS-стрічки ввімкнено — кожна група віддає /<group>/feed.xml"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:666
+#: lib/phoenix_kit_publishing/web/edit.ex:681
 #, elixir-autogen, elixir-format
 msgid "Readers can search this group's published posts by title and text."
 msgstr "Читачі можуть шукати опубліковані дописи цієї групи за заголовком і текстом."
@@ -2847,17 +2786,17 @@ msgstr "Пошук дописів…"
 msgid "Serve an RSS 2.0 feed for every group at /<group>/feed.xml (newest 50 published posts, per language)."
 msgstr "Віддавати стрічку RSS 2.0 для кожної групи за адресою /<group>/feed.xml (50 найновіших опублікованих дописів для кожної мови)."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:664
+#: lib/phoenix_kit_publishing/web/edit.ex:679
 #, elixir-autogen, elixir-format
 msgid "Show a search box"
 msgstr "Показувати поле пошуку"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:808
+#: lib/phoenix_kit_publishing/web/edit.ex:823
 #, elixir-autogen, elixir-format
 msgid "Show category chips"
 msgstr "Показувати значки категорій"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:854
+#: lib/phoenix_kit_publishing/web/edit.ex:869
 #, elixir-autogen, elixir-format
 msgid "Show previous/next navigation"
 msgstr "Показувати навігацію «попередній/наступний»"
@@ -2891,22 +2830,22 @@ msgstr[0] "%{count} перегляд"
 msgstr[1] "%{count} перегляди"
 msgstr[2] "%{count} переглядів"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:848
+#: lib/phoenix_kit_publishing/web/edit.ex:863
 #, elixir-autogen, elixir-format
 msgid "A subtle 'N views' line on the post page."
 msgstr "Ненав'язливий рядок «N переглядів» на сторінці допису."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:836
+#: lib/phoenix_kit_publishing/web/edit.ex:851
 #, elixir-autogen, elixir-format
 msgid "Count views"
 msgstr "Рахувати перегляди"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:838
+#: lib/phoenix_kit_publishing/web/edit.ex:853
 #, elixir-autogen, elixir-format
 msgid "Per-day view counts; bot-filtered and session-deduped, no reader data stored."
 msgstr "Кількість переглядів за днями; боти відфільтровані, повтори в межах сеансу не враховуються, дані читачів не зберігаються."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:846
+#: lib/phoenix_kit_publishing/web/edit.ex:861
 #, elixir-autogen, elixir-format
 msgid "Show view counts"
 msgstr "Показувати кількість переглядів"
@@ -2919,12 +2858,12 @@ msgstr[0] "%{count} коментар"
 msgstr[1] "%{count} коментарі"
 msgstr[2] "%{count} коментарів"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:829
+#: lib/phoenix_kit_publishing/web/edit.ex:844
 #, elixir-autogen, elixir-format
 msgid "A comment thread under each post. Requires the Comments module; logged-in readers can post."
 msgstr "Гілка коментарів під кожним дописом. Потрібен модуль «Коментарі»; коментувати можуть читачі, які ввійшли в систему."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6288
+#: lib/phoenix_kit_publishing/web/editor.ex:6297
 #, elixir-autogen, elixir-format
 msgid "Audio version"
 msgstr "Аудіоверсія"
@@ -2939,7 +2878,7 @@ msgstr "Коментар опубліковано."
 msgid "Couldn't post your comment — please try again."
 msgstr "Не вдалося опублікувати коментар — спробуйте ще раз."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:827
+#: lib/phoenix_kit_publishing/web/edit.ex:842
 #, elixir-autogen, elixir-format
 msgid "Enable comments"
 msgstr "Увімкнути коментарі"
@@ -3071,7 +3010,7 @@ msgstr[2] "%{count} коментарів до цієї нотатки"
 msgid "Author notes"
 msgstr "Нотатки автора"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:776
+#: lib/phoenix_kit_publishing/web/edit.ex:791
 #, elixir-autogen, elixir-format
 msgid "Author notes style"
 msgstr "Стиль нотаток автора"
@@ -3087,7 +3026,7 @@ msgstr "Закрити нотатку"
 msgid "Comment on this note…"
 msgstr "Прокоментуйте цю нотатку…"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:483
+#: lib/phoenix_kit_publishing/web/edit.ex:484
 #, elixir-autogen, elixir-format
 msgid "Footnotes — numbered refs, notes collected at the bottom"
 msgstr "Виноски — нумеровані посилання, нотатки зібрано внизу"
@@ -3113,7 +3052,7 @@ msgstr "Опублікувати відповідь"
 msgid "Reply"
 msgstr "Відповісти"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:484
+#: lib/phoenix_kit_publishing/web/edit.ex:485
 #, elixir-autogen, elixir-format
 msgid "Slide-out panel — click the phrase, note opens on the right"
 msgstr "Висувна панель — натисніть на фразу, і нотатка відкриється праворуч"
@@ -3138,7 +3077,7 @@ msgstr "Напишіть відповідь…"
 msgid "to comment on this note."
 msgstr "щоб прокоментувати цю нотатку."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6339
+#: lib/phoenix_kit_publishing/web/editor.ex:6348
 #, elixir-autogen, elixir-format
 msgid "An audio file (e.g. a narration). Shows a player above the post and rides the RSS feed as a podcast enclosure."
 msgstr "Аудіофайл (наприклад, начитка). Показує програвач над дописом і потрапляє в RSS-стрічку як вкладення подкасту."
@@ -3148,13 +3087,13 @@ msgstr "Аудіофайл (наприклад, начитка). Показує 
 msgid "Audio version selected"
 msgstr "Аудіоверсію вибрано"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6318
+#: lib/phoenix_kit_publishing/web/editor.ex:6327
 #, elixir-autogen, elixir-format
 msgid "Choose"
 msgstr "Вибрати"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6332
-#: lib/phoenix_kit_publishing/web/editor.ex:6333
+#: lib/phoenix_kit_publishing/web/editor.ex:6341
+#: lib/phoenix_kit_publishing/web/editor.ex:6342
 #, elixir-autogen, elixir-format
 msgid "Remove the audio version"
 msgstr "Прибрати аудіоверсію"
@@ -3184,7 +3123,7 @@ msgstr "Цей файл не є аудіо — виберіть аудіофай
 msgid "That slug is taken — pick another to save."
 msgstr "Цей slug зайнято — виберіть інший, щоб зберегти."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6113
+#: lib/phoenix_kit_publishing/web/editor.ex:6122
 #, elixir-autogen, elixir-format
 msgid "Adds ?v=N access to this post's published versions. Off by default — only the live version is public."
 msgstr "Додає доступ ?v=N до опублікованих версій цього допису. За замовчуванням вимкнено — публічна лише активна версія."
@@ -3194,7 +3133,7 @@ msgstr "Додає доступ ?v=N до опублікованих версі�
 msgid "From title"
 msgstr "Із заголовка"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6111
+#: lib/phoenix_kit_publishing/web/editor.ex:6120
 #, elixir-autogen, elixir-format
 msgid "Let readers browse older versions"
 msgstr "Дозволити читачам переглядати старіші версії"
@@ -3304,13 +3243,13 @@ msgstr "Визначає оцінку «хв читання». 200 підход�
 msgid "How many posts a listing page shows before paginating."
 msgstr "Скільки дописів показує сторінка списку до розбиття на сторінки."
 
-#: lib/phoenix_kit_publishing/publishing.ex:860
+#: lib/phoenix_kit_publishing/publishing.ex:871
 #: lib/phoenix_kit_publishing/web/settings.ex:1091
 #, elixir-autogen, elixir-format
 msgid "Posts per page"
 msgstr "Дописів на сторінці"
 
-#: lib/phoenix_kit_publishing/publishing.ex:861
+#: lib/phoenix_kit_publishing/publishing.ex:872
 #: lib/phoenix_kit_publishing/web/settings.ex:1101
 #, elixir-autogen, elixir-format
 msgid "Reading speed (words per minute)"
@@ -3321,7 +3260,7 @@ msgstr "Швидкість читання (слів за хвилину)"
 msgid "Setting updated"
 msgstr "Налаштування оновлено"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1120
+#: lib/phoenix_kit_publishing/renderer.ex:1123
 #, elixir-autogen, elixir-format
 msgid "Back to text"
 msgstr "Назад до тексту"
@@ -3331,7 +3270,7 @@ msgstr "Назад до тексту"
 msgid "No posts in this language yet. Showing closest match."
 msgstr "Цією мовою ще немає дописів. Показано найближчий відповідник."
 
-#: lib/phoenix_kit_publishing/renderer.ex:1133
+#: lib/phoenix_kit_publishing/renderer.ex:1136
 #, elixir-autogen, elixir-format
 msgid "Notes"
 msgstr "Примітки"
@@ -3342,17 +3281,17 @@ msgstr "Примітки"
 msgid "live"
 msgstr "активна"
 
-#: lib/phoenix_kit_publishing/errors.ex:131
+#: lib/phoenix_kit_publishing/errors.ex:132
 #, elixir-autogen, elixir-format
 msgid "A category can't be moved inside itself or one of its own children"
 msgstr "Категорію не можна перемістити всередину неї самої або в одну з її підкатегорій"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:265
+#: lib/phoenix_kit_publishing/web/edit.ex:266
 #, elixir-autogen, elixir-format
 msgid "Couldn't save the group — please check the values and try again."
 msgstr "Не вдалося зберегти групу — перевірте значення й спробуйте ще раз."
 
-#: lib/phoenix_kit_publishing/errors.ex:152
+#: lib/phoenix_kit_publishing/errors.ex:153
 #, elixir-autogen, elixir-format
 msgid "Invalid order"
 msgstr "Недійсний порядок"
@@ -3362,12 +3301,12 @@ msgstr "Недійсний порядок"
 msgid "Moving…"
 msgstr "Переміщення…"
 
-#: lib/phoenix_kit_publishing/errors.ex:184
+#: lib/phoenix_kit_publishing/errors.ex:185
 #, elixir-autogen, elixir-format
 msgid "Parent category belongs to another group"
 msgstr "Батьківська категорія належить до іншої групи"
 
-#: lib/phoenix_kit_publishing/errors.ex:183
+#: lib/phoenix_kit_publishing/errors.ex:184
 #, elixir-autogen, elixir-format
 msgid "Parent category not found"
 msgstr "Батьківську категорію не знайдено"
@@ -3382,12 +3321,12 @@ msgstr "Допис збережено як чернетку, але його н�
 msgid "Post saved, but publishing failed."
 msgstr "Допис збережено, але опублікувати не вдалося."
 
-#: lib/phoenix_kit_publishing/errors.ex:181
+#: lib/phoenix_kit_publishing/errors.ex:182
 #, elixir-autogen, elixir-format
 msgid "Save the changes against the new version — creating one doesn't apply them"
 msgstr "Збережіть зміни в новій версії — її створення саме по собі їх не застосовує"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:263
+#: lib/phoenix_kit_publishing/web/edit.ex:264
 #, elixir-autogen, elixir-format
 msgid "That slug is already used by another group."
 msgstr "Цей slug уже використовує інша група."
@@ -3397,13 +3336,13 @@ msgstr "Цей slug уже використовує інша група."
 msgid "The live version stays published — to take it offline, use Unpublish on the group page."
 msgstr "Активна версія залишається опублікованою — щоб зняти її з публікації, скористайтеся «Зняти з публікації» на сторінці групи."
 
-#: lib/phoenix_kit_publishing/errors.ex:166
+#: lib/phoenix_kit_publishing/errors.ex:167
 #, elixir-autogen, elixir-format
 msgid "The primary language's content anchors the post and can't be deleted — edit it instead"
 msgstr "Вміст основної мови — основа допису, і його не можна видалити; натомість відредагуйте його"
 
-#: lib/phoenix_kit_publishing/publishing.ex:847
-#: lib/phoenix_kit_publishing/web/edit.ex:512
+#: lib/phoenix_kit_publishing/publishing.ex:858
+#: lib/phoenix_kit_publishing/web/edit.ex:513
 #: lib/phoenix_kit_publishing/web/new.ex:348
 #: lib/phoenix_kit_publishing/web/settings.ex:754
 #, elixir-autogen, elixir-format
@@ -3513,22 +3452,22 @@ msgstr "дописів"
 msgid "Collecting your edits…"
 msgstr "Збираємо ваші правки…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6125
+#: lib/phoenix_kit_publishing/web/editor.ex:6134
 #, elixir-autogen, elixir-format
 msgid "Exclude from the sitemap"
 msgstr "Виключити з карти сайту"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:751
+#: lib/phoenix_kit_publishing/web/edit.ex:766
 #, elixir-autogen, elixir-format
 msgid "Exclude this group from the sitemap"
 msgstr "Виключити цю групу з карти сайту"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6127
+#: lib/phoenix_kit_publishing/web/editor.ex:6136
 #, elixir-autogen, elixir-format
 msgid "Leaves this post out of the site's sitemap. The post stays public at its URL."
 msgstr "Не включає цей допис до карти сайту. Допис залишається публічним за своєю URL-адресою."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:753
+#: lib/phoenix_kit_publishing/web/edit.ex:768
 #, elixir-autogen, elixir-format
 msgid "Neither the listing nor any post in this group is listed in the sitemap."
 msgstr "Ні список, ні жоден допис цієї групи не потрапляють до карти сайту."
@@ -3538,7 +3477,7 @@ msgstr "Ні список, ні жоден допис цієї групи не �
 msgid "The editor did not answer, so nothing was switched. Your last edits may not be saved yet — please try again."
 msgstr "Редактор не відповів, тому нічого не перемкнено. Ваші останні правки могли ще не зберегтися — спробуйте ще раз."
 
-#: lib/phoenix_kit_publishing/publishing.ex:857
+#: lib/phoenix_kit_publishing/publishing.ex:868
 #: lib/phoenix_kit_publishing/web/settings.ex:970
 #: lib/phoenix_kit_publishing/web/settings.ex:980
 #, elixir-autogen, elixir-format
@@ -3560,7 +3499,7 @@ msgstr "Унікальні перегляди ввімкнено — один п
 msgid "On: count each visitor once per post per day — by session, else by a keyed hash of the address, so readers sharing one address count once until their browser keeps the marker. Off: count every time the page is opened."
 msgstr "Увімк.: кожен відвідувач враховується один раз на допис за день — за сеансом, а інакше за ключованим хешем адреси, тож читачі з однієї адреси враховуються як один, доки їхній браузер не збереже позначку. Вимк.: враховується кожне відкриття сторінки."
 
-#: lib/phoenix_kit_publishing/errors.ex:244
+#: lib/phoenix_kit_publishing/errors.ex:245
 #, elixir-autogen, elixir-format
 msgid "Saved as a draft, but it could not be published: %{reason}"
 msgstr "Збережено як чернетку, але опублікувати не вдалося: %{reason}"
@@ -3571,11 +3510,11 @@ msgstr "Збережено як чернетку, але опублікуват�
 msgid "You don't have permission to change the Publishing settings"
 msgstr "У вас немає дозволу змінювати налаштування модуля «Публікації»"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:60
-#: lib/phoenix_kit_publishing/web/edit.ex:74
-#: lib/phoenix_kit_publishing/web/edit.ex:168
-#: lib/phoenix_kit_publishing/web/edit.ex:177
-#: lib/phoenix_kit_publishing/web/edit.ex:211
+#: lib/phoenix_kit_publishing/web/edit.ex:61
+#: lib/phoenix_kit_publishing/web/edit.ex:75
+#: lib/phoenix_kit_publishing/web/edit.ex:169
+#: lib/phoenix_kit_publishing/web/edit.ex:178
+#: lib/phoenix_kit_publishing/web/edit.ex:212
 #: lib/phoenix_kit_publishing/web/index.ex:206
 #: lib/phoenix_kit_publishing/web/new.ex:29
 #: lib/phoenix_kit_publishing/web/new.ex:144
@@ -3583,7 +3522,7 @@ msgstr "У вас немає дозволу змінювати налаштув�
 msgid "You don't have permission to manage publishing groups"
 msgstr "У вас немає дозволу керувати групами публікацій"
 
-#: lib/phoenix_kit_publishing/errors.ex:274
+#: lib/phoenix_kit_publishing/errors.ex:275
 #, elixir-autogen, elixir-format
 msgid "%{field} %{message}"
 msgstr "%{field} %{message}"
@@ -3593,7 +3532,7 @@ msgstr "%{field} %{message}"
 msgid "(untitled)"
 msgstr "(без назви)"
 
-#: lib/phoenix_kit_publishing/publishing.ex:660
+#: lib/phoenix_kit_publishing/publishing.ex:671
 #, elixir-autogen, elixir-format
 msgid "Activity on posts you wrote"
 msgstr "Активність у дописах, які ви написали"
@@ -3603,7 +3542,7 @@ msgstr "Активність у дописах, які ви написали"
 msgid "Cache rendered HTML for published posts (24-hour TTL)"
 msgstr "Кешувати згенерований HTML опублікованих дописів (TTL 24 години)"
 
-#: lib/phoenix_kit_publishing/publishing.ex:714
+#: lib/phoenix_kit_publishing/publishing.ex:725
 #, elixir-autogen, elixir-format
 msgid "Change the module's settings"
 msgstr "Змінювати налаштування модуля"
@@ -3616,17 +3555,17 @@ msgstr[0] "Очищено %{count} кешований допис для %{group}
 msgstr[1] "Очищено %{count} кешовані дописи для %{group}"
 msgstr[2] "Очищено %{count} кешованих дописів для %{group}"
 
-#: lib/phoenix_kit_publishing/errors.ex:133
+#: lib/phoenix_kit_publishing/errors.ex:134
 #, elixir-autogen, elixir-format
 msgid "Comments are not available"
 msgstr "Коментарі недоступні"
 
-#: lib/phoenix_kit_publishing/publishing.ex:669
+#: lib/phoenix_kit_publishing/publishing.ex:680
 #, elixir-autogen, elixir-format
 msgid "Comments on your posts"
 msgstr "Коментарі до ваших дописів"
 
-#: lib/phoenix_kit_publishing/errors.ex:139
+#: lib/phoenix_kit_publishing/errors.ex:140
 #, elixir-autogen, elixir-format
 msgid "Could not copy the content to the new version"
 msgstr "Не вдалося скопіювати вміст до нової версії"
@@ -3636,12 +3575,12 @@ msgstr "Не вдалося скопіювати вміст до нової ве
 msgid "Couldn't save this setting. Please try again."
 msgstr "Не вдалося зберегти це налаштування. Спробуйте ще раз."
 
-#: lib/phoenix_kit_publishing/publishing.ex:708
+#: lib/phoenix_kit_publishing/publishing.ex:719
 #, elixir-autogen, elixir-format
 msgid "Create, edit, trash, restore and permanently delete publishing groups with all their posts"
 msgstr "Створювати, редагувати, переміщувати в кошик, відновлювати й остаточно видаляти групи публікацій з усіма їхніми дописами"
 
-#: lib/phoenix_kit_publishing/publishing.ex:693
+#: lib/phoenix_kit_publishing/publishing.ex:704
 #, elixir-autogen, elixir-format
 msgid "Database-backed CMS pages and multi-language content"
 msgstr "Сторінки CMS на основі бази даних і багатомовний вміст"
@@ -3663,52 +3602,52 @@ msgstr "Редагувати групу"
 msgid "Edit post"
 msgstr "Редагувати допис"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1796
+#: lib/phoenix_kit_publishing/renderer.ex:1799
 #, elixir-autogen, elixir-format
 msgid "Error rendering audio"
 msgstr "Помилка відображення аудіо"
 
-#: lib/phoenix_kit_publishing/renderer.ex:2307
+#: lib/phoenix_kit_publishing/renderer.ex:2310
 #, elixir-autogen, elixir-format
 msgid "Error rendering component"
 msgstr "Помилка відображення компонента"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1817
+#: lib/phoenix_kit_publishing/renderer.ex:1820
 #, elixir-autogen, elixir-format
 msgid "Error rendering embed"
 msgstr "Помилка відображення вбудованого вмісту"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1840
+#: lib/phoenix_kit_publishing/renderer.ex:1843
 #, elixir-autogen, elixir-format
 msgid "Error rendering entity form"
 msgstr "Помилка відображення форми сутності"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1754
+#: lib/phoenix_kit_publishing/renderer.ex:1757
 #, elixir-autogen, elixir-format
 msgid "Error rendering image"
 msgstr "Помилка відображення зображення"
 
-#: lib/phoenix_kit_publishing/renderer.ex:2385
+#: lib/phoenix_kit_publishing/renderer.ex:2388
 #, elixir-autogen, elixir-format
 msgid "Error rendering showcase"
 msgstr "Помилка відображення вітрини"
 
-#: lib/phoenix_kit_publishing/renderer.ex:1775
+#: lib/phoenix_kit_publishing/renderer.ex:1778
 #, elixir-autogen, elixir-format
 msgid "Error rendering video"
 msgstr "Помилка відображення відео"
 
-#: lib/phoenix_kit_publishing/errors.ex:142
+#: lib/phoenix_kit_publishing/errors.ex:143
 #, elixir-autogen, elixir-format
 msgid "Group is in the trash"
 msgstr "Група в кошику"
 
-#: lib/phoenix_kit_publishing/publishing.ex:706
+#: lib/phoenix_kit_publishing/publishing.ex:717
 #, elixir-autogen, elixir-format
 msgid "Manage groups"
 msgstr "Керувати групами"
 
-#: lib/phoenix_kit_publishing/publishing.ex:716
+#: lib/phoenix_kit_publishing/publishing.ex:727
 #, elixir-autogen, elixir-format
 msgid "Open the Publishing settings page and change settings and caches there"
 msgstr "Відкривати сторінку налаштувань модуля «Публікації» та змінювати там налаштування й кеші"
@@ -3744,7 +3683,7 @@ msgstr[2] "Перебудовано %{count} з %{total} кешів; решту 
 msgid "Render cache stores pre-rendered HTML for published posts. Cache keys include content hashes, so edits automatically use fresh renders. TTL: 24 hours."
 msgstr "Кеш рендерингу зберігає попередньо згенерований HTML опублікованих дописів. Ключі кешу містять хеші вмісту, тож після редагування автоматично використовується свіжий результат. TTL: 24 години."
 
-#: lib/phoenix_kit_publishing/publishing.ex:676
+#: lib/phoenix_kit_publishing/publishing.ex:687
 #, elixir-autogen, elixir-format
 msgid "Replies to your comments"
 msgstr "Відповіді на ваші коментарі"
@@ -3754,22 +3693,22 @@ msgstr "Відповіді на ваші коментарі"
 msgid "Save the post before viewing the public page"
 msgstr "Збережіть допис, перш ніж переглядати публічну сторінку"
 
-#: lib/phoenix_kit_publishing/publishing.ex:670
+#: lib/phoenix_kit_publishing/publishing.ex:681
 #, elixir-autogen, elixir-format
 msgid "Someone commented on a post you wrote"
 msgstr "Хтось прокоментував ваш допис"
 
-#: lib/phoenix_kit_publishing/publishing.ex:677
+#: lib/phoenix_kit_publishing/publishing.ex:688
 #, elixir-autogen, elixir-format
 msgid "Someone replied to a comment you left"
 msgstr "Хтось відповів на ваш коментар"
 
-#: lib/phoenix_kit_publishing/errors.ex:195
+#: lib/phoenix_kit_publishing/errors.ex:196
 #, elixir-autogen, elixir-format
 msgid "Source version not found"
 msgstr "Вихідну версію не знайдено"
 
-#: lib/phoenix_kit_publishing/errors.ex:236
+#: lib/phoenix_kit_publishing/errors.ex:237
 #, elixir-autogen, elixir-format
 msgid "The group still holds %{count} post"
 msgid_plural "The group still holds %{count} posts"
@@ -3777,12 +3716,12 @@ msgstr[0] "У групі ще є %{count} допис"
 msgstr[1] "У групі ще є %{count} дописи"
 msgstr[2] "У групі ще є %{count} дописів"
 
-#: lib/phoenix_kit_publishing/errors.ex:172
+#: lib/phoenix_kit_publishing/errors.ex:173
 #, elixir-autogen, elixir-format
 msgid "The post has no live version"
 msgstr "Допис не має активної версії"
 
-#: lib/phoenix_kit_publishing/errors.ex:176
+#: lib/phoenix_kit_publishing/errors.ex:177
 #, elixir-autogen, elixir-format
 msgid "The post has no version"
 msgstr "Допис не має версії"
@@ -3800,7 +3739,7 @@ msgstr[0] "Переклад успішно завершено для %{count} м
 msgstr[1] "Переклад успішно завершено для %{count} мов"
 msgstr[2] "Переклад успішно завершено для %{count} мов"
 
-#: lib/phoenix_kit_publishing/errors.ex:137
+#: lib/phoenix_kit_publishing/errors.ex:138
 #, elixir-autogen, elixir-format
 msgid "URL slug is a previous address of another post"
 msgstr "URL-slug — це попередня адреса іншого допису"
@@ -3810,7 +3749,7 @@ msgstr "URL-slug — це попередня адреса іншого допи�
 msgid "View this post on the public site"
 msgstr "Переглянути цей допис на публічному сайті"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3923
+#: lib/phoenix_kit_publishing/web/html.ex:3892
 #, elixir-autogen, elixir-format
 msgctxt "month abbreviation"
 msgid "May"
@@ -3821,22 +3760,22 @@ msgstr "трав."
 msgid "Move the group to the trash before deleting it."
 msgstr "Перш ніж видалити групу, перемістіть її в кошик."
 
-#: lib/phoenix_kit_publishing/web/new.ex:660
+#: lib/phoenix_kit_publishing/web/new.ex:658
 #, elixir-autogen, elixir-format
 msgid "Couldn't create this group."
 msgstr "Не вдалося створити цю групу."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3727
+#: lib/phoenix_kit_publishing/web/html.ex:3729
 #, elixir-autogen, elixir-format
 msgid "Next page"
 msgstr "Наступна сторінка"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3634
+#: lib/phoenix_kit_publishing/web/html.ex:3636
 #, elixir-autogen, elixir-format
 msgid "Pagination"
 msgstr "Посторінкова навігація"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3726
+#: lib/phoenix_kit_publishing/web/html.ex:3728
 #, elixir-autogen, elixir-format
 msgid "Previous page"
 msgstr "Попередня сторінка"
@@ -3861,12 +3800,12 @@ msgstr "Групу перейменовано на %{slug}. Ваші зміни 
 msgid "Compact — Page 7 of 62, with a page box"
 msgstr "Компактний — Сторінка 7 з 62, з полем номера"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3686
+#: lib/phoenix_kit_publishing/web/html.ex:3688
 #, elixir-autogen, elixir-format
 msgid "Go"
 msgstr "Перейти"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3673
+#: lib/phoenix_kit_publishing/web/html.ex:3675
 #, elixir-autogen, elixir-format
 msgid "Go to page"
 msgstr "Перейти на сторінку"
@@ -3876,7 +3815,7 @@ msgstr "Перейти на сторінку"
 msgid "How a listing with more posts than fit on a page moves between pages."
 msgstr "Як список, у якому дописів більше, ніж уміщується на сторінку, перемикається між сторінками."
 
-#: lib/phoenix_kit_publishing/web/html.ex:3657
+#: lib/phoenix_kit_publishing/web/html.ex:3659
 #, elixir-autogen, elixir-format
 msgid "Page %{page} of %{total}"
 msgstr "Сторінка %{page} з %{total}"
@@ -3886,7 +3825,7 @@ msgstr "Сторінка %{page} з %{total}"
 msgid "Page numbers — « 1 … 6 7 8 … 62 »"
 msgstr "Номери сторінок — « 1 … 6 7 8 … 62 »"
 
-#: lib/phoenix_kit_publishing/publishing.ex:859
+#: lib/phoenix_kit_publishing/publishing.ex:870
 #: lib/phoenix_kit_publishing/web/settings.ex:1020
 #: lib/phoenix_kit_publishing/web/settings.ex:1035
 #, elixir-autogen, elixir-format
@@ -3933,17 +3872,17 @@ msgstr "SEO-заголовок"
 msgid "Shown on the category's chips. Colour: a hex value or a theme colour; icon: a Heroicons name."
 msgstr "Показується на мітках категорії. Колір: шістнадцяткове значення або колір теми; значок: назва з Heroicons."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:434
+#: lib/phoenix_kit_publishing/web/edit.ex:435
 #, elixir-autogen, elixir-format
 msgid "3 posts"
 msgstr "3 дописи"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:435
+#: lib/phoenix_kit_publishing/web/edit.ex:436
 #, elixir-autogen, elixir-format
 msgid "6 posts"
 msgstr "6 дописів"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:426
+#: lib/phoenix_kit_publishing/web/edit.ex:427
 #, elixir-autogen, elixir-format
 msgid "After the content"
 msgstr "Після тексту"
@@ -3953,17 +3892,17 @@ msgstr "Після тексту"
 msgid "All"
 msgstr "Усі"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:425
+#: lib/phoenix_kit_publishing/web/edit.ex:426
 #, elixir-autogen, elixir-format
 msgid "Beside the date"
 msgstr "Поруч із датою"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:816
+#: lib/phoenix_kit_publishing/web/edit.ex:831
 #, elixir-autogen, elixir-format
 msgid "Category chip position"
 msgstr "Розташування міток категорій"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:650
+#: lib/phoenix_kit_publishing/web/edit.ex:665
 #, elixir-autogen, elixir-format
 msgid "Each post's categories on its card, in the category's colour and icon."
 msgstr "Категорії кожного допису на його картці, з кольором і значком категорії."
@@ -3973,7 +3912,7 @@ msgstr "Категорії кожного допису на його картц�
 msgid "Filter by category"
 msgstr "Фільтр за категоріями"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:810
+#: lib/phoenix_kit_publishing/web/edit.ex:825
 #, elixir-autogen, elixir-format
 msgid "Linked category badges, each leading to its archive page."
 msgstr "Мітки категорій із посиланнями, кожна веде на сторінку архіву."
@@ -3983,7 +3922,7 @@ msgstr "Мітки категорій із посиланнями, кожна в
 msgid "More from %{category}"
 msgstr "Більше з категорії %{category}"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:822
+#: lib/phoenix_kit_publishing/web/edit.ex:837
 #, elixir-autogen, elixir-format
 msgid "More from this category"
 msgstr "Більше з цієї категорії"
@@ -3993,7 +3932,7 @@ msgstr "Більше з цієї категорії"
 msgid "Not in the suggested set: shows only if the site's CSS includes it."
 msgstr "Не з запропонованого набору: показується, лише якщо CSS сайту його містить."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:433
+#: lib/phoenix_kit_publishing/web/edit.ex:434
 #, elixir-autogen, elixir-format
 msgid "Off"
 msgstr "Вимк."
@@ -4003,111 +3942,111 @@ msgstr "Вимк."
 msgid "Related posts"
 msgstr "Схожі дописи"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:655
+#: lib/phoenix_kit_publishing/web/edit.ex:670
 #, elixir-autogen, elixir-format
 msgid "Show a category filter"
 msgstr "Показувати фільтр за категоріями"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:648
+#: lib/phoenix_kit_publishing/web/edit.ex:663
 #, elixir-autogen, elixir-format
 msgid "Show categories on the cards"
 msgstr "Показувати категорії на картках"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:657
+#: lib/phoenix_kit_publishing/web/edit.ex:672
 #, elixir-autogen, elixir-format
 msgid "The group's categories above the listing; readers can pick one or several."
 msgstr "Категорії групи над списком; читачі можуть вибрати одну або кілька."
 
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:505
-#: lib/phoenix_kit_publishing/web/editor.ex:6227
+#: lib/phoenix_kit_publishing/web/editor.ex:6236
 #, elixir-autogen, elixir-format
 msgid "Add"
 msgstr "Додати"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6213
-#: lib/phoenix_kit_publishing/web/editor.ex:6218
+#: lib/phoenix_kit_publishing/web/editor.ex:6222
+#: lib/phoenix_kit_publishing/web/editor.ex:6227
 #, elixir-autogen, elixir-format
 msgid "Custom fields"
 msgstr "Власні поля"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6241
+#: lib/phoenix_kit_publishing/web/editor.ex:6250
 #, elixir-autogen, elixir-format
 msgid "Field name"
 msgstr "Назва поля"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6251
+#: lib/phoenix_kit_publishing/web/editor.ex:6260
 #, elixir-autogen, elixir-format
 msgid "Field value"
 msgstr "Значення поля"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3722
-#: lib/phoenix_kit_publishing/web/html.ex:3725
+#: lib/phoenix_kit_publishing/web/html.ex:3724
+#: lib/phoenix_kit_publishing/web/html.ex:3727
 #, elixir-autogen, elixir-format
 msgid "Newer posts"
 msgstr "Новіші"
 
-#: lib/phoenix_kit_publishing/web/html.ex:3723
-#: lib/phoenix_kit_publishing/web/html.ex:3724
+#: lib/phoenix_kit_publishing/web/html.ex:3725
+#: lib/phoenix_kit_publishing/web/html.ex:3726
 #, elixir-autogen, elixir-format
 msgid "Older posts"
 msgstr "Старіші"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6262
+#: lib/phoenix_kit_publishing/web/editor.ex:6271
 #, elixir-autogen, elixir-format
 msgid "Remove field"
 msgstr "Видалити поле"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6270
+#: lib/phoenix_kit_publishing/web/editor.ex:6279
 #, elixir-autogen, elixir-format
 msgid "Your site's own values for this post (e.g. package, version), for templates and the API."
 msgstr "Власні значення вашого сайту для цього допису (наприклад, пакет, версія) — для шаблонів і API."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6239
+#: lib/phoenix_kit_publishing/web/editor.ex:6248
 #, elixir-autogen, elixir-format
 msgid "name"
 msgstr "назва"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6249
+#: lib/phoenix_kit_publishing/web/editor.ex:6258
 #, elixir-autogen, elixir-format
 msgid "value"
 msgstr "значення"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:642
+#: lib/phoenix_kit_publishing/web/edit.ex:657
 #, elixir-autogen, elixir-format
 msgid "For a site that draws its own listing at this group's address: its router answers there, and post pages and feeds stay with Publishing."
 msgstr "Для сайту, що показує власний список за адресою цієї групи: там відповідає його маршрутизатор, а сторінки дописів і стрічки лишаються в Publishing."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:415
+#: lib/phoenix_kit_publishing/web/edit.ex:416
 #, elixir-autogen, elixir-format
 msgid "Publishing renders it"
 msgstr "Її виводить Publishing"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:416
+#: lib/phoenix_kit_publishing/web/edit.ex:417
 #, elixir-autogen, elixir-format
 msgid "The site renders it (posts stay here)"
 msgstr "Її виводить сайт (дописи лишаються тут)"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:417
+#: lib/phoenix_kit_publishing/web/edit.ex:418
 #, elixir-autogen, elixir-format
 msgid "The site renders it and the category and tag pages"
 msgstr "Її та сторінки категорій і тегів виводить сайт"
 
-#: lib/phoenix_kit_publishing/errors.ex:156
+#: lib/phoenix_kit_publishing/errors.ex:157
 #, elixir-autogen, elixir-format
 msgid "Invalid publish date"
 msgstr "Неправильна дата публікації"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:939
+#: lib/phoenix_kit_publishing/web/edit.ex:954
 #, elixir-autogen, elixir-format
 msgid "Change every post's address in this group to one made from its title?"
 msgstr "Замінити адресу кожного допису цієї групи на адресу з його заголовка?"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:943
+#: lib/phoenix_kit_publishing/web/edit.ex:958
 #, elixir-autogen, elixir-format
 msgid "Convert to readable URLs"
 msgstr "Перейти на зрозумілі адреси"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:156
+#: lib/phoenix_kit_publishing/web/edit.ex:157
 #, elixir-autogen, elixir-format
 msgid "Converted to readable URLs: %{count} post has a new address; its old one redirects."
 msgid_plural "Converted to readable URLs: %{count} posts have new addresses; the old ones redirect."
@@ -4115,17 +4054,17 @@ msgstr[0] "Переведено на зрозумілі адреси: у %{count
 msgstr[1] "Переведено на зрозумілі адреси: у %{count} дописів нові адреси; старі перенаправляють."
 msgstr[2] "Переведено на зрозумілі адреси: у %{count} дописів нові адреси; старі перенаправляють."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:931
+#: lib/phoenix_kit_publishing/web/edit.ex:946
 #, elixir-autogen, elixir-format
 msgid "Give every post an address from its title (/news/release-notes instead of /news/2026-11-06/01:13). The old addresses keep working: they redirect. This cannot be undone."
 msgstr "Дає кожному допису адресу з його заголовка (/news/release-notes замість /news/2026-11-06/01:13). Старі адреси й надалі працюють: вони перенаправляють. Скасувати це не можна."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:925
+#: lib/phoenix_kit_publishing/web/edit.ex:940
 #, elixir-autogen, elixir-format
 msgid "Readable URLs"
 msgstr "Зрозумілі адреси"
 
-#: lib/phoenix_kit_publishing/errors.ex:149
+#: lib/phoenix_kit_publishing/errors.ex:150
 #, elixir-autogen, elixir-format
 msgid "This group has scheduled posts; publish or unschedule them first"
 msgstr "У цій групі є заплановані записи; спочатку опублікуйте їх або скасуйте планування"
@@ -4140,7 +4079,7 @@ msgstr "Publishing більше не запитує повторне створ�
 msgid "Regenerate the sitemap about 30 seconds after a post goes live, leaves, or changes its address. Needs the Sitemap module with automatic regeneration on."
 msgstr "Повторно створює карту сайту приблизно через 30 секунд після того, як допис опубліковано, знято або змінено його адресу. Потрібен модуль Sitemap з увімкненим автоматичним оновленням."
 
-#: lib/phoenix_kit_publishing/publishing.ex:855
+#: lib/phoenix_kit_publishing/publishing.ex:866
 #: lib/phoenix_kit_publishing/web/settings.ex:928
 #: lib/phoenix_kit_publishing/web/settings.ex:938
 #, elixir-autogen, elixir-format
@@ -4177,32 +4116,32 @@ msgstr "Вкажіть шістнадцятковий колір, наприкл
 msgid "A timestamp group can later switch to readable slug URLs (\"Readable URLs\" in its settings; old date URLs redirect). That switch is one way, and a slug group stays slug."
 msgstr "Групу з мітками часу згодом можна перевести на читабельні URL зі слагом («Читабельні URL» у її налаштуваннях; старі URL з датою перенаправляються). Цей перехід незворотний, а група зі слагами такою й лишається."
 
-#: lib/phoenix_kit_publishing/web/index.ex:674
+#: lib/phoenix_kit_publishing/web/index.ex:693
 #, elixir-autogen, elixir-format
 msgid "Nothing published yet"
 msgstr "Поки нічого не опубліковано"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6199
+#: lib/phoenix_kit_publishing/web/editor.ex:6208
 #, elixir-autogen, elixir-format
 msgid "Optional. Shown beside the version number in the public version menu, so a reader can find the version for their release."
 msgstr "Необов’язково. Показується поруч із номером версії в публічному меню версій, щоб читач знайшов версію для свого релізу."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:638
+#: lib/phoenix_kit_publishing/web/edit.ex:653
 #, elixir-autogen, elixir-format
 msgid "Rendered by"
 msgstr "Хто показує"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6182
+#: lib/phoenix_kit_publishing/web/editor.ex:6191
 #, elixir-autogen, elixir-format
 msgid "Version label"
 msgstr "Мітка версії"
 
-#: lib/phoenix_kit_publishing/web/index.ex:689
+#: lib/phoenix_kit_publishing/web/index.ex:708
 #, elixir-autogen, elixir-format
 msgid "View public site (nothing published yet)"
 msgstr "Відкрити публічний сайт (поки нічого не опубліковано)"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6194
+#: lib/phoenix_kit_publishing/web/editor.ex:6203
 #, elixir-autogen, elixir-format
 msgid "e.g. Billing 0.27"
 msgstr "наприклад, Billing 0.27"
@@ -4252,7 +4191,7 @@ msgid "(until %{date})"
 msgstr "(до %{date})"
 
 #: lib/phoenix_kit_publishing/web/components/access_panel.ex:336
-#: lib/phoenix_kit_publishing/web/editor.ex:6546
+#: lib/phoenix_kit_publishing/web/editor.ex:6555
 #, elixir-autogen, elixir-format
 msgid "Access"
 msgstr "Доступ"
@@ -4549,14 +4488,14 @@ msgstr "Налаштування доступу оновлено"
 msgid "After this, the reader types the password or opens the link again. Rotating a password or revoking a link ends it at once."
 msgstr "Після цього читач знову вводить пароль або відкриває посилання. Зміна пароля чи відкликання посилання припиняє доступ одразу."
 
-#: lib/phoenix_kit_publishing/publishing.ex:868
+#: lib/phoenix_kit_publishing/publishing.ex:879
 #: lib/phoenix_kit_publishing/web/settings.ex:1063
 #: lib/phoenix_kit_publishing/web/settings.ex:1078
 #, elixir-autogen, elixir-format
 msgid "Protected posts: a signed-in reader without access sees"
 msgstr "Захищені записи: читач, який увійшов без доступу, бачить"
 
-#: lib/phoenix_kit_publishing/publishing.ex:866
+#: lib/phoenix_kit_publishing/publishing.ex:877
 #: lib/phoenix_kit_publishing/web/settings.ex:1049
 #, elixir-autogen, elixir-format
 msgid "Protected posts: days a password or secret link keeps a reader in"
@@ -4597,7 +4536,7 @@ msgstr "%{language} (джерело) зараз редагує %{user}. На ч�
 msgid "%{language} is being edited by %{user} right now. Their editing pauses while the translation runs, and the translation replaces their text."
 msgstr "%{language} зараз редагує %{user}. На час перекладу редагування призупиниться, а переклад замінить текст."
 
-#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:129
+#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:55
 #, elixir-autogen, elixir-format
 msgid "%{names} are editing"
 msgstr "%{names} редагують"
@@ -4607,7 +4546,7 @@ msgstr "%{names} редагують"
 msgid "%{name} changed this too — your value is kept and will be saved."
 msgstr "%{name} теж змінив(ла) це поле — ваше значення збережеться."
 
-#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:128
+#: lib/phoenix_kit_publishing/web/components/editor_faces.ex:54
 #, elixir-autogen, elixir-format
 msgid "%{name} is editing"
 msgstr "%{name} редагує"
@@ -4642,7 +4581,7 @@ msgstr "Завантажити збережений текст"
 msgid "Loaded the saved text."
 msgstr "Збережений текст завантажено."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6083
+#: lib/phoenix_kit_publishing/web/editor.ex:6092
 #, elixir-autogen, elixir-format
 msgid "Options"
 msgstr "Параметри"
@@ -4698,8 +4637,8 @@ msgid "Updated"
 msgstr "Оновлено"
 
 #: lib/phoenix_kit_publishing/web/editor.ex:1170
-#: lib/phoenix_kit_publishing/web/editor.ex:6988
-#: lib/phoenix_kit_publishing/web/editor.ex:7014
+#: lib/phoenix_kit_publishing/web/editor.ex:6997
+#: lib/phoenix_kit_publishing/web/editor.ex:7023
 #, elixir-autogen, elixir-format
 msgid "Couldn't put the kept text back."
 msgstr "Не вдалося повернути збережену копію тексту."
@@ -4733,18 +4672,18 @@ msgstr[0] "Збережено %{count} копію тексту, який не в
 msgstr[1] "Збережено %{count} копії тексту, який не вдалося записати."
 msgstr[2] "Збережено %{count} копій тексту, який не вдалося записати."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6919
+#: lib/phoenix_kit_publishing/web/editor.ex:6928
 #, elixir-autogen, elixir-format
 msgid "The fields were saved, but the text was not. It is kept here; try again."
 msgstr "Поля збережено, а текст — ні. Він залишається тут; спробуйте ще раз."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6914
+#: lib/phoenix_kit_publishing/web/editor.ex:6923
 #, elixir-autogen, elixir-format
 msgid "The fields were saved, but the text was not: it was changed somewhere else. Choose which text to keep."
 msgstr "Поля збережено, а текст — ні: його змінили в іншому місці. Виберіть, який текст залишити."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6985
-#: lib/phoenix_kit_publishing/web/editor.ex:7011
+#: lib/phoenix_kit_publishing/web/editor.ex:6994
+#: lib/phoenix_kit_publishing/web/editor.ex:7020
 #, elixir-autogen, elixir-format
 msgid "The kept text is back in the document."
 msgstr "Збережену копію тексту повернуто в документ."
@@ -4764,12 +4703,12 @@ msgstr "Використати цей текст"
 msgid "What is on screen has not been saved over it, and is kept below either way. Load the saved text, or keep this one and save it over the other copy."
 msgstr "Текст на екрані не було збережено поверх, і він у будь-якому разі залишається нижче. Завантажте збережений текст або залиште цей і збережіть його поверх іншої копії."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6963
+#: lib/phoenix_kit_publishing/web/editor.ex:6972
 #, elixir-autogen, elixir-format
 msgid "The text could not be saved yet, so nothing was switched. Please try again."
 msgstr "Текст поки не вдалося зберегти, тому перемикання не відбулося. Спробуйте ще раз."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6958
+#: lib/phoenix_kit_publishing/web/editor.ex:6967
 #, elixir-autogen, elixir-format
 msgid "The text was changed somewhere else and is not saved, so nothing was switched. Choose which text to keep, then try again."
 msgstr "Текст змінили в іншому місці, і його не збережено, тому перемикання не відбулося. Виберіть, який текст залишити, і спробуйте знову."
@@ -4784,7 +4723,7 @@ msgstr "Задано в конфігурації застосунку, яка м
 msgid "Several people type into one post at once and see each other's edits as they happen. Off: each editor saves its own copy, and a save over text somebody else saved meanwhile is refused and kept."
 msgstr "Кілька людей одночасно пишуть в одному дописі й одразу бачать правки одне одного. Вимкнено: кожен редактор зберігає свою копію, а збереження поверх тексту, який тим часом зберіг хтось інший, відхиляється, і текст зберігається окремо."
 
-#: lib/phoenix_kit_publishing/publishing.ex:863
+#: lib/phoenix_kit_publishing/publishing.ex:874
 #: lib/phoenix_kit_publishing/web/settings.ex:882
 #: lib/phoenix_kit_publishing/web/settings.ex:895
 #, elixir-autogen, elixir-format
@@ -4801,7 +4740,7 @@ msgstr "Одночасне редагування вимкнено — збер�
 msgid "Simultaneous editing on — editors share each document's text live"
 msgstr "Одночасне редагування увімкнено — редактори ділять текст кожного документа в реальному часі"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6952
+#: lib/phoenix_kit_publishing/web/editor.ex:6961
 #, elixir-autogen, elixir-format
 msgid "The text was saved, but a kept copy of earlier text could not be written yet. It is held and retried."
 msgstr "Текст збережено, але збережену копію попереднього тексту поки не вдалося записати. Її утримано, спробу буде повторено."
@@ -4842,7 +4781,7 @@ msgid "Still couldn't keep your text."
 msgstr "Ваш текст досі не вдалося зберегти."
 
 #: lib/phoenix_kit_publishing/web/editor.ex:3240
-#: lib/phoenix_kit_publishing/web/editor.ex:7036
+#: lib/phoenix_kit_publishing/web/editor.ex:7045
 #, elixir-autogen, elixir-format
 msgid "Your text is not saved and could not be kept: copy it out or retry first."
 msgstr "Ваш текст не збережено, і його не вдалося зберегти копією: спершу скопіюйте його або повторіть спробу."
@@ -5515,7 +5454,7 @@ msgstr "Не в редакторі: %{names}"
 msgid "That file isn't an image — pick an image."
 msgstr "Цей файл не зображення — виберіть зображення."
 
-#: lib/phoenix_kit_publishing/errors.ex:209
+#: lib/phoenix_kit_publishing/errors.ex:210
 #, elixir-autogen, elixir-format
 msgid "The post's versions changed at the same moment. Try again."
 msgstr "Версії публікації змінилися в ту саму мить. Спробуйте ще раз."
@@ -5525,13 +5464,13 @@ msgstr "Версії публікації змінилися в ту саму м
 msgid "Double-click the component to edit it (or click it once and press Enter)."
 msgstr "Двічі клацніть компонент, щоб змінити його (або клацніть один раз і натисніть Enter)."
 
-#: lib/phoenix_kit_publishing/publishing.ex:843
+#: lib/phoenix_kit_publishing/publishing.ex:854
 #: lib/phoenix_kit_publishing/web/settings.ex:74
 #, elixir-autogen, elixir-format
 msgid "Public pages, feeds, protected posts and caches"
 msgstr "Публічні сторінки, стрічки, захищені записи та кеші"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:341
+#: lib/phoenix_kit_publishing/web/edit.ex:342
 #: lib/phoenix_kit_publishing/web/editor.ex:342
 #, elixir-autogen, elixir-format
 msgid "Edit %{name}"
@@ -5542,7 +5481,7 @@ msgstr "Редагувати: %{name}"
 msgid "%{name} changed this post's status meanwhile. Close this and review it."
 msgstr "%{name} тим часом змінив(ла) статус цього допису. Закрийте це й перевірте."
 
-#: lib/phoenix_kit_publishing/errors.ex:158
+#: lib/phoenix_kit_publishing/errors.ex:159
 #, elixir-autogen, elixir-format
 msgid "Another post of this group is published at that minute."
 msgstr "Інший допис цієї групи опубліковано в ту саму хвилину."
@@ -5552,7 +5491,7 @@ msgstr "Інший допис цієї групи опубліковано в т
 msgid "Archive…"
 msgstr "Архівувати…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6283
+#: lib/phoenix_kit_publishing/web/editor.ex:6292
 #, elixir-autogen, elixir-format
 msgid "Audio"
 msgstr "Аудіо"
@@ -5583,7 +5522,7 @@ msgstr "Закрити налаштування"
 msgid "Display"
 msgstr "Відображення"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6148
+#: lib/phoenix_kit_publishing/web/editor.ex:6157
 #, elixir-autogen, elixir-format
 msgid "Displayed publication date (%{zone})"
 msgstr "Відображувана дата публікації (%{zone})"
@@ -5604,12 +5543,12 @@ msgstr "Повернути в чернетку"
 msgid "No featured image."
 msgstr "Немає головного зображення."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6360
+#: lib/phoenix_kit_publishing/web/editor.ex:6369
 #, elixir-autogen, elixir-format
 msgid "No image for social shares"
 msgstr "Немає зображення для поширень"
 
-#: lib/phoenix_kit_publishing/errors.ex:157
+#: lib/phoenix_kit_publishing/errors.ex:158
 #, elixir-autogen, elixir-format
 msgid "Pick a time later than now."
 msgstr "Виберіть час, пізніший за поточний."
@@ -5681,7 +5620,7 @@ msgstr "Основна мова ще не має заголовка, тому п
 msgid "The status changed meanwhile. Close this and review it."
 msgstr "Статус тим часом змінився. Закрийте це й перевірте."
 
-#: lib/phoenix_kit_publishing/errors.ex:159
+#: lib/phoenix_kit_publishing/errors.ex:160
 #, elixir-autogen, elixir-format
 msgid "This version is live already."
 msgstr "Ця версія вже опублікована."
@@ -5696,7 +5635,7 @@ msgstr "URL"
 msgid "Unpublish to draft…"
 msgstr "Зняти з публікації в чернетку…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6179
+#: lib/phoenix_kit_publishing/web/editor.ex:6188
 #, elixir-autogen, elixir-format
 msgid "Version"
 msgstr "Версія"
@@ -5707,12 +5646,12 @@ msgstr "Версія"
 msgid "When"
 msgstr "Коли"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6158
+#: lib/phoenix_kit_publishing/web/editor.ex:6167
 #, elixir-autogen, elixir-format
 msgid "Displayed publication date"
 msgstr "Відображувана дата публікації"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6380
+#: lib/phoenix_kit_publishing/web/editor.ex:6389
 #, elixir-autogen, elixir-format
 msgid "No image for link previews: when this post is shared, the preview has no picture. Choose an OG image below, or a featured image under Display."
 msgstr "Немає зображення для превʼю посилань: коли цим дописом поділяться, у превʼю не буде картинки. Виберіть OG-зображення нижче або обкладинку в розділі «Відображення»."
@@ -5951,12 +5890,12 @@ msgstr "Стовпці на телефоні"
 msgid "Drop pictures here, or click to choose: one is inserted as an image, several as a grid"
 msgstr "Перетягніть зображення сюди або натисніть, щоб вибрати: одне вставиться як зображення, кілька — як сітка"
 
-#: lib/phoenix_kit_publishing/renderer.ex:2201
+#: lib/phoenix_kit_publishing/renderer.ex:2204
 #, elixir-autogen, elixir-format
 msgid "Error rendering grid"
 msgstr "Помилка відображення сітки"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6026
+#: lib/phoenix_kit_publishing/web/editor.ex:6035
 #, elixir-autogen, elixir-format
 msgid "Featured image for %{language}"
 msgstr "Головне зображення для мови %{language}"
@@ -5991,7 +5930,7 @@ msgstr "Сітка зображень (поруч одне з одним)"
 msgid "Landscape (4:3)"
 msgstr "Альбомна (4:3)"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:949
+#: lib/phoenix_kit_publishing/web/edit.ex:964
 #, elixir-autogen, elixir-format
 msgid "Media folder"
 msgstr "Папка медіафайлів"
@@ -6006,18 +5945,18 @@ msgstr "Перемістити зображення %{n} вниз"
 msgid "Move picture %{n} up"
 msgstr "Перемістити зображення %{n} вгору"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:201
+#: lib/phoenix_kit_publishing/web/edit.ex:202
 #, elixir-autogen, elixir-format
 msgid "New pictures of this group go to the folder you picked."
 msgstr "Нові зображення цієї групи потраплятимуть до вибраної папки."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:202
+#: lib/phoenix_kit_publishing/web/edit.ex:203
 #, elixir-autogen, elixir-format
 msgid "New pictures of this group stay where they are uploaded."
 msgstr "Нові зображення цієї групи залишаються там, куди їх завантажено."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:251
-#: lib/phoenix_kit_publishing/web/edit.ex:253
+#: lib/phoenix_kit_publishing/web/edit.ex:252
+#: lib/phoenix_kit_publishing/web/edit.ex:254
 #, elixir-autogen, elixir-format
 msgid "None: leave pictures where they are uploaded"
 msgstr "Немає: зображення залишаються там, куди їх завантажено"
@@ -6027,7 +5966,7 @@ msgstr "Немає: зображення залишаються там, куди
 msgid "Not taken: %{names}. Pictures (PNG, JPEG, GIF, WebP, AVIF) up to 20 MB."
 msgstr "Не прийнято: %{names}. Зображення (PNG, JPEG, GIF, WebP, AVIF) до 20 МБ."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6021
+#: lib/phoenix_kit_publishing/web/editor.ex:6030
 #, elixir-autogen, elixir-format
 msgid "Only for %{language}"
 msgstr "Лише для мови %{language}"
@@ -6043,7 +5982,7 @@ msgstr "Зображення вставлено"
 msgid "Pictures"
 msgstr "Зображення"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:961
+#: lib/phoenix_kit_publishing/web/edit.ex:976
 #, elixir-autogen, elixir-format
 msgid "Pictures added in this group's posts (picked, pasted or dropped) are filed in this folder of the media library."
 msgstr "Зображення, додані до записів цієї групи (вибрані, вставлені чи перетягнуті), зберігаються в цю папку медіабібліотеки."
@@ -6068,7 +6007,7 @@ msgstr "Спільне для всіх мов"
 msgid "Sign in again to add pictures."
 msgstr "Увійдіть знову, щоб додавати зображення."
 
-#: lib/phoenix_kit_publishing/web/edit.ex:218
+#: lib/phoenix_kit_publishing/web/edit.ex:219
 #, elixir-autogen, elixir-format
 msgid "That folder is no longer in the media library."
 msgstr "Цієї папки більше немає в медіабібліотеці."
@@ -6100,7 +6039,7 @@ msgstr "Зображення в медіабібліотеці, але не вс
 msgid "This language now shows the shared image"
 msgstr "Ця мова тепер показує спільне зображення"
 
-#: lib/phoenix_kit_publishing/web/edit.ex:955
+#: lib/phoenix_kit_publishing/web/edit.ex:970
 #, elixir-autogen, elixir-format
 msgid "This site files each group's pictures in a folder of its own, set up in its configuration."
 msgstr "Цей сайт зберігає зображення кожної групи в окремій папці, заданій у його конфігурації."
@@ -6110,12 +6049,12 @@ msgstr "Цей сайт зберігає зображення кожної гр�
 msgid "Uploading the picture…"
 msgstr "Завантаження зображення…"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6070
+#: lib/phoenix_kit_publishing/web/editor.ex:6079
 #, elixir-autogen, elixir-format
 msgid "Use a different image for %{language}"
 msgstr "Інше зображення для мови %{language}"
 
-#: lib/phoenix_kit_publishing/web/editor.ex:6055
+#: lib/phoenix_kit_publishing/web/editor.ex:6064
 #, elixir-autogen, elixir-format
 msgid "Use the shared image"
 msgstr "Використати спільне зображення"
@@ -6140,7 +6079,7 @@ msgstr "сітка зображень"
 msgid "The pictures are in the media library, but were not inserted: this text cannot be edited right now."
 msgstr "Зображення в медіатеці, але не вставлені: цей текст зараз не можна редагувати."
 
-#: lib/phoenix_kit_publishing/web/editor.ex:3136
+#: lib/phoenix_kit_publishing/web/editor.ex:3126
 #, elixir-autogen, elixir-format
 msgid "The text was reloaded while you waited, so that action was not run. Please try again."
 msgstr "Текст перезавантажено під час очікування, тому дію не виконано. Спробуйте ще раз."
@@ -6190,12 +6129,12 @@ msgstr "Відновіть її в розділі адміністрування
 msgid "The publishing group linked to this project is in the trash."
 msgstr "Група публікацій, прив'язана до цього проєкту, перебуває в кошику."
 
-#: lib/phoenix_kit_publishing/errors.ex:392
+#: lib/phoenix_kit_publishing/errors.ex:391
 #, elixir-autogen, elixir-format
 msgid "The slug \"%{slug}\" is reserved: PhoenixKit or another module already uses that address. Please choose a different slug."
 msgstr "Slug «%{slug}» зарезервовано: цю адресу вже використовує PhoenixKit або інший модуль. Виберіть інший slug."
 
-#: lib/phoenix_kit_publishing/web/index.ex:582
+#: lib/phoenix_kit_publishing/web/index.ex:585
 #, elixir-autogen, elixir-format
 msgid "Not shown on the site: PhoenixKit uses this address. Change the slug in Settings to publish this group."
 msgstr "Не показується на сайті: цю адресу використовує PhoenixKit. Змініть slug у налаштуваннях, щоб опублікувати цю групу."

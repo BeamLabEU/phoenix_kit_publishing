@@ -7,11 +7,23 @@ defmodule PhoenixKitPublishing.MigrationsVersionTest do
   """
   use PhoenixKitPublishing.DataCase, async: false
 
+  alias PhoenixKit.Migrations.ModuleChain
   alias PhoenixKitPublishing.Migrations, as: Chain
   alias PhoenixKitPublishing.Test.Repo, as: VersionRepo
 
+  defmodule ErrorRepo do
+    def query(_sql, _params, _opts), do: {:error, %Postgrex.Error{message: "no such luck"}}
+  end
+
+  defmodule RaisingRepo do
+    def query(_sql, _params, _opts), do: raise(DBConnection.ConnectionError, "not connected")
+  end
+
+  defmodule ExitingRepo do
+    def query(_sql, _params, _opts), do: exit(:noproc)
+  end
+
   @moduletag :integration
-  @moduletag :needs_unreleased_core
 
   @prefix "pk_mc_version_test"
   @table "phoenix_kit_publishing_groups"
@@ -51,6 +63,21 @@ defmodule PhoenixKitPublishing.MigrationsVersionTest do
 
   test "the test database's own install reads the current version" do
     assert Chain.migrated_version_runtime() == Chain.current_version()
+  end
+
+  # `0` means "not installed", and `mix phoenix_kit.update` answers it with a
+  # migration that runs the chain from V1.
+  test "a catalog that cannot be read raises instead of reading 0" do
+    repo = Application.fetch_env!(:phoenix_kit, :repo)
+    on_exit(fn -> Application.put_env(:phoenix_kit, :repo, repo) end)
+
+    for failing <- [ErrorRepo, RaisingRepo, ExitingRepo] do
+      Application.put_env(:phoenix_kit, :repo, failing)
+
+      assert_raise ModuleChain.UnreadableError, fn ->
+        Chain.migrated_version_runtime(prefix: @prefix)
+      end
+    end
   end
 
   test "an invalid prefix raises instead of reading 0" do

@@ -312,6 +312,21 @@ defmodule PhoenixKit.Modules.Publishing.Web.SettingsLiveTest do
     assert is_binary(html)
   end
 
+  test "the render cache tab shows its four counters", %{conn: conn} do
+    {:ok, view, _html} =
+      conn
+      |> put_test_scope(fake_scope())
+      |> live("/admin/settings/publishing?tab=render_cache")
+
+    html = render(view)
+
+    for title <- ["Cache Hits", "Cache Misses", "Entries Cached", "Hit Rate"] do
+      assert html =~ title
+    end
+
+    assert html =~ ~r/\d+(\.\d+)?%/
+  end
+
   test "clear_group_render_cache clears one group's cache", %{conn: conn} do
     {:ok, group} =
       Groups.add_group("Settings ClearGroup #{System.unique_integer([:positive])}", mode: "slug")

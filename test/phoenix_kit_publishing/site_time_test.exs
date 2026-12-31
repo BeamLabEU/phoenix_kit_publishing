@@ -127,14 +127,31 @@ defmodule PhoenixKit.Modules.Publishing.SiteTimeTest do
       assert HTML.format_time_for_url(~U[2026-01-15 22:30:00Z]) == "00:30"
     end
 
-    test "the long format keeps the translated month names" do
+    # The order comes from this module's catalogue, the month names from core's
+    # (`Utils.Date.strftime/3`), so both backends carry the page's language, as
+    # `Web.Controller` sets them.
+    test "the long format is written in the page's language" do
       put("date_format", "F j, Y")
-      assert HTML.format_date(~D[2026-04-27]) == "April 27, 2026"
+      assert HTML.format_date(~D[2026-03-05]) == "March 5, 2026"
 
-      Gettext.with_locale(PhoenixKitPublishing.Gettext, "de", fn ->
-        assert HTML.format_date(~D[2026-04-27]) =~ "April"
-        refute HTML.format_date(~D[2026-04-27]) == "April 27, 2026"
-      end)
+      for {locale, expected} <- [
+            {"de", "5. März 2026"},
+            {"es", "5 de marzo de 2026"},
+            {"et", "5. märts 2026"},
+            {"pl", "5 marca 2026"},
+            {"ru", "5 марта 2026 г."},
+            {"uk", "5 березня 2026 р."},
+            {"zh", "2026年3月5日"}
+          ] do
+        text =
+          Gettext.with_locale(PhoenixKitWeb.Gettext, locale, fn ->
+            Gettext.with_locale(PhoenixKitPublishing.Gettext, locale, fn ->
+              HTML.format_date(~D[2026-03-05])
+            end)
+          end)
+
+        assert text == expected
+      end
     end
 
     test "the default format is the site's default, ISO" do

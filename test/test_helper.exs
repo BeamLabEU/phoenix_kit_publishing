@@ -188,14 +188,4 @@ end
 # run it with `--only collab_bench`.
 exclude = if(repo_available, do: [:collab_bench], else: [:integration, :collab_bench])
 
-# Tests for behaviour that exists in local core but not in the released pin.
-# They fail against Hex because the feature isn't there yet, so the default
-# run skips them:
-#
-#     PHOENIX_KIT_PATH=../phoenix_kit mix test --include needs_unreleased_core
-#
-# Currently: PhoenixKit.Migrations.ModuleChain (the shared migration-version
-# reader). Delete each from the tests and this line once the pin catches up.
-exclude = exclude ++ [:needs_unreleased_core]
-
 ExUnit.start(exclude: exclude)

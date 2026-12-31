@@ -95,7 +95,7 @@ defmodule PhoenixKitPublishing.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour, Settings API, and core infrastructure.
-      # Floor 3.14.1, the core this module is built and tested against:
+      # Floor 3.15.0, the core this module is built and tested against:
       # besides everything 3.5.0 brought (the machine API
       # `PhoenixKit.API`, `Storage.ResourceFolders`, `TreePicker`,
       # `PhoenixKitWeb.Actor`, `Activity.log/3`, the `file_references/0` and
@@ -106,9 +106,12 @@ defmodule PhoenixKitPublishing.MixProject do
       # itself, shows a plain `data-confirm` in its own dialog, and ships the
       # two-step `confirm_button/1`, `datetime_input/1`,
       # `Languages.display_name/2` and the unsent-work guard the admin pages
-      # are written for. The compound requirement's ceiling stays open through
+      # are written for. 3.15 ships `PhoenixKit.Migrations.ModuleChain` (the
+      # migration version reader), `Utils.Date.strftime/3` with localized
+      # month names and `stat_card`'s `plain` variant, all called without a
+      # check. The compound requirement's ceiling stays open through
       # every core 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.14.1 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.15.0 and < 4.0.0"),
       # PhoenixKitAI owns the generic AI-translation pipeline that this module's
       # `AITranslatable` adapter plugs into. 0.17 ships ai_multilang_tabs/1,
       # which the group editor imports directly.
@@ -121,7 +124,7 @@ defmodule PhoenixKitPublishing.MixProject do
 
       # The post editor. 0.15 is the floor: the editor passes `html_mode`
       # (from 0.15 the HTML tab is opt-in, and an older Leaf does not declare
-      # the attribute). Core 3.12 asks for the same `~> 0.15`. The
+      # the attribute). Core 3.15 itself asks for 0.18.3 or later. The
       # ceiling stays open through later 0.x minors, as core's does (a
       # three-segment `~>` held a release behind in hosts resolving a newer
       # Leaf alongside core). What earlier versions brought is in AGENTS.md.

@@ -11,7 +11,7 @@ the `PhoenixKit.Module` behaviour, so a host app gets it by adding the dependenc
 — no config, no route wiring. Public pages are served by a plain Phoenix
 controller (dead views); the admin side is LiveView.
 
-- **Depends on:** `phoenix_kit` `>= 3.14.1 and < 4.0.0` (Hex — floor 3.14.1;
+- **Depends on:** `phoenix_kit` `>= 3.15.0 and < 4.0.0` (Hex — floor 3.15.0;
   the compound form keeps the ceiling open through core 3.x), `phoenix_kit_ai` `~> 0.27`
   (hard — it owns the `Translatable` adapter behaviour, the per-language Oban
   fan-out, the LLM call and `ai_multilang_tabs/1`; publishing contributes only
@@ -55,10 +55,13 @@ settings tab carries the `metadata` core's Settings overview reads (3.11).
 `data-confirm` in its own dialog, and ships what the admin pages are written
 for: the two-step `confirm_button/1`, `datetime_input/1`,
 `Languages.display_name/2` and the unsent-work guard. The module's checks for
-those stay for now (see TODOs), but a core below 3.14 is no longer a supported
-combination. Don't lower it.
+those stay for now (see TODOs). 3.15 ships what the module calls without a
+check: `PhoenixKit.Migrations.ModuleChain` (the migration version reader),
+`Utils.Date.strftime/3` with month names in the page's language, and
+`stat_card`'s `plain` variant. Don't lower it.
 
-The `leaf` requirement is `~> 0.15`, the same as core 3.12's. 0.15 is the
+The `leaf` requirement is `~> 0.15`. Core 3.15 asks for `>= 0.18.3` itself, so a
+host resolves that or later; what this module needs is older. 0.15 is the
 floor because the editor passes
 `html_mode` to `<.leaf_editor>`: from 0.15 the HTML tab is opt-in, and an
 older Leaf does not declare the attribute. Keep the HTML tab enabled only
@@ -223,7 +226,7 @@ This repo's `precommit` alias also runs `deps.unlock --check-unused` and
 `precommit` that compiles and tests cleanly.
 
 The machine API (`lib/phoenix_kit_publishing/api/`) compiles only against a core
-that carries `PhoenixKit.API`, and the floor in `mix.exs` is core 3.14.1,
+that carries `PhoenixKit.API`, and the floor in `mix.exs` is core 3.15.0,
 so a host on an older core cannot resolve the package. Raise the floor, and the line
 under "Depends on", in the same change that starts using a newer core API. To run the
 suite against an unreleased core, point `PHOENIX_KIT_PATH` at a checkout, as above.
@@ -591,8 +594,7 @@ for i in $(seq 1 10); do mix test; done                  # stability check for s
   drops the kept caret, as long as the person stays in the post. Presence
   (`PresenceHelpers`) tracks each editor on its post's and its group's
   topic: faces beside each language and version in the editor
-  (`EditorFaces`, core's `user_avatar_group/1` when the loaded core has
-  it, else a `user_avatar/1` stack), and on the group's post list
+  (`EditorFaces`, core's `user_avatar_group/1`), and on the group's post list
   (`Web.PostEditors`). On the language line (editor and list) each face
   sits right after its language through core's `language_switcher`
   `:item_extra` slot, feature-detected by `PostEditors.language_slot?/0`
@@ -1356,7 +1358,9 @@ owns all 8 tables' **future shape** (core creates 7 of them; V4 creates
 the eighth) through its own versioned chain,
 `PhoenixKitPublishing.Migrations` (`migration_module/0`), which
 `mix phoenix_kit.update` discovers and drives the same way it drives core's
-own chain. V1 is a pure **adoption** (Phase 0): it changes nothing except
+own chain. The installed version is read through core's
+`PhoenixKit.Migrations.ModuleChain`: `0` means the table is absent or has no
+marker, and a catalog that cannot be read raises, never answers `0`. V1 is a pure **adoption** (Phase 0): it changes nothing except
 stamping a `pkpub_schema:1` marker (a `COMMENT ON TABLE`) on the anchor
 table, `phoenix_kit_publishing_groups` (the root of this chain's FK tree) —
 every `CREATE TABLE`/PK/UNIQUE-constraint/index/FK statement is
@@ -1584,8 +1588,7 @@ newest-created release as Latest and demotes the current one.
   `language_switcher`'s `:item_extra` slot (`PostEditors.language_slot?/0`;
   its fallback draws the faces of whoever edits another language as a chip
   after the switcher, `#language-people-<code>`, and beside the title in the
-  post list), `user_avatar_group/1` (`EditorFaces.core_group?/0`), the row
-  menu's submenu and choice (`Listing.status_menus?/0`),
+  post list), the row menu's submenu and choice (`Listing.status_menus?/0`),
   `Config.project_title/0` (`SiteSettings`), `merge_user_custom_fields/3`
   (the editor's settings drawer) and the CTA's `styles/0`. In core since
   3.12: `confirm_button/1` (`Index.two_step_button?/0`), `datetime_input/1`
