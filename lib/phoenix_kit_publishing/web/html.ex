@@ -2975,7 +2975,9 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
     settings = SiteSettings.date_time_settings()
 
     case UtilsDate.viewer_date_format(Map.get(settings, "date_format", "Y-m-d")) do
-      "F j, Y" -> locale_strftime(date, gettext("%B %-d, %Y"))
+      # The order is this module's translation; the month names are core's,
+      # in the form a language writes after a day (ru "15 января").
+      "F j, Y" -> UtilsDate.strftime(date, gettext("%B %-d, %Y"))
       format -> UtilsDate.format_date(date, format)
     end
   end
@@ -3876,39 +3878,6 @@ defmodule PhoenixKit.Modules.Publishing.Web.HTML do
         translation.code
       end
     end)
-  end
-
-  # Locale-aware Calendar.strftime that translates month names via gettext.
-  # The format string itself can also be translated (e.g., "%-d %B %Y" for day-first locales).
-  # The full names appear only inside a day-month-year date, so a language that
-  # inflects the month there (Russian "5 января") translates them in that form;
-  # the abbreviations are also the timeline rail's standalone labels.
-  defp locale_strftime(date_or_datetime, format) do
-    Calendar.strftime(date_or_datetime, format,
-      month_names: fn month ->
-        Enum.at(translated_month_names(), month - 1)
-      end,
-      abbreviated_month_names: fn month ->
-        Enum.at(translated_abbreviated_month_names(), month - 1)
-      end
-    )
-  end
-
-  defp translated_month_names do
-    [
-      gettext("January"),
-      gettext("February"),
-      gettext("March"),
-      gettext("April"),
-      gettext("May"),
-      gettext("June"),
-      gettext("July"),
-      gettext("August"),
-      gettext("September"),
-      gettext("October"),
-      gettext("November"),
-      gettext("December")
-    ]
   end
 
   defp translated_abbreviated_month_names do
