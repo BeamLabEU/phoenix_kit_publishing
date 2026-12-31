@@ -1365,30 +1365,30 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
           <% else %>
             <%!-- Stats Display --%>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div class="stat bg-base-200 rounded-lg p-4">
-                <div class="stat-title text-xs">{gettext("Cache Hits")}</div>
-                <div class="stat-value text-lg font-mono">{@render_cache_stats[:hits] || 0}</div>
-              </div>
-              <div class="stat bg-base-200 rounded-lg p-4">
-                <div class="stat-title text-xs">{gettext("Cache Misses")}</div>
-                <div class="stat-value text-lg font-mono">
-                  {@render_cache_stats[:misses] || 0}
-                </div>
-              </div>
-              <div class="stat bg-base-200 rounded-lg p-4">
-                <div class="stat-title text-xs">{gettext("Entries Cached")}</div>
-                <div class="stat-value text-lg font-mono">{@render_cache_stats[:puts] || 0}</div>
-              </div>
-              <div class="stat bg-base-200 rounded-lg p-4">
-                <div class="stat-title text-xs">{gettext("Hit Rate")}</div>
-                <div class="stat-value text-lg font-mono">
-                  <%= if @render_cache_stats[:hit_rate] do %>
-                    {Float.round(@render_cache_stats[:hit_rate] * 100, 1)}%
-                  <% else %>
-                    0%
-                  <% end %>
-                </div>
-              </div>
+              <.stat_card
+                variant="plain"
+                compact
+                title={gettext("Cache Hits")}
+                value={@render_cache_stats[:hits] || 0}
+              />
+              <.stat_card
+                variant="plain"
+                compact
+                title={gettext("Cache Misses")}
+                value={@render_cache_stats[:misses] || 0}
+              />
+              <.stat_card
+                variant="plain"
+                compact
+                title={gettext("Entries Cached")}
+                value={@render_cache_stats[:puts] || 0}
+              />
+              <.stat_card
+                variant="plain"
+                compact
+                title={gettext("Hit Rate")}
+                value={hit_rate_text(@render_cache_stats[:hit_rate])}
+              />
             </div>
 
             <%!-- Per-Group Render Cache Table --%>
@@ -1507,4 +1507,7 @@ defmodule PhoenixKit.Modules.Publishing.Web.Settings do
     </div>
     """
   end
+
+  defp hit_rate_text(rate) when is_number(rate), do: "#{Float.round(rate * 100.0, 1)}%"
+  defp hit_rate_text(_rate), do: "0%"
 end
