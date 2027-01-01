@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.25.0 - 2027-01-01
+
+No migration.
+
+### Changed
+
+- **Requires `phoenix_kit >= 3.15.0 and < 4.0.0`** (was `>= 3.14.1`). Update core together with this release (`mix deps.update phoenix_kit`); a host on an older core stays on the previous version.
+- Dates with a full month name come from core's translations; the module's own month names are gone (#79).
+
+### Fixed
+
+- **A reserved group address is refused as reserved** (#77). "users" was called an invalid format, though its format is right.
+- **A group that is not served at the site root says so** on its card and its settings page, and points to changing the address (#77). These are groups created before their address became reserved.
+- **A featured image of its own is offered on the other languages only** (#77). On the primary language it left a shared image that no language shows. One set there earlier stays visible so it can be cleared.
+- **`mix phoenix_kit.update` no longer takes an unreadable database for a missing installation.** The migration version is read through core's `ModuleChain`, which raises when it cannot read it. A failed read used to count as "not installed", which could produce a migration whose rollback drops the module's tables. (#79)
+
 ## 0.24.0 - 2026-12-28
 
 PRs #75 and #76. **Requires phoenix_kit 3.14.1 or later** (`>= 3.14.1 and < 4.0.0`) and MDEx 0.15.2 or later (`>= 0.15.2 and < 1.0.0`). Leaf stays at `~> 0.15`. Update them together: `mix deps.update phoenix_kit leaf mdex`, then run `mix phoenix_kit.update`. This module adds no migration.
